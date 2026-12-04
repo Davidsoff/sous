@@ -1,0 +1,48 @@
+{
+	"name": "sous",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#lib": "./src/lib/index.js",
+		"#lib/*": "./src/lib/*"
+	},
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"preview": "vite preview",
+		"prepare": "svelte-kit sync || echo ''",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
+	},
+	"devDependencies": {
+		"@stryker-mutator/core": "^10.1.1",
+		"@stryker-mutator/vitest-runner": "^10.1.1",
+		"@sveltejs/adapter-node": "^6.0.6",
+		"@sveltejs/kit": "^3.2.0",
+		"@sveltejs/vite-plugin-svelte": "^7.3.1",
+		"@testing-library/dom": "^10.4.2",
+		"@testing-library/svelte": "^5.4.2",
+		"@testing-library/user-event": "^14.6.14",
+		"@types/node": "^22.20.7",
+		"@vitest/coverage-v8": "^5.1.2",
+		"jsdom": "^31.0.1",
+		"svelte": "^5.57.3",
+		"svelte-check": "^4.7.8",
+		"typescript": "^6.0.3",
+		"vite": "^8.3.8",
+		"vitest": "^5.1.2"
+	},
+	"dependencies": {
+		"@ai-sdk/anthropic": "^4.0.114",
+		"@ai-sdk/google": "^4.0.132",
+		"@ai-sdk/openai": "^4.0.129",
+		"@ai-sdk/openai-compatible": "^3.0.99",
+		"@cooklang/cooklang": "^0.23.0",
+		"@ui-sdk/core": "^0.1.0-beta.24",
+		"@ui-sdk/svelte": "^0.1.0-beta.24",
+		"ai": "^7.1.0",
+		"smol-toml": "^1.9.1",
+		"yaml": "^2.9.1"
+	}
+}

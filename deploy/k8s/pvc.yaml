@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sous-data
+  labels:
+    app.kubernetes.io/name: sous
+spec:
+  # Single writer: the app keeps the git work tree and its index on this volume.
+  accessModes:
+    - ReadWriteOnce
+  # FILL IN if the cluster has no default StorageClass.
+  # storageClassName: local-path
+  resources:
+    requests:
+      # Recipes are small; photos (up to MAX_IMAGE_MB each) and their git history are not.
+      storage: 5Gi

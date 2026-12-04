@@ -1,0 +1,154 @@
+import { describe, expect, it } from 'vitest';
+import {
+	daysUntilExpiry,
+	displayName,
+	findPantryItem,
+	formatPantryDate,
+	isDepleted,
+	itemKey,
+	parsePantry,
+	parsePantryDate,
+	serializePantry,
+	type PantryItem
+} from './pantry';
+import { parseQuantity } from './quantity';
+
+const conf = `[freezer]
+ice_cream = "1%L"
+spinach = { bought = "05.05.2024", expire = "05.06.2024", quantity = "1%kg" }
+
+[fridge]
+milk = { expire = "10.05.2024", quantity = "2%L", low = "500%ml" }
+cheese = { expire = "15.05.2024" }
+
+[pantry]
+olive_oil = { quantity = "1%L", low = "250%ml" }
+salt = "1%kg"
+`;
+
+const item = (overrides: Partial<PantryItem>): PantryItem => ({
+	name: 'x',
+	section: 'pantry',
+	quantity: null,
+	low: null,
+	expire: null,
+	bought: null,
+	...overrides
+});
+
+describe('parsePantry', () => {
+	const items = parsePantry(conf);
+
+	it('reads simple and detailed items', () => {
+		expect(items.map((i) => [i.section, i.name])).toEqual([
+			['freezer', 'ice cream'],
+			['freezer', 'spinach'],
+			['fridge', 'milk'],
+			['fridge', 'cheese'],
+			['pantry', 'olive oil'],
+			['pantry', 'salt']
+		]);
+		expect(items[0].quantity).toEqual(parseQuantity('1%L'));
+		expect(items[1]).toMatchObject({ bought: '05.05.2024', expire: '05.06.2024' });
+		expect(items[2].low).toEqual(parseQuantity('500%ml'));
+		expect(items[3].quantity).toBeNull();
+	});
+
+	it('reads empty text and skips non-table values', () => {
+		expect(parsePantry('  ')).toEqual([]);
+		expect(parsePantry('stray = "1"\n[a]\nx = 5\ny = "2%kg"')).toEqual([
+			item({ name: 'y', section: 'a', quantity: parseQuantity('2%kg') })
+		]);
+	});
+
+	it('reads TOML dates', () => {
+		const [dated] = parsePantry('[fridge]\nmilk = { expire = 2024-05-10 }');
+		expect(dated.expire).toBe('2024-05-10');
+	});
+});
+
+describe('serializePantry', () => {
+	it('round trips', () => {
+		const items = parsePantry(conf);
+		expect(parsePantry(serializePantry(items))).toEqual(items);
+	});
+
+	it('writes simple items as strings', () => {
+		const text = serializePantry([item({ name: 'olive oil', quantity: parseQuantity('1%l') })]);
+		expect(text).toContain('olive_oil = "1%l"');
+	});
+
+	it('writes detailed items as tables', () => {
+		const text = serializePantry([item({ name: 'milk', expire: '01.01.2025' })]);
+		expect(parsePantry(text)[0]).toMatchObject({ name: 'milk', expire: '01.01.2025', quantity: null });
+	});
+});
+
+describe('names', () => {
+	it('maps between keys and display names', () => {
+		expect(displayName('olive_oil')).toBe('olive oil');
+		expect(itemKey(' olive  oil ')).toBe('olive_oil');
+	});
+
+	it('finds items loosely', () => {
+		const items = parsePantry(conf);
+		expect(findPantryItem(items, 'Olive Oil')?.section).toBe('pantry');
+		expect(findPantryItem(items, 'olive_oil')?.name).toBe('olive oil');
+		expect(findPantryItem(items, 'saffron')).toBeNull();
+	});
+});
+
+describe('isDepleted', () => {
+	it('is depleted at or below the low mark', () => {
+		expect(isDepleted(item({ quantity: parseQuantity('200%ml'), low: parseQuantity('250%ml') }))).toBe(true);
+		expect(isDepleted(item({ quantity: parseQuantity('250%ml'), low: parseQuantity('250%ml') }))).toBe(true);
+		expect(isDepleted(item({ quantity: parseQuantity('1%l'), low: parseQuantity('250%ml') }))).toBe(false);
+	});
+	it('is depleted at zero', () => {
+		expect(isDepleted(item({ quantity: parseQuantity('0%kg') }))).toBe(true);
+	});
+	it('compares unknown units by name', () => {
+		expect(isDepleted(item({ quantity: parseQuantity('2%cans'), low: parseQuantity('2%Cans') }))).toBe(true);
+		expect(isDepleted(item({ quantity: parseQuantity('2%cans'), low: parseQuantity('1%jar') }))).toBe(false);
+	});
+	it('is not depleted without enough information', () => {
+		expect(isDepleted(item({ quantity: parseQuantity('2%kg') }))).toBe(false);
+		expect(isDepleted(item({ low: parseQuantity('2%kg') }))).toBe(false);
+		expect(isDepleted(item({ quantity: parseQuantity('some'), low: parseQuantity('1') }))).toBe(false);
+		expect(isDepleted(item({ quantity: parseQuantity('1%kg'), low: parseQuantity('1%l') }))).toBe(false);
+	});
+});
+
+describe('dates', () => {
+	it('reads dotted and ISO dates', () => {
+		expect(parsePantryDate('05.06.2024')?.toISOString()).toBe('2024-06-05T00:00:00.000Z');
+		expect(parsePantryDate('2024-06-05')?.toISOString()).toBe('2024-06-05T00:00:00.000Z');
+		expect(parsePantryDate('5.6.2024')?.toISOString()).toBe('2024-06-05T00:00:00.000Z');
+		expect(parsePantryDate('June 5')).toBeNull();
+		expect(parsePantryDate(null)).toBeNull();
+	});
+
+	it('writes dotted dates', () => {
+		expect(formatPantryDate(new Date(Date.UTC(2024, 0, 9)))).toBe('09.01.2024');
+	});
+
+	it('counts days until expiry', () => {
+		const today = new Date(Date.UTC(2024, 5, 1, 15));
+		expect(daysUntilExpiry(item({ expire: '05.06.2024' }), today)).toBe(4);
+		expect(daysUntilExpiry(item({ expire: '30.05.2024' }), today)).toBe(-2);
+		expect(daysUntilExpiry(item({}), today)).toBeNull();
+	});
+});
+
+describe('serializePantry layout', () => {
+	it('writes inline tables and quotes odd keys', () => {
+		const text = serializePantry([
+			item({ name: 'olive oil', section: 'pantry', quantity: parseQuantity('1%l'), low: parseQuantity('250%ml') }),
+			item({ name: 'crème fraîche', section: 'fridge door', bought: '01.01.2025' })
+		]);
+		expect(text).toBe(
+			'[pantry]\nolive_oil = { quantity = "1%l", low = "250%ml" }\n\n["fridge door"]\n"crème_fraîche" = { bought = "01.01.2025" }\n'
+		);
+		expect(parsePantry(text).map((i) => i.name)).toEqual(['olive oil', 'crème fraîche']);
+	});
+});

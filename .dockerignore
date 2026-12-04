@@ -1,0 +1,26 @@
+# Dependencies and build output are produced inside the image
+node_modules
+build
+.svelte-kit
+.output
+
+# Tooling, tracker and VCS state
+.git
+.beads
+.dolt
+*.gate.lock*
+.claude
+.vscode
+reports
+coverage
+.stryker-tmp
+
+# Local recipes (default RECIPES_DIR is ./data/recipes) and secrets
+data
+.env
+.env.*
+
+# Docs and image files: not needed for the build, and editing them should not bust the cache
+*.md
+Dockerfile
+.dockerignore

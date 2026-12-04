@@ -1,0 +1,107 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import type { RecipeStore } from '../store';
+import { seededStore } from '../services/test-store';
+import { alice } from '../test-helpers';
+import { createRecipe, freePath, pantryAction, planAction, shoppingAction, updateRecipe } from './actions';
+
+let cleanup: (() => Promise<void>) | null = null;
+afterEach(async () => {
+	await cleanup?.();
+	cleanup = null;
+});
+
+async function setup(files: Record<string, string> = {}): Promise<RecipeStore> {
+	const seeded = await seededStore({ 'Soup.cook': 'Boil @water.\n', 'Mains/Pasta.cook': 'Cook @pasta.\n', ...files });
+	cleanup = seeded.cleanup;
+	return seeded.store;
+}
+
+describe('recipe actions', () => {
+	it('finds free paths', async () => {
+		const store = await setup({ 'Soup 2.cook': 'x\n' });
+		expect(freePath(store, null, 'Soup')).toBe('Soup 3');
+		expect(freePath(store, ' ', 'Bread')).toBe('Bread');
+		expect(freePath(store, 'Mains', 'Pasta')).toBe('Mains/Pasta 2');
+		expect(freePath(store, '/Desserts/', 'Pie: apple')).toBe('Desserts/Pie apple');
+	});
+
+	it('creates recipes from a title, the text or a path', async () => {
+		const store = await setup();
+		expect((await createRecipe(store, alice, { text: 'Mix @flour.', title: 'Bread', folder: 'Baking' })).path).toBe('Baking/Bread');
+		expect((await createRecipe(store, alice, { text: '---\ntitle: Pancakes\n---\nMix @flour.' })).path).toBe('Pancakes');
+		expect((await createRecipe(store, alice, { text: 'Mix @flour.' })).path).toBe('Untitled recipe');
+		expect((await createRecipe(store, alice, { text: 'x', path: 'Exact/Path.cook', message: 'Import' })).path).toBe('Exact/Path');
+		await expect(createRecipe(store, alice, { text: 'x', path: 'Soup' })).rejects.toMatchObject({ status: 409 });
+		await expect(createRecipe(store, alice, { text: ' ' })).rejects.toMatchObject({ status: 400 });
+		await expect(createRecipe(store, alice, { text: 'x'.repeat(500_001) })).rejects.toThrow('longer than 500000');
+	});
+
+	it('updates and renames recipes', async () => {
+		const store = await setup();
+		expect((await updateRecipe(store, alice, 'Soup', { text: 'Boil @water{1%l}.' })).path).toBe('Soup');
+		expect((await updateRecipe(store, alice, 'Soup', { text: 'x', path: 'Soups/Soup', message: 'Move' })).path).toBe('Soups/Soup');
+		expect(store.exists('Soup')).toBe(false);
+	});
+});
+
+describe('shopping actions', () => {
+	it('dispatches every action', async () => {
+		const store = await setup();
+		await shoppingAction(store, alice, { action: 'add-recipes', recipes: [{ path: 'Soup', quantity: 2 }, { path: 'Mains/Pasta' }] });
+		await shoppingAction(store, alice, { action: 'add-items', items: ['milk', 'x'.repeat(400)] });
+		expect((await store.readData('.shopping-list')).split('\n')[3]).toHaveLength(300);
+		await shoppingAction(store, alice, { action: 'update', index: 1, quantity: '3' });
+		await shoppingAction(store, alice, { action: 'remove', index: 3 });
+		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Mains/Pasta{3}\nmilk\n');
+		await shoppingAction(store, alice, { action: 'check', names: ['milk'], checked: true });
+		await shoppingAction(store, alice, { action: 'remove-checked' });
+		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Mains/Pasta{3}\n');
+		await shoppingAction(store, alice, { action: 'clear' });
+		expect(await store.readData('.shopping-list')).toBe('');
+	});
+
+	it('rejects bad requests', async () => {
+		const store = await setup();
+		await expect(shoppingAction(store, alice, { action: 'nope' })).rejects.toThrow('"action" must be one of');
+		await expect(shoppingAction(store, alice, { action: 'add-recipes', recipes: [] })).rejects.toThrow('"recipes" must list 1 to 100 recipes');
+		await expect(shoppingAction(store, alice, { action: 'add-recipes', recipes: 'Soup' })).rejects.toThrow('1 to 100');
+		await expect(shoppingAction(store, alice, { action: 'add-recipes', recipes: Array(101).fill({ path: 'Soup' }) })).rejects.toThrow('1 to 100');
+		await expect(shoppingAction(store, alice, { action: 'add-recipes', recipes: ['Soup'] })).rejects.toThrow('Each recipe must be a JSON object');
+		await expect(shoppingAction(store, alice, { action: 'remove', index: -1 })).rejects.toThrow('"index"');
+	});
+});
+
+describe('plan actions', () => {
+	it('adds recipes and other food, moves and removes them', async () => {
+		const store = await setup();
+		await planAction(store, alice, 'Plans', { action: 'add', date: '2026-12-04', label: 'Dinner', path: 'Soup', quantity: '4%servings' });
+		await planAction(store, alice, 'Plans', { action: 'add', date: '2026-12-04', name: 'take-out @{pizza},\n' });
+		await planAction(store, alice, 'Plans', { action: 'move', date: '2026-12-04', meal: 0, entry: 0, toDate: '2026-12-05', toLabel: 'Lunch' });
+		expect(await store.readData('Plans/2026-W49.menu')).toContain('== Friday (2026-12-04) ==\n\n@take-out   pizza{}\n\n== Saturday (2026-12-05) ==\n\nLunch: @./Soup{4%servings}\n');
+		await planAction(store, alice, 'Plans', { action: 'remove', date: '2026-12-05', meal: 0, entry: 0 });
+		expect(await store.readData('Plans/2026-W49.menu')).not.toContain('Soup');
+		await expect(planAction(store, alice, 'Plans', { action: 'add', date: '2026-12-04' })).rejects.toThrow('"name" must be text');
+	});
+});
+
+describe('pantry actions', () => {
+	it('saves, deletes and sorts into aisles', async () => {
+		const store = await setup();
+		await pantryAction(store, alice, { action: 'save', item: { name: 'rice', section: 'dry', quantity: '1%kg', low: '200%g', expire: '2027-01-01', bought: '01.12.2026' } });
+		await pantryAction(store, alice, {
+			action: 'save',
+			item: { name: 'basmati', section: 'dry', quantity: '1%kg' },
+			original: { name: 'rice', section: 'dry' }
+		});
+		expect(await store.readData('config/pantry.conf')).toBe('[dry]\nbasmati = "1%kg"\n');
+		await pantryAction(store, alice, { action: 'delete', name: 'basmati', section: 'dry' });
+		expect(await store.readData('config/pantry.conf')).toBe('');
+		await pantryAction(store, alice, { action: 'aisles', text: '' });
+		await pantryAction(store, alice, { action: 'set-aisle', ingredient: 'milk', aisle: 'dairy' });
+		expect(await store.readData('config/aisle.conf')).toBe('[dairy]\nmilk\n');
+		await expect(pantryAction(store, alice, { action: 'save', item: { name: 'x', section: 'y', expire: 'soon' } })).rejects.toThrow('"expire" must be a date');
+		await expect(pantryAction(store, alice, { action: 'save' })).rejects.toThrow('"name" must be text');
+		await expect(pantryAction(store, alice, { action: 'save', item: { name: 'x', section: 'y' }, original: 'x' })).rejects.toThrow('"original" must be a JSON object');
+		await expect(pantryAction(store, alice, { action: 'save', item: 'x' })).rejects.toThrow('"item" must be a JSON object');
+	});
+});

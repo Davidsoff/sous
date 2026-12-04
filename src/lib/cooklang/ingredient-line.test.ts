@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import { amountText, ingredientToken, normalizeFractions, parseAmountText, parseIngredientLine } from './ingredient-line';
+
+const num = (value: number, unit: string | null = null) => ({ value: { kind: 'number', value }, unit, scalable: true });
+
+describe('normalizeFractions', () => {
+	it('spells out unicode fractions', () => {
+		expect(normalizeFractions('1½ cups')).toBe('1 1/2 cups');
+		expect(normalizeFractions('1 ½ cups')).toBe('1 1/2 cups');
+		expect(normalizeFractions('¾ tsp')).toBe('3/4 tsp');
+		expect(normalizeFractions('1⁄2 tsp')).toBe('1/2 tsp');
+		expect(normalizeFractions('⅛⅜⅝⅞⅓⅔⅕⅖⅗⅘⅙⅚¼')).toBe('1/83/85/87/81/32/31/52/53/54/51/65/61/4');
+	});
+});
+
+describe('parseIngredientLine', () => {
+	it.each([
+		['2 cups flour, sifted', { name: 'flour', quantity: num(2, 'cups'), note: 'sifted', optional: false }],
+		['1 ½ tsp salt', { name: 'salt', quantity: num(1.5, 'tsp'), note: null, optional: false }],
+		['200g butter', { name: 'butter', quantity: num(200, 'g'), note: null, optional: false }],
+		['3 eggs', { name: 'eggs', quantity: num(3), note: null, optional: false }],
+		['2 large onions, finely chopped', { name: 'large onions', quantity: num(2), note: 'finely chopped', optional: false }],
+		['2 cloves garlic', { name: 'garlic', quantity: num(2, 'cloves'), note: null, optional: false }],
+		['1 (400 g) can chopped tomatoes', { name: 'chopped tomatoes', quantity: num(1, 'can'), note: '400 g', optional: false }],
+		['a pinch of salt', { name: 'salt', quantity: num(1, 'pinch'), note: null, optional: false }],
+		['an apple', { name: 'an apple', quantity: null, note: null, optional: false }],
+		['salt and pepper to taste', { name: 'salt and pepper', quantity: null, note: 'to taste', optional: false }],
+		['zout naar smaak', { name: 'zout', quantity: null, note: 'naar smaak', optional: false }],
+		['1 tbsp. olive oil', { name: 'olive oil', quantity: num(1, 'tbsp'), note: null, optional: false }],
+		['4 fl oz cream', { name: 'cream', quantity: num(4, 'fl oz'), note: null, optional: false }],
+		['1 1/2 lbs chicken thighs (boneless)', { name: 'chicken thighs', quantity: num(1.5, 'lbs'), note: 'boneless', optional: false }],
+		['2,5 dl melk', { name: 'melk', quantity: num(2.5, 'dl'), note: null, optional: false }],
+		['2 teentjes knoflook', { name: 'knoflook', quantity: num(2, 'teentjes'), note: null, optional: false }],
+		['1 inch ginger', { name: 'ginger', quantity: num(1, 'inch'), note: null, optional: false }],
+		['1 in ginger', { name: 'ginger', quantity: num(1, 'inch'), note: null, optional: false }],
+		['parsley (optional)', { name: 'parsley', quantity: null, note: null, optional: true }],
+		['chives, optional', { name: 'chives', quantity: null, note: null, optional: true }],
+		['- 1 cup {sugar} @#~', { name: 'sugar', quantity: num(1, 'cup'), note: null, optional: false }],
+		['• 2 eggs', { name: 'eggs', quantity: num(2), note: null, optional: false }],
+		['1. 2 eggs', { name: 'eggs', quantity: num(2), note: null, optional: false }],
+		['5 minutes of patience', { name: 'minutes of patience', quantity: num(5), note: null, optional: false }],
+		['()', { name: '()', quantity: null, note: null, optional: false }]
+	])('reads %j', (line, expected) => {
+		expect(parseIngredientLine(line)).toEqual(expected);
+	});
+
+	it('reads ranges', () => {
+		expect(parseIngredientLine('2-3 tbsp honey').quantity).toEqual({ value: { kind: 'range', start: 2, end: 3 }, unit: 'tbsp', scalable: true });
+		expect(parseIngredientLine('2 to 3 carrots').quantity).toEqual({ value: { kind: 'range', start: 2, end: 3 }, unit: null, scalable: true });
+		expect(parseIngredientLine('1/2 – 3/4 cup milk').quantity).toEqual({ value: { kind: 'range', start: 0.5, end: 0.75 }, unit: 'cup', scalable: true });
+	});
+
+	it('joins several notes', () => {
+		expect(parseIngredientLine('1 onion (red), diced').note).toBe('diced; red');
+	});
+
+	it('does not read numbers inside words', () => {
+		expect(parseIngredientLine('7up').quantity).toBeNull();
+		expect(parseIngredientLine('1/2/3 mix').quantity).toBeNull();
+	});
+});
+
+describe('ingredientToken', () => {
+	it('writes Cooklang ingredients', () => {
+		expect(ingredientToken({ name: 'salt', quantity: null })).toBe('@salt');
+		expect(ingredientToken({ name: 'olive oil', quantity: null })).toBe('@olive oil{}');
+		expect(ingredientToken({ name: 'flour', quantity: num(2.5, 'cups') as never, note: 'sifted (fine)' })).toBe('@flour{2.5%cups}(sifted fine)');
+		expect(ingredientToken({ name: 'eggs', quantity: num(1 / 3) as never, optional: true })).toBe('@?eggs{0.333}');
+		expect(ingredientToken({ name: 'honey', quantity: { value: { kind: 'range', start: 2, end: 3 }, unit: 'tbsp', scalable: true } })).toBe('@honey{2-3%tbsp}');
+		expect(ingredientToken({ name: 'herbs', quantity: { value: { kind: 'text', value: 'some' }, unit: null, scalable: false } })).toBe('@herbs{some}');
+		expect(ingredientToken({ name: '{}', quantity: null })).toBe('@ingredient');
+		expect(ingredientToken({ name: 'crème-fraîche', quantity: null })).toBe('@crème-fraîche');
+	});
+});
+
+describe('parseAmountText', () => {
+	it('reads typed amounts', () => {
+		expect(parseAmountText('')).toBeNull();
+		expect(parseAmountText('  ')).toBeNull();
+		expect(parseAmountText('500 g')).toEqual(num(500, 'g'));
+		expect(parseAmountText('500g')).toEqual(num(500, 'g'));
+		expect(parseAmountText('1½ cups')).toEqual(num(1.5, 'cups'));
+		expect(parseAmountText('3')).toEqual(num(3));
+		expect(parseAmountText('2-3 cans')).toEqual({ value: { kind: 'range', start: 2, end: 3 }, unit: 'cans', scalable: true });
+		expect(parseAmountText('1 to 2 {%kg}')).toEqual({ value: { kind: 'range', start: 1, end: 2 }, unit: 'kg', scalable: true });
+		expect(parseAmountText('a  little')).toEqual({ value: { kind: 'text', value: 'a little' }, unit: null, scalable: false });
+	});
+	it('writes amounts back', () => {
+		expect(amountText(null)).toBe('');
+		expect(amountText(num(500, 'g') as never)).toBe('500 g');
+		expect(amountText(num(1 / 3) as never)).toBe('0.333');
+		expect(amountText(parseAmountText('2-3 cans'))).toBe('2-3 cans');
+		expect(amountText(parseAmountText('a little'))).toBe('a little');
+	});
+});

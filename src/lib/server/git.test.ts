@@ -1,0 +1,195 @@
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { gitConfigEnv, GitError, GitRepo, parseLog, remoteAuthEnv, sshEnv, tokenAuthEnv } from './git';
+import { alice, git, remoteWithRecipes, repoAt, tempDir } from './test-helpers';
+
+let root: { dir: string; cleanup: () => void };
+
+beforeEach(() => {
+	root = tempDir();
+});
+afterEach(() => root.cleanup());
+
+describe('environment helpers', () => {
+	it('passes config through the environment', () => {
+		expect(gitConfigEnv([['a.b', '1'], ['c.d', '2']])).toEqual({
+			GIT_CONFIG_COUNT: '2',
+			GIT_CONFIG_KEY_0: 'a.b',
+			GIT_CONFIG_VALUE_0: '1',
+			GIT_CONFIG_KEY_1: 'c.d',
+			GIT_CONFIG_VALUE_1: '2'
+		});
+	});
+
+	it('builds a basic auth header for tokens', () => {
+		const env = tokenAuthEnv('x-access-token', 'secret');
+		expect(env.GIT_CONFIG_KEY_0).toBe('http.extraHeader');
+		expect(env.GIT_CONFIG_VALUE_0).toBe(`Authorization: Basic ${Buffer.from('x-access-token:secret').toString('base64')}`);
+	});
+
+	it('builds an ssh command', () => {
+		expect(sshEnv("/keys/it's", null).GIT_SSH_COMMAND).toBe(
+			"ssh -i '/keys/it'\\''s' -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+		);
+		expect(sshEnv('/k', '/hosts').GIT_SSH_COMMAND).toBe(
+			"ssh -i '/k' -o IdentitiesOnly=yes -o UserKnownHostsFile='/hosts' -o StrictHostKeyChecking=yes"
+		);
+	});
+
+	it('picks the credentials for the remote', () => {
+		const none = { token: null, tokenUser: 'u', sshKeyFile: null, knownHostsFile: null };
+		expect(remoteAuthEnv(none)).toEqual({});
+		expect(remoteAuthEnv({ ...none, token: 't' })).toEqual(tokenAuthEnv('u', 't'));
+		expect(remoteAuthEnv({ ...none, token: 't', sshKeyFile: '/k', knownHostsFile: '/h' })).toEqual(sshEnv('/k', '/h'));
+	});
+
+	it('parses log records', () => {
+		expect(parseLog('a\x1fAlice\x1fa@x\x1f2026-01-01\x1fAdd\x1e\nb\x1fBob\x1fb@x\x1f2026-01-02\x1f\x1e')).toEqual([
+			{ hash: 'a', author: 'Alice', email: 'a@x', date: '2026-01-01', message: 'Add' },
+			{ hash: 'b', author: 'Bob', email: 'b@x', date: '2026-01-02', message: '' }
+		]);
+	});
+});
+
+describe('GitRepo without a remote', () => {
+	it('initialises, commits and logs', async () => {
+		const dir = join(root.dir, 'local');
+		const repo = repoAt(dir, null);
+		await repo.init();
+		expect(await repo.head()).toBeNull();
+		expect(await repo.log(null)).toEqual([]);
+		writeFileSync(join(dir, 'Soup [v2].cook'), 'Boil @water.');
+		const hash = await repo.commit('Add soup', alice, ['Soup [v2].cook']);
+		expect(hash).toMatch(/^[0-9a-f]{40}$/);
+		expect(await repo.commit('Nothing', alice, ['Soup [v2].cook'])).toBeNull();
+		const [entry] = await repo.log('Soup [v2].cook');
+		expect(entry).toMatchObject({ hash, author: 'Alice', email: 'alice@test', message: 'Add soup' });
+		expect(git(dir, 'log', '-1', '--format=%cn <%ce>').trim()).toBe('Sous <sous@test>');
+		expect(await repo.sync()).toEqual({ pulled: false, pushed: false });
+		expect(await repo.isDirty()).toBe(false);
+	});
+
+	it('commits everything when no paths are given and skips unknown paths', async () => {
+		const dir = join(root.dir, 'local');
+		const repo = repoAt(dir, null);
+		await repo.init();
+		writeFileSync(join(dir, 'a.cook'), 'A');
+		expect(await repo.commit('Only ghosts', alice, ['ghost.cook'])).toBeNull();
+		expect(await repo.isDirty()).toBe(true);
+		expect(await repo.commit('All', alice)).not.toBeNull();
+		rmSync(join(dir, 'a.cook'));
+		expect(await repo.commit('Delete', alice, ['a.cook', 'ghost.cook'])).not.toBeNull();
+	});
+
+	it('shows old versions, following renames', async () => {
+		const dir = join(root.dir, 'local');
+		const repo = repoAt(dir, null);
+		await repo.init();
+		const body = 'Boil @water{1%l}.\n\nAdd @salt{1%tsp}.\n\nAdd @pasta{500%g} and cook ~{10%minutes}.\n';
+		writeFileSync(join(dir, 'old.cook'), `${body}v1\n`);
+		const first = (await repo.commit('v1', alice))!;
+		git(dir, 'mv', 'old.cook', 'new.cook');
+		writeFileSync(join(dir, 'new.cook'), `${body}v2\n`);
+		const second = (await repo.commit('v2', alice))!;
+		expect(await repo.show(second, 'new.cook')).toBe(`${body}v2\n`);
+		expect(await repo.show(first, 'new.cook')).toBe(`${body}v1\n`);
+		expect(await repo.show(first.slice(0, 8), 'new.cook')).toBe(`${body}v1\n`);
+		expect((await repo.log('new.cook')).map((e) => e.message)).toEqual(['v2', 'v1']);
+		await expect(repo.show('HEAD~1', 'new.cook')).rejects.toThrow('Invalid revision');
+	});
+
+	it('reports git failures', async () => {
+		const repo = repoAt(join(root.dir, 'local'), null);
+		await repo.init();
+		await expect(repo.run(['frobnicate'])).rejects.toBeInstanceOf(GitError);
+	});
+
+	it('adds a remote to an existing repository', async () => {
+		const dir = join(root.dir, 'local');
+		await repoAt(dir, null).init();
+		await repoAt(dir, '/somewhere.git').init();
+		expect(git(dir, 'remote', 'get-url', 'origin').trim()).toBe('/somewhere.git');
+		await repoAt(dir, '/elsewhere.git').init();
+		expect(git(dir, 'remote', 'get-url', 'origin').trim()).toBe('/elsewhere.git');
+	});
+});
+
+describe('GitRepo with a remote', () => {
+	it('clones, pushes and pulls', async () => {
+		const remote = remoteWithRecipes(root.dir, { 'Pasta.cook': 'Cook @pasta.\n' });
+		const a = repoAt(join(root.dir, 'a'), remote);
+		const b = repoAt(join(root.dir, 'b'), remote);
+		await a.init();
+		await b.init();
+		expect(readFileSync(join(a.dir, 'Pasta.cook'), 'utf8')).toBe('Cook @pasta.\n');
+
+		writeFileSync(join(a.dir, 'Soup.cook'), 'Boil @water.\n');
+		await a.commit('Add soup', alice);
+		expect(await a.sync()).toEqual({ pulled: false, pushed: true });
+
+		expect(await b.sync()).toEqual({ pulled: true, pushed: false });
+		expect(existsSync(join(b.dir, 'Soup.cook'))).toBe(true);
+		expect(await b.sync()).toEqual({ pulled: false, pushed: false });
+	});
+
+	it('rebases local work on top of remote changes, local lines winning', async () => {
+		const remote = remoteWithRecipes(root.dir, { 'Pasta.cook': 'line one\n' });
+		const a = repoAt(join(root.dir, 'a'), remote);
+		const b = repoAt(join(root.dir, 'b'), remote);
+		await a.init();
+		await b.init();
+		writeFileSync(join(a.dir, 'Pasta.cook'), 'from a\n');
+		await a.commit('A edits', alice);
+		await a.sync();
+		writeFileSync(join(b.dir, 'Pasta.cook'), 'from b\n');
+		writeFileSync(join(b.dir, 'Other.cook'), 'other\n');
+		await b.commit('B edits', alice);
+		expect(await b.sync()).toEqual({ pulled: true, pushed: true });
+		expect(readFileSync(join(b.dir, 'Pasta.cook'), 'utf8')).toBe('from b\n');
+		expect(git(b.dir, 'log', '--format=%s').trim().split('\n')).toEqual(['B edits', 'A edits', 'Seed']);
+	});
+
+	it('clones a missing branch from the default branch and pushes it', async () => {
+		const remote = remoteWithRecipes(root.dir, { 'Pasta.cook': 'x\n' });
+		const repo = repoAt(join(root.dir, 'a'), remote, 'recipes');
+		await repo.init();
+		expect(git(repo.dir, 'branch', '--show-current').trim()).toBe('recipes');
+		expect(await repo.sync()).toEqual({ pulled: false, pushed: true });
+		expect(git(root.dir, 'ls-remote', '--heads', remote, 'recipes')).toContain('refs/heads/recipes');
+	});
+
+	it('fills an empty local repository from the remote', async () => {
+		const remote = remoteWithRecipes(root.dir, { 'Pasta.cook': 'x\n' });
+		const dir = join(root.dir, 'a');
+		const repo = new GitRepo({ dir, remote, branch: 'main', committer: alice });
+		await repoAt(dir, null).init();
+		await repo.init();
+		expect(await repo.sync()).toEqual({ pulled: true, pushed: false });
+		expect(readFileSync(join(dir, 'Pasta.cook'), 'utf8')).toBe('x\n');
+	});
+
+	it('does nothing for an empty remote and an empty clone', async () => {
+		const remote = join(root.dir, 'empty.git');
+		git(root.dir, 'init', '--bare', '--initial-branch', 'main', remote);
+		const repo = repoAt(join(root.dir, 'a'), remote);
+		await repo.init();
+		expect(await repo.sync()).toEqual({ pulled: false, pushed: false });
+	});
+
+	it('aborts a rebase that cannot be resolved', async () => {
+		const remote = remoteWithRecipes(root.dir, { 'Pasta.cook': 'x\n' });
+		const a = repoAt(join(root.dir, 'a'), remote);
+		const b = repoAt(join(root.dir, 'b'), remote);
+		await a.init();
+		await b.init();
+		rmSync(join(a.dir, 'Pasta.cook'));
+		await a.commit('Delete', alice);
+		await a.sync();
+		writeFileSync(join(b.dir, 'Pasta.cook'), 'changed\n');
+		await b.commit('Change', alice);
+		await expect(b.sync()).rejects.toBeInstanceOf(GitError);
+		expect(existsSync(join(b.dir, '.git', 'rebase-merge'))).toBe(false);
+		expect(readFileSync(join(b.dir, 'Pasta.cook'), 'utf8')).toBe('changed\n');
+	});
+});

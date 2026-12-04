@@ -1,0 +1,75 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import type { RecipeStore } from '../store';
+import { alice, git } from '../test-helpers';
+import { deletePantryItem, readAisles, readPantry, saveAisleText, savePantryItem, setAisle } from './pantry';
+import { seededStore } from './test-store';
+
+let cleanup: (() => Promise<void>) | null = null;
+afterEach(async () => {
+	await cleanup?.();
+	cleanup = null;
+});
+
+async function setup(files: Record<string, string> = {}): Promise<RecipeStore> {
+	const seeded = await seededStore(files);
+	cleanup = seeded.cleanup;
+	return seeded.store;
+}
+
+const item = (name: string, section: string, quantity: string | null = null) => ({
+	name,
+	section,
+	quantity: quantity === null ? null : { value: { kind: 'number' as const, value: Number(quantity) }, unit: 'g', scalable: true },
+	low: null,
+	expire: null,
+	bought: null
+});
+
+describe('pantry service', () => {
+	it('adds, edits, moves and removes items', async () => {
+		const store = await setup();
+		expect(await readPantry(store)).toEqual({ items: [], error: null });
+		await savePantryItem(store, alice, item(' rice ', ' dry ', '500'), null);
+		await savePantryItem(store, alice, item('olive oil', 'oils'), null);
+		await expect(savePantryItem(store, alice, item('Rice', 'dry'), null)).rejects.toMatchObject({ status: 409 });
+		await savePantryItem(store, alice, item('rice', 'dry', '250'), { name: 'rice', section: 'dry' });
+		await savePantryItem(store, alice, item('basmati rice', 'dry', '250'), { name: 'rice', section: 'dry' });
+		await expect(savePantryItem(store, alice, item('x', 'dry'), { name: 'rice', section: 'dry' })).rejects.toMatchObject({ status: 404 });
+		await expect(savePantryItem(store, alice, item('olive oil', 'oils'), { name: 'basmati rice', section: 'dry' })).rejects.toMatchObject({ status: 409 });
+		await expect(savePantryItem(store, alice, item(' ', 'dry'), null)).rejects.toMatchObject({ status: 400 });
+		await expect(savePantryItem(store, alice, item('x', ' '), null)).rejects.toMatchObject({ status: 400 });
+		expect(await store.readData('config/pantry.conf')).toBe('[dry]\nbasmati_rice = "250%g"\n\n[oils]\nolive_oil = {  }\n');
+		await deletePantryItem(store, alice, { name: 'Olive Oil', section: 'oils' });
+		await expect(deletePantryItem(store, alice, { name: 'olive oil', section: 'oils' })).rejects.toMatchObject({ status: 404 });
+		expect((await readPantry(store)).items.map((i) => i.name)).toEqual(['basmati rice']);
+		await store.flush();
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe(
+			'Add rice in the pantry; Add olive oil in the pantry; Update rice in the pantry; Update basmati rice in the pantry; Remove Olive Oil from the pantry'
+		);
+	});
+
+	it('will not overwrite a broken file', async () => {
+		const store = await setup({ 'config/pantry.conf': '[dry\nrice = 1' });
+		const { items, error } = await readPantry(store);
+		expect(items).toEqual([]);
+		expect(error).toMatch(/^config\/pantry.conf is not valid TOML: /);
+		await expect(savePantryItem(store, alice, item('rice', 'dry'), null)).rejects.toMatchObject({ status: 409 });
+	});
+});
+
+describe('aisle service', () => {
+	it('edits the aisle file', async () => {
+		const store = await setup();
+		expect(await readAisles(store)).toEqual({ categories: [], text: '' });
+		expect(await saveAisleText(store, alice, '[produce]\napples')).toEqual([{ name: 'produce', items: [['apples']] }]);
+		expect(await store.readData('config/aisle.conf')).toBe('[produce]\napples\n');
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Update aisles');
+		await saveAisleText(store, alice, '');
+		expect(await store.readData('config/aisle.conf')).toBe('');
+		await setAisle(store, alice, ' pears ', ' produce ');
+		expect((await readAisles(store)).text).toBe('[produce]\npears\n');
+		await expect(setAisle(store, alice, ' ', 'produce')).rejects.toMatchObject({ status: 400 });
+		await expect(setAisle(store, alice, 'x', ' ')).rejects.toMatchObject({ status: 400 });
+		await expect(setAisle(store, alice, 'x', 'a]b')).rejects.toMatchObject({ status: 400 });
+	});
+});

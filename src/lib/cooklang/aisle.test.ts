@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { assignAisle, indexAisle, matchAisle, normalizeName, parseAisle, serializeAisle } from './aisle';
+
+const conf = `// In the order you walk the store
+[produce]
+tomatoes|tomato
+basil|basil leaves // fresh, not dried
+garlic
+
+stray|
+
+[dairy]
+milk
+# not a comment
+`;
+
+describe('parseAisle', () => {
+	it('reads categories, synonyms and comments', () => {
+		expect(parseAisle(conf)).toEqual([
+			{ name: 'produce', items: [['tomatoes', 'tomato'], ['basil', 'basil leaves'], ['garlic'], ['stray']] },
+			{ name: 'dairy', items: [['milk'], ['# not a comment']] }
+		]);
+	});
+
+	it('ignores lines before the first category', () => {
+		expect(parseAisle('salt\n[spices]\npepper')).toEqual([{ name: 'spices', items: [['pepper']] }]);
+	});
+
+	it('reads Windows line endings and trims headers', () => {
+		expect(parseAisle('[ bakery ]\r\nbread\r\n')).toEqual([{ name: 'bakery', items: [['bread']] }]);
+	});
+});
+
+describe('serializeAisle', () => {
+	it('writes categories separated by blank lines', () => {
+		const text = serializeAisle(parseAisle('[a]\nx|y\n[b]\nz'));
+		expect(text).toBe('[a]\nx|y\n\n[b]\nz\n');
+	});
+	it('writes nothing for no categories', () => {
+		expect(serializeAisle([])).toBe('');
+	});
+});
+
+describe('normalizeName', () => {
+	it('lowercases and collapses whitespace and underscores', () => {
+		expect(normalizeName('  Olive_Oil ')).toBe('olive oil');
+		expect(normalizeName('Basil   Leaves')).toBe('basil leaves');
+	});
+});
+
+describe('matchAisle', () => {
+	const index = indexAisle(parseAisle(conf));
+
+	it('matches names and synonyms case-insensitively', () => {
+		expect(matchAisle(index, 'Tomato')).toEqual({ category: 'produce', commonName: 'tomatoes', categoryIndex: 0, itemIndex: 0 });
+		expect(matchAisle(index, 'basil leaves')).toMatchObject({ commonName: 'basil', itemIndex: 1 });
+		expect(matchAisle(index, 'milk')).toMatchObject({ category: 'dairy', categoryIndex: 1 });
+	});
+
+	it('returns null without a match', () => {
+		expect(matchAisle(index, 'saffron')).toBeNull();
+	});
+
+	it('keeps the first category for duplicates', () => {
+		const dup = indexAisle(parseAisle('[a]\nsalt\n[b]\nsalt'));
+		expect(matchAisle(dup, 'salt')?.category).toBe('a');
+	});
+});
+
+describe('assignAisle', () => {
+	const categories = parseAisle(conf);
+
+	it('moves an ingredient with its synonyms', () => {
+		const result = assignAisle(categories, 'Tomato', 'dairy');
+		expect(result[0].items).not.toContainEqual(['tomatoes', 'tomato']);
+		expect(result[1].items).toContainEqual(['tomatoes', 'tomato']);
+	});
+
+	it('creates a new category when needed', () => {
+		const result = assignAisle(categories, 'saffron', ' spices ');
+		expect(result.at(-1)).toEqual({ name: 'spices', items: [['saffron']] });
+	});
+
+	it('matches the category name loosely', () => {
+		const result = assignAisle(categories, 'cream', 'Dairy');
+		expect(result[1].items.at(-1)).toEqual(['cream']);
+		expect(result).toHaveLength(2);
+	});
+
+	it('does not change the input', () => {
+		assignAisle(categories, 'milk', 'produce');
+		expect(categories[1].items[0]).toEqual(['milk']);
+	});
+});

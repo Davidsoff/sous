@@ -1,0 +1,33 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const navigation = vi.hoisted(() => ({
+	goto: vi.fn(async () => {}),
+	invalidateAll: vi.fn(async () => {})
+}));
+vi.mock('$app/navigation', () => navigation);
+
+const { navigate, refresh } = await import('./kit');
+
+describe('kit', () => {
+	beforeEach(() => vi.clearAllMocks());
+
+	it('navigates with goto and passes the options through', async () => {
+		await navigate('/plan', { replaceState: true });
+		expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('/plan', { replaceState: true });
+		await navigate('/shopping');
+		expect(navigation.goto).toHaveBeenLastCalledWith('/shopping', undefined);
+	});
+
+	it('returns what goto returns', async () => {
+		const done = Promise.resolve();
+		navigation.goto.mockReturnValueOnce(done);
+		expect(navigate('/')).toBe(done);
+	});
+
+	it('refreshes every load function', async () => {
+		const done = Promise.resolve();
+		navigation.invalidateAll.mockReturnValueOnce(done);
+		expect(refresh()).toBe(done);
+		expect(navigation.invalidateAll).toHaveBeenCalledOnce();
+	});
+});

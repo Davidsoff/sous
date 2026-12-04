@@ -1,0 +1,65 @@
+import { assignAisle, normalizeName, parseAisle, serializeAisle, type AisleCategory } from '../../cooklang/aisle';
+import { parsePantry, serializePantry, type PantryItem } from '../../cooklang/pantry';
+import type { Author } from '../git';
+import { AISLE_FILE, PANTRY_FILE, StoreError, type RecipeStore } from '../store';
+
+export async function readPantry(store: RecipeStore): Promise<{ items: PantryItem[]; error: string | null }> {
+	try {
+		return { items: parsePantry(await store.readData(PANTRY_FILE)), error: null };
+	} catch (error) {
+		return { items: [], error: `${PANTRY_FILE} is not valid TOML: ${error instanceof Error ? error.message.split('\n')[0] : error}` };
+	}
+}
+
+async function writePantry(store: RecipeStore, author: Author, items: PantryItem[], message: string): Promise<void> {
+	const { error } = await readPantry(store);
+	if (error) throw new StoreError(`${error}. Fix the file in git first.`, 409);
+	await store.writeData(PANTRY_FILE, serializePantry(items), author, message);
+}
+
+function same(a: { name: string; section: string }, b: { name: string; section: string }): boolean {
+	return normalizeName(a.name) === normalizeName(b.name) && a.section.trim() === b.section.trim();
+}
+
+/** Adds or replaces a pantry item; `original` names the item being edited when it is renamed or moved. */
+export async function savePantryItem(store: RecipeStore, author: Author, item: PantryItem, original: { name: string; section: string } | null): Promise<void> {
+	const name = item.name.trim();
+	const section = item.section.trim();
+	if (!name) throw new StoreError('Name the item', 400);
+	if (!section) throw new StoreError('Pick a section for the item', 400);
+	const clean = { ...item, name, section };
+	const { items } = await readPantry(store);
+	const index = original ? items.findIndex((i) => same(i, original)) : -1;
+	if (original && index === -1) throw new StoreError(`${original.name} is no longer in the pantry`, 404);
+	if (items.some((i, n) => n !== index && same(i, clean))) throw new StoreError(`${name} is already in ${section}`, 409);
+	if (index === -1) items.push(clean);
+	else items[index] = clean;
+	await writePantry(store, author, items, `${index === -1 ? 'Add' : 'Update'} ${name} in the pantry`);
+}
+
+export async function deletePantryItem(store: RecipeStore, author: Author, key: { name: string; section: string }): Promise<void> {
+	const { items } = await readPantry(store);
+	const remaining = items.filter((i) => !same(i, key));
+	if (remaining.length === items.length) throw new StoreError(`${key.name} is not in the pantry`, 404);
+	await writePantry(store, author, remaining, `Remove ${key.name.trim()} from the pantry`);
+}
+
+export async function readAisles(store: RecipeStore): Promise<{ categories: AisleCategory[]; text: string }> {
+	const text = await store.readData(AISLE_FILE);
+	return { categories: parseAisle(text), text };
+}
+
+export async function saveAisleText(store: RecipeStore, author: Author, text: string): Promise<AisleCategory[]> {
+	const categories = parseAisle(text);
+	const normalised = text.endsWith('\n') || !text ? text : `${text}\n`;
+	await store.writeData(AISLE_FILE, normalised, author, 'Update aisles', 'now');
+	return categories;
+}
+
+export async function setAisle(store: RecipeStore, author: Author, ingredient: string, category: string): Promise<void> {
+	if (!ingredient.trim()) throw new StoreError('Name the ingredient', 400);
+	if (!category.trim() || /[[\]\n]/.test(category)) throw new StoreError('Pick an aisle', 400);
+	const { categories } = await readAisles(store);
+	const updated = assignAisle(categories, ingredient.trim(), category.trim());
+	await store.writeData(AISLE_FILE, serializeAisle(updated), author, `Put ${ingredient.trim()} in ${category.trim()}`);
+}

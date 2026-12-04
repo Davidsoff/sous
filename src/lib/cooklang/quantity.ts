@@ -1,0 +1,303 @@
+import type { Quantity, QuantityValue, UnitSystem } from './types';
+import {
+	bestUnit,
+	convertTemperature,
+	findUnit,
+	fromBase,
+	toBase,
+	unitLabel,
+	type UnitDef
+} from './units';
+
+const FRACTIONS: Array<[number, string]> = [
+	[1 / 8, '⅛'],
+	[1 / 4, '¼'],
+	[1 / 3, '⅓'],
+	[3 / 8, '⅜'],
+	[1 / 2, '½'],
+	[5 / 8, '⅝'],
+	[2 / 3, '⅔'],
+	[3 / 4, '¾'],
+	[7 / 8, '⅞']
+];
+
+const FRACTION_TOLERANCE = 0.02;
+
+export function roundDecimal(value: number): number {
+	const magnitude = Math.abs(value);
+	if (magnitude >= 100) return Math.round(value);
+	if (magnitude >= 10) return Math.round(value * 10) / 10;
+	return Math.round(value * 100) / 100;
+}
+
+export function formatDecimal(value: number): string {
+	return String(roundDecimal(value));
+}
+
+/** Formats 1.5 as `1½` and 0.333 as `⅓`; falls back to a decimal when no common fraction is close. */
+export function formatFraction(value: number): string {
+	if (value < 0) return `-${formatFraction(-value)}`;
+	const whole = Math.floor(value);
+	const rest = value - whole;
+	if (rest < FRACTION_TOLERANCE) return String(whole);
+	if (1 - rest < FRACTION_TOLERANCE) return String(whole + 1);
+	for (const [fraction, glyph] of FRACTIONS) {
+		if (Math.abs(rest - fraction) < FRACTION_TOLERANCE) {
+			return whole === 0 ? glyph : `${whole}${glyph}`;
+		}
+	}
+	return formatDecimal(value);
+}
+
+export function formatNumber(value: number, fractions: boolean): string {
+	return fractions ? formatFraction(value) : formatDecimal(value);
+}
+
+const NUMBER = String.raw`\d+(?:[.,]\d+)?`;
+const FRACTION = String.raw`\d+\s*/\s*\d+`;
+const MIXED = String.raw`\d+\s+\d+\s*/\s*\d+`;
+const AMOUNT = `(?:${MIXED}|${FRACTION}|${NUMBER})`;
+const AMOUNT_RE = new RegExp(`^${AMOUNT}$`);
+const RANGE_RE = new RegExp(`^(${AMOUNT})\\s*[-–—]\\s*(${AMOUNT})$`);
+
+/** Parses `2`, `1.5`, `1,5`, `1/2` and `1 1/2`. */
+export function parseAmount(text: string): number | null {
+	const trimmed = text.trim();
+	if (!AMOUNT_RE.test(trimmed)) return null;
+	const mixed = /^(\d+)\s+(\d+)\s*\/\s*(\d+)$/.exec(trimmed);
+	if (mixed) {
+		const den = Number(mixed[3]);
+		return den === 0 ? null : Number(mixed[1]) + Number(mixed[2]) / den;
+	}
+	const fraction = /^(\d+)\s*\/\s*(\d+)$/.exec(trimmed);
+	if (fraction) {
+		const den = Number(fraction[2]);
+		return den === 0 ? null : Number(fraction[1]) / den;
+	}
+	return Number(trimmed.replace(',', '.'));
+}
+
+export function parseValue(text: string): QuantityValue {
+	const trimmed = text.trim();
+	const range = RANGE_RE.exec(trimmed);
+	if (range) {
+		const start = parseAmount(range[1]);
+		const end = parseAmount(range[2]);
+		if (start !== null && end !== null) return { kind: 'range', start, end };
+	}
+	const value = parseAmount(trimmed);
+	if (value !== null) return { kind: 'number', value };
+	return { kind: 'text', value: trimmed };
+}
+
+/** Parses the inside of Cooklang braces, like `1 1/2%cups`, `=1%tsp` or `2-3`. */
+export function parseQuantity(text: string | null | undefined): Quantity | null {
+	if (text === null || text === undefined) return null;
+	let body = text.trim();
+	if (body === '') return null;
+	const locked = body.startsWith('=');
+	if (locked) body = body.slice(1).trim();
+	const percent = body.indexOf('%');
+	const valueText = percent === -1 ? body : body.slice(0, percent);
+	const unitText = percent === -1 ? '' : body.slice(percent + 1).trim();
+	if (valueText.trim() === '') return null;
+	const value = parseValue(valueText);
+	return {
+		value,
+		unit: unitText === '' ? null : unitText,
+		scalable: !locked && value.kind !== 'text'
+	};
+}
+
+function cooklangNumber(value: number): string {
+	return String(Math.round(value * 1000) / 1000);
+}
+
+export function valueToCooklang(value: QuantityValue): string {
+	switch (value.kind) {
+		case 'number':
+			return cooklangNumber(value.value);
+		case 'range':
+			return `${cooklangNumber(value.start)}-${cooklangNumber(value.end)}`;
+		case 'text':
+			return value.value;
+	}
+}
+
+/** The inverse of {@link parseQuantity}. */
+export function quantityToCooklang(quantity: Quantity | null): string {
+	if (!quantity) return '';
+	const lock = !quantity.scalable && quantity.value.kind !== 'text' ? '=' : '';
+	const unit = quantity.unit ? `%${quantity.unit}` : '';
+	return `${lock}${valueToCooklang(quantity.value)}${unit}`;
+}
+
+export function mapValue(value: QuantityValue, fn: (n: number) => number): QuantityValue {
+	switch (value.kind) {
+		case 'number':
+			return { kind: 'number', value: fn(value.value) };
+		case 'range':
+			return { kind: 'range', start: fn(value.start), end: fn(value.end) };
+		case 'text':
+			return value;
+	}
+}
+
+export function scaleQuantity(quantity: Quantity | null, factor: number): Quantity | null {
+	if (!quantity || !quantity.scalable || factor === 1) return quantity;
+	return { ...quantity, value: mapValue(quantity.value, (n) => n * factor) };
+}
+
+export function firstNumber(value: QuantityValue): number | null {
+	if (value.kind === 'number') return value.value;
+	if (value.kind === 'range') return value.start;
+	return null;
+}
+
+/** Converts a quantity to the requested measuring system, leaving spoons, counts and unknown units alone. */
+export function convertQuantity(quantity: Quantity, system: UnitSystem): Quantity {
+	if (system === 'original' || quantity.value.kind === 'text') return quantity;
+	const from = findUnit(quantity.unit);
+	if (!from || from.system === system || from.system === 'both') return quantity;
+	if (from.dimension === 'time') return quantity;
+	if (from.dimension === 'temperature') {
+		const to = bestUnit(0, 'temperature', system);
+		return {
+			...quantity,
+			unit: to.id,
+			value: mapValue(quantity.value, (n) => convertTemperature(n, from, to))
+		};
+	}
+	const lower = firstNumber(quantity.value) ?? 0;
+	const to = bestUnit(toBase(lower, from), from.dimension, system);
+	return {
+		...quantity,
+		unit: to.id,
+		value: mapValue(quantity.value, (n) => fromBase(toBase(n, from), to))
+	};
+}
+
+export interface FormattedQuantity {
+	amount: string;
+	unit: string | null;
+}
+
+function displayUnit(unit: string | null, def: UnitDef | null, amount: number | null): string | null {
+	if (!unit) return null;
+	if (!def) return unit;
+	return unitLabel(def, amount ?? 1);
+}
+
+export function formatValue(value: QuantityValue, fractions: boolean): string {
+	switch (value.kind) {
+		case 'number':
+			return formatNumber(value.value, fractions);
+		case 'range':
+			return `${formatNumber(value.start, fractions)}–${formatNumber(value.end, fractions)}`;
+		case 'text':
+			return value.value;
+	}
+}
+
+export function formatQuantity(quantity: Quantity | null): FormattedQuantity | null {
+	if (!quantity) return null;
+	const def = findUnit(quantity.unit);
+	const fractions = def ? def.fractions : true;
+	const amount = formatValue(quantity.value, fractions);
+	const last = quantity.value.kind === 'range' ? quantity.value.end : firstNumber(quantity.value);
+	return { amount, unit: displayUnit(quantity.unit, def, last) };
+}
+
+export function quantityText(quantity: Quantity | null): string {
+	const formatted = formatQuantity(quantity);
+	if (!formatted) return '';
+	return formatted.unit ? `${formatted.amount} ${formatted.unit}` : formatted.amount;
+}
+
+type Bounds = [number, number];
+
+function bounds(value: QuantityValue): Bounds | null {
+	if (value.kind === 'number') return [value.value, value.value];
+	if (value.kind === 'range') return [value.start, value.end];
+	return null;
+}
+
+function fromBounds([start, end]: Bounds): QuantityValue {
+	return start === end ? { kind: 'number', value: start } : { kind: 'range', start, end };
+}
+
+interface Bucket {
+	key: string;
+	sum: Bounds;
+	unit: string | null;
+	def: UnitDef | null;
+	system: 'metric' | 'imperial';
+}
+
+/**
+ * Adds up quantities of one ingredient. Amounts in convertible units are summed
+ * (200 g + 0.5 kg = 700 g); amounts that can't be added stay separate.
+ */
+export function addQuantities(quantities: Array<Quantity | null>): Quantity[] {
+	const buckets = new Map<string, Bucket>();
+	const texts: Quantity[] = [];
+	for (const quantity of quantities) {
+		if (!quantity) continue;
+		const range = bounds(quantity.value);
+		if (!range) {
+			if (!texts.some((t) => quantityToCooklang(t) === quantityToCooklang(quantity))) {
+				texts.push(quantity);
+			}
+			continue;
+		}
+		const def = findUnit(quantity.unit);
+		const convertible = def !== null && def.dimension !== 'temperature';
+		const key = convertible ? `dim:${def.dimension}` : `unit:${(quantity.unit ?? '').toLowerCase()}`;
+		const base: Bounds = convertible ? [toBase(range[0], def), toBase(range[1], def)] : range;
+		const existing = buckets.get(key);
+		if (existing) {
+			existing.sum = [existing.sum[0] + base[0], existing.sum[1] + base[1]];
+		} else {
+			buckets.set(key, {
+				key,
+				sum: base,
+				unit: quantity.unit,
+				def: convertible ? def : null,
+				system: def?.system === 'metric' ? 'metric' : 'imperial'
+			});
+		}
+	}
+	const result: Quantity[] = [];
+	for (const bucket of buckets.values()) {
+		if (!bucket.def) {
+			result.push({ value: fromBounds(bucket.sum), unit: bucket.unit, scalable: true });
+			continue;
+		}
+		const target = bestUnit(bucket.sum[0], bucket.def.dimension, bucket.system);
+		const unit = target.id === bucket.def.id ? bucket.unit : target.id;
+		result.push({
+			value: fromBounds([fromBase(bucket.sum[0], target), fromBase(bucket.sum[1], target)]),
+			unit,
+			scalable: true
+		});
+	}
+	return [...result, ...texts];
+}
+
+export function formatDuration(minutes: number | null): string | null {
+	if (minutes === null || !Number.isFinite(minutes) || minutes <= 0) return null;
+	const hours = Math.floor(minutes / 60);
+	const rest = Math.round(minutes % 60);
+	if (hours === 0) return `${rest} min`;
+	return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+}
+
+export function formatClock(totalSeconds: number): string {
+	const seconds = Math.max(0, Math.ceil(totalSeconds));
+	const h = Math.floor(seconds / 3600);
+	const m = Math.floor((seconds % 3600) / 60);
+	const s = seconds % 60;
+	const mm = String(m).padStart(h > 0 ? 2 : 1, '0');
+	const ss = String(s).padStart(2, '0');
+	return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}

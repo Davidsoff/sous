@@ -1,0 +1,110 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sous
+  labels:
+    app.kubernetes.io/name: sous
+spec:
+  # One writer only: the repo volume is ReadWriteOnce and the app holds the recipe index in memory.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sous
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: sous
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # On SIGTERM the app waits up to SHUTDOWN_TIMEOUT (30s) for requests, then commits and pushes.
+      terminationGracePeriodSeconds: 90
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        # Makes the volume writable for the image's uid 10001; the app creates /data/recipes itself.
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: sous
+          image: sous
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          # The image sets HOST, PORT, BODY_SIZE_LIMIT=128M, RECIPES_DIR=/data/recipes and HOME.
+          envFrom:
+            - configMapRef:
+                name: sous-config
+            # GIT_TOKEN, LLM_API_KEY. Optional because every key in it is optional.
+            - secretRef:
+                name: sous-env
+                optional: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              # A photo import holds up to 8 x 15 MB in memory, plus its base64 copy for the LLM.
+              memory: 1Gi
+          # The server listens only after the first clone of the recipe repo.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+            # ssh creates ~/.ssh; the rest of the root filesystem is read-only.
+            - name: home
+              mountPath: /home/sous
+            - name: git-ssh
+              mountPath: /etc/sous/git
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: sous-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: home
+          emptyDir:
+            sizeLimit: 16Mi
+        # Only for SSH remotes: keys ssh-privatekey and known_hosts (see README.md).
+        # The files stay owned by root; fsGroup adds group read, which ssh accepts for a key it doesn't own.
+        - name: git-ssh
+          secret:
+            secretName: sous-git-ssh
+            optional: true
+            defaultMode: 0400

@@ -1,0 +1,73 @@
+# The app trusts the Remote-* headers from any address in AUTH_TRUSTED_PROXIES (usually the whole
+# pod CIDR), so this policy is what keeps other pods from reaching it directly. It needs a CNI that
+# enforces NetworkPolicy (Calico, Cilium, k3s's default flannel + kube-router policy controller...).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sous
+  labels:
+    app.kubernetes.io/name: sous
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: sous
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # FILL IN if your controller lives elsewhere or carries other labels.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ingress-nginx
+              app.kubernetes.io/component: controller
+      ports:
+        - protocol: TCP
+          port: 3000
+  egress:
+    # Cluster DNS (CoreDNS keeps the k8s-app: kube-dns label). NodeLocal DNSCache needs its own rule.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # Git remote (443 HTTPS, 22 SSH), LLM provider and URL imports (80, 443) on the public internet.
+    # Private ranges are left out as a second guard behind the app's own SSRF checks.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+        - ipBlock:
+            cidr: ::/0
+            except:
+              - fc00::/7
+              - fe80::/10
+      ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 22
+        - protocol: TCP
+          port: 80
+    # A git server or LLM (Ollama) on your LAN or in the cluster needs its own rule, for example:
+    # - to:
+    #     - ipBlock:
+    #         cidr: 192.168.1.20/32
+    #   ports:
+    #     - protocol: TCP
+    #       port: 11434

@@ -1,0 +1,35 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: sous
+  labels:
+    app.kubernetes.io/name: sous
+  annotations:
+    # Authelia (4.38+) forward auth. FILL IN: Authelia's in-cluster service and its public sign-in URL.
+    nginx.ingress.kubernetes.io/auth-method: GET
+    nginx.ingress.kubernetes.io/auth-url: http://authelia.authelia.svc.cluster.local/api/authz/auth-request
+    nginx.ingress.kubernetes.io/auth-signin: https://auth.example.com?rm=$request_method
+    # nginx overwrites (or drops) these request headers with Authelia's answer, so clients can't forge them.
+    nginx.ingress.kubernetes.io/auth-response-headers: Remote-User,Remote-Name,Remote-Email,Remote-Groups
+    # At least the image's BODY_SIZE_LIMIT (128M): a photo import uploads up to 8 x 15 MB.
+    nginx.ingress.kubernetes.io/proxy-body-size: 128m
+    # AI imports can take a few minutes.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    # cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - recipes.example.com # FILL IN (same host as ORIGIN in config.env)
+      secretName: sous-tls
+  rules:
+    - host: recipes.example.com # FILL IN
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: sous
+                port:
+                  name: http

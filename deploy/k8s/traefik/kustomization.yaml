@@ -1,0 +1,41 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+# Alternative to ingress-nginx: the same app behind Traefik with Authelia forwardAuth.
+# Turn it on with "components: [traefik]" in ../kustomization.yaml.
+resources:
+  - middleware.yaml
+
+patches:
+  # Swap the nginx annotations for Traefik's. Middleware references are <namespace>-<name>@kubernetescrd.
+  - target:
+      kind: Ingress
+      name: sous
+    patch: |-
+      - op: replace
+        path: /spec/ingressClassName
+        value: traefik
+      - op: replace
+        path: /metadata/annotations
+        value:
+          traefik.ingress.kubernetes.io/router.entrypoints: websecure
+          traefik.ingress.kubernetes.io/router.tls: "true"
+          traefik.ingress.kubernetes.io/router.middlewares: sous-strip-remote-headers@kubernetescrd,sous-authelia@kubernetescrd
+  # Accept traffic only from Traefik. FILL IN: k3s runs it in kube-system instead of traefik.
+  - target:
+      kind: NetworkPolicy
+      name: sous
+    patch: |-
+      - op: replace
+        path: /spec/ingress
+        value:
+          - from:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: traefik
+                podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: traefik
+            ports:
+              - protocol: TCP
+                port: 3000

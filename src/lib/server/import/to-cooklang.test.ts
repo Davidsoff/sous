@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { parseRecipe } from '../cooklang/parse';
+import { parseIngredientLine } from '../../cooklang/ingredient-line';
+import type { ImportedRecipe } from './jsonld';
+import { annotateSteps, escapeStep, frontMatter, markTimers, nameVariants, toCooklang } from './to-cooklang';
+
+const empty: ImportedRecipe = {
+	title: null,
+	description: null,
+	author: null,
+	sourceName: null,
+	sourceUrl: null,
+	image: null,
+	servings: null,
+	prepMinutes: null,
+	cookMinutes: null,
+	totalMinutes: null,
+	course: null,
+	cuisine: null,
+	tags: [],
+	ingredients: [],
+	sections: []
+};
+
+describe('escapeStep', () => {
+	it('removes characters Cooklang would read as markup', () => {
+		expect(escapeStep('  > Email me@x.com about #2 ~ {this} -- or [- that  ')).toBe('Email me at x.com about no. 2 ≈ (this) – or [ - that');
+		expect(escapeStep('== Section')).toBe('Section');
+		expect(escapeStep('Use # sign')).toBe('Use # sign');
+	});
+});
+
+describe('markTimers', () => {
+	it('marks times', () => {
+		expect(markTimers('Bake for 20-25 minutes, then rest 1 hour and 30 secs.')).toBe('Bake for ~{20-25%minutes}, then rest ~{1%hour} and ~{30%secs}.');
+		expect(markTimers('Simmer 1,5 uur or 2 to 3 Mins')).toBe('Simmer ~{1.5%uur} or ~{2-3%mins}');
+		expect(markTimers('Use 2 minutemen')).toBe('Use 2 minutemen');
+	});
+});
+
+describe('nameVariants', () => {
+	it('lists ways to mention an ingredient', () => {
+		expect(nameVariants('large red onions')).toEqual(['large red onions', 'large red onion', 'red onions', 'onions', 'onion']);
+		expect(nameVariants('berries')).toEqual(['berries', 'berry']);
+		expect(nameVariants('tomatoes')).toEqual(['tomatoes', 'tomato']);
+		expect(nameVariants('peaches')).toEqual(['peaches', 'peach']);
+		expect(nameVariants('glass')).toEqual(['glass']);
+		expect(nameVariants('egg')).toEqual(['egg']);
+		expect(nameVariants('ox')).toEqual([]);
+		expect(nameVariants('gas')).toEqual(['gas']);
+		expect(nameVariants('a oil')).toEqual(['a oil', 'oil']);
+	});
+});
+
+describe('annotateSteps', () => {
+	it('marks the first mention of each ingredient', () => {
+		const ingredients = ['2 large onions, chopped', '1 tbsp olive oil', '1 tbsp oil', 'salt', 'cumin seeds'].map(parseIngredientLine);
+		const { steps, unused } = annotateSteps(['Heat the olive oil, add the onions.', 'Cook ~{5%minutes} with more onion and Salt.', 'Done.'], ingredients);
+		expect(steps).toEqual([
+			'Heat the @olive oil{1%tbsp}, add the @large onions{2}(chopped).',
+			'Cook ~{5%minutes} with more onion and @salt.',
+			'Done.'
+		]);
+		expect(unused).toEqual([2, 4]);
+	});
+	it('leaves timers alone', () => {
+		const { steps } = annotateSteps(['Wait ~{10%minutes}.'], [parseIngredientLine('mint')]);
+		expect(steps).toEqual(['Wait ~{10%minutes}.']);
+	});
+});
+
+describe('frontMatter', () => {
+	it('writes only what is known', () => {
+		expect(frontMatter(empty)).toBe('');
+		expect(frontMatter({ ...empty, title: 'Soup', servings: '4', sourceUrl: 'https://x', totalMinutes: 30, tags: ['a'] })).toBe(
+			'---\ntitle: Soup\nsource: https://x\nservings: 4\ntime: 30 minutes\ntags:\n  - a\n---\n\n'
+		);
+		expect(frontMatter({ ...empty, servings: '2 loaves', sourceUrl: 'https://x', sourceName: 'X', prepMinutes: 5, totalMinutes: 30, author: 'Jo', description: 'Nice', course: 'Main', cuisine: 'Thai' })).toBe(
+			'---\ndescription: Nice\nauthor: Jo\nsource:\n  name: X\n  url: https://x\nservings: 2 loaves\nprep time: 5 minutes\ncourse: Main\ncuisine: Thai\n---\n\n'
+		);
+		expect(frontMatter({ ...empty, cookMinutes: 10 })).toBe('---\ncook time: 10 minutes\n---\n\n');
+	});
+});
+
+describe('toCooklang', () => {
+	it('writes a recipe Cooklang can read back', () => {
+		const text = toCooklang({
+			...empty,
+			title: 'Pancakes',
+			servings: '4',
+			ingredients: ['For the batter:', '200 g flour', '2 eggs', '300 ml milk', 'butter, for frying'],
+			sections: [
+				{ name: null, steps: ['Whisk the flour, eggs and milk.', 'Rest for 30 minutes.'] },
+				{ name: 'Fry = cook', steps: ['Fry in a pan.'] }
+			]
+		});
+		expect(text).toBe(
+			'---\ntitle: Pancakes\nservings: 4\n---\n\nGet ready: @butter(for frying).\n\nWhisk the @flour{200%g}, @eggs{2} and @milk{300%ml}.\n\nRest for ~{30%minutes}.\n\n== Fry cook ==\n\nFry in a pan.\n'
+		);
+		const parsed = parseRecipe(text);
+		expect(parsed.ingredients.map((i) => i.name)).toEqual(['butter', 'flour', 'eggs', 'milk']);
+		expect(parsed.timers[0].seconds).toBe(1800);
+		expect(parsed.warnings).toEqual([]);
+	});
+	it('handles a recipe without ingredients or steps', () => {
+		expect(toCooklang(empty)).toBe('\n');
+	});
+});

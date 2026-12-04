@@ -1,0 +1,132 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import type { RecipeStore } from '../store';
+import { alice, git } from '../test-helpers';
+import { addItems, addReferences, clearList, readMenu, removeChecked, removeEntry, setChecked, shoppingLoader, shoppingView, updateEntry } from './shopping';
+import { seededStore } from './test-store';
+
+let cleanup: (() => Promise<void>) | null = null;
+afterEach(async () => {
+	await cleanup?.();
+	cleanup = null;
+});
+
+async function setup(files: Record<string, string> = {}): Promise<RecipeStore> {
+	const seeded = await seededStore({
+		'Pasta.cook': '---\ntitle: Pasta\nservings: 2\n---\nCook @spaghetti{200%g} with @courgette{1}.\n',
+		'Soup.cook': '---\nservings: 4\n---\nBoil @water{1%l} with @salt and @carrots{4}.\n',
+		'Plans/2026-W49.menu': '== Monday (2026-11-30) ==\nDinner: @./Pasta{4%servings}, @bread{1}\n',
+		'config/aisle.conf': '[produce]\nzucchini|courgette\ncarrots\n\n[pantry]\nsalt\n',
+		'config/pantry.conf': '[pantry]\nsalt = "1%kg"\n',
+		...files
+	});
+	cleanup = seeded.cleanup;
+	return seeded.store;
+}
+
+const row = (view: Awaited<ReturnType<typeof shoppingView>>, name: string) => view.groups.flatMap((g) => g.rows).find((r) => r.name === name);
+
+describe('shopping service', () => {
+	it('starts empty', async () => {
+		const store = await setup();
+		expect(await shoppingView(store)).toEqual({ entries: [], groups: [], missing: [], warnings: [] });
+	});
+
+	it('loads recipes and menus', async () => {
+		const store = await setup();
+		const loader = shoppingLoader(store);
+		expect((await loader.recipe('Pasta'))?.meta.title).toBe('Pasta');
+		expect(await loader.menu('Pasta')).toBeNull();
+		expect(await loader.menu('../x.menu')).toBeNull();
+		expect(await loader.menu('Plans/Nope.menu')).toBeNull();
+		expect((await readMenu(store, 'Plans/2026-W49.menu'))?.days).toHaveLength(1);
+	});
+
+	it('adds recipes, menus and items and groups them by aisle', async () => {
+		const store = await setup();
+		await addReferences(store, alice, [
+			{ path: 'Soup', quantity: { value: { kind: 'number', value: 2 }, unit: null, scalable: true } },
+			{ path: 'Plans/2026-W49.menu', quantity: null }
+		]);
+		await addReferences(store, alice, [{ path: 'Plans/2026-W49.menu', quantity: null }]);
+		await addItems(store, alice, ['2 l milk', '  ', 'carrots']);
+		const view = await shoppingView(store);
+		expect(view.entries).toEqual([
+			{ index: 0, kind: 'recipe', path: 'Soup', label: 'Soup', quantity: { value: { kind: 'number', value: 2 }, unit: null, scalable: true }, found: true },
+			{ index: 1, kind: 'menu', path: 'Plans/2026-W49.menu', label: '2026-W49', quantity: null, found: true },
+			{ index: 2, kind: 'item', path: null, label: 'milk', quantity: { value: { kind: 'number', value: 2 }, unit: 'l', scalable: true }, found: true },
+			{ index: 3, kind: 'item', path: null, label: 'carrots', quantity: null, found: true }
+		]);
+		expect(view.groups.map((g) => [g.name, g.rows.map((r) => r.name)])).toEqual([
+			['produce', ['zucchini', 'carrots']],
+			['pantry', ['salt']],
+			['Other', ['bread', 'milk', 'spaghetti', 'water']]
+		]);
+		expect(row(view, 'carrots')?.sources).toEqual(['Soup', 'Added by hand']);
+		expect(row(view, 'spaghetti')?.quantities).toEqual([{ value: { kind: 'number', value: 400 }, unit: 'g', scalable: true }]);
+		expect(row(view, 'salt')?.pantry).toBe('1 kg');
+		const log = git(store.root, 'log', '--format=%s').split('\n');
+		expect(log[0]).toBe('Merge shopping check-offs from every device');
+		await store.flush();
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Add Soup, 2026-W49 to the shopping list; Add milk, carrots to the shopping list');
+		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Plans/2026-W49.menu\nmilk{2%l}\ncarrots\n');
+	});
+
+	it('refuses things that do not exist', async () => {
+		const store = await setup();
+		await expect(addReferences(store, alice, [{ path: 'Nope', quantity: null }])).rejects.toMatchObject({ status: 404 });
+		await expect(addReferences(store, alice, [{ path: 'Plans/Nope.menu', quantity: null }])).rejects.toMatchObject({ status: 404 });
+		await expect(updateEntry(store, alice, 0, null)).rejects.toMatchObject({ status: 404 });
+		await expect(removeEntry(store, alice, 0)).rejects.toMatchObject({ status: 404 });
+		await addItems(store, alice, ['', ' ']);
+		await addReferences(store, alice, []);
+		expect(store.syncStatus().pendingChanges).toBe(0);
+	});
+
+	it('marks missing recipes and broken files', async () => {
+		const store = await setup({ '.shopping-list': './Gone\n', 'config/pantry.conf': 'not toml [' });
+		const view = await shoppingView(store);
+		expect(view.entries[0]).toMatchObject({ kind: 'recipe', label: 'Gone', found: false });
+		expect(view.missing).toEqual(['Gone']);
+		expect(view.warnings).toEqual(['config/pantry.conf could not be read, so pantry stock is not shown']);
+	});
+
+	it('updates and removes entries', async () => {
+		const store = await setup({ '.shopping-list': './Soup\n./Plans/2026-W49.menu\nmilk\n' });
+		await updateEntry(store, alice, 0, { value: { kind: 'number', value: 3 }, unit: null, scalable: true });
+		await removeEntry(store, alice, 2);
+		await removeEntry(store, alice, 1);
+		expect(await store.readData('.shopping-list')).toBe('./Soup{3}\n');
+		await store.flush();
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Update shopping list; Remove milk from the shopping list; Remove 2026-W49 from the shopping list');
+	});
+
+	it('checks items off and clears the list', async () => {
+		const store = await setup({ '.shopping-list': './Soup\nmilk\nbutter\n' });
+		await setChecked(store, alice, ['carrots', 'Milk', ' '], true);
+		await setChecked(store, alice, [], true);
+		await setChecked(store, alice, ['carrots'], false);
+		expect(await store.readData('.shopping-checked')).toBe('+ carrots\n+ Milk\n- carrots\n');
+		let view = await shoppingView(store);
+		expect(row(view, 'milk')?.checked).toBe(true);
+		expect(row(view, 'carrots')?.checked).toBe(false);
+
+		await setChecked(store, alice, ['zucchini', 'water', 'gone'], true);
+		await removeChecked(store, alice);
+		expect(await store.readData('.shopping-list')).toBe('./Soup\nbutter\n');
+		expect(await store.readData('.shopping-checked')).toBe('+ water\n');
+		view = await shoppingView(store);
+		expect(row(view, 'water')?.checked).toBe(true);
+
+		await clearList(store, alice);
+		expect(await store.readData('.shopping-list')).toBe('');
+		expect(await store.readData('.shopping-checked')).toBe('');
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Clear the shopping list');
+	});
+
+	it('keeps check-offs made under an aisle name', async () => {
+		const store = await setup({ '.shopping-list': './Pasta\n' });
+		await setChecked(store, alice, ['zucchini'], true);
+		await removeChecked(store, alice);
+		expect(await store.readData('.shopping-checked')).toBe('+ zucchini\n');
+	});
+});

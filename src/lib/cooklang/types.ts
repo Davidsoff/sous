@@ -1,0 +1,105 @@
+export type QuantityValue =
+	| { kind: 'number'; value: number }
+	| { kind: 'range'; start: number; end: number }
+	| { kind: 'text'; value: string };
+
+export interface Quantity {
+	value: QuantityValue;
+	unit: string | null;
+	scalable: boolean;
+}
+
+export interface RecipeIngredient {
+	name: string;
+	quantity: Quantity | null;
+	note: string | null;
+	optional: boolean;
+	hidden: boolean;
+	/** Path of a referenced recipe, relative to the collection root, without `.cook`. */
+	reference: string | null;
+	/** True when this occurrence refers back to an earlier definition (`@&name`). */
+	isReference: boolean;
+}
+
+export interface RecipeCookware {
+	name: string;
+	quantity: Quantity | null;
+	note: string | null;
+	optional: boolean;
+}
+
+export interface RecipeTimer {
+	name: string | null;
+	quantity: Quantity | null;
+	seconds: number | null;
+}
+
+export type StepItem =
+	| { type: 'text'; value: string }
+	| { type: 'ingredient'; index: number }
+	| { type: 'cookware'; index: number }
+	| { type: 'timer'; index: number };
+
+export interface Step {
+	number: number;
+	items: StepItem[];
+}
+
+export type SectionContent = { type: 'step'; step: Step } | { type: 'note'; text: string };
+
+export interface Section {
+	name: string | null;
+	content: SectionContent[];
+}
+
+export interface RecipeTime {
+	total: number | null;
+	prep: number | null;
+	cook: number | null;
+}
+
+export interface RecipeMeta {
+	title: string | null;
+	description: string | null;
+	tags: string[];
+	servings: number | null;
+	servingsLabel: string | null;
+	author: string | null;
+	sourceName: string | null;
+	sourceUrl: string | null;
+	course: string | null;
+	cuisine: string | null;
+	difficulty: string | null;
+	diet: string[];
+	time: RecipeTime;
+	image: string | null;
+	locale: string | null;
+	custom: Record<string, unknown>;
+}
+
+export interface ParsedRecipe {
+	meta: RecipeMeta;
+	ingredients: RecipeIngredient[];
+	cookware: RecipeCookware[];
+	timers: RecipeTimer[];
+	sections: Section[];
+	warnings: string[];
+}
+
+export interface RecipeSummary {
+	path: string;
+	name: string;
+	folder: string;
+	title: string;
+	description: string | null;
+	tags: string[];
+	image: string | null;
+	servings: number | null;
+	totalTime: number | null;
+	course: string | null;
+	cuisine: string | null;
+	ingredients: string[];
+	hasErrors: boolean;
+}
+
+export type UnitSystem = 'original' | 'metric' | 'imperial';
