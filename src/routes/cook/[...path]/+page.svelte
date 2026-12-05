@@ -1,0 +1,389 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { Button } from '@ui-sdk/svelte/button';
+	import { Checkbox, CheckboxIndicator, type CheckedState } from '@ui-sdk/svelte/checkbox';
+	import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@ui-sdk/svelte/dialog';
+	import { Progress, ProgressIndicator, ProgressLabel, ProgressTrack } from '@ui-sdk/svelte/progress';
+	import { toast } from '@ui-sdk/svelte/toast';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import StepText from '#lib/components/StepText.svelte';
+	import TimerTray from '#lib/components/TimerTray.svelte';
+	import type { UnitSystem } from '#lib/cooklang/types.ts';
+	import {
+		askNotificationPermission,
+		browserAlarmEnv,
+		clampStep,
+		exitUrl,
+		keepScreenOn,
+		ringAlarm,
+		stepIngredientKeys,
+		stepKey,
+		timerName,
+		type WakeLockEnv
+	} from '#lib/ui/cook.ts';
+	import { CookTimers, setCookTimers } from '#lib/ui/cook-timers.svelte.ts';
+	import { loadUnitSystem, stepGroups } from '#lib/ui/recipe-page.ts';
+	import { allSteps, ingredientRows, servingsFactor, stepPieces, stepText, type StepPiece } from '#lib/ui/recipe-view.ts';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+
+	const title = $derived(data.parsed.meta.title ?? data.summary.title);
+	const base = $derived(data.parsed.meta.servings);
+	const servings = $derived(base ? (data.servings ?? base) : null);
+	const factor = $derived(servingsFactor(base, servings));
+	let units = $state<UnitSystem>('original');
+
+	const steps = $derived(allSteps(data.parsed));
+	const groups = $derived(stepGroups(data.parsed));
+	let index = $state(0);
+	const current = $derived(clampStep(index, steps.length));
+	const step = $derived(steps[current]);
+	const pieces = $derived(step ? stepPieces(data.parsed, step.step, factor, units) : []);
+	const rows = $derived(ingredientRows(data.parsed, factor, units));
+	const highlighted = $derived(step ? stepIngredientKeys(data.parsed, step.step) : new Set<string>());
+	let ready = $state<Record<string, boolean>>({});
+
+	let askedPermission = false;
+	const timers = new CookTimers({
+		onFinish(timer) {
+			toast.warning(`${timer.label} is done`, { description: title, priority: 'assertive' });
+			ringAlarm(browserAlarmEnv(), `${timer.label} is done`, title);
+		}
+	});
+	setCookTimers(timers);
+
+	onMount(() => {
+		units = loadUnitSystem(() => globalThis.localStorage);
+		const release = keepScreenOn({ wakeLock: (navigator as WakeLockEnv).wakeLock, document });
+		return () => {
+			release();
+			timers.destroy();
+		};
+	});
+
+	function go(to: number) {
+		index = clampStep(to, steps.length);
+	}
+
+	function onKeydown(event: KeyboardEvent) {
+		const direction = stepKey(event);
+		if (!direction) return;
+		event.preventDefault();
+		go(current + (direction === 'next' ? 1 : -1));
+	}
+
+	function startTimer(piece: Extract<StepPiece, { kind: 'timer' }>) {
+		if (!askedPermission) {
+			askedPermission = true;
+			void askNotificationPermission(browserAlarmEnv());
+		}
+		const label = timerName(piece.name, piece.label, current + 1);
+		timers.start(label, piece.seconds ?? 0);
+	}
+
+	function preview(item: (typeof steps)[number]): string {
+		return stepText(stepPieces(data.parsed, item.step, factor, units));
+	}
+
+	function setReady(key: string, checked: CheckedState) {
+		ready[key] = checked === true;
+	}
+</script>
+
+<svelte:window onkeydown={onKeydown} />
+
+<div class="cook">
+	<PageHeader {title}>
+		{#snippet actions()}
+			{#if steps.length}
+				<Dialog>
+					<DialogTrigger>All steps</DialogTrigger>
+					<DialogBackdrop />
+					<DialogContent class="overview">
+						<DialogTitle>All steps</DialogTitle>
+						{#each groups as group (group.key)}
+							{#if group.name}<h3>{group.name}</h3>{/if}
+							<ol>
+								{#each group.steps as item (item.number)}
+									<li>
+										<DialogClose
+											class="overview-step"
+											aria-current={item.number - 1 === current ? 'step' : undefined}
+											onclick={() => go(item.number - 1)}
+										>
+											<span class="overview-number">Step {item.number}</span>
+											<span class="overview-text">{preview(item)}</span>
+										</DialogClose>
+									</li>
+								{/each}
+							</ol>
+						{/each}
+						<DialogClose>Close</DialogClose>
+					</DialogContent>
+				</Dialog>
+			{/if}
+			<Button>
+				{#snippet render({ props })}
+					<a {...props} href={exitUrl(data.path, base && servings !== base ? servings : null)}>Exit cook mode</a>
+				{/snippet}
+			</Button>
+		{/snippet}
+	</PageHeader>
+
+	{#if step}
+		<div class="layout">
+			<section class="stage" aria-label="Current step">
+				<Progress value={current + 1} min={0} max={steps.length} getValueLabel={() => `Step ${current + 1} of ${steps.length}`}>
+					<ProgressLabel>Step {current + 1} of {steps.length}</ProgressLabel>
+					<ProgressTrack>
+						<ProgressIndicator />
+					</ProgressTrack>
+				</Progress>
+				{#if step.section}<p class="section">{step.section}</p>{/if}
+				{#each step.notes as note, i (i)}
+					<p class="note">{note}</p>
+				{/each}
+				<p class="step-text" aria-live="polite">
+					<StepText {pieces}>
+						{#snippet timer(piece)}
+							{#if piece.seconds}
+								<Button class="timer-button" onclick={() => startTimer(piece)}>Start {piece.label}</Button>
+							{:else}
+								<span class="timer-label">{piece.label}</span>
+							{/if}
+						{/snippet}
+					</StepText>
+				</p>
+				<div class="step-nav">
+					<Button disabled={current === 0} onclick={() => go(current - 1)}>Previous</Button>
+					<Button data-variant="solid" disabled={current === steps.length - 1} onclick={() => go(current + 1)}>Next</Button>
+				</div>
+			</section>
+
+			<section class="ingredients" aria-labelledby="cook-ingredients">
+				<h2 id="cook-ingredients">Ingredients</h2>
+				{#if rows.length}
+					<ul>
+						{#each rows as row (row.key)}
+							<li data-current={highlighted.has(row.key) || undefined} data-ready={ready[row.key] || undefined}>
+								<label>
+									<Checkbox checked={ready[row.key] ?? false} onCheckedChange={(checked) => setReady(row.key, checked)}>
+										<CheckboxIndicator>
+											<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5 12l5 5L20 7" /></svg>
+										</CheckboxIndicator>
+									</Checkbox>
+									<span class="row-text">
+										{#if row.amount}<span class="amount">{row.amount}</span>{/if}
+										<span class="name">{row.name}</span>
+										{#if row.optional}<span class="muted">optional</span>{/if}
+										{#if row.notes.length}<span class="muted">{row.notes.join('; ')}</span>{/if}
+									</span>
+								</label>
+								{#if highlighted.has(row.key)}<span class="in-step">This step</span>{/if}
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					<p class="muted">No ingredients listed.</p>
+				{/if}
+			</section>
+		</div>
+	{:else}
+		<EmptyState title="This recipe has no steps yet" description="Add steps to the recipe to cook along with them here." />
+	{/if}
+
+	<TimerTray />
+</div>
+
+<style>
+	.cook {
+		font-size: 1.125rem;
+	}
+
+	.layout {
+		display: grid;
+		grid-template-columns: 2fr minmax(15rem, 1fr);
+		gap: 2rem;
+		align-items: start;
+	}
+
+	@media (max-width: 48rem) {
+		.layout {
+			grid-template-columns: 1fr;
+		}
+	}
+
+	.stage {
+		display: grid;
+		gap: 1rem;
+	}
+
+	.stage :global([data-slot='progress']) {
+		display: grid;
+		gap: 0.375rem;
+	}
+
+	.stage :global([data-slot='progress-label']) {
+		color: var(--ui-muted-foreground);
+		font-weight: 600;
+	}
+
+	.stage :global([data-slot='progress-track']) {
+		height: 0.5rem;
+		border-radius: 999px;
+		background: var(--ui-muted);
+		overflow: hidden;
+	}
+
+	.stage :global([data-slot='progress-indicator']) {
+		height: 100%;
+		background: var(--ui-primary);
+	}
+
+	.section {
+		margin: 0;
+		color: var(--ui-primary);
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+
+	.note {
+		margin: 0;
+		color: var(--ui-muted-foreground);
+		font-style: italic;
+	}
+
+	.step-text {
+		margin: 0;
+		font-family: var(--sous-font-display);
+		font-size: clamp(1.5rem, 4vw, 2.25rem);
+		line-height: 1.4;
+	}
+
+	.step-text :global(.timer-button) {
+		font-family: inherit;
+		font-size: 0.8em;
+		vertical-align: baseline;
+	}
+
+	.timer-label {
+		font-weight: 700;
+	}
+
+	.step-nav {
+		display: flex;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+
+	.step-nav :global([data-slot='button']) {
+		min-width: 8rem;
+		min-height: 3rem;
+		font-size: 1.125rem;
+	}
+
+	.ingredients {
+		padding: 1rem 1.25rem;
+		border: 1px solid var(--ui-border);
+		border-radius: calc(var(--ui-radius) * 2);
+		background: var(--sous-surface);
+	}
+
+	.ingredients h2 {
+		margin-bottom: 0.75rem;
+	}
+
+	.ingredients ul {
+		display: grid;
+		gap: 0.25rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.ingredients li {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.375rem 0.5rem;
+		border-radius: var(--ui-radius);
+	}
+
+	.ingredients li[data-current] {
+		background: var(--sous-accent-soft);
+	}
+
+	.ingredients li[data-ready] .row-text {
+		color: var(--ui-muted-foreground);
+		text-decoration: line-through;
+	}
+
+	.ingredients label {
+		display: flex;
+		flex: 1;
+		align-items: center;
+		gap: 0.625rem;
+		cursor: pointer;
+	}
+
+	.ingredients svg {
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 3;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.amount {
+		color: var(--ui-primary);
+		font-weight: 700;
+	}
+
+	.muted {
+		color: var(--ui-muted-foreground);
+		font-size: 0.9375rem;
+	}
+
+	.in-step {
+		flex: none;
+		color: var(--ui-primary);
+		font-size: 0.8125rem;
+		font-weight: 700;
+	}
+
+	:global(.overview ol) {
+		display: grid;
+		gap: 0.375rem;
+		margin: 0 0 1rem;
+		padding: 0;
+		list-style: none;
+	}
+
+	:global(.overview-step) {
+		display: grid;
+		width: 100%;
+		justify-items: start;
+		text-align: start;
+		white-space: normal;
+	}
+
+	:global(.overview-step[aria-current='step']) {
+		background: var(--sous-accent-soft);
+	}
+
+	:global(.overview-number) {
+		font-weight: 700;
+	}
+
+	:global(.overview-text) {
+		color: var(--ui-muted-foreground);
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+</style>
