@@ -53,6 +53,13 @@ describe('AppShell', () => {
 		expect(screen.getByText('Ada Lovelace').parentElement?.getAttribute('title')).toBe('ada@example.com');
 	});
 
+	it('links the logo home, named by its wordmark', () => {
+		renderShell('/plan');
+		const home = screen.getByRole('link', { name: 'Sous' });
+		expect(home.getAttribute('href')).toBe('/');
+		expect(home.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+	});
+
 	it('lets keyboard users skip to the page content', () => {
 		renderShell();
 		const skip = screen.getByRole('link', { name: 'Skip to content' });

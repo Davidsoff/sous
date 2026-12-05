@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { Button } from '@ui-sdk/svelte/button';
 	import Icon from './Icon.svelte';
+	import Logo from './Logo.svelte';
 	import OfflineBanner from './OfflineBanner.svelte';
 	import SyncIndicator from './SyncIndicator.svelte';
 	import { hidesChrome, initials, NAV_ITEMS, navCurrent, type SyncState } from '../ui/shell';
@@ -22,7 +23,7 @@
 	<a class="skip-link" href="#main" data-print-hide>Skip to content</a>
 
 	<header class="header" data-print-hide>
-		<a class="brand" href="/"><Icon name="pot" class="brand-icon" />Sous</a>
+		<a class="brand" href="/"><Logo /></a>
 
 		<nav class="nav" aria-label="Main">
 			<ul>
@@ -98,20 +99,12 @@
 	}
 
 	.brand {
+		--logo-size: 1.75rem;
 		display: inline-flex;
 		align-items: center;
-		gap: 0.375rem;
-		color: var(--ui-foreground);
-		font-family: var(--sous-font-display);
-		font-size: 1.375rem;
-		font-weight: 700;
+		padding-block: 0.25rem;
+		border-radius: var(--ui-radius);
 		text-decoration: none;
-	}
-
-	.brand :global(.brand-icon) {
-		width: 1.5rem;
-		height: 1.5rem;
-		color: var(--ui-primary);
 	}
 
 	.nav ul {
@@ -210,6 +203,10 @@
 	@media (max-width: 40rem) {
 		.header {
 			gap: 0.5rem;
+		}
+
+		.brand {
+			--logo-size: 1.5rem;
 		}
 
 		.nav {
