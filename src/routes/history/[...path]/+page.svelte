@@ -153,6 +153,10 @@
 		}
 	}
 
+	.layout :global([data-slot='listbox']) {
+		width: 100%;
+	}
+
 	.layout :global([data-slot='listbox-item']) {
 		display: grid;
 		gap: 0.125rem;

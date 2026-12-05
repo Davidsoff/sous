@@ -11,7 +11,9 @@
 		alert: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM12 8v5M12 16.5v.01',
 		sync: 'M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4',
 		pot: 'M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM2 10h2M20 10h2M9 3v4M12 3v4M15 3v4',
-		search: 'M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14zM20 20l-4-4'
+		search: 'M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14zM20 20l-4-4',
+		'chevron-left': 'M15 6l-6 6 6 6',
+		'chevron-right': 'M9 6l6 6-6 6'
 	} as const;
 
 	export type IconName = keyof typeof paths;

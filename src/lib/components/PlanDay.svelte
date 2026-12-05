@@ -127,6 +127,7 @@
 		border: 1px solid var(--ui-border);
 		border-radius: calc(var(--ui-radius) * 1.5);
 		background: var(--sous-surface);
+		container-type: inline-size;
 	}
 
 	.day[data-today] {
@@ -221,6 +222,25 @@
 
 	:global(.entry-actions) {
 		flex: none;
+	}
+
+	/* The seven-column week leaves too little room beside a photo and a menu. */
+	@container (max-width: 11rem) {
+		.thumb {
+			display: none;
+		}
+
+		.entry {
+			flex-wrap: wrap;
+		}
+
+		.text {
+			flex-basis: 100%;
+		}
+
+		:global(.entry-actions) {
+			margin-inline-start: auto;
+		}
 	}
 
 	@media print {

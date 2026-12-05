@@ -1,5 +1,15 @@
 <script lang="ts">
-	import { DatePicker, DatePickerContent, DatePickerInput, DatePickerTrigger, type DatePickerValue } from '@ui-sdk/svelte/date-picker';
+	import {
+		CalendarGrid,
+		CalendarHeading,
+		CalendarNext,
+		CalendarPrevious,
+		DatePicker,
+		DatePickerContent,
+		DatePickerInput,
+		DatePickerTrigger,
+		type DatePickerValue
+	} from '@ui-sdk/svelte/date-picker';
 	import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@ui-sdk/svelte/dialog';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Input } from '@ui-sdk/svelte/input';
@@ -58,11 +68,17 @@
 			<Field>
 				<FieldLabel>Date</FieldLabel>
 				<DatePicker bind:value={date} required>
-					<div class="date-row">
+					<div>
 						<DatePickerInput />
 						<DatePickerTrigger aria-label="Choose a date"><Icon name="plan" /></DatePickerTrigger>
 					</div>
-					<DatePickerContent />
+					<!-- The default calendar's header row is unstyled, and its text chevrons sit beside web.css's own. -->
+					<DatePickerContent>
+						<CalendarPrevious data-variant="ghost"><Icon name="chevron-left" /></CalendarPrevious>
+						<CalendarHeading />
+						<CalendarNext data-variant="ghost"><Icon name="chevron-right" /></CalendarNext>
+						<CalendarGrid />
+					</DatePickerContent>
 				</DatePicker>
 			</Field>
 			<Field>
@@ -103,11 +119,6 @@
 	.fields {
 		display: grid;
 		gap: 1rem;
-	}
-
-	.date-row {
-		display: flex;
-		gap: 0.5rem;
 	}
 
 	.problem {

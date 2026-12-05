@@ -8,7 +8,7 @@
 	--ui-muted: #f1e7da;
 	--ui-muted-foreground: #6b5545;
 	--ui-border: #e4d5c3;
-	--ui-input: #9a8270;
+	--ui-input: #8f7765;
 	--ui-primary: #a8401c;
 	--ui-primary-foreground: #ffffff;
 	--ui-destructive: #b3261e;
@@ -155,12 +155,13 @@ a[data-slot="button"] {
 	text-decoration: none;
 }
 
-:focus-visible {
+/* Date and time segments show focus with web.css's primary fill; a ring and selection color would cover it. */
+:focus-visible:not([data-slot$="input-segment"]) {
 	outline: 3px solid var(--ui-ring);
 	outline-offset: 2px;
 }
 
-::selection {
+:not([data-slot$="input-segment"])::selection {
 	background: var(--sous-accent-soft);
 	color: var(--ui-foreground);
 }

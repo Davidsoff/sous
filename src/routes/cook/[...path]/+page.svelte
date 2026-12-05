@@ -365,12 +365,16 @@
 	:global(.overview-step) {
 		display: grid;
 		width: 100%;
+		height: auto;
+		padding-block: 0.5rem;
+		justify-content: stretch;
 		justify-items: start;
 		text-align: start;
 		white-space: normal;
 	}
 
 	:global(.overview-step[aria-current='step']) {
+		border-color: var(--ui-primary);
 		background: var(--sous-accent-soft);
 	}
 
