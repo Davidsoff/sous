@@ -42,7 +42,8 @@ const COUNT_UNITS = new Set(
 	]
 );
 
-const NUMBER = String.raw`\d+(?:[.,]\d+)?(?:\s+\d+\s*/\s*\d+)?|\d+\s*/\s*\d+`;
+// The fraction comes first so `1/2 kg` isn't read as 1 followed by `/2 kg`.
+const NUMBER = String.raw`\d+\s*/\s*\d+|\d+(?:[.,]\d+)?(?:\s+\d+\s*/\s*\d+)?`;
 const AMOUNT_RE = new RegExp(String.raw`^(${NUMBER})(?:\s*(?:-|–|—|to|tot)\s*(${NUMBER}))?(?![\d/])`, 'i');
 
 export function normalizeFractions(text: string): string {
@@ -164,10 +165,10 @@ export function parseAmountText(input: string): Quantity | null {
 	const text = normalizeFractions(input).replace(/\s+/g, ' ').trim();
 	if (!text) return null;
 	const match = AMOUNT_TEXT_RE.exec(text);
-	if (!match) return { value: { kind: 'text', value: text }, unit: null, scalable: false };
-	const start = parseAmount(match[1].replace(/\s*\/\s*/, '/'))!;
-	const end = match[2] ? parseAmount(match[2].replace(/\s*\/\s*/, '/'))! : null;
-	const value: QuantityValue = end === null ? { kind: 'number', value: start } : { kind: 'range', start, end };
+	const start = match && parseAmount(match[1].replace(/\s*\/\s*/, '/'));
+	const end = match?.[2] ? parseAmount(match[2].replace(/\s*\/\s*/, '/')) : undefined;
+	if (!match || start === null || end === null) return { value: { kind: 'text', value: text }, unit: null, scalable: false };
+	const value: QuantityValue = end === undefined ? { kind: 'number', value: start } : { kind: 'range', start, end };
 	return { value, unit: match[3].replace(/[{}%@#~]/g, '').trim() || null, scalable: true };
 }
 

@@ -1,7 +1,7 @@
 import { normalizeName } from '../cooklang/aisle';
-import { amountText } from '../cooklang/ingredient-line';
+import { amountText, parseAmountText } from '../cooklang/ingredient-line';
 import { daysUntilExpiry, formatPantryDate, isDepleted, parsePantryDate, type PantryItem } from '../cooklang/pantry';
-import { parseValue, quantityToCooklang, quantityText } from '../cooklang/quantity';
+import { quantityToCooklang, quantityText } from '../cooklang/quantity';
 
 export const EXPIRING_DAYS = 3;
 
@@ -110,15 +110,9 @@ export function pantryForm(item: PantryItem | null, section = ''): PantryForm {
 	};
 }
 
-const AMOUNT_RE = /^(\d[\d.,/\s–—-]*?)\s*([^\d.,/\s–—-].*)?$/;
-
-export function typedAmount(text: string): string | null {
-	const trimmed = text.replace(/\s+/g, ' ').trim();
-	if (!trimmed) return null;
-	const match = AMOUNT_RE.exec(trimmed);
-	const value = match ? parseValue(match[1]) : null;
-	if (!match || !value || value.kind === 'text') return trimmed;
-	return quantityToCooklang({ value, unit: match[2]?.replace(/[%@#~]/g, '').trim() || null, scalable: true });
+function typedAmount(text: string): string | null {
+	const quantity = parseAmountText(text);
+	return quantity && quantityToCooklang(quantity);
 }
 
 export function pantryBody(form: PantryForm): PantryItemBody {

@@ -1,4 +1,5 @@
 import { cleanup } from '@testing-library/svelte';
+import { overlays } from '@ui-sdk/core/overlays';
 import { afterEach } from 'vitest';
 
 declare global {
@@ -41,5 +42,9 @@ window.matchMedia = (query: string) =>
 		removeListener() {},
 		dispatchEvent: () => false
 	}) as MediaQueryList;
+
+// Tests render OverlayHost per test, but the toaster checks for a host once, a second after its
+// first toast, which can land between two tests. A standing host count keeps that check quiet.
+overlays.attachHost();
 
 afterEach(cleanup);

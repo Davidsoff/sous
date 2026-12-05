@@ -85,6 +85,20 @@ describe('parseAmountText', () => {
 		expect(parseAmountText('1 to 2 {%kg}')).toEqual({ value: { kind: 'range', start: 1, end: 2 }, unit: 'kg', scalable: true });
 		expect(parseAmountText('a  little')).toEqual({ value: { kind: 'text', value: 'a little' }, unit: null, scalable: false });
 	});
+	it('reads fractions', () => {
+		expect(parseAmountText('1/2 kg')).toEqual(num(0.5, 'kg'));
+		expect(parseAmountText('1/2kg')).toEqual(num(0.5, 'kg'));
+		expect(parseAmountText('1 / 4 tsp')).toEqual(num(0.25, 'tsp'));
+		expect(parseAmountText('½ kg')).toEqual(num(0.5, 'kg'));
+		expect(parseAmountText('1 1/2 cups')).toEqual(num(1.5, 'cups'));
+		expect(parseAmountText('1,5 l')).toEqual(num(1.5, 'l'));
+		expect(parseAmountText('1/2-3/4 cup')).toEqual({ value: { kind: 'range', start: 0.5, end: 0.75 }, unit: 'cup', scalable: true });
+		expect(amountText(parseAmountText('1/2 kg'))).toBe('0.5 kg');
+	});
+	it('keeps amounts it can’t compute as text', () => {
+		expect(parseAmountText('1/0 kg')).toEqual({ value: { kind: 'text', value: '1/0 kg' }, unit: null, scalable: false });
+		expect(parseAmountText('1-2/0 kg')).toEqual({ value: { kind: 'text', value: '1-2/0 kg' }, unit: null, scalable: false });
+	});
 	it('writes amounts back', () => {
 		expect(amountText(null)).toBe('');
 		expect(amountText(num(500, 'g') as never)).toBe('500 g');

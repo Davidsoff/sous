@@ -135,6 +135,7 @@ Read the request validation in `src/lib/server/api/actions.ts` for exact body sh
 
 - Put `page.svelte.test.ts` (wiring) and `page.agent.svelte.test.ts` (one `createAgent` per file) next to the route's `+page.svelte`, and `Thing.svelte.test.ts` next to a component. Render a page with all its props, or the type check fails: `render(Page, { data, params, form: undefined } as unknown as PageProps)` with `PageProps` from `./$types` (see `src/routes/recipes/[...path]/page.svelte.test.ts`).
 - Mock navigation and the network, never the server: `#lib/ui/kit.ts` (the mock also covers relative imports of it) and `fetch` with `vi.stubGlobal`. Pages that read `$app/state` mock it too: `vi.mock('$app/state', () => ({ page }))`, as `src/routes/error.svelte.test.ts` does.
+- `src/test/setup.ts` keeps one overlay host attached for the whole run (`overlays.attachHost()`), because the toaster checks for a host about a second after the first toast and that check can land between tests. Don't detach it in a test.
 - Toasts and `confirm()` need the host: `render(OverlayHost)` from `@ui-sdk/svelte/overlays` beside the page, then `await screen.findByText('Saved')`. Call `toast.dismiss()` in `afterEach`, since the toaster outlives the test.
 - jsdom can't follow links; `src/lib/components/AppShell.agent.svelte.test.ts` records the clicked `href` with a document click listener.
 

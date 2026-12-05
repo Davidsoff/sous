@@ -30,3 +30,6 @@ vite.config.ts.timestamp-*
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+
+# Stryker sandbox
+.stryker-tmp/

@@ -15,8 +15,7 @@ import {
 	pantryDate,
 	pantryDetails,
 	pantryForm,
-	sectionNames,
-	typedAmount
+	sectionNames
 } from './pantry';
 
 const q = (value: number, unit: string | null = null): Quantity => ({ value: { kind: 'number', value }, unit, scalable: true });
@@ -138,23 +137,25 @@ describe('pantryForm', () => {
 	});
 });
 
-describe('typedAmount', () => {
+describe('typed amounts', () => {
+	const amount = (text: string) => pantryBody({ name: 'Rice', section: 'cupboard', quantity: text, low: '', expire: null, bought: null }).quantity;
+
 	it('reads amounts the way people type them', () => {
-		expect(typedAmount('')).toBeNull();
-		expect(typedAmount('   ')).toBeNull();
-		expect(typedAmount('2')).toBe('2');
-		expect(typedAmount(' 2   kg ')).toBe('2%kg');
-		expect(typedAmount('500g')).toBe('500%g');
-		expect(typedAmount('1/2 kg')).toBe('0.5%kg');
-		expect(typedAmount('1 1/2 cups')).toBe('1.5%cups');
-		expect(typedAmount('1,5 l')).toBe('1.5%l');
-		expect(typedAmount('2-3 tins')).toBe('2-3%tins');
-		expect(typedAmount('2 % kg')).toBe('2%kg');
+		expect(amount('')).toBeNull();
+		expect(amount('   ')).toBeNull();
+		expect(amount('2')).toBe('2');
+		expect(amount(' 2   kg ')).toBe('2%kg');
+		expect(amount('500g')).toBe('500%g');
+		expect(amount('1/2 kg')).toBe('0.5%kg');
+		expect(amount('1 1/2 cups')).toBe('1.5%cups');
+		expect(amount('1,5 l')).toBe('1.5%l');
+		expect(amount('2-3 tins')).toBe('2-3%tins');
+		expect(amount('2 % kg')).toBe('2%kg');
 	});
 
 	it('keeps words and amounts it can’t read as they are', () => {
-		expect(typedAmount('a little')).toBe('a little');
-		expect(typedAmount('1/0 kg')).toBe('1/0 kg');
+		expect(amount('a little')).toBe('a little');
+		expect(amount('1/0 kg')).toBe('1/0 kg');
 	});
 });
 
