@@ -1,6 +1,6 @@
 # Sous: project instructions for agents
 
-Sous is a self-hosted, web-only recipe manager in the spirit of crouton.app. Recipes are Cooklang files in a git repository; the server clones it, commits every change as the signed-in user and syncs. One household signs in through Authelia (forward auth). Runs on Kubernetes.
+Sous is a self-hosted, web-only recipe manager, similar to crouton.app. Recipes are Cooklang files in a git repository: the recipe repository. The server clones the recipe repository, commits each change as the signed-in user, and syncs. One household signs in through Authelia (forward auth). Sous runs on Kubernetes.
 
 @AGENTS.md
 
@@ -71,24 +71,29 @@ npm run build                    # adapter-node build into build/
 npx stryker run                  # mutation testing; break threshold 80%, CI fails below it
 ```
 
-Tests that touch git set `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1` through `vite.config.ts`. Smoke-run the built server with `AUTH_MODE=none RECIPES_DIR=<tmp dir> ORIGIN=http://localhost:3000 node build`.
+`vite.config.ts` sets `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1` for the tests that use git. To smoke-test the built server, run `AUTH_MODE=none RECIPES_DIR=<tmp dir> ORIGIN=http://localhost:3000 node build`.
 
 ## Architecture Overview
 
-- `src/lib/cooklang/`: pure, isomorphic domain code (quantities, units, aisle.conf, pantry.conf, `.menu`, `.shopping-list`, ingredient-line parsing). Safe to import from the browser.
-- `src/lib/server/`: server only.
-  - `cooklang/parse.ts` wraps the `@cooklang/cooklang` WASM parser into `ParsedRecipe` (`src/lib/cooklang/types.ts`). It recovers from parser traps on timers without an amount.
-  - `git.ts` runs the git CLI; credentials come only from env vars (never URLs, argv or `.git/config`).
-  - `store.ts` (`RecipeStore`) indexes recipes, writes files, commits as the user, debounces data-file commits, syncs (pull --rebase, push) on an interval.
-  - `services/` (shopping, plan, pantry) hold the read/modify/write logic; `api/actions.ts` validates JSON bodies (`input.ts`) and dispatches actions.
-  - `import/`: URL import (SSRF-safe fetch, JSON-LD to Cooklang) and an optional, provider-agnostic LLM import via the Vercel AI SDK (`LLM_MODEL=provider:model`).
-  - `context.ts` builds the app context from `process.env` (`config.ts`); `hooks.server.ts` authenticates every request except `/healthz` and maps thrown errors to statuses (`errors.ts`).
+- `src/lib/cooklang/`: pure, isomorphic domain code (quantities, units, aisle.conf, pantry.conf, `.menu`, `.shopping-list`, ingredient-line parsing). It is safe to import this code in the browser.
+- `src/lib/server/`: server-only code.
+  - `cooklang/parse.ts` wraps the `@cooklang/cooklang` WASM parser into `ParsedRecipe` (`src/lib/cooklang/types.ts`). It recovers from parser traps on timers that have no amount.
+  - `git.ts` runs the git CLI. Credentials come only from environment variables, never from URLs, argv or `.git/config`.
+  - `store.ts` (`RecipeStore`) indexes recipes and writes files. It commits as the user and debounces data-file commits. It syncs (pull --rebase, push) on an interval.
+  - `services/` (shopping, plan, pantry) holds the read/modify/write logic. `api/actions.ts` validates JSON bodies (`input.ts`) and dispatches actions.
+  - `import/` holds the URL import (SSRF-safe fetch, JSON-LD to Cooklang). It also holds an optional LLM import through the Vercel AI SDK. The LLM import works with any provider (`LLM_MODEL=provider:model`).
+  - `context.ts` builds the app context from `process.env` (`config.ts`). `hooks.server.ts` authenticates every request except `/healthz`. It also maps thrown errors to statuses (`errors.ts`).
 - `src/lib/ui/`: browser helpers (`api()` fetch wrapper, recipe display, search, editor snippets, timers).
-- `src/lib/components/`: Svelte components built from ui-sdk parts. Shared ones (see "UI building blocks" below): `AppShell` (header, nav, sync indicator; used only by the root layout), `PageHeader`, `EmptyState`, `RecipeImage`, `ConfirmDialog`, `Icon`.
-- `src/routes/+layout.server.ts` gives every page `data.user` (`{ name, email }`), `data.aiEnabled` (an LLM model is set) and `data.sync` (`store.syncStatus()`).
-- Data files in the recipe repo: `*.cook` (+ same-name `.jpg/.png/.webp` photo), `.shopping-list`, `.shopping-checked` (append-only, `merge=union`), `config/aisle.conf`, `config/pantry.conf`, `Plans/<YYYY-Www>.menu`.
+- `src/lib/components/`: Svelte components that use ui-sdk parts. The shared components are `AppShell`, `PageHeader`, `EmptyState`, `RecipeImage`, `ConfirmDialog` and `Icon` (see "UI building blocks" below). `AppShell` holds the header, the nav and the sync indicator. Only the root layout uses `AppShell`.
+- `src/routes/+layout.server.ts` gives every page these values:
+  - `data.user` (`{ name, email }`)
+  - `data.aiEnabled` (true when an LLM model is set)
+  - `data.sync` (`store.syncStatus()`)
+- Data files in the recipe repository: `*.cook` (+ a `.jpg/.png/.webp` photo with the same name), `.shopping-list`, `.shopping-checked` (append-only, `merge=union`), `config/aisle.conf`, `config/pantry.conf`, `Plans/<YYYY-Www>.menu`.
 
-### HTTP API (all JSON; errors are `{ message }` with a proper status)
+### HTTP API
+
+All routes use JSON. An error response is `{ message }` with the correct HTTP status.
 
 | Route | Methods |
 | --- | --- |
@@ -97,7 +102,7 @@ Tests that touch git set `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=
 | `/api/preview` | POST `{text}` → `ParsedRecipe` |
 | `/api/history/[...path]` | GET `{history}`; `?rev=<hash>` → `{text, parsed}` |
 | `/api/photos/[...path]` | PUT raw image body (jpg/png/webp/heic); POST `{url}` downloads one |
-| `/images/[...file]` | GET a repo photo |
+| `/images/[...file]` | GET a photo from the recipe repository |
 | `/api/shopping` | GET `ShoppingView`; POST `{action: add-recipes|add-items|update|remove|remove-items|check|clear|remove-checked, ...}` → view |
 | `/api/plan/[week]` | GET `WeekView` (week like `2026-W49`) |
 | `/api/plan` | POST `{action: add|remove|move, ...}` |
@@ -105,42 +110,107 @@ Tests that touch git set `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=
 | `/api/sync` | GET status; POST sync now |
 | `/api/import` | POST `{url, ai?}` or `{text}` or multipart `photos` + `note` → `Draft {text, title, imageUrl, warnings, method}` (not saved) |
 
-Read the request validation in `src/lib/server/api/actions.ts` for exact body shapes before calling an action.
+Before you call an action, read the request validation in `src/lib/server/api/actions.ts`. It gives the exact body shapes.
 
 ## Conventions & Patterns
 
-- **SvelteKit 3 / Svelte 5 / Vite 8 / TypeScript 6.** `$lib` does not exist: import with `#lib/...` and an explicit `.ts` extension from routes (`import { api } from '#lib/ui/api.ts'`); relative imports inside `src/lib` stay extensionless. Hook types come from `@sveltejs/kit/hooks`. There is no `$env/dynamic/private`; server code reads `process.env`. Route types come from `./$types` (run `npm run check` after adding a route so they exist).
-- **Svelte:** runes only; `interface Props` above `let { ... }: Props = $props()`; no module-level `$state` (put shared state in a class provided through context); key every `{#each}` by id.
-- **ui-sdk:** follow the ui-sdk skill (`.claude/skills/ui-sdk/SKILL.md` and its `references/`) and `node_modules/@ui-sdk/svelte/docs/llms.txt`. Import each component from its own entry (`@ui-sdk/svelte/button`). Every control is a ui-sdk part: `Button`, never a bare `<button>` or `<input>`; forms use `Field` + `FieldLabel` + `Input`/`Textarea`/`Select`. Use `toast()` from `@ui-sdk/svelte/toast` (the layout renders `OverlayHost` once). Ask before anything destructive with `ConfirmDialog` (see "UI building blocks"), not the shared `confirm()` from `@ui-sdk/svelte/alert-dialog`: only `ConfirmDialog` puts `data-agent-confirm` on the confirm button, so an agent needs a person to press it while opening the dialog stays harmless. Per-row actions get their own `Menu` with a trigger like `aria-label="Actions for Pasta"`. Style with `data-slot`/state attributes and the `--ui-*` tokens in `src/app.css`; global CSS starts with `@import "@ui-sdk/core/layer.css";`.
-- **Testing:** every module gets tests; every interface gets a component test (`*.svelte.test.ts`, @testing-library/svelte, jsdom) and an agent test (`createAgent` from `@ui-sdk/svelte/agent`: `snapshot()` has a label for every non-offPage entry, `act()` drives the main task). Mock `fetch` and `#lib/ui/kit.ts` (navigation) rather than the network. Mutation testing is mandatory: new logic in `src/lib/**/*.ts` must keep the Stryker score at or above 80%.
-- **Comments are rare.** No JSDoc blocks on app code; a short `//` comment only where the code can't say it, at most two lines.
-- **Errors:** throw `StoreError`/`InputError`/`ImportError` with a status; never swallow errors silently. User-facing text is plain, specific English.
-- **Privacy:** never send user data (names, emails, recipes) to outside services except the LLM provider the operator configured for imports.
-- **Git:** the repo is github.com/Davidsoff/sous (branch `main`). Agents working on an issue never commit or push; the coordinating session commits finished work after each batch.
+- **SvelteKit 3 / Svelte 5 / Vite 8 / TypeScript 6.**
+  - `$lib` does not exist. In routes, import with `#lib/...` and an explicit `.ts` extension (`import { api } from '#lib/ui/api.ts'`). Inside `src/lib`, relative imports stay extensionless.
+  - Hook types come from `@sveltejs/kit/hooks`.
+  - `$env/dynamic/private` does not exist. Server code reads `process.env`.
+  - Route types come from `./$types`. After you add a route, run `npm run check` so that the types exist.
+- **Svelte:**
+  - Use runes only.
+  - Put `interface Props` above `let { ... }: Props = $props()`.
+  - Do not use module-level `$state`. Put shared state in a class, and provide the class through context.
+  - Key every `{#each}` by id.
+- **ui-sdk:**
+  - Follow the ui-sdk skill (`.claude/skills/ui-sdk/SKILL.md` and its `references/`) and `node_modules/@ui-sdk/svelte/docs/llms.txt`.
+  - Import each component from its own entry (`@ui-sdk/svelte/button`).
+  - Make every control a ui-sdk part. Use `Button`, never a bare `<button>` or `<input>`.
+  - Build forms with `Field` + `FieldLabel` + `Input`/`Textarea`/`Select`.
+  - Use `toast()` from `@ui-sdk/svelte/toast`. The layout renders `OverlayHost` once.
+  - Before anything destructive, ask with `ConfirmDialog` (see "UI building blocks"). Do not use the shared `confirm()` from `@ui-sdk/svelte/alert-dialog`. Only `ConfirmDialog` puts `data-agent-confirm` on the confirm button. As a result, an agent needs a person to press that button, and it stays harmless when an agent opens the dialog.
+  - Give per-row actions their own `Menu`, with a trigger like `aria-label="Actions for Pasta"`.
+  - Style with `data-slot`/state attributes and the `--ui-*` tokens in `src/app.css`.
+  - Start global CSS with `@import "@ui-sdk/core/layer.css";`.
+- **Testing:**
+  - Give every module tests.
+  - Give every interface a component test (`*.svelte.test.ts`, @testing-library/svelte, jsdom) and an agent test (`createAgent` from `@ui-sdk/svelte/agent`). In the agent test, `snapshot()` has a label for every non-offPage entry, and `act()` drives the main task.
+  - Mock `fetch` and `#lib/ui/kit.ts` (navigation) rather than the network.
+  - Mutation testing is mandatory. New logic in `src/lib/**/*.ts` must keep the Stryker score at or above 80%.
+- **Comments are rare.** Do not write JSDoc blocks on app code. Write a short `//` comment only where the code cannot say it. A comment has two lines or fewer.
+- **Errors:** Throw `StoreError`/`InputError`/`ImportError` with a status. Never swallow errors silently. Write user-facing text in plain, specific English.
+- **Documentation style:** Follow "Writing documentation" below. It applies to every document that you write or change.
+- **Privacy:** Never send user data (names, emails, recipes) to outside services. The only exception is the LLM provider that the operator configured for imports.
+- **Git:** The code repository is github.com/Davidsoff/sous (branch `main`). An agent that works on an issue never commits or pushes. The coordinating session commits finished work after each batch.
+
+## Writing documentation
+
+Write all documentation about 80% of the way to ASD-STE100 Simplified Technical English (STE). This applies to current and future documentation: `README.md`, `CLAUDE.md`, `AGENTS.md`, `deploy/**/*.md`, other Markdown docs, and the descriptions in beads issues. Code comments follow the same rules when they are full sentences. It does not apply to UI text, commit messages or vendored files (`.claude/skills/ui-sdk/`, `node_modules/`, generated `.beads/README.md`).
+
+"80% of the way" means: obey the core STE writing rules below. Use the STE approved words where a common word does the job. Technical names and terms (API, commit, container, repository, Cooklang, ingress) are permitted. Do not make a sentence less clear only to use an approved word.
+
+Rules:
+- **Short sentences.** Procedures: 20 words or fewer. Descriptions: 25 words or fewer. Paragraphs: 6 sentences or fewer.
+- **One instruction per sentence.** In procedures, write each step as a command (imperative), for example "Set `ORIGIN` to the public URL." Use a numbered list for steps that must occur in sequence.
+- **Active voice.** Write "Sous commits the change", not "the change is committed".
+- **Simple verb tenses.** Use the simple present, simple past and simple future only. Do not use "-ing" forms as verbs.
+- **One word, one meaning.** Use the same term for the same thing everywhere (for example, always "recipe repository", not also "recipe repo" or "data repo"). Do not use one word for two meanings.
+- **Articles.** Keep "the", "a" and "this". Do not write in telegraph style.
+- **No idioms, slang or vague words.** Do not use "simply", "just", "easily", "basically", "etc.", "and so on", or phrasal verbs that have a one-word alternative ("set up" → "configure", "find out" → "find").
+- **Specific words.** Give numbers, units, names and conditions. Write "if `LLM_MODEL` is not set, AI import is off", not "AI import may not work".
+- **Warnings and cautions.** Start with a short command that tells the reader what to do. Then give the reason. Put the warning before the step it applies to.
+- **Tables and lists** are better than long paragraphs for settings, options and conditions.
 
 ## UI building blocks
 
-- **`PageHeader`** `{ title, description?, actions?: Snippet }`: the page's only `<h1>`, and sets `<title>` to "<title> · Sous". Use it on every page.
-- **`EmptyState`** `{ title, description?, icon?: IconName, children?: Snippet }`: an `<h2>` box for empty lists and placeholders; `children` holds its actions.
-- **`RecipeImage`** `{ src: string | null | undefined, alt, aspect? = '4 / 3', loading? = 'lazy' }`: a recipe photo (`summary.image`) or a warm placeholder, also when the photo fails to load. Pass `alt=""` when the title sits next to it.
-- **`RecipeBody`** `{ recipe, factor? = 1, units? = 'original' }` (ingredients + steps), **`RecipeMeta`** `{ recipe, factor? = 1, showServings? = true }` (facts, source, tags, parser warnings) and **`StepText`** `{ pieces, timer?: Snippet }` (one step; pass `timer` to make timers clickable). Reuse them for previews, history and cook mode.
-- **`ConfirmDialog`** `{ ask }`: the alert dialog for destructive actions. Create `const ask = createConfirmDialog()` (exported from `ConfirmDialog.svelte`), render `<ConfirmDialog {ask} />` once, then `if (!(await ask({ title, description?, confirmLabel, cancelLabel? = 'Cancel', agentConfirm })) return;`. `agentConfirm` is the sentence a person approves for an agent ("Deletes the recipe Pasta"); give the confirm button text that differs from the trigger's ("Delete forever" for "Delete").
-- **`Icon`** `{ name: IconName, class? }`: decorative 24px stroke icons (`aria-hidden`). Names live in `Icon.svelte`; add one by appending a path there.
-- **Links an agent should follow** are a `Button` rendered as a link: `<Button>{#snippet render({ props })}<a {...props} href="/new">New recipe</a>{/snippet}</Button>`. A plain `<a>` is invisible to `createAgent`. `data-variant="solid"` on the `Button` marks the page's main action.
-- **Theme** (`src/app.css`): the `--ui-*` tokens plus `--sous-surface` (cards), `--sous-accent-soft` (soft highlight fill), `--sous-success` and `--sous-warning` (text-safe on the background and `--ui-muted`), `--sous-font-display` (headings), `--sous-page-width`, `--sous-gutter`, and `--sous-tabbar-height` (keep fixed or sticky bottom UI above the phone tab bar). Phones are `(max-width: 40rem)`. `data-print-hide` leaves an element out of print; `.visually-hidden` hides text but keeps it for screen readers.
-- After a mutation, call `refresh()` from `#lib/ui/kit.ts` so the page data and the header's sync indicator update.
+- **`PageHeader`** `{ title, description?, actions?: Snippet }`: the only `<h1>` of the page. It sets `<title>` to "<title> · Sous". Use it on every page.
+- **`EmptyState`** `{ title, description?, icon?: IconName, children?: Snippet }`: an `<h2>` box for empty lists and placeholders. Put its actions in `children`.
+- **`RecipeImage`** `{ src: string | null | undefined, alt, aspect? = '4 / 3', loading? = 'lazy' }`: a recipe photo (`summary.image`) or a warm placeholder. It also shows the placeholder when the photo fails to load. Pass `alt=""` when the title is next to the image.
+- **`RecipeBody`**, **`RecipeMeta`** and **`StepText`**: reuse these components for previews, history and cook mode.
+  - **`RecipeBody`** `{ recipe, factor? = 1, units? = 'original' }`: ingredients + steps.
+  - **`RecipeMeta`** `{ recipe, factor? = 1, showServings? = true }`: facts, source, tags, parser warnings.
+  - **`StepText`** `{ pieces, timer?: Snippet }`: one step. To make timers clickable, pass `timer`.
+- **`ConfirmDialog`** `{ ask }`: the alert dialog for destructive actions. Use it in this sequence:
+  1. Create `const ask = createConfirmDialog()` (exported from `ConfirmDialog.svelte`).
+  2. Render `<ConfirmDialog {ask} />` once.
+  3. Call `if (!(await ask({ title, description?, confirmLabel, cancelLabel? = 'Cancel', agentConfirm })) return;`.
+
+  `agentConfirm` is the sentence that a person approves for an agent ("Deletes the recipe Pasta"). Give the confirm button a text that is different from the text of the trigger ("Delete forever" for "Delete").
+- **`Icon`** `{ name: IconName, class? }`: decorative 24px stroke icons (`aria-hidden`). The names are in `Icon.svelte`. To add an icon, append a path there.
+- **Links an agent should follow**: make each one a `Button` that renders as a link: `<Button>{#snippet render({ props })}<a {...props} href="/new">New recipe</a>{/snippet}</Button>`. `createAgent` cannot see a plain `<a>`. `data-variant="solid"` on the `Button` marks the main action of the page.
+- **Theme** (`src/app.css`): these tokens are available:
+  - the `--ui-*` tokens
+  - `--sous-surface`: cards
+  - `--sous-accent-soft`: soft highlight fill
+  - `--sous-success` and `--sous-warning`: text-safe on the background and on `--ui-muted`
+  - `--sous-font-display`: headings
+  - `--sous-page-width` and `--sous-gutter`
+  - `--sous-tabbar-height`: keep fixed or sticky UI at the bottom above the phone tab bar
+
+  Phones are `(max-width: 40rem)`. `data-print-hide` removes an element from print. `.visually-hidden` hides text but keeps it for screen readers.
+- After a mutation, call `refresh()` from `#lib/ui/kit.ts`. Then the page data and the sync indicator in the header update.
 
 ## How to test a page
 
-`src/test/setup.ts` runs before every `*.svelte.test.ts`: it stubs what jsdom lacks for ui-sdk popups, `URL.createObjectURL` and `matchMedia`, turns on `__UI_SDK_STRICT__` (development warnings fail the test) and unmounts after each test. Don't add stubs in test files; ask for a change to the setup file instead.
+`src/test/setup.ts` runs before every `*.svelte.test.ts`. It does these things:
 
-- Put `page.svelte.test.ts` (wiring) and `page.agent.svelte.test.ts` (one `createAgent` per file) next to the route's `+page.svelte`, and `Thing.svelte.test.ts` next to a component. Render a page with all its props, or the type check fails: `render(Page, { data, params, form: undefined } as unknown as PageProps)` with `PageProps` from `./$types` (see `src/routes/recipes/[...path]/page.svelte.test.ts`).
-- Mock navigation and the network, never the server: `#lib/ui/kit.ts` (the mock also covers relative imports of it) and `fetch` with `vi.stubGlobal`. Pages that read `$app/state` mock it too: `vi.mock('$app/state', () => ({ page }))`, as `src/routes/error.svelte.test.ts` does.
-- `src/test/setup.ts` keeps one overlay host attached for the whole run (`overlays.attachHost()`), because the toaster checks for a host about a second after the first toast and that check can land between tests. Don't detach it in a test.
-- Toasts need the host (`ConfirmDialog` renders in place and doesn't): `render(OverlayHost)` from `@ui-sdk/svelte/overlays` beside the page, then `await screen.findByText('Saved')`. Call `toast.dismiss()` in `afterEach`, since the toaster outlives the test.
-- jsdom can't follow links; `src/lib/components/AppShell.agent.svelte.test.ts` records the clicked `href` with a document click listener.
+- It stubs what jsdom lacks for ui-sdk popups, `URL.createObjectURL` and `matchMedia`.
+- It turns on `__UI_SDK_STRICT__`. Development warnings then fail the test.
+- It unmounts after each test.
 
-The agent test skeleton:
+Do not add stubs in test files. Ask for a change to the setup file instead.
+
+- Put `page.svelte.test.ts` (wiring) and `page.agent.svelte.test.ts` (one `createAgent` per file) next to the `+page.svelte` of the route. Put `Thing.svelte.test.ts` next to a component.
+- Render a page with all its props, or the type check fails. Use `render(Page, { data, params, form: undefined } as unknown as PageProps)` with `PageProps` from `./$types` (see `src/routes/recipes/[...path]/page.svelte.test.ts`).
+- Mock navigation and the network, never the server. Mock `#lib/ui/kit.ts` (the mock also covers relative imports of it), and mock `fetch` with `vi.stubGlobal`.
+- If a page reads `$app/state`, mock `$app/state` too: `vi.mock('$app/state', () => ({ page }))`, as `src/routes/error.svelte.test.ts` does.
+- `src/test/setup.ts` keeps one overlay host attached for the whole run (`overlays.attachHost()`). The reason: the toaster checks for a host about one second after the first toast, and that check can occur between tests. Do not detach the host in a test.
+- Toasts need the host. (`ConfirmDialog` renders in place and does not need it.) Render `OverlayHost` from `@ui-sdk/svelte/overlays` beside the page with `render(OverlayHost)`. Then `await screen.findByText('Saved')`. Call `toast.dismiss()` in `afterEach`, because the toaster continues to exist after the test.
+- jsdom cannot follow links. For this reason, `src/lib/components/AppShell.agent.svelte.test.ts` records the clicked `href` with a document click listener.
+
+This is the agent test skeleton:
 
 ```ts
 import { render } from '@testing-library/svelte';
