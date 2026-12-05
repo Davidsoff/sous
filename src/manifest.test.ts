@@ -1,0 +1,38 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const manifest = JSON.parse(read('../static/manifest.webmanifest'));
+
+test('the manifest makes Sous installable', () => {
+	expect(manifest).toMatchObject({ name: 'Sous', short_name: 'Sous', start_url: '/', scope: '/', display: 'standalone' });
+	expect(manifest.theme_color).toMatch(/^#[0-9a-f]{6}$/);
+	expect(manifest.background_color).toBe(manifest.theme_color);
+});
+
+test('the manifest colours match the light theme', () => {
+	expect(read('./app.css')).toContain(`--ui-background: ${manifest.background_color};`);
+	expect(read('./app.html')).toContain(`<meta name="theme-color" content="${manifest.theme_color}" media="(prefers-color-scheme: light)" />`);
+});
+
+test('every manifest icon exists, with plain and maskable icons at 192 and 512 pixels', () => {
+	const icons: { src: string; sizes: string; type: string; purpose: string }[] = manifest.icons;
+	for (const icon of icons) {
+		expect(icon.type).toBe('image/png');
+		expect(existsSync(new URL(`../static${icon.src}`, import.meta.url)), icon.src).toBe(true);
+	}
+	const kinds = icons.map((icon) => `${icon.purpose} ${icon.sizes}`);
+	expect(kinds).toEqual(expect.arrayContaining(['any 192x192', 'any 512x512', 'maskable 192x192', 'maskable 512x512']));
+});
+
+test('sharing a page to Sous opens the import page with its address', () => {
+	expect(manifest.share_target).toEqual({
+		action: '/import',
+		method: 'GET',
+		params: { title: 'title', text: 'text', url: 'url' }
+	});
+});
+
+test('the app links the manifest with credentials, so forward auth lets it through', () => {
+	expect(read('./app.html')).toContain('<link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" crossorigin="use-credentials" />');
+});

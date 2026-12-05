@@ -1,0 +1,191 @@
+import { describe, expect, it } from 'vitest';
+import {
+	cleanFolder,
+	DRAFT_KEY,
+	draftText,
+	errorField,
+	frontMatterTitle,
+	isSaveShortcut,
+	joinPath,
+	megabytes,
+	photoUrl,
+	readDraft,
+	rejectionMessage,
+	saveRequest,
+	setFrontMatterTitle,
+	splitPath
+} from './recipe-editor';
+
+const storage = (value: string | null) => ({ getItem: (key: string) => (key === DRAFT_KEY ? value : null) });
+
+describe('readDraft', () => {
+	it('reads the draft the import page left in session storage', () => {
+		expect(DRAFT_KEY).toBe('sous:import-draft');
+		const draft = { text: 'Boil @water{}.', title: '  Tea ', imageUrl: 'https://example.com/tea.jpg', warnings: ['No servings', 3], method: 'ai' };
+		expect(readDraft(storage(JSON.stringify(draft)))).toEqual({
+			text: 'Boil @water{}.',
+			title: 'Tea',
+			imageUrl: 'https://example.com/tea.jpg',
+			warnings: ['No servings']
+		});
+	});
+
+	it('fills in what the draft leaves out', () => {
+		expect(readDraft(storage(JSON.stringify({ text: 'x', title: '  ', imageUrl: '', warnings: 'no' })))).toEqual({
+			text: 'x',
+			title: null,
+			imageUrl: null,
+			warnings: []
+		});
+		expect(readDraft(storage(JSON.stringify({ text: '', title: 5, imageUrl: 7 })))).toEqual({ text: '', title: null, imageUrl: null, warnings: [] });
+	});
+
+	it('returns null without storage, a draft or readable JSON with text', () => {
+		expect(readDraft(undefined)).toBeNull();
+		expect(readDraft(storage(null))).toBeNull();
+		expect(readDraft(storage(''))).toBeNull();
+		expect(readDraft(storage('{nope'))).toBeNull();
+		expect(readDraft(storage('null'))).toBeNull();
+		expect(readDraft(storage('"text"'))).toBeNull();
+		expect(readDraft(storage(JSON.stringify({ title: 'Tea' })))).toBeNull();
+	});
+});
+
+describe('front matter title', () => {
+	it('reads the title, unquoting YAML strings', () => {
+		expect(frontMatterTitle('---\ntitle: Pancakes\nservings: 2\n---\nMix.')).toBe('Pancakes');
+		expect(frontMatterTitle('---\nservings: 2\ntitle:   "Pasta: quick"  \n---\n')).toBe('Pasta: quick');
+		expect(frontMatterTitle('---\ntitle: "bad \\q"\n---\n')).toBe('bad \\q');
+		expect(frontMatterTitle("---\ntitle: 'Mum''s pie'\n---\n")).toBe("Mum's pie");
+		expect(frontMatterTitle('---\ntitle: "\n---\n')).toBe('"');
+		expect(frontMatterTitle("---\ntitle: '\n---\n")).toBe("'");
+	});
+
+	it('finds no title when it is empty, outside the front matter or missing', () => {
+		expect(frontMatterTitle('---\ntitle: \nservings: 2\n---\n')).toBeNull();
+		expect(frontMatterTitle('---\ntitle: ""\n---\n')).toBeNull();
+		expect(frontMatterTitle('Mix.\n---\ntitle: Late\n---\n')).toBeNull();
+		expect(frontMatterTitle('---\nservings: 2\n---\ntitle: Body')).toBeNull();
+		expect(frontMatterTitle('Just steps.')).toBeNull();
+		expect(frontMatterTitle('---\ntitle: Open')).toBeNull();
+	});
+
+	it('replaces the title line and keeps the rest', () => {
+		const text = '---\ntitle: \nservings: 2\n---\n\nMix.\n';
+		expect(setFrontMatterTitle(text, ' Pancakes ')).toBe('---\ntitle: Pancakes\nservings: 2\n---\n\nMix.\n');
+		expect(setFrontMatterTitle(text, '')).toBe('---\ntitle:\nservings: 2\n---\n\nMix.\n');
+	});
+
+	it('adds a title line to front matter without one, and front matter to text without it', () => {
+		expect(setFrontMatterTitle('---\nservings: 2\n---\nMix.', 'Tea')).toBe('---\ntitle: Tea\nservings: 2\n---\nMix.');
+		expect(setFrontMatterTitle('---\n---\nMix.', 'Tea')).toBe('---\ntitle: Tea\n---\nMix.');
+		expect(setFrontMatterTitle('Mix.', 'Tea')).toBe('---\ntitle: Tea\n---\n\nMix.');
+	});
+
+	it('quotes titles YAML would misread', () => {
+		for (const title of ['Pasta: quick', '#1 soup', 'Soup #1', '- dash', '"quoted"', "'single'", '[list]', '{map}', '*star', '&anchor', '!tag', '|pipe', '>fold', '%pct', '@at', '`tick`', ',comma', '?what', 'ends:'])
+			expect(frontMatterTitle(setFrontMatterTitle('Mix.', title)), title).toBe(title);
+		expect(setFrontMatterTitle('Mix.', 'Pasta: quick')).toContain('title: "Pasta: quick"');
+		expect(setFrontMatterTitle('Mix.', 'Mac & cheese, 3:1')).toContain('title: Mac & cheese, 3:1\n');
+		expect(setFrontMatterTitle('Mix.', 'Rice-pudding?')).toContain('title: Rice-pudding?\n');
+	});
+
+	it('adds the draft title only when the text has none', () => {
+		const draft = { text: 'Mix.', title: 'Tea', imageUrl: null, warnings: [] };
+		expect(draftText(draft)).toBe('---\ntitle: Tea\n---\n\nMix.');
+		expect(draftText({ ...draft, text: '---\ntitle: Chai\n---\nMix.' })).toBe('---\ntitle: Chai\n---\nMix.');
+		expect(draftText({ ...draft, title: null })).toBe('Mix.');
+	});
+});
+
+describe('paths', () => {
+	it('splits a path into folder and name', () => {
+		expect(splitPath('Mains/Pasta/Carbonara')).toEqual({ folder: 'Mains/Pasta', name: 'Carbonara' });
+		expect(splitPath('Soup')).toEqual({ folder: '', name: 'Soup' });
+	});
+
+	it('joins a folder and a name, trimming spaces and slashes', () => {
+		expect(joinPath(' /Mains/ ', ' Soup ')).toBe('Mains/Soup');
+		expect(joinPath('//', 'Soup')).toBe('Soup');
+		expect(joinPath('', 'Soup')).toBe('Soup');
+		expect(joinPath('Mains', '')).toBe('Mains/');
+		expect(cleanFolder(' / Mains / Soups / ')).toBe('Mains / Soups');
+	});
+
+	it('builds the photo URL', () => {
+		expect(photoUrl('Mains/Mac & cheese')).toBe('/api/photos/Mains/Mac%20%26%20cheese');
+	});
+});
+
+describe('saveRequest', () => {
+	const base = { text: 'Mix.', title: '', folder: '', name: '', message: '' };
+
+	it('creates a recipe with only the fields that are filled in', () => {
+		expect(saveRequest({ ...base, path: null })).toEqual({ url: '/api/recipes', method: 'POST', json: { text: 'Mix.' } });
+		expect(saveRequest({ ...base, path: null, title: ' Tea ', folder: ' Drinks/ ', message: ' First go ', name: 'ignored' })).toEqual({
+			url: '/api/recipes',
+			method: 'POST',
+			json: { text: 'Mix.', title: 'Tea', folder: 'Drinks', message: 'First go' }
+		});
+	});
+
+	it('updates a recipe in place, and sends a path only to rename or move it', () => {
+		expect(saveRequest({ ...base, path: 'Drinks/Tea', folder: 'Drinks', name: 'Tea' })).toEqual({
+			url: '/api/recipes/Drinks/Tea',
+			method: 'PUT',
+			json: { text: 'Mix.' }
+		});
+		expect(saveRequest({ ...base, path: 'Drinks/Tea', folder: '', name: 'Chai', message: ' Renamed ', title: 'x' })).toEqual({
+			url: '/api/recipes/Drinks/Tea',
+			method: 'PUT',
+			json: { text: 'Mix.', path: 'Chai', message: 'Renamed' }
+		});
+	});
+});
+
+describe('errorField', () => {
+	const at = (status: number, isNew: boolean, renaming = false, hasFolder = false) => errorField(status, { isNew, renaming, hasFolder });
+
+	it('puts a taken name next to the title or the name', () => {
+		expect(at(409, true)).toBe('title');
+		expect(at(409, false, true)).toBe('name');
+	});
+
+	it('puts a bad request next to what most likely caused it', () => {
+		expect(at(400, false, true)).toBe('name');
+		expect(at(400, false, false, true)).toBe('text');
+		expect(at(400, true, false, true)).toBe('folder');
+		expect(at(400, true)).toBe('text');
+	});
+
+	it('shows other failures for the whole form', () => {
+		expect(at(500, true, true, true)).toBe('form');
+		expect(at(404, false)).toBe('form');
+	});
+});
+
+describe('isSaveShortcut', () => {
+	const key = (init: Partial<KeyboardEvent>) => ({ key: 's', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...init });
+
+	it('matches Ctrl+S and Cmd+S only', () => {
+		expect(isSaveShortcut(key({ ctrlKey: true }))).toBe(true);
+		expect(isSaveShortcut(key({ metaKey: true, key: 'S' }))).toBe(true);
+		expect(isSaveShortcut(key({}))).toBe(false);
+		expect(isSaveShortcut(key({ ctrlKey: true, altKey: true }))).toBe(false);
+		expect(isSaveShortcut(key({ metaKey: true, shiftKey: true }))).toBe(false);
+		expect(isSaveShortcut(key({ ctrlKey: true, key: 'a' }))).toBe(false);
+	});
+});
+
+describe('photo messages', () => {
+	it('formats sizes in megabytes', () => {
+		expect(megabytes(15 * 1024 * 1024)).toBe('15 MB');
+		expect(megabytes(1.25 * 1024 * 1024)).toBe('1.3 MB');
+	});
+
+	it('says why a photo was refused', () => {
+		expect(rejectionMessage(['file-type', 'file-too-large'], 2 * 1024 * 1024)).toBe('That photo is larger than 2 MB. Pick a smaller one.');
+		expect(rejectionMessage(['file-type'], 1)).toBe('Pick a JPEG, PNG, WebP or HEIC photo.');
+		expect(rejectionMessage(['too-many-files'], 1)).toBe('That file can’t be used as a photo.');
+	});
+});

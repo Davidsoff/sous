@@ -222,6 +222,16 @@
 	@media print {
 		.overview {
 			grid-template-columns: 12rem 1fr;
+			margin-bottom: 1.25rem;
+		}
+
+		/* A recipe without a photo prints without the placeholder. */
+		.overview:has(:global([data-placeholder])) {
+			grid-template-columns: 1fr;
+		}
+
+		.photo:has(:global([data-placeholder])) {
+			display: none;
 		}
 
 		.print-only {

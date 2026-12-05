@@ -1,0 +1,149 @@
+import { recipeUrl } from './api';
+
+export const DRAFT_KEY = 'sous:import-draft';
+export const PREVIEW_DELAY = 300;
+export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', '.heic', '.heif'];
+
+export interface ImportDraft {
+	text: string;
+	title: string | null;
+	imageUrl: string | null;
+	warnings: string[];
+}
+
+export function readDraft(storage: Pick<Storage, 'getItem'> | undefined): ImportDraft | null {
+	const raw = storage?.getItem(DRAFT_KEY);
+	if (!raw) return null;
+	let data: unknown;
+	try {
+		data = JSON.parse(raw);
+	} catch {
+		return null;
+	}
+	if (!data || typeof data !== 'object') return null;
+	const { text, title, imageUrl, warnings } = data as Record<string, unknown>;
+	if (typeof text !== 'string') return null;
+	return {
+		text,
+		title: typeof title === 'string' && title.trim() ? title.trim() : null,
+		imageUrl: typeof imageUrl === 'string' && imageUrl ? imageUrl : null,
+		warnings: Array.isArray(warnings) ? warnings.filter((warning): warning is string => typeof warning === 'string') : []
+	};
+}
+
+export function draftText(draft: ImportDraft): string {
+	return draft.title && !frontMatterTitle(draft.text) ? setFrontMatterTitle(draft.text, draft.title) : draft.text;
+}
+
+const FRONT_MATTER = /^---\r?\n([\s\S]*?)^---[ \t]*$/m;
+const TITLE_LINE = /^title:[ \t]*(.*?)[ \t]*$/m;
+
+function frontMatter(text: string): RegExpExecArray | null {
+	const match = FRONT_MATTER.exec(text);
+	return match?.index === 0 ? match : null;
+}
+
+function unquote(value: string): string {
+	if (value.startsWith('"') && value.endsWith('"') && value.length > 1) {
+		try {
+			return String(JSON.parse(value));
+		} catch {
+			return value.slice(1, -1);
+		}
+	}
+	if (value.startsWith("'") && value.endsWith("'") && value.length > 1) return value.slice(1, -1).replaceAll("''", "'");
+	return value;
+}
+
+export function frontMatterTitle(text: string): string | null {
+	const block = frontMatter(text);
+	const line = block && TITLE_LINE.exec(block[1]);
+	const title = line ? unquote(line[1]).trim() : '';
+	return title || null;
+}
+
+function yamlString(value: string): string {
+	return /^[\s'"[\]{}&*!|>%@`#,?-]|[:#]\s|:$|\s$/.test(value) ? JSON.stringify(value) : value;
+}
+
+export function setFrontMatterTitle(text: string, title: string): string {
+	const line = `title: ${yamlString(title.trim())}`.trimEnd();
+	const block = frontMatter(text);
+	if (!block) return `---\n${line}\n---\n\n${text}`;
+	const body = TITLE_LINE.test(block[1]) ? block[1].replace(TITLE_LINE, line) : `${line}\n${block[1]}`;
+	return `---\n${body}${text.slice(block[0].length - 3)}`;
+}
+
+export function splitPath(path: string): { folder: string; name: string } {
+	const index = path.lastIndexOf('/');
+	return index === -1 ? { folder: '', name: path } : { folder: path.slice(0, index), name: path.slice(index + 1) };
+}
+
+export function cleanFolder(folder: string): string {
+	return folder.trim().replace(/^\/+|\/+$/g, '').trim();
+}
+
+export function joinPath(folder: string, name: string): string {
+	const clean = cleanFolder(folder);
+	return clean ? `${clean}/${name.trim()}` : name.trim();
+}
+
+export interface SaveInput {
+	path: string | null;
+	text: string;
+	title: string;
+	folder: string;
+	name: string;
+	message: string;
+}
+
+export interface SaveRequest {
+	url: string;
+	method: 'POST' | 'PUT';
+	json: Record<string, string>;
+}
+
+export function saveRequest(input: SaveInput): SaveRequest {
+	const json: Record<string, string> = { text: input.text };
+	const message = input.message.trim();
+	if (input.path === null) {
+		const title = input.title.trim();
+		const folder = cleanFolder(input.folder);
+		if (title) json.title = title;
+		if (folder) json.folder = folder;
+		if (message) json.message = message;
+		return { url: '/api/recipes', method: 'POST', json };
+	}
+	const target = joinPath(input.folder, input.name);
+	if (target !== input.path) json.path = target;
+	if (message) json.message = message;
+	return { url: recipeUrl(input.path, '/api/recipes'), method: 'PUT', json };
+}
+
+export type ErrorField = 'title' | 'name' | 'folder' | 'text' | 'form';
+
+export function errorField(status: number, context: { isNew: boolean; renaming: boolean; hasFolder: boolean }): ErrorField {
+	if (status === 409) return context.isNew ? 'title' : 'name';
+	if (status !== 400) return 'form';
+	if (context.renaming) return 'name';
+	return context.isNew && context.hasFolder ? 'folder' : 'text';
+}
+
+export function isSaveShortcut(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>): boolean {
+	return (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 's';
+}
+
+export function photoUrl(path: string): string {
+	return recipeUrl(path, '/api/photos');
+}
+
+export function megabytes(bytes: number): string {
+	const value = bytes / 1024 / 1024;
+	return `${Number.isInteger(value) ? value : value.toFixed(1)} MB`;
+}
+
+export function rejectionMessage(reasons: readonly string[], maxBytes: number): string {
+	if (reasons.includes('file-too-large')) return `That photo is larger than ${megabytes(maxBytes)}. Pick a smaller one.`;
+	if (reasons.includes('file-type')) return 'Pick a JPEG, PNG, WebP or HEIC photo.';
+	return 'That file can’t be used as a photo.';
+}
