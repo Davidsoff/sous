@@ -16,7 +16,6 @@ export interface RequestOptions {
 	fetch?: typeof fetch;
 }
 
-/** Calls the app's JSON API and turns error responses into an `ApiError` with the server's message. */
 export async function api<T>(url: string, options: RequestOptions = {}): Promise<T> {
 	const headers: Record<string, string> = { accept: 'application/json', ...options.headers };
 	let body = options.body;

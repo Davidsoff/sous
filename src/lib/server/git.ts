@@ -12,7 +12,6 @@ export interface GitOptions {
 	dir: string;
 	remote: string | null;
 	branch: string;
-	/** Extra environment for every git call: credentials, SSH command. */
 	env?: Record<string, string>;
 	committer: Author;
 }
@@ -39,7 +38,7 @@ export class GitError extends Error {
 const SEP = '\x1f';
 const REC = '\x1e';
 
-/** Git configuration passed through the environment, so tokens never land in `.git/config` or argv. */
+// Passed through the environment so tokens never land in `.git/config` or argv.
 export function gitConfigEnv(entries: Array<[string, string]>): Record<string, string> {
 	const env: Record<string, string> = { GIT_CONFIG_COUNT: String(entries.length) };
 	entries.forEach(([key, value], i) => {
@@ -110,7 +109,6 @@ export class GitRepo {
 		});
 	}
 
-	/** Clones the remote into an empty directory, or prepares a local repository when there is no remote. */
 	async init(): Promise<void> {
 		await mkdir(this.dir, { recursive: true });
 		const hasGit = existsSync(join(this.dir, '.git'));
@@ -146,7 +144,6 @@ export class GitRepo {
 		return (await this.run(['status', '--porcelain'])).trim() !== '';
 	}
 
-	/** Stages the paths (or everything) and commits; returns the new commit or null if nothing changed. */
 	async commit(message: string, author: Author, paths: string[] | null = null): Promise<string | null> {
 		const targets = paths ? await this.existingOrTracked(paths) : ['.'];
 		if (targets.length === 0) return null;
@@ -160,7 +157,7 @@ export class GitRepo {
 		return this.head();
 	}
 
-	/** `git add` refuses paths that are neither on disk nor in the index, like a never-committed file that was deleted. */
+	// `git add` refuses paths that are neither on disk nor in the index, like a never-committed file that was deleted.
 	private async existingOrTracked(paths: string[]): Promise<string[]> {
 		const unique = [...new Set(paths)];
 		const tracked = new Set((await this.run(['ls-files', '-z', '--', ...unique])).split('\0').filter(Boolean));
@@ -172,10 +169,7 @@ export class GitRepo {
 		return out.trim() !== '';
 	}
 
-	/**
-	 * Fetches, replays local commits on top of the remote and pushes.
-	 * On conflicting lines the local change wins; the remote version stays in history.
-	 */
+	// On conflicting lines the local change wins; the remote version stays in history.
 	async sync(): Promise<{ pulled: boolean; pushed: boolean }> {
 		if (!this.options.remote) return { pulled: false, pushed: false };
 		const branch = this.options.branch;
@@ -216,7 +210,7 @@ export class GitRepo {
 		}
 	}
 
-	/** The file as it was in a commit; follows renames by asking for the path at that commit. */
+	// Follows renames by asking for the path at that commit.
 	async show(hash: string, path: string): Promise<string> {
 		if (!/^[0-9a-f]{7,64}$/i.test(hash)) throw new GitError('Invalid revision', ['show'], '');
 		const names = await this.run(['log', '--follow', '--name-only', '--format=%H', '--', path]);
@@ -232,7 +226,7 @@ export class GitRepo {
 	}
 }
 
-/** Credentials for the remote, given to git through the environment. An SSH key wins over a token. */
+// An SSH key wins over a token.
 export function remoteAuthEnv(config: { token: string | null; tokenUser: string; sshKeyFile: string | null; knownHostsFile: string | null }): Record<string, string> {
 	if (config.sshKeyFile) return sshEnv(config.sshKeyFile, config.knownHostsFile);
 	if (config.token) return tokenAuthEnv(config.tokenUser, config.token);

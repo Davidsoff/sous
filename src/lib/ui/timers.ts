@@ -2,9 +2,9 @@ export interface CookTimer {
 	id: number;
 	label: string;
 	total: number;
-	/** When it rings, in ms since the epoch; null while paused. */
+	// When it rings, in ms since the epoch; null while paused.
 	endsAt: number | null;
-	/** Seconds left when paused. */
+	// Seconds left when paused.
 	left: number;
 }
 

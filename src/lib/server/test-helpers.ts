@@ -26,7 +26,6 @@ export function git(dir: string, ...args: string[]): string {
 	});
 }
 
-/** A bare remote with one commit on `main`, plus a helper to make clones of it. */
 export function remoteWithRecipes(root: string, files: Record<string, string>): string {
 	const remote = join(root, 'remote.git');
 	const seed = join(root, 'seed');

@@ -1,7 +1,6 @@
 import { parseQuantity } from '../cooklang/quantity';
 import type { Quantity } from '../cooklang/types';
 
-/** A request that is missing something or has the wrong type. */
 export class InputError extends Error {
 	readonly status = 400;
 	constructor(message: string) {
@@ -62,7 +61,6 @@ export function textList(body: Body, key: string, maxItems = 500): string[] {
 	return value as string[];
 }
 
-/** A quantity written the Cooklang way, like `2%kg`, or a plain number. */
 export function quantity(body: Body, key: string): Quantity | null {
 	const value = body[key];
 	if (value === undefined || value === null) return null;

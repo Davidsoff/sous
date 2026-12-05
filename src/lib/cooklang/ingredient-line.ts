@@ -27,7 +27,7 @@ const VULGAR: Record<string, string> = {
 	'⅞': '7/8'
 };
 
-/** Words that count things rather than measure them; kept as the unit, as written. */
+// Words that count things rather than measure them; kept as the unit, as written.
 const COUNT_UNITS = new Set(
 	[
 		'bag', 'bags', 'bottle', 'bottles', 'box', 'boxes', 'bunch', 'bunches', 'can', 'cans', 'carton', 'cartons',
@@ -60,7 +60,7 @@ function ingredientUnit(word: string): string | null {
 	return COUNT_UNITS.has(lower) ? lower : null;
 }
 
-/** Reads a unit at the start of `rest`, trying two words before one. */
+// Tries two words before one.
 function readUnit(rest: string): { unit: string; length: number } | null {
 	const words = /^(\S+)(?:\s+(\S+))?/.exec(rest);
 	if (!words) return null;
@@ -84,10 +84,6 @@ function cleanName(name: string): string {
 		.trim();
 }
 
-/**
- * Splits a written ingredient like `1 ½ cups flour, sifted` or `2 (400 g) cans tomatoes`
- * into a name, an amount and a note.
- */
 export function parseIngredientLine(input: string): IngredientLine {
 	let text = normalizeFractions(input)
 		.replace(/^\s*(?:[-•*▢□☐]|\d+[.)](?=\s))\s*/, '')
@@ -148,7 +144,6 @@ function cooklangAmount(quantity: Quantity): string {
 	return quantity.unit ? `${amount}%${quantity.unit}` : amount;
 }
 
-/** Writes an ingredient as a Cooklang `@` token. */
 export function ingredientToken(ingredient: { name: string; quantity: Quantity | null; note?: string | null; optional?: boolean }): string {
 	const name = cleanName(ingredient.name) || 'ingredient';
 	const quantity = ingredient.quantity ? cooklangAmount(ingredient.quantity) : '';
@@ -160,7 +155,6 @@ export function ingredientToken(ingredient: { name: string; quantity: Quantity |
 
 const AMOUNT_TEXT_RE = new RegExp(String.raw`^(${NUMBER})(?:\s*(?:-|–|—|to|tot)\s*(${NUMBER}))?\s*(.*)$`, 'i');
 
-/** Reads an amount typed into a form, like `500 g`, `1 1/2 cups` or `a little`. */
 export function parseAmountText(input: string): Quantity | null {
 	const text = normalizeFractions(input).replace(/\s+/g, ' ').trim();
 	if (!text) return null;
@@ -172,7 +166,6 @@ export function parseAmountText(input: string): Quantity | null {
 	return { value, unit: match[3].replace(/[{}%@#~]/g, '').trim() || null, scalable: true };
 }
 
-/** Writes a quantity back the way someone would type it, the opposite of `parseAmountText`. */
 export function amountText(quantity: Quantity | null): string {
 	if (!quantity) return '';
 	const amount = cooklangAmount({ ...quantity, unit: null });

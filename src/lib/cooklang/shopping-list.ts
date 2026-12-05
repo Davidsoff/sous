@@ -44,10 +44,8 @@ function inBase(amount: number, unit: string | null): number {
 	return def ? toBase(amount, def) : amount;
 }
 
-/**
- * How much to scale a referenced recipe: a plain number multiplies it, `%servings`
- * targets a number of servings, any other unit is matched against the recipe's `yield`.
- */
+// A plain number multiplies the recipe, `%servings` targets a number of servings,
+// any other unit is matched against the recipe's `yield`.
 export function referenceFactor(recipe: ParsedRecipe, quantity: Quantity | null, defaultServings: number | null = null): { factor: number; warning: string | null } {
 	if (!quantity) {
 		if (defaultServings === null) return { factor: 1, warning: null };
@@ -72,7 +70,6 @@ function recipeTitle(path: string, recipe: ParsedRecipe): string {
 	return recipe.meta.title ?? path.split('/').pop() ?? path;
 }
 
-/** Walks the list's recipe references and menus and returns every ingredient to buy. */
 export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoader): Promise<CollectResult> {
 	const result: CollectResult = { needs: [], missing: [], warnings: [] };
 
@@ -135,7 +132,7 @@ export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoa
 
 	for (const entry of entries) {
 		if (entry.kind === 'item') {
-			result.needs.push({ name: entry.name, quantity: entry.quantity, optional: false, source: 'Added by hand' });
+			result.needs.push({ name: entry.name, quantity: entry.quantity, optional: false, source: ADDED_BY_HAND });
 		} else {
 			await expandRef(entry);
 		}
@@ -169,9 +166,9 @@ interface Building {
 	names: Set<string>;
 }
 
+export const ADDED_BY_HAND = 'Added by hand';
 export const OTHER = 'Other';
 
-/** Groups ingredients by aisle, adds up their amounts and marks what's checked off or already in the pantry. */
 export function buildShoppingList(
 	needs: Need[],
 	aisle: AisleIndex,

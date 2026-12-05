@@ -1,4 +1,3 @@
-/** Something about the page, text or photo meant no recipe could be made from it. */
 export class ImportError extends Error {
 	constructor(
 		message: string,

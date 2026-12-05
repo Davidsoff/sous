@@ -20,7 +20,6 @@ export const handle: Handle = async ({ event, resolve }) => {
 	return resolve(event);
 };
 
-/** Turns the app's own errors (bad input, missing recipes, git failures) into readable responses. */
 export const handleError: HandleServerError = ({ kind, error }) => {
 	if (kind !== 'unknown') return;
 	const status = statusFor(error);

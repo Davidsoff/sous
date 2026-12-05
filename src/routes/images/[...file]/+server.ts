@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { cleanPath, IMAGE_EXTENSIONS, IMAGE_TYPES, type ImageExtension } from '#lib/server/paths.ts';
 import type { RequestHandler } from './$types';
 
-/** Serves recipe photos straight from the repository. */
 export const GET: RequestHandler = async ({ locals, params, url }) => {
 	const file = cleanPath(params.file);
 	const ext = file.slice(file.lastIndexOf('.') + 1).toLowerCase() as ImageExtension;

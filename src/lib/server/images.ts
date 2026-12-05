@@ -1,6 +1,6 @@
 import type { ImageExtension } from './paths';
 
-/** Works out an image's type from its first bytes rather than trusting the upload's label. */
+// Goes by the first bytes rather than trusting the upload's label.
 export function sniffImage(bytes: Uint8Array): ImageExtension | null {
 	const at = (offset: number, text: string) => [...text].every((c, i) => bytes[offset + i] === c.charCodeAt(0));
 	if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'jpg';

@@ -83,7 +83,7 @@ function toTimer(raw: { name: string | null; quantity: RawQuantity | null }): Re
 	};
 }
 
-function toItem(raw: RawItem): StepItem {
+function toItem(raw: RawItem, inline: RawQuantity[]): StepItem {
 	switch (raw.type) {
 		case 'text':
 			return { type: 'text', value: raw.value };
@@ -91,8 +91,8 @@ function toItem(raw: RawItem): StepItem {
 		case 'cookware':
 		case 'timer':
 			return { type: raw.type, index: raw.index };
-		default:
-			return { type: 'text', value: '' };
+		case 'inlineQuantity':
+			return { type: 'quantity', quantity: toQuantity(inline[raw.index])! };
 	}
 }
 
@@ -200,7 +200,7 @@ export function parseRecipe(text: string): ParsedRecipe {
 		name: section.name,
 		content: section.content.map((content) =>
 			content.type === 'step'
-				? { type: 'step' as const, step: { number: content.value.number, items: content.value.items.map(toItem) } }
+				? { type: 'step' as const, step: { number: content.value.number, items: content.value.items.map((item) => toItem(item, raw.recipe.inline_quantities)) } }
 				: { type: 'note' as const, text: content.value }
 		)
 	}));

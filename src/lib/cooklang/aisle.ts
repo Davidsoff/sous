@@ -1,6 +1,6 @@
 export interface AisleCategory {
 	name: string;
-	/** Each entry is one line: the common name first, then its synonyms. */
+	// The common name first, then its synonyms.
 	items: string[][];
 }
 
@@ -16,7 +16,7 @@ function stripComment(line: string): string {
 	return (index === -1 ? line : line.slice(0, index)).trim();
 }
 
-/** Parses CookCLI's `aisle.conf`: `[category]` headers, one ingredient per line, synonyms after `|`. */
+// CookCLI's `aisle.conf`: `[category]` headers, one ingredient per line, synonyms after `|`.
 export function parseAisle(text: string): AisleCategory[] {
 	const categories: AisleCategory[] = [];
 	let current: AisleCategory | null = null;
@@ -71,7 +71,7 @@ export function matchAisle(index: AisleIndex, ingredient: string): AisleMatch | 
 	return index.get(normalizeName(ingredient)) ?? null;
 }
 
-/** Adds an ingredient to a category, moving it out of any other category first. */
+// Moves it out of any other category first.
 export function assignAisle(categories: AisleCategory[], ingredient: string, category: string): AisleCategory[] {
 	const key = normalizeName(ingredient);
 	let moved: string[] = [ingredient.trim()];

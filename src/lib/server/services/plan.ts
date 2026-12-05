@@ -32,7 +32,7 @@ export interface WeekView {
 	previous: string;
 	next: string;
 	days: PlanDay[];
-	/** Days in the file that aren't in this week, kept so nothing written by hand gets lost. */
+	// Days in the file that aren't in this week, kept so nothing written by hand gets lost.
 	other: Array<{ name: string | null; date: string | null; meals: PlanMeal[] }>;
 }
 
@@ -53,7 +53,7 @@ export function weekFile(plansDir: string, week: string): string {
 	return cleanPath(`${plansDir}/${checkWeek(week)}.menu`);
 }
 
-/** Gives dates to days written by hand as just `== Monday ==`. */
+// Gives dates to days written by hand as just `== Monday ==`.
 export function dateDays(menu: Menu, week: string): Menu {
 	const dates = weekDates(week);
 	return {

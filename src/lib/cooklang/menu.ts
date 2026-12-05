@@ -85,7 +85,7 @@ export function parseSectionHeader(line: string): { name: string | null; date: s
 	return { name: plain || null, date: date ? date[1] : null };
 }
 
-/** Parses a `.menu` file: sections are days, each paragraph is a meal of recipe references. */
+// Sections are days, each paragraph is a meal of recipe references.
 export function parseMenu(text: string): Menu {
 	const { meta, body } = splitFrontMatter(text);
 	const days: MenuDay[] = [];
@@ -158,7 +158,6 @@ export function weekdayName(date: string): string {
 	return WEEKDAYS[(parseIsoDate(date).getUTCDay() + 6) % 7];
 }
 
-/** ISO 8601 week of a date, like `2026-W49`. */
 export function isoWeek(date: string): string {
 	const d = parseIsoDate(date);
 	const weekday = (d.getUTCDay() + 6) % 7;
@@ -171,7 +170,6 @@ export function isoWeek(date: string): string {
 	return `${year}-W${String(week).padStart(2, '0')}`;
 }
 
-/** The Monday of an ISO week such as `2026-W49`. */
 export function weekStart(week: string): string {
 	const match = /^(\d{4})-W(\d{2})$/.exec(week);
 	if (!match) throw new Error(`Invalid week: ${week}`);

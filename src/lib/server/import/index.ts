@@ -31,7 +31,6 @@ function titleOf(text: string): string | null {
 	return parseRecipe(text).meta.title;
 }
 
-/** Reads a recipe page: its structured recipe data when there is some, otherwise the page text through the AI model. */
 export async function importUrl(url: string, deps: ImportDeps, preferAi = false): Promise<Draft> {
 	const page = await deps.fetchPage(url, 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5', MAX_PAGE);
 	if (!/html|xml/i.test(page.contentType) && page.contentType) throw new ImportError('That address is not a web page', 415);
@@ -66,7 +65,6 @@ export async function importPhotos(photos: Array<{ data: Uint8Array; mediaType: 
 	return { text, title: titleOf(text), imageUrl: null, warnings, method: 'ai' };
 }
 
-/** Downloads a recipe photo found while importing. */
 export async function downloadImage(url: string, deps: ImportDeps, maxBytes: number): Promise<{ data: Uint8Array; ext: ImageExtension }> {
 	const page = await deps.fetchPage(url, 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8', maxBytes);
 	const data = new Uint8Array(page.body);

@@ -7,7 +7,7 @@ import { ConfigError, type LlmConfig } from '../config';
 import { parseRecipe } from '../cooklang/parse';
 import { ImportError } from './errors';
 
-/** Providers with a default address; any other OpenAI-compatible server works with `LLM_BASE_URL`. */
+// Providers with a default address; any other OpenAI-compatible server works with `LLM_BASE_URL`.
 const COMPATIBLE_DEFAULTS: Record<string, string> = {
 	ollama: 'http://localhost:11434/v1',
 	openrouter: 'https://openrouter.ai/api/v1',
@@ -27,7 +27,6 @@ export function parseModelSpec(spec: string): { provider: string; modelId: strin
 	return { provider, modelId };
 }
 
-/** Builds the model named by `LLM_MODEL`, like `anthropic:claude-opus-5-5` or `ollama:llama3.2`. */
 export function createModel(spec: string, config: LlmConfig): LanguageModel {
 	const { provider, modelId } = parseModelSpec(spec);
 	const apiKey = config.apiKey ?? undefined;
@@ -81,7 +80,6 @@ export function extractCooklang(reply: string): string {
 	return body ? `${body}\n` : '';
 }
 
-/** Problems that make a model's answer unusable; empty when it's fine. */
 export function problems(cooklang: string): string[] {
 	const parsed = parseRecipe(cooklang);
 	const issues = parsed.warnings.filter((w) => /\bError\b/.test(w));
@@ -93,7 +91,6 @@ export function problems(cooklang: string): string[] {
 
 export type UserContent = Array<{ type: 'text'; text: string } | { type: 'file'; data: Uint8Array; mediaType: string }>;
 
-/** Asks a model for Cooklang, and asks once more with the parser's complaints if the first answer doesn't parse. */
 export async function askForCooklang(model: LanguageModel, content: UserContent, maxOutputTokens: number, signal?: AbortSignal): Promise<{ text: string; warnings: string[] }> {
 	const messages: Parameters<typeof generateText>[0]['messages'] & object = [{ role: 'user', content }];
 	let text = '';

@@ -4,12 +4,12 @@ export type MeasureSystem = 'metric' | 'imperial' | 'both';
 export interface UnitDef {
 	id: string;
 	dimension: Dimension;
-	/** Multiplier to the dimension's base unit (g, ml, s, mm). Unused for temperature. */
+	// Multiplier to the dimension's base unit (g, ml, s, mm). Unused for temperature.
 	toBase: number;
 	system: MeasureSystem;
 	singular: string;
 	plural: string;
-	/** Show amounts as fractions (½ cup) rather than decimals (0.5 l). */
+	// Show amounts as fractions (½ cup) rather than decimals (0.5 l).
 	fractions: boolean;
 }
 
@@ -48,7 +48,7 @@ for (const [def, aliases] of defs) {
 	for (const alias of aliases) byAlias.set(alias, def);
 }
 
-/** Case matters only where cooks use it to tell units apart: `t`/`T` and `C`. */
+// Case matters only where cooks use it to tell units apart: `t`/`T` and `C`.
 const caseSensitive: Record<string, string> = { t: 'tsp', T: 'tbsp', C: '°C' };
 
 export function findUnit(unit: string | null | undefined): UnitDef | null {
@@ -82,7 +82,6 @@ export function convertTemperature(value: number, from: UnitDef, to: UnitDef): n
 	return from.id === '°C' ? (value * 9) / 5 + 32 : ((value - 32) * 5) / 9;
 }
 
-/** The unit a cook would reach for to write this amount, given in the dimension's base unit. */
 export function bestUnit(base: number, dimension: Dimension, system: 'metric' | 'imperial'): UnitDef {
 	const magnitude = Math.abs(base);
 	switch (dimension) {
@@ -108,7 +107,6 @@ export function bestUnit(base: number, dimension: Dimension, system: 'metric' | 
 	}
 }
 
-/** Seconds for a timer amount, or null when the unit is not a time unit. */
 export function toSeconds(value: number, unit: string | null): number | null {
 	const def = findUnit(unit);
 	if (!def || def.dimension !== 'time') return null;

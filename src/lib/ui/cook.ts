@@ -29,7 +29,6 @@ function isEditable(target: EventTarget | null | undefined): boolean {
 	return element.isContentEditable === true || ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName);
 }
 
-/** Which way an arrow key moves through the steps, ignoring keys meant for a field or with a modifier. */
 export function stepKey(event: KeyLike): StepKey {
 	if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null;
 	if (isEditable(event.target)) return null;
@@ -42,7 +41,6 @@ export function ingredientKey(ingredient: Pick<ParsedRecipe['ingredients'][numbe
 	return `${ingredient.name.toLowerCase()}|${ingredient.reference ?? ''}|${ingredient.optional}`;
 }
 
-/** The ingredient list keys (as `ingredientRows` makes them) a step uses. */
 export function stepIngredientKeys(recipe: ParsedRecipe, step: Step): Set<string> {
 	const keys = new Set<string>();
 	for (const item of step.items) {
@@ -170,7 +168,6 @@ export interface WakeLockEnv {
 	document?: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'>;
 }
 
-/** Keeps the screen on until the returned function is called; a no-op where the browser can't. */
 export function keepScreenOn(env: WakeLockEnv): () => void {
 	const { wakeLock, document } = env;
 	if (!wakeLock) return () => {};

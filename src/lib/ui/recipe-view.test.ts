@@ -98,4 +98,14 @@ describe('steps', () => {
 		const timers = { ...recipe, timers: [{ name: 'rest', quantity: null, seconds: null }, { name: null, quantity: null, seconds: null }] };
 		expect(stepPieces(timers, step, 1, 'original').map((p) => p.kind === 'timer' && p.label)).toEqual(['rest', 'timer']);
 	});
+
+	it('shows inline temperatures converted but never scaled', () => {
+		const hot = parseRecipe('---\nservings: 2\n---\nHeat the #oven{} to 220 °C. Bake 20 minutes.');
+		const [step] = allSteps(hot);
+		const original = stepPieces(hot, step.step, 3, 'original');
+		expect(original).toContainEqual({ kind: 'quantity', text: '220 °C' });
+		expect(stepText(original)).toBe('Heat the oven to 220 °C. Bake 20 min.');
+		expect(stepText(stepPieces(hot, step.step, 3, 'metric'))).toBe('Heat the oven to 220 °C. Bake 20 min.');
+		expect(stepText(stepPieces(hot, step.step, 3, 'imperial'))).toBe('Heat the oven to 428 °F. Bake 20 min.');
+	});
 });

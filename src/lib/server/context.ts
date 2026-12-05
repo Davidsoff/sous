@@ -44,7 +44,6 @@ async function create(): Promise<AppContext> {
 	return { config, store, proxies, importer };
 }
 
-/** The app's one store and configuration, started on first use. */
 export function appContext(): Promise<AppContext> {
 	current ??= create().catch((error) => {
 		current = null;
@@ -53,7 +52,6 @@ export function appContext(): Promise<AppContext> {
 	return current;
 }
 
-/** Commits and pushes anything pending before the process exits. */
 export async function shutdown(): Promise<void> {
 	if (!current) return;
 	const context = await current.catch(() => null);

@@ -87,6 +87,11 @@ describe('amountText and rowNotes', () => {
 		]);
 	});
 
+	it('says an item was added by hand instead of listing it as a recipe', () => {
+		expect(rowNotes(row('Milk', { sources: ['Added by hand'] }))).toEqual(['Added by hand']);
+		expect(rowNotes(row('Carrots', { sources: ['Soup', 'Added by hand'] }))).toEqual(['For Soup', 'Added by hand']);
+	});
+
 	it('marks an item only some recipes may want as optional', () => {
 		expect(rowNotes(row('Chives', { optionalOnly: true }))).toEqual(['Optional']);
 		expect(rowNotes(row('Salt'))).toEqual([]);

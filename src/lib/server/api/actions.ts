@@ -10,7 +10,6 @@ import type { PantryItem } from '../../cooklang/pantry';
 
 const MAX_RECIPE = 500_000;
 
-/** A free path for a new recipe: `Folder/Title`, then `Folder/Title 2`, and so on. */
 export function freePath(store: RecipeStore, folder: string | null, title: string): string {
 	const base = fileNameFor(title);
 	const prefix = folder?.trim() ? `${recipePath(folder)}/` : '';

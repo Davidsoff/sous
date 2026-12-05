@@ -1,7 +1,7 @@
 import { GitError } from './git';
 import { PathError } from './paths';
 
-/** The HTTP status for errors the app raises on purpose; null for bugs. */
+// Null for bugs, which aren't the app's own errors.
 export function statusFor(error: unknown): number | null {
 	if (error instanceof PathError) return 400;
 	if (error instanceof GitError) return 502;

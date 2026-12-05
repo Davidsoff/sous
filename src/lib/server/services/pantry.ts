@@ -21,7 +21,7 @@ function same(a: { name: string; section: string }, b: { name: string; section: 
 	return normalizeName(a.name) === normalizeName(b.name) && a.section.trim() === b.section.trim();
 }
 
-/** Adds or replaces a pantry item; `original` names the item being edited when it is renamed or moved. */
+// `original` names the item being edited when it is renamed or moved.
 export async function savePantryItem(store: RecipeStore, author: Author, item: PantryItem, original: { name: string; section: string } | null): Promise<void> {
 	const name = item.name.trim();
 	const section = item.section.trim();

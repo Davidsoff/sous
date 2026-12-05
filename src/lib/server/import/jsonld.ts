@@ -5,7 +5,6 @@ export interface ImportedSection {
 	steps: string[];
 }
 
-/** A recipe as websites describe it, before it becomes Cooklang. */
 export interface ImportedRecipe {
 	title: string | null;
 	description: string | null;
@@ -35,7 +34,6 @@ function types(node: Node): string[] {
 	return (Array.isArray(type) ? type : [type]).filter((t): t is string => typeof t === 'string');
 }
 
-/** Finds the first schema.org Recipe, looking through arrays and `@graph`. */
 export function findRecipeNode(value: unknown, depth = 0): Node | null {
 	if (depth > 6) return null;
 	if (Array.isArray(value)) {
@@ -102,7 +100,7 @@ function imageUrl(value: unknown): string | null {
 	return null;
 }
 
-/** Minutes in an ISO 8601 duration like `PT1H30M` or `P0DT0H20M`. */
+// ISO 8601 durations like `PT1H30M` or `P0DT0H20M`.
 export function isoMinutes(value: unknown): number | null {
 	if (typeof value !== 'string') return null;
 	const match = /^P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i.exec(value.trim());
@@ -149,7 +147,6 @@ function sections(value: unknown): ImportedSection[] {
 	return result.filter((s) => s.steps.length > 0);
 }
 
-/** Reads the recipe a page describes in JSON-LD, the format search engines use. */
 export function findRecipe(html: string, pageUrl: string): ImportedRecipe | null {
 	const node = findRecipeNode(jsonLdBlocks(html));
 	if (!node) return null;

@@ -1,4 +1,3 @@
-// See https://svelte.dev/docs/kit/types#app.d.ts
 import type { User } from '#lib/server/auth.ts';
 import type { AppContext } from '#lib/server/context.ts';
 

@@ -107,6 +107,20 @@ describe('parseRecipe', () => {
 		expect(plain.warnings).toEqual([]);
 	});
 
+	it('keeps inline quantities such as oven temperatures', () => {
+		const hot = parseRecipe('Heat the #oven{} to 220 °C, or 2 cups.');
+		const step = hot.sections[0].content[0].type === 'step' ? hot.sections[0].content[0].step : null;
+		expect(step?.items).toEqual([
+			{ type: 'text', value: 'Heat the ' },
+			{ type: 'cookware', index: 0 },
+			{ type: 'text', value: ' to ' },
+			{ type: 'quantity', quantity: { value: { kind: 'number', value: 220 }, unit: '°C', scalable: false } },
+			{ type: 'text', value: ', or ' },
+			{ type: 'quantity', quantity: { value: { kind: 'number', value: 2 }, unit: 'cups', scalable: false } },
+			{ type: 'text', value: '.' }
+		]);
+	});
+
 	it('reads a single total time and numeric servings', () => {
 		const timed = parseRecipe('---\ntime: 1h30m\nservings: 2\nimages: [a.jpg, b.jpg]\n---\nStir.');
 		expect(timed.meta.time).toEqual({ total: 90, prep: null, cook: null });

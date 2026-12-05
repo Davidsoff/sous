@@ -2,7 +2,6 @@ import { stringify } from 'yaml';
 import { ingredientToken, parseIngredientLine, type IngredientLine } from '../../cooklang/ingredient-line';
 import type { ImportedRecipe } from './jsonld';
 
-/** Makes plain text safe to use as a Cooklang step, so stray symbols aren't read as markup. */
 export function escapeStep(text: string): string {
 	return text
 		.replace(/\s+/g, ' ')
@@ -20,7 +19,6 @@ export function escapeStep(text: string): string {
 
 const TIMER_RE = /\b(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|to)\s*(\d+(?:[.,]\d+)?))?\s*(minutes?|mins?|hours?|hrs?|seconds?|secs?|minuten|minuut|uur|seconden)\b/gi;
 
-/** Turns `bake for 20-25 minutes` into a Cooklang timer. */
 export function markTimers(step: string): string {
 	return step.replace(TIMER_RE, (_, start: string, end: string | undefined, unit: string) => {
 		const amount = end ? `${start.replace(',', '.')}-${end.replace(',', '.')}` : start.replace(',', '.');
@@ -37,7 +35,7 @@ function singular(word: string): string {
 	return word;
 }
 
-/** Ways a step may mention an ingredient: `large red onions` → `large red onions`, `onions`, `onion`. */
+// `large red onions` → `large red onions`, `onions`, `onion`.
 export function nameVariants(name: string): string[] {
 	const words = name.toLowerCase().split(/\s+/).filter(Boolean);
 	const last = words[words.length - 1] ?? '';
@@ -56,10 +54,7 @@ function escapeRegex(text: string): string {
 	return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/**
- * Puts each ingredient into the first step that mentions it, with its amount.
- * Returns the steps and the ingredients no step mentions.
- */
+// Each ingredient goes into the first step that mentions it; `unused` lists the ones no step mentions.
 export function annotateSteps(steps: string[], ingredients: IngredientLine[]): { steps: string[]; unused: number[] } {
 	const used = new Set<number>();
 	const patterns = ingredients.map((ingredient) =>
@@ -123,7 +118,6 @@ export function frontMatter(recipe: ImportedRecipe): string {
 	return Object.keys(meta).length ? `---\n${stringify(meta, { lineWidth: 0 })}---\n\n` : '';
 }
 
-/** Writes a recipe from a website as Cooklang, marking ingredients and timers in the steps. */
 export function toCooklang(recipe: ImportedRecipe): string {
 	const ingredients = recipe.ingredients.filter((line) => !isHeading(line)).map(parseIngredientLine);
 	const sections = recipe.sections.map((section) => ({ name: section.name, steps: section.steps.map((s) => markTimers(escapeStep(s))).filter(Boolean) }));

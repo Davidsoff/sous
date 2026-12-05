@@ -1,6 +1,6 @@
 import { normalizeName } from '../cooklang/aisle';
 import { firstNumber, quantityText } from '../cooklang/quantity';
-import { OTHER, type ShoppingGroup, type ShoppingRow } from '../cooklang/shopping-list';
+import { ADDED_BY_HAND, OTHER, type ShoppingGroup, type ShoppingRow } from '../cooklang/shopping-list';
 import type { Quantity } from '../cooklang/types';
 
 // Commas only split when a space follows, so "1,5 kg potatoes" stays one item.
@@ -15,7 +15,6 @@ export function isChecked(row: ShoppingRow, overrides: ReadonlyMap<string, boole
 	return overrides.get(row.key) ?? row.checked;
 }
 
-/** Applies pending check-offs, sinks checked rows to the end of each group and optionally hides them. */
 export function arrangeGroups(groups: ShoppingGroup[], overrides: ReadonlyMap<string, boolean>, hideChecked: boolean): ShoppingGroup[] {
 	const arranged: ShoppingGroup[] = [];
 	for (const group of groups) {
@@ -43,7 +42,6 @@ export function amountText(quantities: Quantity[]): string {
 	return quantities.map(quantityText).filter(Boolean).join(' + ');
 }
 
-/** The short facts shown under an item: amounts, optional amounts, recipes that need it and pantry stock. */
 export function rowNotes(row: ShoppingRow): string[] {
 	const notes: string[] = [];
 	const amount = amountText(row.quantities);
@@ -51,12 +49,13 @@ export function rowNotes(row: ShoppingRow): string[] {
 	if (amount) notes.push(amount);
 	if (optional) notes.push(`${optional} optional`);
 	else if (row.optionalOnly) notes.push('Optional');
-	if (row.sources.length) notes.push(`For ${row.sources.join(', ')}`);
+	const recipes = row.sources.filter((source) => source !== ADDED_BY_HAND);
+	if (recipes.length) notes.push(`For ${recipes.join(', ')}`);
+	if (recipes.length < row.sources.length) notes.push(ADDED_BY_HAND);
 	if (row.pantry) notes.push(`In pantry: ${row.pantry}`);
 	return notes;
 }
 
-/** The servings a recipe on the list is shopped for, or null when its amount isn't a number of servings. */
 export function entryServings(quantity: Quantity | null, recipeServings: number | null): number | null {
 	const base = recipeServings ?? 1;
 	if (!quantity) return base;
@@ -71,7 +70,6 @@ export function servingsQuantity(servings: number): string {
 	return `${servings}%servings`;
 }
 
-/** Aisle names to offer when moving an item: the configured ones, then any other group on the list. */
 export function aisleOptions(categories: string[], groups: ShoppingGroup[]): string[] {
 	const seen = new Set<string>();
 	const options: string[] = [];
@@ -98,7 +96,6 @@ export interface AutoRefreshOptions {
 	document?: EventTarget & { visibilityState: DocumentVisibilityState };
 }
 
-/** Refreshes on window focus, when the tab becomes visible and on an interval while visible; returns a stop function. */
 export function startAutoRefresh(options: AutoRefreshOptions): () => void {
 	const target = options.target ?? window;
 	const doc = options.document ?? document;

@@ -31,10 +31,7 @@ export function isTrusted(list: BlockList, address: string): boolean {
 	return list.check(plain, type === 6 ? 'ipv6' : 'ipv4');
 }
 
-/**
- * Reads the user Authelia (or any forward-auth proxy) put in the request headers.
- * Only trust these headers when the app can't be reached except through that proxy.
- */
+// Only trust these headers when the app can't be reached except through the forward-auth proxy.
 export function authenticate(headers: Headers, clientAddress: string, config: AuthConfig, proxies?: BlockList): AuthResult {
 	if (config.mode === 'none') {
 		return { ok: true, user: { ...config.devUser, groups: [] } };

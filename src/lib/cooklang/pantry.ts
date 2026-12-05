@@ -57,7 +57,7 @@ function tomlKey(key: string): string {
 	return /^[A-Za-z0-9_-]+$/.test(key) ? key : JSON.stringify(key);
 }
 
-/** Writes CookCLI's layout: one table per section, inline tables for detailed items. */
+// CookCLI's layout: one table per section, inline tables for detailed items.
 export function serializePantry(items: PantryItem[]): string {
 	const sections = new Map<string, string[]>();
 	for (const item of items) {
@@ -98,7 +98,6 @@ function comparable(quantity: Quantity | null): { amount: number; dimension: str
 	return { amount, dimension: `unit:${(quantity.unit ?? '').toLowerCase()}` };
 }
 
-/** Out of stock, or at or below its `low` threshold. */
 export function isDepleted(item: PantryItem): boolean {
 	const have = comparable(item.quantity);
 	if (have && have.amount <= 0) return true;
@@ -107,7 +106,7 @@ export function isDepleted(item: PantryItem): boolean {
 	return have.amount <= low.amount;
 }
 
-/** Reads `DD.MM.YYYY` (the CookCLI convention) and ISO `YYYY-MM-DD`. */
+// `DD.MM.YYYY` (the CookCLI convention) and ISO `YYYY-MM-DD`.
 export function parsePantryDate(text: string | null): Date | null {
 	if (!text) return null;
 	const dotted = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(text.trim());

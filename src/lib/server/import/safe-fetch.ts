@@ -37,7 +37,6 @@ for (const [network, prefix] of [
 	privateRanges.addSubnet(network, prefix, 'ipv6');
 }
 
-/** True for addresses on the public internet; false for loopback, private, link-local and reserved ranges. */
 export function isPublicAddress(address: string): boolean {
 	const plain = address.replace(/^\[|\]$/g, '');
 	// BlockList also checks IPv4-mapped IPv6 addresses (::ffff:127.0.0.1) against the IPv4 ranges.
@@ -162,10 +161,8 @@ export function checkUrl(input: string, allowPrivate: boolean): URL {
 	return url;
 }
 
-/**
- * Downloads a page or image from the public internet. Private and loopback addresses are refused,
- * also after DNS lookups and redirects, so imports can't be used to reach the cluster's own services.
- */
+// Private and loopback addresses are refused, also after DNS lookups and redirects,
+// so imports can't be used to reach the cluster's own services.
 export async function safeFetch(input: string, options: FetchOptions): Promise<FetchedPage> {
 	let url = checkUrl(input, options.allowPrivate);
 	const signal = AbortSignal.timeout(options.timeoutMs ?? 20_000);

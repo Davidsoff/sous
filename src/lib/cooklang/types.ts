@@ -38,7 +38,8 @@ export type StepItem =
 	| { type: 'text'; value: string }
 	| { type: 'ingredient'; index: number }
 	| { type: 'cookware'; index: number }
-	| { type: 'timer'; index: number };
+	| { type: 'timer'; index: number }
+	| { type: 'quantity'; quantity: Quantity };
 
 export interface Step {
 	number: number;

@@ -36,7 +36,6 @@ export function formatDecimal(value: number): string {
 	return String(roundDecimal(value));
 }
 
-/** Formats 1.5 as `1½` and 0.333 as `⅓`; falls back to a decimal when no common fraction is close. */
 export function formatFraction(value: number): string {
 	if (value < 0) return `-${formatFraction(-value)}`;
 	const whole = Math.floor(value);
@@ -62,7 +61,7 @@ const AMOUNT = `(?:${MIXED}|${FRACTION}|${NUMBER})`;
 const AMOUNT_RE = new RegExp(`^${AMOUNT}$`);
 const RANGE_RE = new RegExp(`^(${AMOUNT})\\s*[-–—]\\s*(${AMOUNT})$`);
 
-/** Parses `2`, `1.5`, `1,5`, `1/2` and `1 1/2`. */
+// `2`, `1.5`, `1,5`, `1/2` and `1 1/2`.
 export function parseAmount(text: string): number | null {
 	const trimmed = text.trim();
 	if (!AMOUNT_RE.test(trimmed)) return null;
@@ -92,7 +91,7 @@ export function parseValue(text: string): QuantityValue {
 	return { kind: 'text', value: trimmed };
 }
 
-/** Parses the inside of Cooklang braces, like `1 1/2%cups`, `=1%tsp` or `2-3`. */
+// The inside of Cooklang braces, like `1 1/2%cups`, `=1%tsp` or `2-3`.
 export function parseQuantity(text: string | null | undefined): Quantity | null {
 	if (text === null || text === undefined) return null;
 	let body = text.trim();
@@ -125,7 +124,6 @@ export function valueToCooklang(value: QuantityValue): string {
 	}
 }
 
-/** The inverse of {@link parseQuantity}. */
 export function quantityToCooklang(quantity: Quantity | null): string {
 	if (!quantity) return '';
 	const lock = !quantity.scalable && quantity.value.kind !== 'text' ? '=' : '';
@@ -155,7 +153,6 @@ export function firstNumber(value: QuantityValue): number | null {
 	return null;
 }
 
-/** Converts a quantity to the requested measuring system, leaving spoons, counts and unknown units alone. */
 export function convertQuantity(quantity: Quantity, system: UnitSystem): Quantity {
 	if (system === 'original' || quantity.value.kind === 'text') return quantity;
 	const from = findUnit(quantity.unit);
@@ -235,10 +232,7 @@ interface Bucket {
 	system: 'metric' | 'imperial';
 }
 
-/**
- * Adds up quantities of one ingredient. Amounts in convertible units are summed
- * (200 g + 0.5 kg = 700 g); amounts that can't be added stay separate.
- */
+// Amounts in convertible units are summed (200 g + 0.5 kg = 700 g); amounts that can't be added stay separate.
 export function addQuantities(quantities: Array<Quantity | null>): Quantity[] {
 	const buckets = new Map<string, Bucket>();
 	const texts: Quantity[] = [];

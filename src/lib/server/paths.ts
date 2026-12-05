@@ -9,10 +9,7 @@ export class PathError extends Error {
 
 const FORBIDDEN = /[\\:*?"<>|\u0000-\u001f\u007f]/;
 
-/**
- * Cleans a path that came from a URL or a request body and refuses anything that could
- * leave the collection or touch git's own files.
- */
+// Refuses anything that could leave the collection or touch git's own files.
 export function cleanPath(input: string): string {
 	const trimmed = input.trim().replace(/^\/+/, '').replace(/\/+$/, '');
 	if (!trimmed) throw new PathError('Path is empty');
@@ -27,7 +24,6 @@ export function cleanPath(input: string): string {
 	return posix.join(...parts);
 }
 
-/** A recipe's path without `.cook`, like `Mains/Pasta Carbonara`. */
 export function recipePath(input: string): string {
 	return cleanPath(input.replace(/\.cook$/i, ''));
 }
@@ -45,7 +41,6 @@ export function baseName(path: string): string {
 	return path.slice(path.lastIndexOf('/') + 1);
 }
 
-/** Turns a title into a file name a person would recognise. */
 export function fileNameFor(title: string): string {
 	const name = title
 		.normalize('NFC')

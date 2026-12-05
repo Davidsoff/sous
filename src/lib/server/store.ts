@@ -136,7 +136,7 @@ export class RecipeStore {
 		return { ...this.status, pendingChanges: this.pending.paths.size };
 	}
 
-	/** Re-reads changed recipe files; cheap enough to run after every pull. */
+	// Cheap enough to run after every pull.
 	async reindex(): Promise<void> {
 		const seen = new Set<string>();
 		const walk = async (dir: string, prefix: string) => {
@@ -333,7 +333,7 @@ export class RecipeStore {
 		return existsSync(join(this.root, file));
 	}
 
-	/** Writes a non-recipe file. Frequent small edits are grouped into one commit. */
+	// Frequent small edits are grouped into one commit.
 	async writeData(file: string, content: string, author: Author, message: string, mode: 'now' | 'later' = 'later'): Promise<void> {
 		await this.lock.run(async () => {
 			await mkdir(dirname(join(this.root, file)), { recursive: true });
@@ -370,7 +370,6 @@ export class RecipeStore {
 		this.commitTimer.unref?.();
 	}
 
-	/** Commits grouped edits right away. */
 	async flush(): Promise<void> {
 		if (this.commitTimer) clearTimeout(this.commitTimer);
 		this.commitTimer = null;

@@ -5,7 +5,6 @@ import { sniffImage } from '#lib/server/images.ts';
 import { readJson, text } from '#lib/server/input.ts';
 import type { RequestHandler } from './$types';
 
-/** Replaces a recipe's photo with the image in the request body. */
 export const PUT: RequestHandler = async ({ locals, params, request }) => {
 	const { config, store } = locals.app;
 	const declared = Number(request.headers.get('content-length') ?? 0);
@@ -17,7 +16,6 @@ export const PUT: RequestHandler = async ({ locals, params, request }) => {
 	return json(await store.saveImage(params.path, bytes, ext, authorOf(locals.user)));
 };
 
-/** Downloads a photo from the web for a recipe, used after importing a recipe page. */
 export const POST: RequestHandler = async ({ locals, params, request }) => {
 	const { config, store, importer } = locals.app;
 	const url = text(await readJson(request), 'url', { max: 4000 });

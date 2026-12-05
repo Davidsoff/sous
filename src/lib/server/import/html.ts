@@ -37,14 +37,12 @@ export function decodeEntities(text: string): string {
 	});
 }
 
-/** Plain text from a fragment of HTML, on one line. */
 export function plainText(html: string): string {
 	return decodeEntities(html.replace(/<[^>]*>/g, ' '))
 		.replace(/\s+/g, ' ')
 		.trim();
 }
 
-/** The readable text of a whole page, roughly one block per line, for an AI model to read. */
 export function pageText(html: string): string {
 	const body = html
 		.replace(/<!--[\s\S]*?-->/g, '')
@@ -86,7 +84,6 @@ export function jsonLdBlocks(html: string): unknown[] {
 	return blocks;
 }
 
-/** Reads the page as text in the charset the server or the page says it uses. */
 export function decodeHtml(body: Uint8Array, contentType: string): string {
 	const header = /charset\s*=\s*["']?([\w-]+)/i.exec(contentType)?.[1];
 	const head = new TextDecoder('latin1').decode(body.subarray(0, 2048));

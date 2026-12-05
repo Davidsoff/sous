@@ -51,7 +51,8 @@ export type StepPiece =
 	| { kind: 'text'; text: string }
 	| { kind: 'ingredient'; index: number; name: string; amount: string | null; note: string | null }
 	| { kind: 'cookware'; name: string }
-	| { kind: 'timer'; index: number; label: string; name: string | null; seconds: number | null };
+	| { kind: 'timer'; index: number; label: string; name: string | null; seconds: number | null }
+	| { kind: 'quantity'; text: string };
 
 export function stepPieces(recipe: ParsedRecipe, step: Step, factor: number, system: UnitSystem): StepPiece[] {
 	return step.items.map((item): StepPiece => {
@@ -69,6 +70,9 @@ export function stepPieces(recipe: ParsedRecipe, step: Step, factor: number, sys
 				const label = displayAmount(timer.quantity, 1, 'original') ?? timer.name ?? 'timer';
 				return { kind: 'timer', index: item.index, label, name: timer.name, seconds: timer.seconds };
 			}
+			// Inline amounts such as oven temperatures don't scale with servings.
+			case 'quantity':
+				return { kind: 'quantity', text: displayAmount(item.quantity, 1, system)! };
 		}
 	});
 }
@@ -101,6 +105,7 @@ export function stepText(pieces: StepPiece[]): string {
 		.map((piece) => {
 			switch (piece.kind) {
 				case 'text':
+				case 'quantity':
 					return piece.text;
 				case 'ingredient':
 					return piece.name;

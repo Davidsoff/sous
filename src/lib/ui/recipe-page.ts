@@ -44,7 +44,6 @@ export function cookUrl(path: string, servings: number | null): string {
 	return servings ? `${url}?servings=${servings}` : url;
 }
 
-/** The amount a shopping list or plan entry carries: a number of servings, when the recipe states its own. */
 export function servingsQuantity(base: number | null, servings: number | null): string | null {
 	if (!base || !servings || servings <= 0) return null;
 	return `${servings}%servings`;
@@ -130,7 +129,6 @@ export interface Sharer {
 	clipboard?: { writeText: (text: string) => Promise<void> };
 }
 
-/** Shares through the system sheet when there is one, else copies the link. */
 export async function shareLink(nav: Sharer, title: string, url: string): Promise<'shared' | 'copied' | 'cancelled'> {
 	if (nav.share) {
 		try {
@@ -157,7 +155,7 @@ export interface StepGroup {
 	steps: Array<NumberedStep & { number: number }>;
 }
 
-/** Steps by section, numbered on from one section to the next. */
+// Numbered on from one section to the next.
 export function stepGroups(recipe: ParsedRecipe): StepGroup[] {
 	const groups: StepGroup[] = [];
 	let next = 1;

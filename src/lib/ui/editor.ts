@@ -15,7 +15,6 @@ function onOwnLine(text: string, start: number, end: number, line: string): Edit
 	return { text: `${before}${lead}${line}${trail}${after}`, selectionStart: at, selectionEnd: at + line.length };
 }
 
-/** Wraps the selection in Cooklang markup, or inserts a placeholder and selects it. */
 export function insertSnippet(text: string, start: number, end: number, kind: SnippetKind): Edit {
 	const selected = text.slice(start, end).trim();
 	const before = text.slice(0, start);

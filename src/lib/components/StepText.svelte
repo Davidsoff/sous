@@ -17,7 +17,9 @@
 				class="ingredient"
 				data-ingredient
 				>{piece.name}{#if piece.amount}<span class="amount">{` (${piece.amount})`}</span>{/if}</span
-			>{:else if piece.kind === 'cookware'}<span class="cookware">{piece.name}</span>{:else if timer}{@render timer(
+			>{:else if piece.kind === 'cookware'}<span class="cookware">{piece.name}</span>{:else if piece.kind === 'quantity'}<span
+				class="quantity">{piece.text}</span
+			>{:else if timer}{@render timer(
 				piece
 			)}{:else}<span class="timer" data-timer
 				><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"
@@ -38,6 +40,11 @@
 
 	.cookware {
 		font-style: italic;
+	}
+
+	.quantity {
+		font-weight: 600;
+		white-space: nowrap;
 	}
 
 	.timer {

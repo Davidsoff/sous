@@ -1,6 +1,5 @@
 import { MockLanguageModelV4 } from 'ai/test';
 
-/** A fake model that answers with the given replies in turn, recording what it was asked. */
 export function fakeModel(...replies: Array<string | Error>): MockLanguageModelV4 {
 	let call = 0;
 	return new MockLanguageModelV4({

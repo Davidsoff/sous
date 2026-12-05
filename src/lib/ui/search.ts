@@ -17,7 +17,6 @@ function haystack(recipe: RecipeSummary): string {
 	return fold([recipe.title, recipe.description ?? '', recipe.folder, recipe.course ?? '', recipe.cuisine ?? '', ...recipe.tags, ...recipe.ingredients].join('\n'));
 }
 
-/** Recipes matching every word of the search, in the chosen folder (or its subfolders) and with the chosen tag. */
 export function filterRecipes(recipes: RecipeSummary[], filter: LibraryFilter): RecipeSummary[] {
 	const words = fold(filter.query).split(/\s+/).filter(Boolean);
 	const tag = filter.tag ? fold(filter.tag) : null;
