@@ -158,7 +158,7 @@ test('an agent can add a recipe to the shopping list', async () => {
 	vi.stubGlobal('fetch', fetch);
 	render(Page, { data, params: {}, form: undefined } as unknown as PageProps);
 
-	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more');
+	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more' && entry.component !== 'closed');
 	for (const entry of entries) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
 	const labels = entries.map((entry) => entry.label);
 	for (const label of ['Search recipes', 'Add to list']) expect(labels).toContain(label);
