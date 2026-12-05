@@ -1,49 +1,54 @@
 # Sous
 
-Sous is a self-hosted, web-only recipe manager for one household. Recipes are
-[Cooklang](https://cooklang.org) files in a git repository: the server clones that repository, writes
-your edits to it, commits each change as the signed-in person and pushes it back. Sign-in is handled
-by [Authelia](https://www.authelia.com) (or another forward-auth proxy) in front of the app. It is
-built with SvelteKit and is meant to run as a single pod on Kubernetes.
+Sous is a self-hosted recipe manager for one household. It runs only in a web browser. Each recipe
+is a [Cooklang](https://cooklang.org) file in a git repository, the recipe repository. The server
+clones the recipe repository and writes your edits to it. It commits each change as the signed-in
+user and pushes the change to the remote. [Authelia](https://www.authelia.com) (or a different
+forward-auth proxy) in front of the app does the sign-in. Sous uses SvelteKit and runs as a single
+pod on Kubernetes.
 
-It is modelled on [Crouton](https://crouton.app), an iOS recipe app. The Crouton feature list used
-to plan Sous (recipe library, import from websites, photos and text, scaling, cook mode with timers,
-meal planner, shopping list sorted by aisle, pantry) was reconstructed from memory, not from
-Crouton's documentation, so don't read it as an accurate description of Crouton.
+Sous follows the model of [Crouton](https://crouton.app), an iOS recipe app. We used a list of
+Crouton features to plan Sous: recipe library, import from websites, photos and text, scaling, cook
+mode with timers, meal planner, shopping list sorted by aisle, and pantry. We wrote that list from
+memory, not from the Crouton documentation. Thus, it is not an accurate description of Crouton.
 
 ## Features
 
-- **Recipe library**: search by title, ingredient or tag; filter by folder; sort. Folders are
-  directories in the repository.
-- **Recipe page**: scale servings up and down, show amounts in the original, metric or imperial
-  units (the default is a per-browser setting), copy the Cooklang source, add the ingredients to the
-  shopping list, delete. Parser warnings are shown on the page.
-- **Editor**: write or edit Cooklang with a live preview; rename or move a recipe by changing its
-  path; add a photo (jpg, png, webp or heic upload, or download from a URL).
-- **History**: every saved version of a recipe from `git log`, with author, date and a diff, and a
-  view of any earlier version.
-- **Cook mode**: one step at a time with that step's ingredients, clickable timers that keep
-  running in a tray, and a screen wake lock where the browser supports it.
-- **Import**: from a URL (structured `schema.org/Recipe` JSON-LD is converted directly), and, when an
-  LLM is configured, from pages without structured data, pasted text or up to eight photos of a
-  recipe. An import is a draft you check in the editor; nothing is saved until you save it.
-- **Meal plan**: a week at a time (`2026-W49`), recipes or plain ingredients per day and meal,
-  move or remove meals, add the whole week to the shopping list.
-- **Shopping list**: add recipes (with servings), a week's plan or free-text items like
-  `2 kg potatoes`; amounts are combined and grouped by aisle; check items off, hide or remove
-  checked items. Pantry stock is shown next to items you already have.
-- **Pantry**: what is at home, with quantities, sections, and what is running low or about to
-  expire.
-- **Settings**: the aisle list, default units, sync status (last sync, last error, pending
+- **Recipe library**: Search by title, ingredient or tag. Filter by folder. Sort the list. A folder
+  is a directory in the recipe repository.
+- **Recipe page**: Scale the servings up or down. Show amounts in the original, metric or imperial
+  units (each browser keeps its own default). Copy the Cooklang source. Add the ingredients to the
+  shopping list. Delete the recipe. The page shows the parser warnings.
+- **Editor**: Write or edit Cooklang with a live preview. Change the path of a recipe to rename or
+  move it. Add a photo: upload a jpg, png, webp or heic file, or download a photo from a URL.
+- **History**: Each saved version of a recipe from `git log`, with the author, the date and a diff.
+  You can open each earlier version.
+- **Cook mode**: One step at a time, with the ingredients of that step. Click a timer to start it.
+  Timers continue in a tray. If the browser supports a screen wake lock, the screen stays on.
+- **Import**: Import from a URL. Sous converts structured `schema.org/Recipe` JSON-LD directly. If an
+  LLM is configured, Sous also imports pages without structured data, pasted text, or up to eight
+  photos of a recipe. An import gives a draft that you examine in the editor. Sous saves nothing
+  until you save the draft.
+- **Meal plan**: One week at a time (`2026-W49`). Add recipes or plain ingredients to each day and
+  meal. Move or remove meals. Add the full week to the shopping list.
+- **Shopping list**: Add recipes (with servings), the plan for a week, or free-text items such as
+  `2 kg potatoes`. Sous adds together the amounts of the same item and groups the items by aisle.
+  Check items off. Hide or remove the checked items. If the pantry has an item, the list shows the
+  pantry stock next to it.
+- **Pantry**: The food you have at home, with quantities and sections. The pantry shows the items
+  that are low and the items that expire soon.
+- **Settings**: The aisle list, the default units, the sync status (last sync, last error, pending
   changes) and a "Sync now" button.
-- Installable as a PWA; recipes print without the app's navigation.
-- **Offline (read-only)**: a service worker keeps the app shell and the last ~50 recipes you opened
-  (pages, recipe data and photos), so the library and cook mode keep working when the Wi-Fi drops.
-  The header and a banner say when you're offline; saving needs a connection and says so. Sign-in
-  redirects and errors are never cached, and each deploy clears the previous version's caches.
+- **PWA and print**: You can install Sous as a PWA. A printed recipe does not include the app's
+  navigation.
+- **Offline (read-only)**: A service worker keeps the app shell and approximately the last 50 recipes
+  that you opened: the pages, the recipe data and the photos. Thus, the library and cook mode continue to
+  work when the Wi-Fi connection stops. The header and a banner tell you when you are offline. To
+  save a change, you need a connection; Sous tells you this. The service worker never caches sign-in
+  redirects or errors. Each deploy deletes the caches of the previous version.
 
-Everything is stored as plain files, so the same repository works with other Cooklang tools
-(the Cooklang CLI, apps that read `aisle.conf` and `pantry.conf`).
+Sous keeps all data in plain files. Thus, other Cooklang tools can use the same recipe repository,
+for example the Cooklang CLI and apps that read `aisle.conf` and `pantry.conf`.
 
 ## How it works
 
@@ -57,121 +62,138 @@ browser ──> Traefik ──forward auth──> Authelia
             /data/recipes (a clone of your recipe repo) <──pull --rebase / push──> git remote
 ```
 
-- `src/lib/cooklang/`: domain code shared by browser and server (quantities, units, aisle and pantry
-  files, `.menu`, shopping lists).
-- `src/lib/server/`: the Cooklang parser wrapper (the `@cooklang/cooklang` WASM parser), the git
-  wrapper, `RecipeStore` (index, writes, commits, sync), the shopping, plan and pantry services,
-  the JSON API's input validation and the importers.
-- `src/routes/`: pages and the JSON API under `/api/`. `/healthz` is the only route that does not
-  require sign-in.
+- `src/lib/cooklang/`: Domain code that the browser and the server both use (quantities, units,
+  aisle and pantry files, `.menu`, shopping lists).
+- `src/lib/server/`: The Cooklang parser wrapper (around the `@cooklang/cooklang` WASM parser), the
+  git wrapper, `RecipeStore` (index, writes, commits, sync), the shopping, plan and pantry services,
+  the input validation of the JSON API, and the importers.
+- `src/routes/`: The pages, and the JSON API under `/api/`. `/healthz` is the only route that does
+  not require sign-in.
 
 ### What Sous writes in the recipe repository
 
 | Path | What | Committed |
 | --- | --- | --- |
-| `<folder>/<name>.cook` | a recipe | right away, as "Add …", "Update …", "Rename …" or "Delete …" (or your own message) |
-| `<folder>/<name>.jpg` / `.png` / `.webp` | the recipe's photo, next to the `.cook` file | right away |
-| `.shopping-list` | the shopping list (Cooklang shopping-list format) | grouped, see below |
-| `.shopping-checked` | checked-off items, append-only | grouped |
-| `config/aisle.conf` | aisles, used to sort the shopping list | grouped |
+| `<folder>/<name>.cook` | a recipe | immediately, as "Add …", "Update …", "Rename …" or "Delete …" (or your own message) |
+| `<folder>/<name>.jpg` / `.png` / `.webp` | the photo of the recipe, next to the `.cook` file | immediately |
+| `.shopping-list` | the shopping list (Cooklang shopping-list format) | grouped (see below) |
+| `.shopping-checked` | checked items, append-only | grouped |
+| `config/aisle.conf` | aisles, to sort the shopping list | grouped |
 | `config/pantry.conf` | pantry stock | grouped |
-| `Plans/<YYYY-Www>.menu` | one week's meal plan (`PLANS_DIR` changes the folder) | grouped |
-| `.gitattributes` | adds `.shopping-checked merge=union` once, so check-offs from several devices merge | on first start |
+| `Plans/<YYYY-Www>.menu` | the meal plan for one week (`PLANS_DIR` changes the folder) | grouped |
+| `.gitattributes` | the line `.shopping-checked merge=union`, so that check-offs from different devices merge | at start, if the line is not there |
 
-Recipe and photo changes are committed immediately. Most edits to the other data files are
-grouped: each edit restarts a timer, and after `COMMIT_DELAY_SECONDS` without edits they go into
-one commit, attributed to the person who made the last edit. Saving the aisle list, clearing the
-shopping list, removing checked items and deleting a data file commit right away (together with
-anything still pending).
+Sous commits recipe and photo changes immediately. Sous groups most edits to the other data files:
 
-The commit author is the signed-in user (name and email from Authelia's headers); the committer is
-`GIT_COMMITTER_NAME` / `GIT_COMMITTER_EMAIL`. Commits are made with `--no-verify`.
+1. Each edit starts the timer again.
+2. When `COMMIT_DELAY_SECONDS` go by without an edit, Sous puts the grouped edits into one commit.
+3. The author of that commit is the user who made the last edit.
+
+These actions commit immediately, together with all pending grouped edits: save the aisle list,
+clear the shopping list, remove the checked items, and delete a data file.
+
+The commit author is the signed-in user (the name and email from the Authelia headers). The
+committer is `GIT_COMMITTER_NAME` / `GIT_COMMITTER_EMAIL`. Sous commits with `--no-verify`.
 
 ### Sync
 
-On start, Sous clones `GIT_REMOTE_URL` into `RECIPES_DIR` if that directory is empty, or runs
-`git init` and adds the remote if it is not a repository yet. With a remote, it:
+At start, Sous prepares the working copy in `RECIPES_DIR`:
 
-- syncs `SYNC_DELAY_SECONDS` after each commit, every `SYNC_INTERVAL_SECONDS`, when you press
-  "Sync now", and on shutdown (SIGTERM);
-- syncs by committing pending grouped edits, `git fetch`, `git rebase -X theirs origin/<branch>`
-  (when the same lines changed on both sides, Sous's local change wins; the remote version stays in
-  history), then `git push`. If the rebase still fails it is aborted and the error is shown in the
-  header's sync indicator and on the settings page;
-- pushes the branch if it doesn't exist on the remote yet.
+- If `RECIPES_DIR` is empty and `GIT_REMOTE_URL` is set, Sous clones `GIT_REMOTE_URL` into it.
+- If `RECIPES_DIR` is not a git repository yet in other conditions, Sous runs `git init`. If
+  `GIT_REMOTE_URL` is set, Sous also adds the remote.
 
-Without `GIT_REMOTE_URL` the recipes live only in the local repository (on the volume in
-Kubernetes) and nothing is pushed.
+If a remote is set, Sous syncs at these times:
 
-Git credentials reach git only through environment variables (`GIT_TOKEN` or an SSH key file),
-never in the remote URL, the command line or `.git/config`. Don't put a token in `GIT_REMOTE_URL`.
+- `SYNC_DELAY_SECONDS` after each commit.
+- Every `SYNC_INTERVAL_SECONDS`.
+- When you click "Sync now".
+- At shutdown (SIGTERM).
+
+A sync does these steps:
+
+1. Commit the pending grouped edits.
+2. Run `git fetch`.
+3. Run `git rebase -X theirs origin/<branch>`. If the same lines changed on the two sides, the local
+   change from Sous wins. The remote version stays in the history.
+4. Run `git push`.
+
+If the rebase fails, Sous aborts it. The header's sync indicator and the settings page show the
+error. If the branch does not exist on the remote yet, Sous pushes the branch.
+
+If `GIT_REMOTE_URL` is not set, the recipes are only in the local working copy (on the volume in
+Kubernetes). Sous pushes nothing.
+
+Sous gives git credentials to git only through environment variables (`GIT_TOKEN` or an SSH key
+file). Credentials are never in the remote URL, the command line or `.git/config`. Do not put a
+token in `GIT_REMOTE_URL`.
 
 ## Configuration
 
-All configuration is environment variables, read once at start
-([`src/lib/server/config.ts`](src/lib/server/config.ts)). Empty values count as unset. Numbers must
-be 0 or more.
+All configuration comes from environment variables. Sous reads them one time, at start
+([`src/lib/server/config.ts`](src/lib/server/config.ts)). An empty value is the same as unset.
+Numbers must be 0 or more.
 
 ### Recipe repository and git
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `RECIPES_DIR` | `./data/recipes` (image: `/data/recipes`) | Where the working copy lives. Must be empty or a git repository. |
+| `RECIPES_DIR` | `./data/recipes` (image: `/data/recipes`) | The location of the working copy. Must be empty or a git repository. |
 | `GIT_REMOTE_URL` | unset | The recipe repository (`https://…`, `ssh://…` or `git@host:path`). Unset: local only. |
-| `GIT_BRANCH` | `main` | Branch to clone, commit to and push. |
-| `GIT_TOKEN` | unset | Token for an HTTPS remote. Secret. |
-| `GIT_TOKEN_USER` | `x-access-token` | Username sent with `GIT_TOKEN` (the default suits GitHub). |
-| `GIT_SSH_KEY_FILE` | unset | Private key file for an SSH remote. Takes precedence over `GIT_TOKEN`. |
-| `GIT_KNOWN_HOSTS_FILE` | unset | A pinned `known_hosts` file; turns on strict host key checking. |
-| `GIT_COMMITTER_NAME` | `Sous` | Committer name (the author is the signed-in user). |
-| `GIT_COMMITTER_EMAIL` | `sous@localhost` | Committer email. |
-| `PLANS_DIR` | `Plans` | Folder for weekly `.menu` files. |
-| `COMMIT_DELAY_SECONDS` | `20` | Quiet time before grouped data-file edits are committed. |
-| `SYNC_DELAY_SECONDS` | `3` | Delay between a commit and the sync that pushes it. |
-| `SYNC_INTERVAL_SECONDS` | `60` | How often to pull and push. `0` turns periodic sync off. |
+| `GIT_BRANCH` | `main` | The branch to clone, commit to and push. |
+| `GIT_TOKEN` | unset | The token for an HTTPS remote. Secret. |
+| `GIT_TOKEN_USER` | `x-access-token` | The username that Sous sends with `GIT_TOKEN`. The default is correct for GitHub. |
+| `GIT_SSH_KEY_FILE` | unset | The private key file for an SSH remote. If set, Sous uses it instead of `GIT_TOKEN`. |
+| `GIT_KNOWN_HOSTS_FILE` | unset | A pinned `known_hosts` file. If set, git does strict host key checking. |
+| `GIT_COMMITTER_NAME` | `Sous` | The committer name (the author is the signed-in user). |
+| `GIT_COMMITTER_EMAIL` | `sous@localhost` | The committer email. |
+| `PLANS_DIR` | `Plans` | The folder for the weekly `.menu` files. |
+| `COMMIT_DELAY_SECONDS` | `20` | The time without edits before Sous commits the grouped data-file edits. |
+| `SYNC_DELAY_SECONDS` | `3` | The time between a commit and the sync that pushes it. |
+| `SYNC_INTERVAL_SECONDS` | `60` | The time between two periodic syncs (pull and push). `0` stops the periodic sync. |
 
 ### Sign-in
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `AUTH_MODE` | `forward-auth` | `forward-auth` reads the user from proxy headers; `none` signs everyone in as the dev user (local development only). |
-| `AUTH_TRUSTED_PROXIES` | unset | Comma-separated IP addresses or CIDR ranges allowed to send the user headers. Requests from anywhere else get 403. **Unset means headers are trusted from any address** and the server logs a warning at startup; always set it in production. |
-| `AUTH_ALLOWED_GROUPS` | unset | Comma-separated groups; when set, only members of at least one may use the app (403 otherwise). |
-| `AUTH_USER_HEADER` | `Remote-User` | Header with the user id. Missing: 401. |
-| `AUTH_NAME_HEADER` | `Remote-Name` | Display name (falls back to the user id). |
-| `AUTH_EMAIL_HEADER` | `Remote-Email` | Email (falls back to `<id>@users.noreply`). |
+| `AUTH_MODE` | `forward-auth` | `forward-auth` reads the user from the proxy headers. `none` signs in all requests as the dev user (only for local development). |
+| `AUTH_TRUSTED_PROXIES` | unset | Comma-separated IP addresses or CIDR ranges that can send the user headers. Requests from all other addresses get 403. **If unset, Sous trusts the headers from all addresses** and logs a warning at start. Always set it in production. |
+| `AUTH_ALLOWED_GROUPS` | unset | Comma-separated groups. If set, only members of one or more of these groups can use the app (others get 403). |
+| `AUTH_USER_HEADER` | `Remote-User` | The header with the user id. If it is missing: 401. |
+| `AUTH_NAME_HEADER` | `Remote-Name` | The display name. If it is missing, Sous uses the user id. |
+| `AUTH_EMAIL_HEADER` | `Remote-Email` | The email. If it is missing, Sous uses `<id>@users.noreply`. |
 | `AUTH_GROUPS_HEADER` | `Remote-Groups` | Comma-separated groups. |
-| `DEV_USER` | `cook` | User id when `AUTH_MODE=none`. |
-| `DEV_USER_NAME` | the value of `DEV_USER` | Name when `AUTH_MODE=none`. |
-| `DEV_USER_EMAIL` | `<DEV_USER>@localhost` | Email when `AUTH_MODE=none`. |
+| `DEV_USER` | `cook` | The user id if `AUTH_MODE=none`. |
+| `DEV_USER_NAME` | the value of `DEV_USER` | The name if `AUTH_MODE=none`. |
+| `DEV_USER_EMAIL` | `<DEV_USER>@localhost` | The email if `AUTH_MODE=none`. |
 
 ### Import and AI
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `LLM_MODEL` | unset | `provider:model` for AI import, e.g. `anthropic:claude-opus-5-5`. Unset (and no `LLM_VISION_MODEL`): only structured URL import works. |
-| `LLM_VISION_MODEL` | `LLM_MODEL` | Model for photo import, if the text model can't read images. Set alone, it handles text import too. |
-| `LLM_BASE_URL` | per provider | Overrides the provider's API address. Required for `openai-compatible`. |
-| `LLM_API_KEY` | unset | API key for the provider. Secret. |
-| `LLM_MAX_OUTPUT_TOKENS` | `16000` | Output limit per model call. |
-| `MAX_IMAGE_MB` | `15` | Largest recipe photo, uploaded or downloaded. |
-| `IMPORT_ALLOW_PRIVATE_HOSTS` | off | `1`, `true`, `yes` or `on` lets URL import fetch from loopback and private addresses. Leave off in a cluster: it lets anyone signed in make the server fetch internal URLs. |
+| `LLM_MODEL` | unset | `provider:model` for AI import, for example `anthropic:claude-opus-5-5`. If this and `LLM_VISION_MODEL` are unset, only structured URL import works. |
+| `LLM_VISION_MODEL` | `LLM_MODEL` | The model for photo import, if the text model cannot read images. If only this variable is set, this model also does text import. |
+| `LLM_BASE_URL` | per provider | Replaces the API address of the provider. Required for `openai-compatible`. |
+| `LLM_API_KEY` | unset | The API key for the provider. Secret. |
+| `LLM_MAX_OUTPUT_TOKENS` | `16000` | The output limit for each model call. |
+| `MAX_IMAGE_MB` | `15` | The maximum size of a recipe photo (upload or download). |
+| `IMPORT_ALLOW_PRIVATE_HOSTS` | off | `1`, `true`, `yes` or `on` lets URL import get pages from loopback and private addresses. Keep it off in a cluster: if on, each signed-in user can make the server get internal URLs. |
 
 ### SvelteKit and Node (adapter-node)
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `ORIGIN` | unset | The public URL, e.g. `https://sous.example.com`. Required behind a proxy: without it SvelteKit rejects form posts (photo import) with 403. |
-| `HOST` / `PORT` | `0.0.0.0` / `3000` | Listen address. |
-| `BODY_SIZE_LIMIT` | `512K` (image: `128M`) | Largest request body. A photo import sends up to 8 photos of `MAX_IMAGE_MB` each. |
+| `ORIGIN` | unset | The public URL, for example `https://sous.example.com`. Required behind a proxy: if it is not set, SvelteKit rejects form posts (photo import) with 403. |
+| `HOST` / `PORT` | `0.0.0.0` / `3000` | The listen address. |
+| `BODY_SIZE_LIMIT` | `512K` (image: `128M`) | The maximum request body. A photo import sends up to 8 photos of `MAX_IMAGE_MB` each. |
 
-Don't set `ADDRESS_HEADER` or `XFF_DEPTH`: `AUTH_TRUSTED_PROXIES` has to be checked against the
-proxy's own address, not one a client can put in a header.
+Do not set `ADDRESS_HEADER` or `XFF_DEPTH`. Sous must compare `AUTH_TRUSTED_PROXIES` with the
+proxy's own address, not with an address that a client can put in a header.
 
-## AI import: choosing a provider and model
+## AI import: select a provider and model
 
-AI import goes through the [Vercel AI SDK](https://ai-sdk.dev) and is optional. Set `LLM_MODEL` to
-`provider:model`. The provider names Sous understands
+AI import is optional. It uses the [Vercel AI SDK](https://ai-sdk.dev). Set `LLM_MODEL` to
+`provider:model`. Sous knows these provider names
 ([`src/lib/server/import/llm.ts`](src/lib/server/import/llm.ts)):
 
 | Provider | Example `LLM_MODEL` | Address | Key |
@@ -185,37 +207,41 @@ AI import goes through the [Vercel AI SDK](https://ai-sdk.dev) and is optional. 
 | `mistral` | `mistral:<model id>` | `https://api.mistral.ai/v1` | `LLM_API_KEY` |
 | `groq` | `groq:<model id>` | `https://api.groq.com/openai/v1` | `LLM_API_KEY` |
 | `deepseek` | `deepseek:<model id>` | `https://api.deepseek.com/v1` | `LLM_API_KEY` |
-| `openai-compatible` (or any other name) | `openai-compatible:<model id>` | `LLM_BASE_URL` (required) | `LLM_API_KEY` if the server needs one |
+| `openai-compatible` (or a different name) | `openai-compatible:<model id>` | `LLM_BASE_URL` (required) | `LLM_API_KEY` if the server needs one |
 
-- Everything after the first `:` is passed to the provider as the model id unchanged.
-- `LLM_BASE_URL` replaces the address for every provider, including `anthropic`, `openai` and
-  `google` (useful for a gateway). For `ollama` on another machine, set it, e.g.
-  `LLM_BASE_URL=http://ollama.lan:11434/v1`. With `LLM_BASE_URL` set, any provider name that isn't
-  in the list is treated as an OpenAI-compatible server; without it, an unknown name stops the
-  server at start with an error.
-- The provider-specific key variables (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
-  `GOOGLE_GENERATIVE_AI_API_KEY`) are read by the AI SDK itself and only when `LLM_API_KEY` is unset.
-  The OpenAI-compatible providers only use `LLM_API_KEY`.
+- Sous sends the text after the first `:` to the provider as the model id, with no change.
+- `LLM_BASE_URL` replaces the address for all providers, also `anthropic`, `openai` and `google`.
+  This is useful for a gateway. For `ollama` on a different machine, set it, for example
+  `LLM_BASE_URL=http://ollama.lan:11434/v1`.
+- If `LLM_BASE_URL` is set, Sous uses a provider name that is not in the table as an
+  OpenAI-compatible server. If `LLM_BASE_URL` is not set, an unknown name stops the server at start
+  with an error.
+- The AI SDK reads the provider-specific key variables (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
+  `GOOGLE_GENERATIVE_AI_API_KEY`) only if `LLM_API_KEY` is unset. The OpenAI-compatible providers
+  use only `LLM_API_KEY`.
 - `LLM_VISION_MODEL` uses the same `LLM_BASE_URL` and `LLM_API_KEY` as `LLM_MODEL`. To use two
-  providers with different keys, leave `LLM_API_KEY` unset and give each its provider-specific key
-  variable (works for `anthropic`, `openai` and `google`).
-- Photo import needs a model that accepts images. Small local models often don't.
-- If the model's answer doesn't parse as Cooklang, Sous asks it once more with the parser's
-  complaints, then hands you the result with warnings. A call times out after three minutes.
+  providers with different keys, do not set `LLM_API_KEY`. Give each provider its provider-specific
+  key variable. This works for `anthropic`, `openai` and `google`.
+- Photo import needs a model that accepts images. Small local models frequently do not accept
+  images.
+- If the answer of the model is not valid Cooklang, Sous asks the model one more time and sends the
+  parser errors. Then Sous gives you the result with warnings. A model call stops after three
+  minutes.
 
-What is sent to the provider: the page text (for URL imports without structured data), the text you
-paste, or your photos and note. Nothing else leaves the server, apart from URL import fetching the
-page and photo you asked for.
+Sous sends this data to the provider: the page text (for URL imports without structured data), the
+text that you paste, or your photos and note. No other data goes out from the server. The only
+exception is URL import: it gets the page and the photo that you asked for.
 
 ## Authelia
 
-Sous trusts whoever the proxy says is signed in, so two things must hold:
+Sous trusts the proxy about who is signed in. Thus, these two conditions must be true:
 
-1. Only the proxy can reach the app: set `AUTH_TRUSTED_PROXIES` to the proxy's addresses and, in
-   Kubernetes, enforce the NetworkPolicy.
-2. The proxy strips any `Remote-*` headers the client sent and sets them from Authelia's answer.
+1. Only the proxy can connect to the app. Set `AUTH_TRUSTED_PROXIES` to the proxy addresses. In
+   Kubernetes, make sure that the cluster enforces the NetworkPolicy.
+2. The proxy removes all `Remote-*` headers that the client sent. Then it sets them from the answer
+   of Authelia.
 
-Authelia 4.38 or later, with an access control rule for the app's host (placeholders):
+Use Authelia 4.38 or later, with an access control rule for the host of the app (placeholders):
 
 ```yaml
 session:
@@ -229,11 +255,11 @@ access_control:
       subject: ['group:household']
 ```
 
-The proxy calls Authelia's `/api/authz/forward-auth` endpoint and copies `Remote-User`,
-`Remote-Groups`, `Remote-Email` and `Remote-Name` from its response into the request. The Traefik
+The proxy calls the Authelia endpoint `/api/authz/forward-auth`. It copies `Remote-User`,
+`Remote-Groups`, `Remote-Email` and `Remote-Name` from the response into the request. The Traefik
 Middlewares that do this are in [`deploy/k8s/middleware.yaml`](deploy/k8s/middleware.yaml). If your
-proxy uses other header names, set the `AUTH_*_HEADER` variables. `AUTH_ALLOWED_GROUPS` repeats the
-group check inside the app, if you want one.
+proxy uses different header names, set the `AUTH_*_HEADER` variables. `AUTH_ALLOWED_GROUPS` does the
+group check again inside the app, if you want a second check.
 
 `/healthz` answers without sign-in, for probes.
 
@@ -241,9 +267,9 @@ group check inside the app, if you want one.
 
 ### Container image
 
-The [`Dockerfile`](Dockerfile) builds a Node 22 image with git, openssh-client and tini. It runs as
-uid 10001 with `RECIPES_DIR=/data/recipes`, `PORT=3000` and `BODY_SIZE_LIMIT=128M`, and has a
-`HEALTHCHECK` on `/healthz`.
+The [`Dockerfile`](Dockerfile) builds a Node 22 image with git, openssh-client and tini. The image
+runs as uid 10001 with `RECIPES_DIR=/data/recipes`, `PORT=3000` and `BODY_SIZE_LIMIT=128M`. It has
+a `HEALTHCHECK` on `/healthz`.
 
 ```sh
 docker build -t registry.example.com/sous:1.0.0 .
@@ -252,62 +278,67 @@ docker run --rm -p 3000:3000 -v sous-data:/data \
   registry.example.com/sous:1.0.0
 ```
 
-Mount a volume at `/data`; the app creates `/data/recipes` itself (git refuses a work tree it
-doesn't own). Run one instance per repository: a single process owns the working copy. On SIGTERM
-it commits and pushes pending changes before exiting, so give it a grace period.
+Mount a volume at `/data`. The app creates `/data/recipes` itself, because git refuses a work tree
+that it does not own. Run one instance for each recipe repository, because a single process owns
+the working copy. Give the container a grace period at shutdown: on SIGTERM, Sous commits and
+pushes the pending changes before it stops.
 
 ### Kubernetes
 
-[`deploy/k8s/`](deploy/k8s/) is a kustomization for Traefik v3 and Authelia: Namespace, PVC,
-Deployment (one replica, `Recreate`), Service, Ingress, the forward-auth Middlewares, a
-NetworkPolicy and a ConfigMap generated from `config.env`. Secrets are created separately. Its
-[README](deploy/k8s/README.md) lists what to fill in, how to create the Secrets, TLS options and
-why it is shaped the way it is. In short:
+[`deploy/k8s/`](deploy/k8s/) is a kustomization for Traefik v3 and Authelia. It contains a
+Namespace, a PVC, a Deployment (one replica, `Recreate`), a Service, an Ingress, the forward-auth
+Middlewares, a NetworkPolicy and a ConfigMap that kustomize generates from `config.env`. You create
+the Secrets separately. Its [README](deploy/k8s/README.md) tells you which values to fill in, how to
+create the Secrets, the TLS options, and the reasons for the design. Summary:
 
-1. Build and push the image; set it in `deploy/k8s/kustomization.yaml`.
-2. Fill in `config.env` (`ORIGIN`, `AUTH_TRUSTED_PROXIES`, `GIT_REMOTE_URL`, …), the host in
-   `ingress.yaml`, Authelia's service in `middleware.yaml` and Traefik's labels in
-   `networkpolicy.yaml`.
-3. Create the `sous-env` Secret (`GIT_TOKEN`, `LLM_API_KEY`) and, for an SSH remote,
+1. Build and push the image. Set the image in `deploy/k8s/kustomization.yaml`.
+2. Fill in `config.env` (`ORIGIN`, `AUTH_TRUSTED_PROXIES`, `GIT_REMOTE_URL`, …).
+3. Fill in the host in `ingress.yaml`.
+4. Fill in the Authelia service in `middleware.yaml`.
+5. Fill in the Traefik labels in `networkpolicy.yaml`.
+6. Create the `sous-env` Secret (`GIT_TOKEN`, `LLM_API_KEY`). For an SSH remote, also create
    `sous-git-ssh`.
-4. Add the access control rule to Authelia.
-5. `kubectl apply -k deploy/k8s` and `kubectl -n sous rollout status deployment/sous`.
+7. Add the access control rule to Authelia.
+8. Run `kubectl apply -k deploy/k8s`.
+9. Run `kubectl -n sous rollout status deployment/sous`.
 
 ## Development
 
-Needs Node 22 and git.
+You need Node 22 and git.
 
 ```sh
 npm ci
 AUTH_MODE=none RECIPES_DIR=./data/recipes npm run dev
 ```
 
-With `AUTH_MODE=none` you are signed in as `DEV_USER`. Without `GIT_REMOTE_URL` the recipes are a
-local repository in `RECIPES_DIR`; point `GIT_REMOTE_URL` at a scratch repository to try sync.
+With `AUTH_MODE=none`, you are signed in as `DEV_USER`. If `GIT_REMOTE_URL` is not set, the recipes
+are in a local recipe repository in `RECIPES_DIR`. To try sync, set `GIT_REMOTE_URL` to a test
+repository.
 
-Run the production build locally:
+To run the production build locally:
 
 ```sh
 npm run build
 AUTH_MODE=none RECIPES_DIR=$(mktemp -d) ORIGIN=http://localhost:3000 node build
 ```
 
-Code conventions (Svelte 5 runes, `#lib/...` imports, ui-sdk components, test layout) are in
+The code conventions (Svelte 5 runes, `#lib/...` imports, ui-sdk components, test layout) are in
 [`CLAUDE.md`](CLAUDE.md).
 
 ## Testing
 
 ```sh
-npm run check                    # svelte-kit sync + svelte-check; must report 0 errors and 0 warnings
+npm run check                    # svelte-kit sync + svelte-check + tsc -p src/service-worker; must report 0 errors and 0 warnings
 npx vitest run                   # all tests
 npx vitest run --project server  # *.test.ts in Node
 npx vitest run --project client  # *.svelte.test.ts in jsdom: component and agent tests
 npx vitest run src/lib/ui        # one folder
 ```
 
-Tests that touch git run with `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1` (set in
-`vite.config.ts`), so your own git config doesn't leak in. Pages have a component test and an agent
-test (`createAgent` from ui-sdk) that drives the main task through accessible labels.
+Tests that use git run with `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1` (set in
+`vite.config.ts`). Thus, your own git configuration does not change the test results. Each page has
+a component test and an agent test (`createAgent` from ui-sdk). The agent test does the main task
+of the page through the accessible labels.
 
 ### Mutation testing
 
@@ -315,15 +346,22 @@ test (`createAgent` from ui-sdk) that drives the main task through accessible la
 npm run test:mutation            # stryker run
 ```
 
-[Stryker](https://stryker-mutator.io) mutates `src/lib/**/*.ts` (not tests, types, `*.svelte.ts`
-rune files and a few wiring and test-helper files; see [`stryker.config.mjs`](stryker.config.mjs))
-and runs the Vitest suite against each mutant. The run fails below a mutation score of 80%. It is
-incremental: results are kept in `reports/stryker-incremental.json`, and the HTML report is written
-to `reports/mutation/index.html`.
+[Stryker](https://stryker-mutator.io) mutates `src/lib/**/*.ts` and runs the Vitest suite against
+each mutant. It does not mutate tests, type files, `*.svelte.ts` rune files, and some wiring and
+test-helper files (see [`stryker.config.mjs`](stryker.config.mjs)). The run fails if the mutation
+score is less than 80%. The run is incremental: Stryker keeps the results in
+`reports/stryker-incremental.json`. It writes the HTML report to `reports/mutation/index.html`.
 
 ### CI
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pushes to `main` and on pull
-requests: `npm run check`, the tests with coverage and `npm run build` in one job, and mutation
-testing in another (with the incremental file cached per branch and the report uploaded as an
-artifact). Either job failing fails CI.
+requests. It has two jobs:
+
+| Job | Steps |
+| --- | --- |
+| `test` | `npm run check`, the tests with coverage, and `npm run build` |
+| `mutation` | mutation testing. The job caches the incremental file for each branch (if a branch has no cache, it uses the cache of `main`). It uploads the report as an artifact, also if the job fails. |
+
+If one of the two jobs fails, CI fails. The jobs build and test with Node 22. The GitHub actions
+are versions that run on Node 24. On a pull request, a new run cancels the run that is in progress
+for the same pull request. On `main`, CI does not cancel a run.
