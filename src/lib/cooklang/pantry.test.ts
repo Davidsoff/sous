@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
 	daysUntilExpiry,
 	displayName,
@@ -37,7 +37,10 @@ const item = (overrides: Partial<PantryItem>): PantryItem => ({
 });
 
 describe('parsePantry', () => {
-	const items = parsePantry(conf);
+	let items: PantryItem[];
+	beforeEach(() => {
+		items = parsePantry(conf);
+	});
 
 	it('reads simple and detailed items', () => {
 		expect(items.map((i) => [i.section, i.name])).toEqual([

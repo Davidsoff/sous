@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { assignAisle, indexAisle, matchAisle, normalizeName, parseAisle, serializeAisle } from './aisle';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { assignAisle, indexAisle, matchAisle, normalizeName, parseAisle, serializeAisle, type AisleCategory, type AisleIndex } from './aisle';
 
 const conf = `// In the order you walk the store
 [produce]
@@ -49,7 +49,10 @@ describe('normalizeName', () => {
 });
 
 describe('matchAisle', () => {
-	const index = indexAisle(parseAisle(conf));
+	let index: AisleIndex;
+	beforeEach(() => {
+		index = indexAisle(parseAisle(conf));
+	});
 
 	it('matches names and synonyms case-insensitively', () => {
 		expect(matchAisle(index, 'Tomato')).toEqual({ category: 'produce', commonName: 'tomatoes', categoryIndex: 0, itemIndex: 0 });
@@ -68,7 +71,10 @@ describe('matchAisle', () => {
 });
 
 describe('assignAisle', () => {
-	const categories = parseAisle(conf);
+	let categories: AisleCategory[];
+	beforeEach(() => {
+		categories = parseAisle(conf);
+	});
 
 	it('moves an ingredient with its synonyms', () => {
 		const result = assignAisle(categories, 'Tomato', 'dairy');

@@ -105,3 +105,79 @@ describe('pantry actions', () => {
 		await expect(pantryAction(store, alice, { action: 'save', item: 'x' })).rejects.toThrow('"item" must be a JSON object');
 	});
 });
+
+describe('field limits', () => {
+	const long = (n: number) => 'x'.repeat(n + 1);
+	const cases: Array<[string, (store: RecipeStore) => Promise<unknown>, string]> = [
+		['create path', (s) => createRecipe(s, alice, { text: 'x', path: long(1000) }), '"path" is longer than 1000'],
+		['create title', (s) => createRecipe(s, alice, { text: 'x', title: long(300) }), '"title" is longer than 300'],
+		['create folder', (s) => createRecipe(s, alice, { text: 'x', folder: long(800) }), '"folder" is longer than 800'],
+		['create message', (s) => createRecipe(s, alice, { text: 'x', message: long(500) }), '"message" is longer than 500'],
+		['update path', (s) => updateRecipe(s, alice, 'Soup', { text: 'x', path: long(1000) }), '"path" is longer than 1000'],
+		['update message', (s) => updateRecipe(s, alice, 'Soup', { text: 'x', message: long(500) }), '"message" is longer than 500'],
+		['shopping recipe path', (s) => shoppingAction(s, alice, { action: 'add-recipes', recipes: [{ path: long(1000) }] }), '"path" is longer than 1000'],
+		['plan date', (s) => planAction(s, alice, 'Plans', { action: 'add', date: long(10), name: 'x' }), '"date" is longer than 10'],
+		['plan label', (s) => planAction(s, alice, 'Plans', { action: 'add', date: '2026-12-04', label: long(100), name: 'x' }), '"label" is longer than 100'],
+		['plan path', (s) => planAction(s, alice, 'Plans', { action: 'add', date: '2026-12-04', path: long(1000) }), '"path" is longer than 1000'],
+		['plan name', (s) => planAction(s, alice, 'Plans', { action: 'add', date: '2026-12-04', name: long(200) }), '"name" is longer than 200'],
+		['plan remove date', (s) => planAction(s, alice, 'Plans', { action: 'remove', date: long(10), meal: 0, entry: 0 }), '"date" is longer than 10'],
+		['plan move date', (s) => planAction(s, alice, 'Plans', { action: 'move', date: long(10), meal: 0, entry: 0, toDate: '2026-12-05' }), '"date" is longer than 10'],
+		['plan move toDate', (s) => planAction(s, alice, 'Plans', { action: 'move', date: '2026-12-04', meal: 0, entry: 0, toDate: long(10) }), '"toDate" is longer than 10'],
+		[
+			'plan move toLabel',
+			(s) => planAction(s, alice, 'Plans', { action: 'move', date: '2026-12-04', meal: 0, entry: 0, toDate: '2026-12-05', toLabel: long(100) }),
+			'"toLabel" is longer than 100'
+		],
+		['pantry name', (s) => pantryAction(s, alice, { action: 'save', item: { name: long(200), section: 'y' } }), '"name" is longer than 200'],
+		['pantry section', (s) => pantryAction(s, alice, { action: 'save', item: { name: 'x', section: long(100) } }), '"section" is longer than 100'],
+		['pantry expire', (s) => pantryAction(s, alice, { action: 'save', item: { name: 'x', section: 'y', expire: long(20) } }), '"expire" is longer than 20'],
+		['pantry original name', (s) => pantryAction(s, alice, { action: 'save', item: { name: 'x', section: 'y' }, original: { name: long(200), section: 'y' } }), '"name" is longer than 200'],
+		['pantry original section', (s) => pantryAction(s, alice, { action: 'save', item: { name: 'x', section: 'y' }, original: { name: 'x', section: long(100) } }), '"section" is longer than 100'],
+		['pantry delete name', (s) => pantryAction(s, alice, { action: 'delete', name: long(200), section: 'y' }), '"name" is longer than 200'],
+		['pantry delete section', (s) => pantryAction(s, alice, { action: 'delete', name: 'x', section: long(100) }), '"section" is longer than 100'],
+		['aisle ingredient', (s) => pantryAction(s, alice, { action: 'set-aisle', ingredient: long(200), aisle: 'y' }), '"ingredient" is longer than 200'],
+		['aisle name', (s) => pantryAction(s, alice, { action: 'set-aisle', ingredient: 'x', aisle: long(100) }), '"aisle" is longer than 100']
+	];
+
+	it.each(cases)('limits the %s', async (_name, run, message) => {
+		const store = await setup();
+		await expect(run(store)).rejects.toThrow(message);
+	});
+});
+
+describe('action details', () => {
+	it('uses the given commit message', async () => {
+		const store = await setup();
+		await createRecipe(store, alice, { text: 'x', title: 'Bread', message: 'Import Bread' });
+		await updateRecipe(store, alice, 'Bread', { text: 'y', message: 'Tweak Bread' });
+		expect((await store.history('Bread')).map((h) => h.message)).toEqual(['Tweak Bread', 'Import Bread']);
+	});
+
+	it('accepts up to 100 recipes at once', async () => {
+		const store = await setup();
+		await shoppingAction(store, alice, { action: 'add-recipes', recipes: Array(100).fill({ path: 'Soup' }) });
+		expect(await store.readData('.shopping-list')).toContain('./Soup');
+	});
+
+	it('stores every pantry field and checks dates strictly', async () => {
+		const store = await setup();
+		await pantryAction(store, alice, {
+			action: 'save',
+			item: { name: 'rice', section: 'dry', quantity: '1%kg', low: '200%g', expire: ' 2027-01-01 ', bought: '1.12.2026' },
+			original: null
+		});
+		const conf = await store.readData('config/pantry.conf');
+		expect(conf).toContain('low = "200%g"');
+		expect(conf).toContain('expire = "2027-01-01"');
+		expect(conf).toContain('bought = "1.12.2026"');
+		for (const expire of ['x2027-01-01', '2027-01-01x']) {
+			await expect(pantryAction(store, alice, { action: 'save', item: { name: 'x', section: 'y', expire } })).rejects.toThrow('"expire" must be a date');
+		}
+	});
+
+	it('saves the aisle file as written', async () => {
+		const store = await setup();
+		await pantryAction(store, alice, { action: 'aisles', text: '[produce]\ntomato\n' });
+		expect(await store.readData('config/aisle.conf')).toBe('[produce]\ntomato\n');
+	});
+});

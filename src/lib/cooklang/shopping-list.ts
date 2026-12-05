@@ -104,8 +104,9 @@ export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoa
 		await expandRecipe(path, recipe, factor, optional, [...trail, path]);
 	};
 
-	const expandRef = async (ref: ShoppingRef, optional: boolean) => {
-		const isOptional = optional || ref.optional;
+	// Only optional children are expanded, so a ref's own flag says whether it is optional.
+	const expandRef = async (ref: ShoppingRef) => {
+		const isOptional = ref.optional;
 		const menu = await loader.menu(ref.path);
 		if (menu) {
 			const servings = typeof menu.meta.servings === 'number' ? menu.meta.servings : null;
@@ -128,7 +129,7 @@ export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoa
 			result.needs.push({ name: selection.name, quantity: selection.quantity, optional: true, source });
 		}
 		for (const child of ref.children) {
-			if (child.optional) await expandRef(child, true);
+			if (child.optional) await expandRef(child);
 		}
 	};
 
@@ -136,7 +137,7 @@ export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoa
 		if (entry.kind === 'item') {
 			result.needs.push({ name: entry.name, quantity: entry.quantity, optional: false, source: 'Added by hand' });
 		} else {
-			await expandRef(entry, false);
+			await expandRef(entry);
 		}
 	}
 	return result;

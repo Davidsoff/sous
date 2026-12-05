@@ -66,6 +66,28 @@ describe('parseShoppingList', () => {
 		]);
 	});
 
+	it('keeps nesting across blank lines and reads tabs as two spaces', () => {
+		expect(parseShoppingList('./a\n\n  ./b\n\t./c\n\t  ? ./d\n')).toEqual([
+			ref('a', null, [ref('b', null), ref('c', null, [ref('d', null, [], { optional: true })])])
+		]);
+	});
+
+	it('reads an indented first line as a top-level entry', () => {
+		expect(parseShoppingList('  ./orphan{1}\n  ? lonely')).toEqual([
+			ref('orphan', '1'),
+			{ kind: 'item', name: 'lonely', quantity: null }
+		]);
+	});
+
+	it('reads names, quantities and question marks strictly', () => {
+		expect(parseShoppingList('olive oil {4%l}\npepper{1} ground\nwhat? nothing\n{2}\n./x\n  ?  ./y\n')).toEqual([
+			{ kind: 'item', name: 'olive oil', quantity: parseQuantity('4%l') },
+			{ kind: 'item', name: 'pepper{1} ground', quantity: null },
+			{ kind: 'item', name: 'what? nothing', quantity: null },
+			ref('x', null, [ref('y', null, [], { optional: true })])
+		]);
+	});
+
 	it('reads empty text', () => {
 		expect(parseShoppingList('\n\n')).toEqual([]);
 	});
@@ -97,7 +119,7 @@ describe('serializeShoppingList', () => {
 
 describe('checked log', () => {
 	it('replays the log', () => {
-		const state = parseChecked('+ salt\n+ Avocados\n+ olive oil\n- avocados\n+ avocados\n- salt\nnonsense\n');
+		const state = parseChecked('  + salt\n+ Avocados\n+ olive oil\n- avocados\n+ avocados\n- salt\nnonsense\nx+ salt\n');
 		expect([...state.entries()]).toEqual([
 			['salt', false],
 			['avocados', true],

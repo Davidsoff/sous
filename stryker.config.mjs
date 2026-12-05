@@ -3,16 +3,20 @@
 export default {
 	testRunner: 'vitest',
 	plugins: ['@stryker-mutator/vitest-runner'],
-	vitest: { configFile: 'vite.config.ts' },
+	vitest: { configFile: 'vitest.stryker.config.ts' },
 	mutate: [
 		'src/lib/**/*.ts',
 		'!src/lib/**/*.test.ts',
 		'!src/lib/**/*.d.ts',
 		'!src/lib/**/types.ts',
+		// Rune files need the Svelte compiler, which rejects instrumented $state/$derived calls.
 		'!src/lib/**/*.svelte.ts',
 		'!src/lib/server/cooklang/wasm.ts',
-		'!src/lib/server/env.ts',
-		'!src/lib/server/context.ts'
+		'!src/lib/server/context.ts',
+		'!src/lib/ui/kit.ts',
+		'!src/lib/server/test-helpers.ts',
+		'!src/lib/server/import/test-model.ts',
+		'!src/lib/server/services/test-store.ts'
 	],
 	coverageAnalysis: 'perTest',
 	ignoreStatic: true,

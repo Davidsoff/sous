@@ -39,7 +39,22 @@ describe('parseIngredientLine', () => {
 		['• 2 eggs', { name: 'eggs', quantity: num(2), note: null, optional: false }],
 		['1. 2 eggs', { name: 'eggs', quantity: num(2), note: null, optional: false }],
 		['5 minutes of patience', { name: 'minutes of patience', quantity: num(5), note: null, optional: false }],
-		['()', { name: '()', quantity: null, note: null, optional: false }]
+		['()', { name: '()', quantity: null, note: null, optional: false }],
+		['1 cup  of   flour', { name: 'flour', quantity: num(1, 'cup'), note: null, optional: false }],
+		['1 cup flour.;', { name: 'flour', quantity: num(1, 'cup'), note: null, optional: false }],
+		['4 fl oz. cream', { name: 'cream', quantity: num(4, 'fl oz'), note: null, optional: false }],
+		['  - 2 eggs', { name: 'eggs', quantity: num(2), note: null, optional: false }],
+		['10) 2 eggs', { name: 'eggs', quantity: num(2), note: null, optional: false }],
+		['parsley ( Optional )', { name: 'parsley', quantity: null, note: null, optional: true }],
+		['parsley (optional please)', { name: 'parsley', quantity: null, note: 'optional please', optional: false }],
+		['salt (optional) (fine)', { name: 'salt', quantity: null, note: 'fine', optional: true }],
+		['2 cups flour, optional, sifted', { name: 'flour', quantity: num(2, 'cups'), note: 'optional, sifted', optional: false }],
+		['salt  to taste', { name: 'salt', quantity: null, note: 'to taste', optional: false }],
+		['salt to taste please', { name: 'salt to taste please', quantity: null, note: null, optional: false }],
+		['A  pinch of salt', { name: 'salt', quantity: num(1, 'pinch'), note: null, optional: false }],
+		['1 / 2 cup milk', { name: 'milk', quantity: num(0.5, 'cup'), note: null, optional: false }],
+		['250 g van de bloem', { name: 'de bloem', quantity: num(250, 'g'), note: null, optional: false }],
+		['2 hours rest', { name: 'hours rest', quantity: num(2), note: null, optional: false }]
 	])('reads %j', (line, expected) => {
 		expect(parseIngredientLine(line)).toEqual(expected);
 	});
@@ -47,6 +62,7 @@ describe('parseIngredientLine', () => {
 	it('reads ranges', () => {
 		expect(parseIngredientLine('2-3 tbsp honey').quantity).toEqual({ value: { kind: 'range', start: 2, end: 3 }, unit: 'tbsp', scalable: true });
 		expect(parseIngredientLine('2 to 3 carrots').quantity).toEqual({ value: { kind: 'range', start: 2, end: 3 }, unit: null, scalable: true });
+		expect(parseIngredientLine('1 /2 - 3/ 4 cup milk').quantity).toEqual({ value: { kind: 'range', start: 0.5, end: 0.75 }, unit: 'cup', scalable: true });
 		expect(parseIngredientLine('1/2 – 3/4 cup milk').quantity).toEqual({ value: { kind: 'range', start: 0.5, end: 0.75 }, unit: 'cup', scalable: true });
 	});
 
@@ -92,6 +108,7 @@ describe('parseAmountText', () => {
 		expect(parseAmountText('½ kg')).toEqual(num(0.5, 'kg'));
 		expect(parseAmountText('1 1/2 cups')).toEqual(num(1.5, 'cups'));
 		expect(parseAmountText('1,5 l')).toEqual(num(1.5, 'l'));
+		expect(parseAmountText('1 /2-3/ 4 kg')).toEqual({ value: { kind: 'range', start: 0.5, end: 0.75 }, unit: 'kg', scalable: true });
 		expect(parseAmountText('1/2-3/4 cup')).toEqual({ value: { kind: 'range', start: 0.5, end: 0.75 }, unit: 'cup', scalable: true });
 		expect(amountText(parseAmountText('1/2 kg'))).toBe('0.5 kg');
 	});

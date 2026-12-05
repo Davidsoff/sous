@@ -40,8 +40,7 @@ for (const [network, prefix] of [
 /** True for addresses on the public internet; false for loopback, private, link-local and reserved ranges. */
 export function isPublicAddress(address: string): boolean {
 	const plain = address.replace(/^\[|\]$/g, '');
-	const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(plain);
-	if (mapped) return isPublicAddress(mapped[1]);
+	// BlockList also checks IPv4-mapped IPv6 addresses (::ffff:127.0.0.1) against the IPv4 ranges.
 	const type = isIP(plain);
 	if (type === 0) return false;
 	return !privateRanges.check(plain, type === 6 ? 'ipv6' : 'ipv4');

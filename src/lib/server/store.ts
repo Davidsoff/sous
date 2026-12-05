@@ -222,11 +222,9 @@ export class RecipeStore {
 
 	async get(path: string): Promise<{ text: string; parsed: ParsedRecipe; summary: RecipeSummary } | null> {
 		const clean = recipePath(path);
-		const file = join(this.root, recipeFile(clean));
-		if (!existsSync(file)) return null;
 		const entry = await this.indexFile(clean);
 		if (!entry) return null;
-		return { text: await readFile(file, 'utf8'), parsed: entry.parsed, summary: entry.summary };
+		return { text: await readFile(join(this.root, recipeFile(clean)), 'utf8'), parsed: entry.parsed, summary: entry.summary };
 	}
 
 	async parsed(path: string): Promise<ParsedRecipe | null> {

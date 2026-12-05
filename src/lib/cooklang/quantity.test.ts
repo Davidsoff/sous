@@ -69,7 +69,9 @@ describe('formatFraction', () => {
 		[2.01, '2'],
 		[2.99, '3'],
 		[0.45, '0.45'],
-		[-1.5, '-1½']
+		[-1.5, '-1½'],
+		[0, '0'],
+		[0.02, '0.02']
 	])('%s -> %s', (input, expected) => {
 		expect(formatFraction(input)).toBe(expected);
 	});
@@ -93,7 +95,13 @@ describe('parseAmount', () => {
 		['1 1/0', null],
 		['abc', null],
 		['', null],
-		['1.2.3', null]
+		['1.2.3', null],
+		[' 1/2 ', 0.5],
+		['12 1/2', 12.5],
+		['1  1 / 2', 1.5],
+		['1 3/10', 1.3],
+		['10/4', 2.5],
+		['1/10', 0.1]
 	])('%s -> %s', (input, expected) => {
 		expect(parseAmount(input)).toBe(expected);
 	});
@@ -107,6 +115,8 @@ describe('parseValue', () => {
 	});
 	it('falls back to text', () => {
 		expect(parseValue(' a pinch ')).toEqual({ kind: 'text', value: 'a pinch' });
+		expect(parseValue('1/0-2')).toEqual({ kind: 'text', value: '1/0-2' });
+		expect(parseValue('2-1/0')).toEqual({ kind: 'text', value: '2-1/0' });
 		expect(parseValue('2-few')).toEqual({ kind: 'text', value: '2-few' });
 	});
 	it('reads numbers', () => {
@@ -121,6 +131,8 @@ describe('parseQuantity / quantityToCooklang', () => {
 	});
 	it('reads locked quantities', () => {
 		expect(parseQuantity('=1%tsp')).toEqual(q(1, 'tsp', false));
+		expect(parseQuantity(' = 2 % tsp')).toEqual(q(2, 'tsp', false));
+		expect(parseQuantity('= %tsp')).toBeNull();
 	});
 	it('marks text as not scalable', () => {
 		expect(parseQuantity('some')).toEqual({ value: { kind: 'text', value: 'some' }, unit: null, scalable: false });
@@ -290,9 +302,17 @@ describe('addQuantities', () => {
 	it('keeps text quantities once', () => {
 		const text = parseQuantity('a pinch')!;
 		expect(addQuantities([text, parseQuantity('a pinch'), null, q(1)])).toEqual([q(1), text]);
+		expect(addQuantities([text, parseQuantity('some')])).toEqual([text, parseQuantity('some')]);
+	});
+	it('adds unknown units regardless of case', () => {
+		expect(addQuantities([q(1, 'Pinch'), q(2, 'pinch')])).toEqual([q(3, 'Pinch')]);
+	});
+	it('scales metric sums up in metric units', () => {
+		expect(addQuantities([q(600, 'ml'), q(600, 'ml')])).toEqual([q(1.2, 'l')]);
 	});
 	it('keeps temperatures apart', () => {
 		expect(addQuantities([q(180, '°C'), q(20, '°C')])).toEqual([q(200, '°C')]);
+		expect(addQuantities([q(180, '°C'), q(350, '°F')])).toEqual([q(180, '°C'), q(350, '°F')]);
 	});
 	it('returns nothing for nothing', () => {
 		expect(addQuantities([null, null])).toEqual([]);

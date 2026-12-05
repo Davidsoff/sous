@@ -26,13 +26,13 @@ export interface ShoppingFree {
 export type ShoppingEntry = ShoppingRef | ShoppingFree;
 
 function splitNameQuantity(text: string): { name: string; quantity: Quantity | null } {
-	const match = /^(.*?)\{([^}]*)\}\s*$/.exec(text);
-	if (!match) return { name: text.trim(), quantity: null };
+	const match = /^(.*?)\{([^}]*)\}$/.exec(text);
+	if (!match) return { name: text, quantity: null };
 	return { name: match[1].trim(), quantity: parseQuantity(match[2]) };
 }
 
 function indentLevel(line: string): number {
-	const leading = /^[ \t]*/.exec(line)?.[0] ?? '';
+	const leading = line.slice(0, line.length - line.trimStart().length);
 	return Math.floor(leading.replace(/\t/g, '  ').length / 2);
 }
 
@@ -45,8 +45,8 @@ export function parseShoppingList(text: string): ShoppingEntry[] {
 		if (!content) continue;
 		const level = indentLevel(line);
 		while (stack.length > level) stack.pop();
-		const parent = level > 0 ? stack[stack.length - 1] : undefined;
-		const selection = /^\?\s+(.*)$/.exec(content);
+		const parent = stack.at(-1);
+		const selection = /^\?\s+(.*)/.exec(content);
 		if (selection && parent) {
 			const { name, quantity } = splitNameQuantity(selection[1]);
 			if (name.startsWith('./')) {

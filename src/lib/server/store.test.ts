@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { encodePath, Mutex, RecipeStore, SHOPPING_CHECKED, StoreError, summarize } from './store';
@@ -66,6 +66,16 @@ describe('summarize', () => {
 		});
 		expect(summarize('A', parseRecipe('---\nimage: local.jpg\n---\nx'), null).image).toBeNull();
 		expect(summarize('A', parsed, '/images/A.jpg').image).toBe('/images/A.jpg');
+	});
+	it('keeps only http and https photo links and flags parser errors', () => {
+		const withImage = (image: string) => summarize('A', parseRecipe(`---\nimage: ${image}\n---\nx`), null).image;
+		expect(withImage('http://x/y.jpg')).toBe('http://x/y.jpg');
+		expect(withImage('HTTPS://x/y.jpg')).toBe('HTTPS://x/y.jpg');
+		expect(withImage('ftp://x/y.jpg')).toBeNull();
+		expect(withImage('see https://x/y.jpg')).toBeNull();
+		const parsed = parseRecipe('x');
+		expect(summarize('A', { ...parsed, warnings: ['Error: bad timer'] }, null).hasErrors).toBe(true);
+		expect(summarize('A', { ...parsed, warnings: ['Warning: Errors ahead'] }, null).hasErrors).toBe(false);
 	});
 	it('encodes paths for URLs', () => {
 		expect(encodePath('Soups/Pea & Ham')).toBe('Soups/Pea%20%26%20Ham');
@@ -222,5 +232,146 @@ describe('RecipeStore', () => {
 		await expect(store.get('../x')).rejects.toThrow();
 		await store.reindex();
 		expect(store.list().map((s) => s.path)).toEqual(['Manual']);
+	});
+});
+
+describe('RecipeStore details', () => {
+	async function waitFor(check: () => boolean, ms = 3000) {
+		const until = Date.now() + ms;
+		while (!check()) {
+			if (Date.now() > until) throw new Error('Timed out waiting');
+			await new Promise((r) => setTimeout(r, 10));
+		}
+	}
+
+	it('names its errors and says what went wrong', async () => {
+		const store = storeAt(join(root.dir, 'local'), null);
+		await store.start();
+		await store.save('Soup', 'x', alice);
+		await store.save('Bread', 'x', alice);
+		const error = await store.save('Soup', 'x', alice).catch((e: unknown) => e);
+		expect(error).toBeInstanceOf(StoreError);
+		expect(error).toMatchObject({ name: 'StoreError', status: 409, message: 'A recipe called Soup already exists' });
+		await expect(store.save('Bread', 'x', alice, { previousPath: 'Soup' })).rejects.toThrow('A recipe called Bread already exists');
+		await expect(store.save('X', 'x', alice, { previousPath: 'Nope' })).rejects.toThrow('Nope does not exist');
+		await expect(store.save('Nope', 'x', alice, { previousPath: 'Nope' })).rejects.toThrow('Nope does not exist');
+		await expect(store.delete('Nope', alice)).rejects.toThrow('Nope does not exist');
+		await expect(store.saveImage('Nope', new Uint8Array(), 'jpg', alice)).rejects.toThrow('Nope does not exist');
+	});
+
+	it('keeps text as written, renames into new folders and leaves a clean work tree', async () => {
+		const store = storeAt(join(root.dir, 'local'), null);
+		await store.start();
+		await store.save('Soup', 'Boil @water.\n', alice);
+		const got = await store.get('Soup');
+		expect(got?.text).toBe('Boil @water.\n');
+		expect(got?.summary.path).toBe('Soup');
+		expect(await store.get('Missing')).toBeNull();
+
+		await store.save('A/B/Soup', 'Boil @water.\n', alice, { previousPath: 'Soup' });
+		expect(store.list().map((s) => s.path)).toEqual(['A/B/Soup']);
+		expect(git(store.root, 'status', '--porcelain')).toBe('');
+
+		await store.saveImage('A/B/Soup', new Uint8Array([1]), 'png', alice);
+		await store.saveImage('A/B/Soup', new Uint8Array([2]), 'webp', alice);
+		expect(git(store.root, 'status', '--porcelain')).toBe('');
+
+		await store.save('Bread', 'Bake.', alice);
+		await store.delete('Bread', alice);
+		await store.delete('A/B/Soup', alice);
+		expect(store.list()).toEqual([]);
+		expect(git(store.root, 'status', '--porcelain')).toBe('');
+	});
+
+	it('finds photos with upper-case extensions', async () => {
+		const store = storeAt(join(root.dir, 'local'), null);
+		await store.start();
+		await store.save('Soup', 'x', alice);
+		writeFileSync(join(store.root, 'Soup.JPG'), 'jpeg');
+		expect((await store.findImage('Soup'))?.ext).toBe('jpg');
+		await store.reindex();
+		expect(store.list()[0].image).toMatch(/^\/images\/Soup\.jpg\?v=/);
+	});
+
+	it('drops recipes removed on disk and skips node_modules', async () => {
+		const store = storeAt(join(root.dir, 'local'), null);
+		await store.start();
+		await store.save('Soup', 'x', alice);
+		await store.save('Bread', 'x', alice);
+		mkdirSync(join(store.root, 'node_modules'));
+		writeFileSync(join(store.root, 'node_modules/Lib.cook'), 'x');
+		rmSync(join(store.root, 'Bread.cook'));
+		await store.reindex();
+		expect(store.list().map((s) => s.path)).toEqual(['Soup']);
+	});
+
+	it('deletes data files that do not exist without failing', async () => {
+		const store = storeAt(join(root.dir, 'local'), null);
+		await store.start();
+		await store.deleteData('config/none.conf', alice, 'Remove nothing');
+		expect(subjects(store.root)[0]).toBe('Merge shopping check-offs from every device');
+	});
+
+	it('does not sync without a remote', async () => {
+		const store = storeAt(join(root.dir, 'local'), null);
+		await store.start();
+		expect(await store.syncNow()).toMatchObject({ remote: false, lastSync: null, lastError: null, syncing: false });
+	});
+
+	it('marks a sync in progress', async () => {
+		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'x\n' });
+		const store = storeAt(join(root.dir, 'a'), remote);
+		await store.start();
+		const running = store.syncNow();
+		expect(store.syncStatus().syncing).toBe(true);
+		await running;
+		expect(store.syncStatus().syncing).toBe(false);
+	});
+
+	it('keeps an existing .gitattributes', async () => {
+		const remote = remoteWithRecipes(root.dir, { '.gitattributes': '*.cook text', 'Soup.cook': 'x\n' });
+		const store = storeAt(join(root.dir, 'a'), remote);
+		await store.start();
+		expect(readFileSync(join(store.root, '.gitattributes'), 'utf8')).toBe(`*.cook text\n${SHOPPING_CHECKED} merge=union\n`);
+
+		const other = storeAt(join(root.dir, 'b'), remote);
+		await store.syncNow();
+		await other.start();
+		expect(readFileSync(join(other.root, '.gitattributes'), 'utf8')).toBe(`*.cook text\n${SHOPPING_CHECKED} merge=union\n`);
+		expect(subjects(other.root).filter((s) => s.startsWith('Merge shopping'))).toHaveLength(1);
+	});
+
+	it('pushes every kind of change soon after it is made', async () => {
+		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'x\n' });
+		const store = new RecipeStore(repoAt(join(root.dir, 'a'), remote), { ...options, syncDelayMs: 20 });
+		stores.push(store);
+		await store.start();
+		const pushed = () => git(remote, 'log', '-1', '--format=%s').trim();
+		await store.save('Bread', 'x', alice);
+		await waitFor(() => pushed() === 'Add Bread');
+		await store.saveImage('Bread', new Uint8Array([1]), 'jpg', alice);
+		await waitFor(() => pushed() === 'Update photo of Bread');
+		await store.delete('Bread', alice);
+		await waitFor(() => pushed() === 'Delete Bread');
+		await store.writeData('.shopping-list', 'salt\n', alice, 'Update shopping list');
+		await store.flush();
+		await waitFor(() => pushed() === 'Update shopping list');
+	});
+
+	it('pulls on an interval and pushes pending edits when stopped', async () => {
+		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'x\n' });
+		const a = new RecipeStore(repoAt(join(root.dir, 'a'), remote), { ...options, syncIntervalMs: 20 });
+		stores.push(a);
+		const b = storeAt(join(root.dir, 'b'), remote);
+		await a.start();
+		await b.start();
+		await b.save('Bread', 'x', alice);
+		await b.syncNow();
+		await waitFor(() => a.exists('Bread'));
+		await waitFor(() => a.list().some((s) => s.path === 'Bread'));
+
+		await b.writeData('.shopping-list', 'salt\n', alice, 'Update shopping list');
+		await b.stop();
+		expect(git(remote, 'log', '-1', '--format=%s').trim()).toBe('Update shopping list');
 	});
 });

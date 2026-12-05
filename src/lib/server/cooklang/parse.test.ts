@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { cleanReport, parseRecipe, parseServings, referencePath } from './parse';
+import type { ParsedRecipe } from '../../cooklang/types';
 
 const recipe = `---
 title: Pancakes
@@ -31,7 +32,11 @@ Add @-secret{1} and @&flour{1/2%cup}.
 `;
 
 describe('parseRecipe', () => {
-	const parsed = parseRecipe(recipe);
+	let parsed: ParsedRecipe;
+	// Parsed per test so Stryker's active mutant applies.
+	beforeEach(() => {
+		parsed = parseRecipe(recipe);
+	});
 
 	it('reads canonical metadata', () => {
 		expect(parsed.meta).toMatchObject({
@@ -110,6 +115,31 @@ describe('parseRecipe', () => {
 	});
 });
 
+describe('parseRecipe metadata variants', () => {
+	it('reads serves, lists, a single image, the locale and a prep time on its own', () => {
+		const meta = parseRecipe(
+			'---\nserves: 3\ncuisine: [Italian, French]\ndescription: {a: 1}\ndiet: [vegan, "", 5]\nimage: https://x/a.jpg\nlocale: en\nprep time: 10 min\n---\nx'
+		).meta;
+		expect(meta).toMatchObject({
+			servings: 3,
+			cuisine: 'Italian, French',
+			description: null,
+			diet: ['vegan', '5'],
+			image: 'https://x/a.jpg',
+			locale: 'en',
+			time: { total: 10, prep: 10, cook: null }
+		});
+		expect(parseRecipe('---\ndiet: vegan, , keto\ncourse: [" ", ""]\n---\nx').meta).toMatchObject({ diet: ['vegan', 'keto'], course: null });
+	});
+
+	it('reads several modifiers on one ingredient', () => {
+		const [salt, pepper, flour] = parseRecipe('Mix @?-salt{1}, @-?pepper and @flour.').ingredients;
+		expect(salt).toMatchObject({ optional: true, hidden: true });
+		expect(pepper).toMatchObject({ optional: true, hidden: true });
+		expect(flour).toMatchObject({ optional: false, hidden: false });
+	});
+});
+
 describe('parseServings', () => {
 	it.each([
 		[4, 4, null],
@@ -118,7 +148,13 @@ describe('parseServings', () => {
 		['2,5', 2.5, null],
 		['a few', null, 'a few'],
 		[null, null, null],
-		['', null, null]
+		['', null, null],
+		[-2, null, null],
+		['12 people', 12, 'people'],
+		['2.25', 2.25, null],
+		['6portions', 6, 'portions'],
+		['0 people', null, 'people'],
+		['about 4', null, 'about 4']
 	])('%s', (input, servings, label) => {
 		expect(parseServings(input)).toEqual({ servings, label });
 	});
@@ -128,6 +164,7 @@ describe('referencePath', () => {
 	it('drops the leading dot', () => {
 		expect(referencePath(['.', 'sauces'], 'Hollandaise')).toBe('sauces/Hollandaise');
 		expect(referencePath([], 'Bread')).toBe('Bread');
+		expect(referencePath(['', '.', 'a'], 'b')).toBe('a/b');
 	});
 });
 
@@ -147,6 +184,9 @@ describe('parser crashes', () => {
 			expect(parsed.warnings[0]).toMatch(/timers have no amount/);
 			expect(parsed.sections[0].content).toHaveLength(1);
 		}
+		expect(parseRecipe('Wait ~rest{} then serve.').sections[0].content[0]).toMatchObject({
+			step: { items: [{ type: 'text', value: 'Wait ≈rest{} then serve.' }] }
+		});
 		const mixed = parseRecipe('Wait ~rest{} and ~{5%minutes}.');
 		expect(mixed.timers).toHaveLength(1);
 		expect(mixed.timers[0].seconds).toBe(300);

@@ -92,6 +92,11 @@ describe('referenceFactor', () => {
 		expect(referenceFactor(pasta, parseQuantity('2%cups')).warning).toBe('No yield in cups to scale Pasta by');
 		expect(referenceFactor(recipe('Zero', null, [], { yield: '0%ml' }), parseQuantity('2%ml')).factor).toBe(1);
 	});
+	it('matches yields by dimension or by the same unknown unit', () => {
+		const jam = recipe('Jam', null, [], { yield: ['', '2%jars', '500%g'] });
+		expect(referenceFactor(jam, parseQuantity('250%g')).factor).toBe(0.5);
+		expect(referenceFactor(jam, parseQuantity('3%bottles'))).toEqual({ factor: 1, warning: 'No yield in bottles to scale Jam by' });
+	});
 	it('ignores text quantities', () => {
 		expect(referenceFactor(pasta, parseQuantity('a lot'))).toEqual({ factor: 1, warning: null });
 	});
@@ -136,6 +141,44 @@ describe('collectNeeds', () => {
 		expect(result.warnings).toEqual(['Skipped Loop: it refers back to itself']);
 	});
 
+	it('follows references up to eight recipes deep', async () => {
+		const chain: Record<string, ParsedRecipe> = {};
+		for (let n = 0; n < 10; n++) {
+			chain[`R${n}`] = recipe(`R${n}`, 1, [ingredient(`food ${n}`, '1'), ingredient(`R${n + 1}`, '1', { reference: `R${n + 1}` })]);
+		}
+		const chainLoader: ShoppingLoader = {
+			recipe: async (path) => chain[path] ?? null,
+			menu: async (path) => (path === 'Plans/Chain.menu' ? parseMenu('== Monday ==\n@./R0{}') : null)
+		};
+		for (const list of ['./R0\n', './Plans/Chain.menu\n']) {
+			const result = await collectNeeds(parseShoppingList(list), chainLoader);
+			expect(result.needs.map((n) => n.name)).toEqual(['food 0', 'food 1', 'food 2', 'food 3', 'food 4', 'food 5', 'food 6', 'food 7']);
+			expect(result.warnings).toEqual(['Skipped R8: it refers back to itself']);
+		}
+	});
+
+	it('names menu items after the menu and selections after the recipe', async () => {
+		const plans: ShoppingLoader = {
+			recipe: async () => null,
+			menu: async (path) => (path === 'Plans/Next.menu' ? parseMenu('---\nservings: lots\n---\n== Monday ==\n@bread{1}\n@./Pasta{}') : null)
+		};
+		const result = await collectNeeds(parseShoppingList('./Plans/Next.menu\n./Mains/Pasta\n  ? basil\n'), plans);
+		expect(result.needs).toEqual([
+			{ name: 'bread', quantity: parseQuantity('1'), optional: false, source: 'Plans/Next' },
+			{ name: 'basil', quantity: null, optional: true, source: 'Pasta' }
+		]);
+		expect(result.missing).toEqual(['Pasta', 'Mains/Pasta']);
+	});
+
+	it('uses menu servings only when they are a number', async () => {
+		const plans: ShoppingLoader = {
+			recipe: loader.recipe,
+			menu: async () => parseMenu('---\nservings: lots\n---\n== Monday ==\n@./Pasta{}')
+		};
+		const result = await collectNeeds(parseShoppingList('./Plans/Odd\n'), plans);
+		expect(result.needs.find((n) => n.name === 'spaghetti')?.quantity).toEqual(parseQuantity('200%g'));
+	});
+
 	it('passes on yield warnings', async () => {
 		const result = await collectNeeds(parseShoppingList('./Pasta{2%cups}\n'), loader);
 		expect(result.warnings).toEqual(['No yield in cups to scale Pasta by']);
@@ -156,15 +199,18 @@ describe('buildShoppingList', () => {
 		{ name: 'olive oil', quantity: null, optional: false, source: 'A' },
 		{ name: 'milk', quantity: parseQuantity('1%l'), optional: false, source: 'A' }
 	];
-	const groups = buildShoppingList(needs, aisle, pantry, new Map([['garlic', true], ['tomato', false]]));
+	// Built inside each test so Stryker's active mutant applies to it.
+	const build = () => buildShoppingList(needs, aisle, pantry, new Map([['garlic', true], ['tomato', false]]));
 
 	it('groups by aisle in file order, with Other last', () => {
+		const groups = build();
 		expect(groups.map((g) => g.name)).toEqual(['produce', 'dairy', OTHER]);
 		expect(groups[0].rows.map((r) => r.name)).toEqual(['tomatoes', 'garlic']);
 		expect(groups[2].rows.map((r) => r.name)).toEqual(['basil', 'olive oil', 'salt', 'zucchini']);
 	});
 
 	it('adds amounts and keeps optional ones apart', () => {
+		const groups = build();
 		const tomatoes = groups[0].rows[0];
 		expect(tomatoes.quantities).toEqual([parseQuantity('700%g')]);
 		expect(tomatoes.sources).toEqual(['A', 'B']);
@@ -176,6 +222,7 @@ describe('buildShoppingList', () => {
 	});
 
 	it('marks checked and pantry items', () => {
+		const groups = build();
 		expect(groups[0].rows[1].checked).toBe(true);
 		expect(groups[0].rows[0].checked).toBe(false);
 		const other = Object.fromEntries(groups[2].rows.map((r) => [r.name, r.pantry]));
@@ -185,6 +232,19 @@ describe('buildShoppingList', () => {
 	it('matches checked state by any of the names used', () => {
 		const [group] = buildShoppingList([needs[1]], aisle, [], new Map([['tomato', true]]));
 		expect(group.rows[0].checked).toBe(true);
+	});
+
+	it('trims names and lists each source once', () => {
+		const [group] = buildShoppingList(
+			[
+				{ name: ' basil ', quantity: null, optional: false, source: 'A' },
+				{ name: 'basil', quantity: null, optional: false, source: 'A' }
+			],
+			aisle,
+			[],
+			new Map()
+		);
+		expect(group.rows).toMatchObject([{ name: 'basil', sources: ['A'] }]);
 	});
 
 	it('sorts unknown categories by name', () => {

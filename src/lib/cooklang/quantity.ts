@@ -25,7 +25,9 @@ const FRACTION_TOLERANCE = 0.02;
 
 export function roundDecimal(value: number): number {
 	const magnitude = Math.abs(value);
+	// Stryker disable next-line EqualityOperator: at exactly 100 and 10 every branch rounds to the same value
 	if (magnitude >= 100) return Math.round(value);
+	// Stryker disable next-line EqualityOperator: see above
 	if (magnitude >= 10) return Math.round(value * 10) / 10;
 	return Math.round(value * 100) / 100;
 }
@@ -94,9 +96,8 @@ export function parseValue(text: string): QuantityValue {
 export function parseQuantity(text: string | null | undefined): Quantity | null {
 	if (text === null || text === undefined) return null;
 	let body = text.trim();
-	if (body === '') return null;
 	const locked = body.startsWith('=');
-	if (locked) body = body.slice(1).trim();
+	if (locked) body = body.slice(1);
 	const percent = body.indexOf('%');
 	const valueText = percent === -1 ? body : body.slice(0, percent);
 	const unitText = percent === -1 ? '' : body.slice(percent + 1).trim();
@@ -158,8 +159,8 @@ export function firstNumber(value: QuantityValue): number | null {
 export function convertQuantity(quantity: Quantity, system: UnitSystem): Quantity {
 	if (system === 'original' || quantity.value.kind === 'text') return quantity;
 	const from = findUnit(quantity.unit);
+	// Time units and spoons are system 'both', so they never convert.
 	if (!from || from.system === system || from.system === 'both') return quantity;
-	if (from.dimension === 'time') return quantity;
 	if (from.dimension === 'temperature') {
 		const to = bestUnit(0, 'temperature', system);
 		return {

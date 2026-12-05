@@ -32,6 +32,8 @@ describe('isPublicAddress', () => {
 		['64:ff9b::a00:1', false],
 		['::ffff:127.0.0.1', false],
 		['::FFFF:10.0.0.1', false],
+		['::ffff:7f00:1', false],
+		['[::ffff:192.168.0.1]', false],
 		['2001:db8::1', false],
 		['example.com', false]
 	])('%s → %s', (address, expected) => {
@@ -85,6 +87,16 @@ describe('safeFetch', () => {
 				case '/big-declared':
 					res.writeHead(200, { 'content-length': '5000' });
 					return res.end('x'.repeat(5000));
+				case '/exact':
+					res.writeHead(200, { 'content-length': '1000' });
+					return res.end('x'.repeat(1000));
+				case '/lying':
+					res.writeHead(200, { 'content-length': '5000' });
+					return res.write('x'.repeat(10));
+				case '/multiple':
+					return send(300, { location: '/page' });
+				case '/bad':
+					return send(400, {});
 				case '/slow':
 					return setTimeout(() => send(200, {}, 'late'), 500);
 				default:
@@ -114,6 +126,7 @@ describe('safeFetch', () => {
 
 	it('follows redirects, but not forever', async () => {
 		expect((await safeFetch(`${base}/redirect`, options)).url).toBe(`${base}/page`);
+		expect((await safeFetch(`${base}/multiple`, options)).url).toBe(`${base}/page`);
 		await expect(safeFetch(`${base}/loop`, options)).rejects.toThrow('The page redirected too many times');
 		await expect(safeFetch(`${base}/redirect`, { ...options, maxRedirects: 0 })).rejects.toThrow('too many times');
 		await expect(safeFetch(`${base}/nowhere`, options)).rejects.toThrow('HTTP 301 but no new address');
@@ -124,6 +137,9 @@ describe('safeFetch', () => {
 		await expect(safeFetch(`${base}/missing`, options)).rejects.toMatchObject({ message: 'The site answered with HTTP 404', status: 502 });
 		await expect(safeFetch(`${base}/big`, options)).rejects.toMatchObject({ message: 'That download is too large', status: 413 });
 		await expect(safeFetch(`${base}/big-declared`, options)).rejects.toMatchObject({ status: 413 });
+		await expect(safeFetch(`${base}/lying`, { ...options, timeoutMs: 2000 })).rejects.toMatchObject({ message: 'That download is too large', status: 413 });
+		expect((await safeFetch(`${base}/exact`, options)).body.length).toBe(1000);
+		await expect(safeFetch(`${base}/bad`, options)).rejects.toThrow('The site answered with HTTP 400');
 		expect((await safeFetch(`${base}/big`, { ...options, maxBytes: 2000 })).body.length).toBe(2000);
 		await expect(safeFetch(`${base}/slow`, { ...options, timeoutMs: 100 })).rejects.toMatchObject({ status: 504 });
 		await expect(safeFetch('http://127.0.0.1:1/', options)).rejects.toMatchObject({ status: 502, message: expect.stringContaining('Could not load 127.0.0.1') });
