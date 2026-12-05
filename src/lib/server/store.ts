@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs';
 import { appendFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, join, posix } from 'node:path';
 import type { ParsedRecipe, RecipeSummary } from '../cooklang/types';
 import { parseRecipe } from './cooklang/parse';
+import { messageFor } from './errors';
 import { GitRepo, type Author, type LogEntry } from './git';
 import { baseName, folderOf, IMAGE_EXTENSIONS, recipeFile, recipePath, type ImageExtension } from './paths';
 
@@ -39,6 +40,25 @@ export interface SyncStatus {
 	lastError: string | null;
 	pendingChanges: number;
 	syncing: boolean;
+}
+
+// One file edit inside RecipeStore.update(). Each write names its commit message.
+export interface DataEdit {
+	read(file: string): Promise<string>;
+	exists(file: string): boolean;
+	write(file: string, content: string, message: string): Promise<void>;
+	append(file: string, content: string, message: string): Promise<void>;
+	remove(file: string, message: string): Promise<void>;
+}
+
+interface Pending {
+	paths: Set<string>;
+	messages: Set<string>;
+	author: Author;
+}
+
+function sameAuthor(a: Author, b: Author): boolean {
+	return a.name === b.name && a.email === b.email;
 }
 
 interface Entry {
@@ -85,7 +105,8 @@ export function summarize(path: string, parsed: ParsedRecipe, image: string | nu
 export class RecipeStore {
 	private readonly lock = new Mutex();
 	private readonly index = new Map<string, Entry>();
-	private pending = { paths: new Set<string>(), messages: new Set<string>(), author: null as Author | null };
+	private pending: Pending | null = null;
+	private commitError: string | null = null;
 	private commitTimer: ReturnType<typeof setTimeout> | null = null;
 	private syncTimer: ReturnType<typeof setTimeout> | null = null;
 	private interval: ReturnType<typeof setInterval> | null = null;
@@ -133,7 +154,7 @@ export class RecipeStore {
 	}
 
 	syncStatus(): SyncStatus {
-		return { ...this.status, pendingChanges: this.pending.paths.size };
+		return { ...this.status, lastError: this.commitError ?? this.status.lastError, pendingChanges: this.pending?.paths.size ?? 0 };
 	}
 
 	// Cheap enough to run after every pull.
@@ -176,7 +197,7 @@ export class RecipeStore {
 		}
 		const existing = this.index.get(path);
 		const image = await this.findImage(path, siblings);
-		const imageUrl = image ? `/images/${encodePath(path)}.${image.ext}?v=${Math.round(image.mtimeMs)}` : null;
+		const imageUrl = image ? `/images/${encodePath(image.path)}?v=${Math.round(image.mtimeMs)}` : null;
 		if (existing && existing.mtimeMs === info.mtimeMs) {
 			existing.summary = summarize(path, existing.parsed, imageUrl);
 			return existing;
@@ -187,15 +208,17 @@ export class RecipeStore {
 		return entry;
 	}
 
-	async findImage(path: string, siblings?: Set<string>): Promise<{ ext: ImageExtension; file: string; mtimeMs: number } | null> {
+	// path is the photo as named on disk; ext is only for format decisions.
+	async findImage(path: string, siblings?: Set<string>): Promise<{ ext: ImageExtension; path: string; file: string; mtimeMs: number } | null> {
 		const name = baseName(path);
 		for (const ext of IMAGE_EXTENSIONS) {
 			for (const candidate of [`${name}.${ext}`, `${name}.${ext.toUpperCase()}`]) {
 				if (siblings && !siblings.has(candidate)) continue;
-				const file = join(this.root, folderOf(path), candidate);
+				const relative = posix.join(folderOf(path), candidate);
+				const file = join(this.root, relative);
 				try {
 					const info = await stat(file);
-					return { ext, file, mtimeMs: info.mtimeMs };
+					return { ext, path: relative, file, mtimeMs: info.mtimeMs };
 				} catch {
 					continue;
 				}
@@ -255,9 +278,9 @@ export class RecipeStore {
 				paths.push(recipeFile(previous));
 				const image = await this.findImage(previous);
 				if (image) {
-					const imageTarget = `${target}.${image.ext}`;
+					const imageTarget = `${target}${posix.extname(image.path)}`;
 					await rename(image.file, join(this.root, imageTarget));
-					paths.push(`${previous}.${image.ext}`, imageTarget);
+					paths.push(image.path, imageTarget);
 				}
 				this.index.delete(previous);
 			} else if (!previous && this.exists(target)) {
@@ -285,7 +308,7 @@ export class RecipeStore {
 			const image = await this.findImage(clean);
 			if (image) {
 				await rm(image.file);
-				paths.push(`${clean}.${image.ext}`);
+				paths.push(image.path);
 			}
 			this.index.delete(clean);
 			await this.repo.commit(`Delete ${clean}`, author, paths);
@@ -301,7 +324,7 @@ export class RecipeStore {
 			const existing = await this.findImage(clean);
 			if (existing) {
 				await rm(existing.file);
-				paths.push(`${clean}.${existing.ext}`);
+				paths.push(existing.path);
 			}
 			const file = `${clean}.${ext}`;
 			await writeFile(join(this.root, file), data);
@@ -333,40 +356,93 @@ export class RecipeStore {
 		return existsSync(join(this.root, file));
 	}
 
-	// Frequent small edits are grouped into one commit.
-	async writeData(file: string, content: string, author: Author, message: string, mode: 'now' | 'later' = 'later'): Promise<void> {
-		await this.lock.run(async () => {
-			await mkdir(dirname(join(this.root, file)), { recursive: true });
-			await writeFile(join(this.root, file), content);
+	// Runs a whole read-modify-write under the store lock and puts every touched file back if it fails.
+	// Do not call other store writers inside `edit`: the lock is not reentrant.
+	async update<T>(author: Author, edit: (tx: DataEdit) => Promise<T>, mode: 'now' | 'later' = 'later'): Promise<T> {
+		const { result, changed, committed } = await this.lock.run(async () => {
+			await this.authorBoundary(author);
+			const originals = new Map<string, string | null>();
+			const messages: string[] = [];
+			const touch = async (file: string, message: string) => {
+				if (!originals.has(file)) originals.set(file, this.dataExists(file) ? await readFile(join(this.root, file), 'utf8') : null);
+				messages.push(message);
+				await mkdir(dirname(join(this.root, file)), { recursive: true });
+			};
+			const tx: DataEdit = {
+				read: (file) => this.readData(file),
+				exists: (file) => this.dataExists(file),
+				write: async (file, content, message) => {
+					await touch(file, message);
+					await writeFile(join(this.root, file), content);
+				},
+				append: async (file, content, message) => {
+					await touch(file, message);
+					await appendFile(join(this.root, file), content);
+				},
+				remove: async (file, message) => {
+					await touch(file, message);
+					await rm(join(this.root, file), { force: true });
+				}
+			};
+			let result: T;
+			try {
+				result = await edit(tx);
+			} catch (error) {
+				await this.restore(originals);
+				throw error;
+			}
+			if (originals.size === 0) return { result, changed: false, committed: false };
+			this.pending ??= { paths: new Set(), messages: new Set(), author };
+			for (const file of originals.keys()) this.pending.paths.add(file);
+			for (const message of messages) this.pending.messages.add(message);
+			// A failed commit stays pending and shows in syncStatus(); the change itself is on disk.
+			const committed = mode === 'now' && (await this.flushLocked().then(() => true, () => false));
+			return { result, changed: true, committed };
 		});
-		await this.record(file, author, message, mode);
+		if (committed) this.scheduleSync();
+		else if (changed) this.scheduleCommit();
+		return result;
+	}
+
+	private async restore(originals: Map<string, string | null>): Promise<void> {
+		for (const [file, text] of originals) {
+			const target = join(this.root, file);
+			try {
+				if (text === null) await rm(target, { force: true });
+				else await writeFile(target, text);
+			} catch (error) {
+				console.error(`Sous could not restore ${file} after a failed change:`, error);
+			}
+		}
+	}
+
+	// Commits the other person's pending changes first, so each commit keeps its real author.
+	private async authorBoundary(author: Author): Promise<void> {
+		const earlier = this.pending?.author;
+		if (!earlier || sameAuthor(earlier, author)) return;
+		try {
+			await this.flushLocked();
+		} catch (error) {
+			throw new StoreError(`Sous could not commit the earlier changes by ${earlier.name}, so it did not make this change. ${messageFor(error)}`, 503);
+		}
+	}
+
+	async writeData(file: string, content: string, author: Author, message: string, mode: 'now' | 'later' = 'later'): Promise<void> {
+		await this.update(author, (tx) => tx.write(file, content, message), mode);
 	}
 
 	async appendData(file: string, content: string, author: Author, message: string): Promise<void> {
-		await this.lock.run(async () => {
-			await mkdir(dirname(join(this.root, file)), { recursive: true });
-			await appendFile(join(this.root, file), content);
-		});
-		await this.record(file, author, message, 'later');
+		await this.update(author, (tx) => tx.append(file, content, message));
 	}
 
 	async deleteData(file: string, author: Author, message: string): Promise<void> {
-		await this.lock.run(async () => {
-			await rm(join(this.root, file), { force: true });
-		});
-		await this.record(file, author, message, 'now');
+		await this.update(author, (tx) => tx.remove(file, message), 'now');
 	}
 
-	private async record(file: string, author: Author, message: string, mode: 'now' | 'later'): Promise<void> {
-		this.pending.paths.add(file);
-		this.pending.messages.add(message);
-		this.pending.author = author;
-		if (mode === 'now') {
-			await this.flush();
-			return;
-		}
+	private scheduleCommit(): void {
 		if (this.commitTimer) clearTimeout(this.commitTimer);
-		this.commitTimer = setTimeout(() => void this.flush().catch(() => undefined), this.options.commitDelayMs);
+		// A failed flush keeps its changes pending, so the timer tries again.
+		this.commitTimer = setTimeout(() => void this.flush().catch(() => this.scheduleCommit()), this.options.commitDelayMs);
 		this.commitTimer.unref?.();
 	}
 
@@ -377,11 +453,19 @@ export class RecipeStore {
 		this.scheduleSync();
 	}
 
+	// Clears the batch only after git accepts it, so a failed commit can try again.
 	private async flushLocked(): Promise<void> {
-		if (this.pending.paths.size === 0) return;
+		if (!this.pending) return;
 		const { paths, messages, author } = this.pending;
-		this.pending = { paths: new Set(), messages: new Set(), author: null };
-		await this.repo.commit([...messages].join('; '), author ?? this.options.appAuthor, [...paths]);
+		try {
+			await this.repo.commit([...messages].join('; '), author, [...paths]);
+		} catch (error) {
+			this.commitError = `Sous could not commit ${[...paths].join(', ')}: ${messageFor(error)}`;
+			console.error(this.commitError);
+			throw error;
+		}
+		this.pending = null;
+		this.commitError = null;
 	}
 
 	private scheduleSync(): void {

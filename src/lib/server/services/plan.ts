@@ -1,5 +1,6 @@
 import { readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { isCalendarDate, isIsoWeek } from '../../cooklang/calendar';
 import { applyDinnerServings, dinnerEntry, dinnerServings, isDinner, resolveDinner, withDinnerServings, type DinnerServings } from '../../cooklang/dinner';
 import {
 	addDays,
@@ -17,6 +18,7 @@ import {
 } from '../../cooklang/menu';
 import type { Quantity } from '../../cooklang/types';
 import type { Author } from '../git';
+import { InputError } from '../input';
 import { cleanPath } from '../paths';
 import { StoreError, type RecipeStore } from '../store';
 
@@ -55,17 +57,15 @@ export interface WeekView {
 	other: Array<{ name: string | null; date: string | null; meals: PlanMeal[] }>;
 }
 
-const WEEK_RE = /^\d{4}-W\d{2}$/;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const WEEK_FILE_RE = /^(\d{4}-W\d{2})\.menu$/;
 
 export function checkWeek(week: string): string {
-	if (!WEEK_RE.test(week)) throw new StoreError(`"${week}" is not a week like 2026-W49`, 400);
+	if (!isIsoWeek(week)) throw new InputError('"week" must be a week that exists, like 2026-W49');
 	return week;
 }
 
 export function checkDate(date: string): string {
-	if (!DATE_RE.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) throw new StoreError(`"${date}" is not a date like 2026-12-04`, 400);
+	if (!isCalendarDate(date)) throw new InputError('"date" must be a real date like 2026-12-04');
 	return date;
 }
 
@@ -165,26 +165,28 @@ export async function readWeek(store: RecipeStore, plansDir: string, week: strin
 	return { week, file, exists, previous: isoWeek(addDays(start, -7)), next: isoWeek(addDays(start, 7)), dinnerServings: dinner.week, days, other };
 }
 
-export async function addToPlan(store: RecipeStore, author: Author, plansDir: string, date: string, label: string | null, entry: MenuEntry): Promise<void> {
-	const week = isoWeek(checkDate(date));
+function checkEntry(store: RecipeStore, entry: MenuEntry): MenuEntry {
 	if (entry.kind === 'recipe') {
-		entry = { ...entry, path: cleanPath(entry.path) };
-		if (!store.exists(entry.path)) throw new StoreError(`${entry.path} does not exist`, 404);
-	} else if (!entry.name.trim()) {
-		throw new StoreError('Name what to add', 400);
+		const path = cleanPath(entry.path);
+		if (!store.exists(path)) throw new StoreError(`${path} does not exist`, 404);
+		return { ...entry, path };
 	}
-	const { file, menu } = await readWeekMenu(store, plansDir, week);
+	if (!entry.name.trim()) throw new StoreError('Name what to add', 400);
+	return entry;
+}
+
+function entryName(entry: MenuEntry): string {
+	return entry.kind === 'recipe' ? entry.path.split('/').pop()! : entry.name;
+}
+
+function withEntry(store: RecipeStore, menu: Menu, week: string, date: string, label: string | null, entry: MenuEntry): Menu {
 	const meta = titled(menu.meta, week);
 	const meal = label?.trim() || null;
 	if (isDinner(meal)) entry = dinnerEntry(entry, resolveDinner(dinnerServings(meta), date), servingsKnown(store));
-	const updated = addToMenu({ ...menu, meta }, date, meal, entry);
-	const name = entry.kind === 'recipe' ? entry.path.split('/').pop() : entry.name;
-	await store.writeData(file, serializeMenu(updated), author, `Plan ${name} on ${weekdayName(date)} ${date}`);
+	return addToMenu({ ...menu, meta }, date, meal, entry);
 }
 
-export async function removeFromPlan(store: RecipeStore, author: Author, plansDir: string, date: string, mealIndex: number, entryIndex: number): Promise<MenuEntry> {
-	const week = isoWeek(checkDate(date));
-	const { file, menu } = await readWeekMenu(store, plansDir, week);
+function withoutEntry(menu: Menu, date: string, mealIndex: number, entryIndex: number): { menu: Menu; entry: MenuEntry } {
 	const meals = menu.days.filter((d) => d.date === date).flatMap((d) => d.meals);
 	const entry = meals[mealIndex]?.entries[entryIndex];
 	if (!entry) throw new StoreError('That meal is no longer planned', 404);
@@ -195,12 +197,30 @@ export async function removeFromPlan(store: RecipeStore, author: Author, plansDi
 			.filter((d) => d.date !== date || d === menu.days.find((x) => x.date === date))
 			.map((d) => (d.date === date ? { ...d, meals } : d))
 	};
-	const updated = removeFromMenu(merged, date, mealIndex, entryIndex);
-	const name = entry.kind === 'recipe' ? entry.path.split('/').pop() : entry.name;
-	await store.writeData(file, serializeMenu(updated), author, `Unplan ${name} on ${weekdayName(date)} ${date}`);
-	return entry;
+	return { menu: removeFromMenu(merged, date, mealIndex, entryIndex), entry };
 }
 
+export async function addToPlan(store: RecipeStore, author: Author, plansDir: string, date: string, label: string | null, entry: MenuEntry): Promise<void> {
+	const week = isoWeek(checkDate(date));
+	const clean = checkEntry(store, entry);
+	await store.update(author, async (tx) => {
+		const { file, menu } = await readWeekMenu(store, plansDir, week);
+		const updated = withEntry(store, menu, week, date, label, clean);
+		await tx.write(file, serializeMenu(updated), `Plan ${entryName(clean)} on ${weekdayName(date)} ${date}`);
+	});
+}
+
+export async function removeFromPlan(store: RecipeStore, author: Author, plansDir: string, date: string, mealIndex: number, entryIndex: number): Promise<MenuEntry> {
+	const week = isoWeek(checkDate(date));
+	return store.update(author, async (tx) => {
+		const { file, menu } = await readWeekMenu(store, plansDir, week);
+		const removed = withoutEntry(menu, date, mealIndex, entryIndex);
+		await tx.write(file, serializeMenu(removed.menu), `Unplan ${entryName(removed.entry)} on ${weekdayName(date)} ${date}`);
+		return removed.entry;
+	});
+}
+
+// Checks the destination before it writes, and writes the destination before the source.
 export async function moveInPlan(
 	store: RecipeStore,
 	author: Author,
@@ -208,8 +228,18 @@ export async function moveInPlan(
 	from: { date: string; meal: number; entry: number },
 	to: { date: string; label: string | null }
 ): Promise<void> {
-	const entry = await removeFromPlan(store, author, plansDir, from.date, from.meal, from.entry);
-	await addToPlan(store, author, plansDir, to.date, to.label, entry);
+	const fromWeek = isoWeek(checkDate(from.date));
+	const toWeek = isoWeek(checkDate(to.date));
+	await store.update(author, async (tx) => {
+		const source = await readWeekMenu(store, plansDir, fromWeek);
+		const removed = withoutEntry(source.menu, from.date, from.meal, from.entry);
+		const entry = checkEntry(store, removed.entry);
+		const sameWeek = fromWeek === toWeek;
+		const target = sameWeek ? { file: source.file, menu: removed.menu } : await readWeekMenu(store, plansDir, toWeek);
+		const message = `Move ${entryName(entry)} to ${weekdayName(to.date)} ${to.date}`;
+		await tx.write(target.file, serializeMenu(withEntry(store, target.menu, toWeek, to.date, to.label, entry)), message);
+		if (!sameWeek) await tx.write(source.file, serializeMenu(removed.menu), message);
+	});
 }
 
 function dinnerMessage(week: string, date: string | null, servings: number | null): string {
@@ -222,12 +252,14 @@ function dinnerMessage(week: string, date: string | null, servings: number | nul
 export async function setDinnerServings(store: RecipeStore, author: Author, plansDir: string, week: string, date: string | null, servings: number | null): Promise<void> {
 	const dates = weekDates(checkWeek(week));
 	if (date !== null && !dates.includes(checkDate(date))) throw new StoreError(`${date} is not in ${weekTitle(week)}`, 400);
-	const { file, menu } = await readWeekMenu(store, plansDir, week);
-	const current = dinnerServings(menu.meta);
-	const days = Object.fromEntries(Object.entries(current.days).filter(([day]) => day !== date));
-	if (date !== null && servings !== null) days[date] = servings;
-	const next: DinnerServings = date === null ? { week: servings, days } : { week: current.week, days };
-	const meta = withDinnerServings(titled(menu.meta, week), next);
-	const updated = applyDinnerServings({ ...menu, meta }, date === null ? dates : [date], servingsKnown(store));
-	await store.writeData(file, serializeMenu(updated), author, dinnerMessage(week, date, servings));
+	await store.update(author, async (tx) => {
+		const { file, menu } = await readWeekMenu(store, plansDir, week);
+		const current = dinnerServings(menu.meta);
+		const days = Object.fromEntries(Object.entries(current.days).filter(([day]) => day !== date));
+		if (date !== null && servings !== null) days[date] = servings;
+		const next: DinnerServings = date === null ? { week: servings, days } : { week: current.week, days };
+		const meta = withDinnerServings(titled(menu.meta, week), next);
+		const updated = applyDinnerServings({ ...menu, meta }, date === null ? dates : [date], servingsKnown(store));
+		await tx.write(file, serializeMenu(updated), dinnerMessage(week, date, servings));
+	});
 }

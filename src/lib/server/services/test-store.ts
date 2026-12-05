@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { RecipeStore } from '../store';
@@ -20,4 +21,24 @@ export async function seededStore(files: Record<string, string>): Promise<{ stor
 			root.cleanup();
 		}
 	};
+}
+
+// A barrier: the first read of `file` returns only after release(), so a second caller can try to read the old text.
+export function holdFirstRead(store: RecipeStore, file: string): { reached: Promise<void>; release: () => void } {
+	let release!: () => void;
+	let reach!: () => void;
+	const gate = new Promise<void>((resolve) => (release = resolve));
+	const reached = new Promise<void>((resolve) => (reach = resolve));
+	const read = store.readData.bind(store);
+	let held = false;
+	vi.spyOn(store, 'readData').mockImplementation(async (name) => {
+		const text = await read(name);
+		if (name === file && !held) {
+			held = true;
+			reach();
+			await gate;
+		}
+		return text;
+	});
+	return { reached, release };
 }

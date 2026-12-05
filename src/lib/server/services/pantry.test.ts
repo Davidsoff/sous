@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { RecipeStore } from '../store';
 import { alice, git } from '../test-helpers';
 import { deletePantryItem, readAisles, readPantry, saveAisleText, savePantryItem, setAisle } from './pantry';
-import { seededStore } from './test-store';
+import { holdFirstRead, seededStore } from './test-store';
 
 let cleanup: (() => Promise<void>) | null = null;
 afterEach(async () => {
@@ -54,6 +54,19 @@ describe('pantry service', () => {
 		expect(items).toEqual([]);
 		expect(error).toMatch(/^config\/pantry.conf is not valid TOML: /);
 		await expect(savePantryItem(store, alice, item('rice', 'dry'), null)).rejects.toMatchObject({ status: 409 });
+		await expect(deletePantryItem(store, alice, { name: 'rice', section: 'dry' })).rejects.toThrow('Fix the file in git first.');
+		expect(await store.readData('config/pantry.conf')).toBe('[dry\nrice = 1');
+	});
+
+	it('keeps both of two pantry changes made at the same time', async () => {
+		const store = await setup({ 'config/pantry.conf': '[dry]\nrice = "1%kg"\n' });
+		const { reached, release } = holdFirstRead(store, 'config/pantry.conf');
+		const first = savePantryItem(store, alice, item('flour', 'dry'), null);
+		await reached;
+		const second = deletePantryItem(store, alice, { name: 'rice', section: 'dry' });
+		release();
+		await Promise.all([first, second]);
+		expect((await readPantry(store)).items.map((i) => i.name)).toEqual(['flour']);
 	});
 });
 
@@ -71,5 +84,18 @@ describe('aisle service', () => {
 		await expect(setAisle(store, alice, ' ', 'produce')).rejects.toMatchObject({ status: 400 });
 		await expect(setAisle(store, alice, 'x', ' ')).rejects.toMatchObject({ status: 400 });
 		await expect(setAisle(store, alice, 'x', 'a]b')).rejects.toMatchObject({ status: 400 });
+		await store.flush();
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Put pears in produce');
+	});
+
+	it('keeps both of two aisle assignments made at the same time', async () => {
+		const store = await setup({ 'config/aisle.conf': '[produce]\napples\n' });
+		const { reached, release } = holdFirstRead(store, 'config/aisle.conf');
+		const first = setAisle(store, alice, 'pears', 'produce');
+		await reached;
+		const second = setAisle(store, alice, 'milk', 'dairy');
+		release();
+		await Promise.all([first, second]);
+		expect((await readAisles(store)).text).toBe('[produce]\napples\npears\n\n[dairy]\nmilk\n');
 	});
 });

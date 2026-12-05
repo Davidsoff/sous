@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { RecipeStore } from '../store';
 import { alice, git } from '../test-helpers';
 import { addItems, addReferences, clearList, readMenu, removeChecked, removeEntry, removeItems, setChecked, shoppingLoader, shoppingView, updateEntry } from './shopping';
-import { seededStore } from './test-store';
+import { holdFirstRead, seededStore } from './test-store';
+
+const bob = { name: 'Bob', email: 'bob@test' };
 
 let cleanup: (() => Promise<void>) | null = null;
 afterEach(async () => {
@@ -158,5 +160,51 @@ describe('shopping service', () => {
 		await setChecked(store, alice, ['zucchini'], true);
 		await removeChecked(store, alice);
 		expect(await store.readData('.shopping-checked')).toBe('+ zucchini\n');
+	});
+
+	it('removes checked items typed by hand through their aisle names', async () => {
+		const store = await setup({ 'config/aisle.conf': '[Dairy]\nMilk|whole milk\n', '.shopping-list': 'whole milk{1%l}\n', '.shopping-checked': '+ milk\n' });
+		expect(row(await shoppingView(store), 'Milk')?.checked).toBe(true);
+		await removeChecked(store, alice);
+		expect(await store.readData('.shopping-list')).toBe('');
+		expect(row(await shoppingView(store), 'Milk')).toBeUndefined();
+		expect(await store.readData('.shopping-checked')).toBe('');
+	});
+
+	it('removes a checked row by any merged name and keeps recipe needs and unchecked items', async () => {
+		const store = await setup({
+			'config/aisle.conf': '[produce]\nzucchini|courgette\n\n[Dairy]\nMilk|whole milk|skim milk\n',
+			'.shopping-list': './Pasta\nwhole milk\nskim milk{1%l}\nZucchini\nbutter\nflour\n',
+			'.shopping-checked': '+ skim milk\n+ courgette\n+ butter\n+ flour\n- flour\n'
+		});
+		await removeChecked(store, alice);
+		expect(await store.readData('.shopping-list')).toBe('./Pasta\nflour\n');
+		expect(await store.readData('.shopping-checked')).toBe('+ courgette\n');
+		expect(row(await shoppingView(store), 'zucchini')?.checked).toBe(true);
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Remove checked items from the shopping list');
+	});
+
+	it('keeps both of two additions made at the same time', async () => {
+		const store = await setup({ '.shopping-list': '' });
+		const { reached, release } = holdFirstRead(store, '.shopping-list');
+		const first = addItems(store, alice, ['apples']);
+		await reached;
+		const second = addItems(store, bob, ['bananas']);
+		release();
+		await Promise.all([first, second]);
+		expect(await store.readData('.shopping-list')).toBe('apples\nbananas\n');
+		await store.flush();
+		expect(git(store.root, 'log', '-2', '--format=%an %s').trim().split('\n')).toEqual([
+			'Bob Add bananas to the shopping list',
+			'Alice Add apples to the shopping list'
+		]);
+	});
+
+	it('keeps the list as it was when a change fails', async () => {
+		const store = await setup({ '.shopping-list': 'milk\n' });
+		await expect(addReferences(store, alice, [{ path: 'Soup', quantity: null }, { path: 'Nope', quantity: null }])).rejects.toMatchObject({ status: 404 });
+		await expect(updateEntry(store, alice, 3, null)).rejects.toMatchObject({ status: 404 });
+		expect(await store.readData('.shopping-list')).toBe('milk\n');
+		expect(store.syncStatus().pendingChanges).toBe(0);
 	});
 });

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodePath, Mutex, RecipeStore, SHOPPING_CHECKED, StoreError, summarize } from './store';
 import { parseRecipe } from './cooklang/parse';
 import { alice, committer, git, remoteWithRecipes, repoAt, tempDir } from './test-helpers';
@@ -283,14 +283,44 @@ describe('RecipeStore details', () => {
 		expect(git(store.root, 'status', '--porcelain')).toBe('');
 	});
 
-	it('finds photos with upper-case extensions', async () => {
+	it('finds photos with upper-case extensions and keeps their real names', async () => {
+		const store = storeAt(join(root.dir, 'local'), null);
+		await store.start();
+		await store.save('A/Soup', 'x', alice);
+		writeFileSync(join(store.root, 'A/Soup.JPG'), 'jpeg');
+		expect(await store.findImage('A/Soup')).toMatchObject({ ext: 'jpg', path: 'A/Soup.JPG', file: join(store.root, 'A/Soup.JPG') });
+		await store.reindex();
+		expect(store.list()[0].image).toMatch(/^\/images\/A\/Soup\.JPG\?v=\d+$/);
+	});
+
+	it('stages the real names of upper-case photos on rename, replace and delete', async () => {
 		const store = storeAt(join(root.dir, 'local'), null);
 		await store.start();
 		await store.save('Soup', 'x', alice);
-		writeFileSync(join(store.root, 'Soup.JPG'), 'jpeg');
-		expect((await store.findImage('Soup'))?.ext).toBe('jpg');
-		await store.reindex();
-		expect(store.list()[0].image).toMatch(/^\/images\/Soup\.jpg\?v=/);
+		writeFileSync(join(store.root, 'Soup.PNG'), 'png');
+		git(store.root, 'add', 'Soup.PNG');
+		git(store.root, 'commit', '-m', 'Add photo');
+
+		const renamed = await store.save('Stew', 'x', alice, { previousPath: 'Soup' });
+		expect(renamed.image).toMatch(/^\/images\/Stew\.PNG\?v=/);
+		expect(git(store.root, 'status', '--porcelain')).toBe('');
+		expect(git(store.root, 'ls-files').trim().split('\n')).toEqual(['.gitattributes', 'Stew.PNG', 'Stew.cook']);
+
+		writeFileSync(join(store.root, 'Stew.WEBP'), 'webp');
+		rmSync(join(store.root, 'Stew.PNG'));
+		git(store.root, 'add', '-A');
+		git(store.root, 'commit', '-m', 'Swap photo');
+		await store.saveImage('Stew', new Uint8Array([1]), 'jpg', alice);
+		expect(git(store.root, 'status', '--porcelain')).toBe('');
+		expect(git(store.root, 'ls-files').trim().split('\n')).toEqual(['.gitattributes', 'Stew.cook', 'Stew.jpg']);
+
+		rmSync(join(store.root, 'Stew.jpg'));
+		writeFileSync(join(store.root, 'Stew.JPEG'), 'jpeg');
+		git(store.root, 'add', '-A');
+		git(store.root, 'commit', '-m', 'Upper-case photo');
+		await store.delete('Stew', alice);
+		expect(git(store.root, 'status', '--porcelain')).toBe('');
+		expect(git(store.root, 'ls-files').trim()).toBe('.gitattributes');
 	});
 
 	it('drops recipes removed on disk and skips node_modules', async () => {
@@ -373,5 +403,182 @@ describe('RecipeStore details', () => {
 		await b.writeData('.shopping-list', 'salt\n', alice, 'Update shopping list');
 		await b.stop();
 		expect(git(remote, 'log', '-1', '--format=%s').trim()).toBe('Update shopping list');
+	});
+});
+
+describe('RecipeStore data commits', () => {
+	const bob = { name: 'Bob', email: 'bob@test' };
+
+	async function waitFor(check: () => boolean, ms = 3000) {
+		const until = Date.now() + ms;
+		while (!check()) {
+			if (Date.now() > until) throw new Error('Timed out waiting');
+			await new Promise((r) => setTimeout(r, 10));
+		}
+	}
+
+	function quietErrors() {
+		return vi.spyOn(console, 'error').mockImplementation(() => undefined);
+	}
+
+	afterEach(() => vi.restoreAllMocks());
+
+	it('keeps a batch pending when a manual flush fails and commits it once later', async () => {
+		const store = storeAt(join(root.dir, 'local'), null);
+		await store.start();
+		const errors = quietErrors();
+		const commit = vi.spyOn(store.repo, 'commit').mockRejectedValueOnce(new Error('disk full'));
+		await store.writeData('.shopping-list', 'milk\n', alice, 'Update shopping list');
+		expect(store.syncStatus()).toMatchObject({ pendingChanges: 1, lastError: null });
+		await expect(store.flush()).rejects.toThrow('disk full');
+		expect(store.syncStatus()).toMatchObject({ pendingChanges: 1, lastError: 'Sous could not commit .shopping-list: disk full' });
+		expect(errors).toHaveBeenCalledWith('Sous could not commit .shopping-list: disk full');
+		await store.flush();
+		expect(commit).toHaveBeenCalledTimes(2);
+		expect(commit).toHaveBeenLastCalledWith('Update shopping list', alice, ['.shopping-list']);
+		expect(store.syncStatus()).toMatchObject({ pendingChanges: 0, lastError: null });
+		expect(subjects(store.root)[0]).toBe('Update shopping list');
+		await store.flush();
+		expect(commit).toHaveBeenCalledTimes(2);
+	});
+
+	it('tries a failed timer commit again', async () => {
+		const store = new RecipeStore(repoAt(join(root.dir, 'local'), null), { ...options, commitDelayMs: 20 });
+		stores.push(store);
+		await store.start();
+		quietErrors();
+		const real = store.repo.commit.bind(store.repo);
+		let release!: () => void;
+		const gate = new Promise<void>((resolve) => (release = resolve));
+		const commit = vi
+			.spyOn(store.repo, 'commit')
+			.mockRejectedValueOnce(new Error('disk full'))
+			.mockImplementationOnce(async (...args) => {
+				await gate;
+				return real(...args);
+			});
+		await store.writeData('.shopping-list', 'milk\n', alice, 'Update shopping list');
+		await waitFor(() => commit.mock.calls.length === 2);
+		expect(store.syncStatus()).toMatchObject({ pendingChanges: 1, lastError: 'Sous could not commit .shopping-list: disk full' });
+		release();
+		await waitFor(() => store.syncStatus().pendingChanges === 0);
+		expect(store.syncStatus().lastError).toBeNull();
+		expect(subjects(store.root)[0]).toBe('Update shopping list');
+		expect(commit).toHaveBeenCalledTimes(2);
+	});
+
+	it('keeps a batch pending when the commit before a sync fails', async () => {
+		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'x\n' });
+		const store = storeAt(join(root.dir, 'a'), remote);
+		await store.start();
+		quietErrors();
+		vi.spyOn(store.repo, 'commit').mockRejectedValueOnce(new Error('disk full'));
+		const sync = vi.spyOn(store.repo, 'sync');
+		await store.writeData('.shopping-list', 'milk\n', alice, 'Update shopping list');
+		expect(await store.syncNow()).toMatchObject({ pendingChanges: 1, lastError: 'Sous could not commit .shopping-list: disk full' });
+		expect(sync).not.toHaveBeenCalled();
+		expect(await store.syncNow()).toMatchObject({ pendingChanges: 0, lastError: null });
+		expect(git(remote, 'log', '-1', '--format=%s').trim()).toBe('Update shopping list');
+	});
+
+	it('keeps a change that must be committed now when its commit fails', async () => {
+		const store = storeAt(join(root.dir, 'local'), null);
+		await store.start();
+		quietErrors();
+		vi.spyOn(store.repo, 'commit').mockRejectedValueOnce(new Error('disk full'));
+		await store.writeData('config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now');
+		expect(await store.readData('config/aisle.conf')).toBe('[produce]\n');
+		expect(store.syncStatus()).toMatchObject({ pendingChanges: 1, lastError: 'Sous could not commit config/aisle.conf: disk full' });
+		await store.flush();
+		expect(subjects(store.root)[0]).toBe('Update aisles');
+	});
+
+	it('gives each person their own commit', async () => {
+		const store = storeAt(join(root.dir, 'local'), null);
+		await store.start();
+		await store.writeData('.shopping-list', 'milk\n', alice, 'Add milk');
+		await store.appendData('.shopping-list', 'eggs\n', alice, 'Add eggs');
+		await store.writeData('config/aisle.conf', '[dairy]\nmilk\n', bob, 'Put milk in dairy');
+		await store.appendData('.shopping-list', 'bread\n', bob, 'Add bread');
+		await store.flush();
+		expect(git(store.root, 'log', '-2', '--format=%an|%s').trim().split('\n')).toEqual(['Bob|Put milk in dairy; Add bread', 'Alice|Add milk; Add eggs']);
+		expect(git(store.root, 'show', 'HEAD~1:.shopping-list')).toBe('milk\neggs\n');
+		expect(git(store.root, 'show', '--name-only', '--format=', 'HEAD~1').trim()).toBe('.shopping-list');
+		expect(git(store.root, 'show', 'HEAD:.shopping-list')).toBe('milk\neggs\nbread\n');
+	});
+
+	it('refuses the change of the next person while the earlier commit fails', async () => {
+		const store = storeAt(join(root.dir, 'local'), null);
+		await store.start();
+		quietErrors();
+		await store.writeData('.shopping-list', 'milk\n', alice, 'Add milk');
+		vi.spyOn(store.repo, 'commit').mockRejectedValueOnce(new Error('disk full'));
+		const error = await store.writeData('.shopping-list', 'bread\n', bob, 'Add bread').catch((e: unknown) => e);
+		expect(error).toBeInstanceOf(StoreError);
+		expect(error).toMatchObject({ status: 503, message: 'Sous could not commit the earlier changes by Alice, so it did not make this change. disk full' });
+		expect(await store.readData('.shopping-list')).toBe('milk\n');
+		expect(store.syncStatus().pendingChanges).toBe(1);
+		await store.writeData('.shopping-list', 'bread\n', bob, 'Add bread');
+		await store.flush();
+		expect(git(store.root, 'log', '-2', '--format=%an|%s').trim().split('\n')).toEqual(['Bob|Add bread', 'Alice|Add milk']);
+	});
+
+	it('puts every touched file back when an update fails', async () => {
+		const store = storeAt(join(root.dir, 'local'), null);
+		await store.start();
+		await store.writeData('.shopping-list', 'milk\n', alice, 'Add milk');
+		await store.appendData('.shopping-checked', '+ milk\n', alice, 'Check off milk');
+		await store.flush();
+		const failed = store.update(alice, async (tx) => {
+			await tx.write('.shopping-list', 'bread\n', 'Add bread');
+			await tx.append('.shopping-list', 'eggs\n', 'Add eggs');
+			await tx.write('Plans/new.menu', 'x', 'Plan');
+			await tx.remove('.shopping-checked', 'Clear');
+			expect(await tx.read('.shopping-list')).toBe('bread\neggs\n');
+			expect(tx.exists('Plans/new.menu')).toBe(true);
+			throw new StoreError('No', 409);
+		});
+		await expect(failed).rejects.toThrow('No');
+		expect(await store.readData('.shopping-list')).toBe('milk\n');
+		expect(await store.readData('.shopping-checked')).toBe('+ milk\n');
+		expect(store.dataExists('Plans/new.menu')).toBe(false);
+		expect(store.syncStatus().pendingChanges).toBe(0);
+		expect(git(store.root, 'status', '--porcelain')).toBe('');
+	});
+
+	it('logs a file it cannot put back', async () => {
+		const store = storeAt(join(root.dir, 'local'), null);
+		await store.start();
+		const errors = quietErrors();
+		await store.writeData('.shopping-list', 'milk\n', alice, 'Add milk');
+		const failed = store.update(alice, async (tx) => {
+			await tx.write('.shopping-list', 'bread\n', 'Add bread');
+			rmSync(join(store.root, '.shopping-list'));
+			mkdirSync(join(store.root, '.shopping-list'));
+			throw new Error('boom');
+		});
+		await expect(failed).rejects.toThrow('boom');
+		expect(errors).toHaveBeenCalledWith('Sous could not restore .shopping-list after a failed change:', expect.objectContaining({ code: 'EISDIR' }));
+		rmSync(join(store.root, '.shopping-list'), { recursive: true });
+	});
+
+	it('pushes a change committed now, and commits a later change after the delay', async () => {
+		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'x\n' });
+		const store = new RecipeStore(repoAt(join(root.dir, 'a'), remote), { ...options, syncDelayMs: 20, commitDelayMs: 20 });
+		stores.push(store);
+		await store.start();
+		await store.writeData('config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now');
+		await waitFor(() => git(remote, 'log', '-1', '--format=%s').trim() === 'Update aisles');
+		await store.update(alice, (tx) => tx.write('.shopping-list', 'milk\n', 'Add milk'));
+		await waitFor(() => git(remote, 'log', '-1', '--format=%s').trim() === 'Add milk');
+	});
+
+	it('returns the result of an update that changes nothing without a commit', async () => {
+		const store = storeAt(join(root.dir, 'local'), null);
+		await store.start();
+		const commit = vi.spyOn(store.repo, 'commit');
+		expect(await store.update(alice, async (tx) => tx.read('.shopping-list'), 'now')).toBe('');
+		expect(commit).not.toHaveBeenCalled();
+		expect(store.syncStatus().pendingChanges).toBe(0);
 	});
 });
