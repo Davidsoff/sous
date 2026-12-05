@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authenticate, authorOf, isTrusted, proxyList } from './auth';
+import { authenticate, authorOf, isTrusted, proxyList, trustWarning } from './auth';
 import { loadConfig } from './config';
 
 const forward = loadConfig({}).auth;
@@ -83,5 +83,17 @@ describe('authenticate', () => {
 describe('authorOf', () => {
 	it('turns a user into a git author', () => {
 		expect(authorOf({ id: 'a', name: 'Alice', email: 'a@x', groups: [] })).toEqual({ name: 'Alice', email: 'a@x' });
+	});
+});
+
+describe('trustWarning', () => {
+	it('warns when forward auth trusts every address', () => {
+		expect(trustWarning(forward)).toBe(
+			"AUTH_TRUSTED_PROXIES is not set, so sign-in headers are trusted from any address. Set it to the forward-auth proxy's addresses unless only that proxy can reach the app."
+		);
+	});
+	it('stays quiet with trusted proxies or without auth', () => {
+		expect(trustWarning(loadConfig({ AUTH_TRUSTED_PROXIES: '10.0.0.0/8' }).auth)).toBeNull();
+		expect(trustWarning(loadConfig({ AUTH_MODE: 'none' }).auth)).toBeNull();
 	});
 });

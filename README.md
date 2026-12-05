@@ -131,7 +131,7 @@ be 0 or more.
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `AUTH_MODE` | `forward-auth` | `forward-auth` reads the user from proxy headers; `none` signs everyone in as the dev user (local development only). |
-| `AUTH_TRUSTED_PROXIES` | unset | Comma-separated IP addresses or CIDR ranges allowed to send the user headers. Requests from anywhere else get 403. **Unset means headers are trusted from any address**; always set it in production. |
+| `AUTH_TRUSTED_PROXIES` | unset | Comma-separated IP addresses or CIDR ranges allowed to send the user headers. Requests from anywhere else get 403. **Unset means headers are trusted from any address** and the server logs a warning at startup; always set it in production. |
 | `AUTH_ALLOWED_GROUPS` | unset | Comma-separated groups; when set, only members of at least one may use the app (403 otherwise). |
 | `AUTH_USER_HEADER` | `Remote-User` | Header with the user id. Missing: 401. |
 | `AUTH_NAME_HEADER` | `Remote-Name` | Display name (falls back to the user id). |
@@ -145,8 +145,8 @@ be 0 or more.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `LLM_MODEL` | unset | `provider:model` for AI import, e.g. `anthropic:claude-opus-5-5`. Unset: only structured URL import works. |
-| `LLM_VISION_MODEL` | `LLM_MODEL` | Model for photo import, if the text model can't read images. |
+| `LLM_MODEL` | unset | `provider:model` for AI import, e.g. `anthropic:claude-opus-5-5`. Unset (and no `LLM_VISION_MODEL`): only structured URL import works. |
+| `LLM_VISION_MODEL` | `LLM_MODEL` | Model for photo import, if the text model can't read images. Set alone, it handles text import too. |
 | `LLM_BASE_URL` | per provider | Overrides the provider's API address. Required for `openai-compatible`. |
 | `LLM_API_KEY` | unset | API key for the provider. Secret. |
 | `LLM_MAX_OUTPUT_TOKENS` | `16000` | Output limit per model call. |

@@ -54,9 +54,10 @@ export interface Models {
 }
 
 export function createModels(config: LlmConfig): Models {
+	// A model that reads images reads text too, so either setting turns AI import on.
 	const text = config.model ? createModel(config.model, config) : null;
 	const vision = config.visionModel ? createModel(config.visionModel, config) : text;
-	return { text, vision };
+	return { text: text ?? vision, vision };
 }
 
 export const INSTRUCTIONS = `You turn recipes into Cooklang, a plain-text recipe format. Reply with only the recipe in one \`\`\`cooklang code block, nothing else.

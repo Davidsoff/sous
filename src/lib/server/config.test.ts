@@ -116,7 +116,7 @@ describe('loadConfig', () => {
 	it('rejects bad values', () => {
 		expect(() => loadConfig({ AUTH_MODE: 'oidc' })).toThrow(ConfigError);
 		expect(() => loadConfig({ AUTH_MODE: 'oidc' })).toThrow('AUTH_MODE must be');
-		expect(() => loadConfig({ MAX_IMAGE_MB: 'lots' })).toThrow('MAX_IMAGE_MB must be a positive number');
+		expect(() => loadConfig({ MAX_IMAGE_MB: 'lots' })).toThrow('MAX_IMAGE_MB must be zero or more');
 		expect(() => loadConfig({ SYNC_DELAY_SECONDS: '-1' })).toThrow(ConfigError);
 		expect(() => loadConfig({ SYNC_DELAY_SECONDS: 'Infinity' })).toThrow(ConfigError);
 		expect(new ConfigError('x').name).toBe('ConfigError');

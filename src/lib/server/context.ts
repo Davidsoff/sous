@@ -1,6 +1,6 @@
 import type { BlockList } from 'node:net';
 import { resolve } from 'node:path';
-import { proxyList } from './auth';
+import { proxyList, trustWarning } from './auth';
 import { loadConfig, type AppConfig } from './config';
 import { GitRepo, remoteAuthEnv } from './git';
 import { createModels } from './import/llm';
@@ -19,6 +19,8 @@ let current: Promise<AppContext> | null = null;
 
 async function create(): Promise<AppContext> {
 	const config = loadConfig(process.env);
+	const warning = trustWarning(config.auth);
+	if (warning) console.warn(warning);
 	const proxies = config.auth.trustedProxies.length ? proxyList(config.auth.trustedProxies) : undefined;
 	const repo = new GitRepo({
 		dir: resolve(config.git.dir),

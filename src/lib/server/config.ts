@@ -62,7 +62,7 @@ function number(env: Env, key: string, fallback: number): number {
 	const value = text(env, key);
 	if (value === null) return fallback;
 	const parsed = Number(value);
-	if (!Number.isFinite(parsed) || parsed < 0) throw new ConfigError(`${key} must be a positive number`);
+	if (!Number.isFinite(parsed) || parsed < 0) throw new ConfigError(`${key} must be zero or more`);
 	return parsed;
 }
 

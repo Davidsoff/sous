@@ -35,6 +35,10 @@ describe('models', () => {
 		expect(same.vision).toBe(same.text);
 		const split = createModels({ ...config, model: 'anthropic:a', visionModel: 'openai:b' });
 		expect((split.vision as { modelId: string }).modelId).toBe('b');
+		expect((split.text as { modelId: string }).modelId).toBe('a');
+		const visionOnly = createModels({ ...config, visionModel: 'openai:b' });
+		expect((visionOnly.vision as { modelId: string }).modelId).toBe('b');
+		expect(visionOnly.text).toBe(visionOnly.vision);
 	});
 });
 
