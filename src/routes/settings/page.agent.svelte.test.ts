@@ -1,0 +1,49 @@
+import { render, screen } from '@testing-library/svelte';
+import { createAgent } from '@ui-sdk/svelte/agent';
+import { OverlayHost } from '@ui-sdk/svelte/overlays';
+import { toast } from '@ui-sdk/svelte/toast';
+import { afterEach, expect, test, vi } from 'vitest';
+import { UNIT_STORAGE_KEY } from '#lib/ui/recipe-page.ts';
+import Page from './+page.svelte';
+import type { PageProps } from './$types';
+import { pageData, pantryView } from './fixtures';
+
+const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
+vi.mock('#lib/ui/kit.ts', () => kit);
+afterEach(() => {
+	vi.unstubAllGlobals();
+	toast.dismiss();
+	localStorage.clear();
+});
+
+const agent = createAgent({ allow: () => true });
+
+test('an agent can edit and save the aisles, choose default units and sync', async () => {
+	const text = '[Produce]\ntomato\n[Dairy]\nmilk\n';
+	const fetch = vi.fn(async (url: string) =>
+		url === '/api/sync' ? Response.json({ remote: true, lastSync: null, lastError: null, pendingChanges: 0, syncing: false }) : Response.json(pantryView(text, 2))
+	);
+	vi.stubGlobal('fetch', fetch);
+	render(OverlayHost);
+	render(Page, { data: pageData(), params: {}, form: undefined } as unknown as PageProps);
+
+	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more');
+	for (const entry of entries) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+	const labels = entries.map((entry) => entry.label);
+	for (const label of ['Aisle list', 'Save aisles', 'Sync now', 'Default units']) expect(labels).toContain(label);
+
+	const result = await agent.act({
+		steps: [
+			{ ref: 'Aisle list', action: 'setValue', args: [text] },
+			{ ref: 'Save aisles', action: 'press' },
+			{ ref: 'Default units', action: 'setValue', args: ['Metric'] },
+			{ ref: 'Sync now', action: 'press' }
+		]
+	});
+	expect(result.ok, result.error?.message).toBe(true);
+	await screen.findByText('Saved 2 aisles');
+	expect(fetch).toHaveBeenCalledWith('/api/pantry', expect.objectContaining({ method: 'POST', body: JSON.stringify({ action: 'aisles', text }) }));
+	expect(fetch).toHaveBeenCalledWith('/api/sync', expect.objectContaining({ method: 'POST' }));
+	expect(localStorage.getItem(UNIT_STORAGE_KEY)).toBe('metric');
+	expect(kit.refresh).toHaveBeenCalled();
+});
