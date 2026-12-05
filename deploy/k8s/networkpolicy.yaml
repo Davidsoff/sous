@@ -15,15 +15,16 @@ spec:
     - Ingress
     - Egress
   ingress:
-    # FILL IN if your controller lives elsewhere or carries other labels.
+    # Only Traefik. FILL IN: k3s runs it in kube-system with this label; a Helm install usually
+    # uses its own namespace (e.g. traefik). Check with: kubectl get pods -A -l app.kubernetes.io/name=traefik
+    # With hostNetwork Traefik, its traffic comes from node IPs: use an ipBlock for those instead.
     - from:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: ingress-nginx
+              kubernetes.io/metadata.name: kube-system
           podSelector:
             matchLabels:
-              app.kubernetes.io/name: ingress-nginx
-              app.kubernetes.io/component: controller
+              app.kubernetes.io/name: traefik
       ports:
         - protocol: TCP
           port: 3000

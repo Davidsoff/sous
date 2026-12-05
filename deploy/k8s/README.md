@@ -1,28 +1,65 @@
 # Sous on Kubernetes
 
-A kustomization that runs one Sous pod behind an ingress controller with Authelia forward auth:
-Namespace (Pod Security `restricted`), PVC for the recipe repo, Deployment, Service, Ingress
-(ingress-nginx, or Traefik through the `traefik` component), NetworkPolicy and a generated ConfigMap.
-Secrets are deliberately left out; you create them yourself.
+A kustomization that runs one Sous pod behind Traefik with Authelia forward auth: Namespace
+(Pod Security `restricted`), PVC for the recipe repo, Deployment, Service, two Traefik Middlewares,
+an Ingress, a NetworkPolicy and a generated ConfigMap. Secrets are deliberately left out; you
+create them yourself.
 
-Needs: Authelia 4.38 or later, an ingress controller, a CNI that enforces NetworkPolicy, and a
-StorageClass for a ReadWriteOnce volume. Upstream ingress-nginx stopped getting releases and
-security fixes in March 2026; on a new cluster, prefer Traefik.
+Needs: Traefik v3 with its Kubernetes Ingress and CRD providers (k3s ships both), Authelia 4.38 or
+later, a CNI that enforces NetworkPolicy, and a StorageClass for a ReadWriteOnce volume.
+
+The route is a standard `networking.k8s.io/v1` Ingress with Traefik annotations rather than an
+IngressRoute: forward auth only needs the `router.middlewares` annotation, so there was no reason
+to tie the route itself to Traefik's CRDs. ingress-nginx is no longer supported here (upstream
+stopped releases and security fixes in March 2026); the old manifests are in git history.
 
 ## Fill in
 
 | File | What |
 | --- | --- |
 | `kustomization.yaml` | `images`: your registry, image name and tag (or digest) built from the repo's `Dockerfile` |
-| `config.env` | `ORIGIN` (public URL), `AUTH_TRUSTED_PROXIES`, `GIT_REMOTE_URL`, `GIT_BRANCH`, committer, optional `AUTH_ALLOWED_GROUPS`, `LLM_MODEL` |
-| `ingress.yaml` | host (twice, same as `ORIGIN`), TLS secret or cert-manager issuer, Authelia `auth-url` and `auth-signin` |
-| `networkpolicy.yaml` | ingress controller namespace and labels; extra egress rules for a git server or LLM on your LAN or in the cluster, or on ports other than 22, 80 and 443 |
+| `config.env` | `ORIGIN` (defaults to `https://sous.thuis.davidsoff.nl`), `AUTH_TRUSTED_PROXIES`, `GIT_REMOTE_URL`, `GIT_BRANCH`, committer, optional `AUTH_ALLOWED_GROUPS`, `LLM_MODEL` |
+| `ingress.yaml` | host (twice, same as `ORIGIN`); optionally `secretName` for the wildcard certificate (see TLS) |
+| `middleware.yaml` | Authelia's in-cluster service and namespace in the `forwardAuth` `address` |
+| `networkpolicy.yaml` | Traefik's namespace and pod labels (k3s: `kube-system`, `app.kubernetes.io/name: traefik`); extra egress rules for a git server or LLM on your LAN or in the cluster, or on ports other than 22, 80 and 443 |
 | `pvc.yaml` | size and, without a default StorageClass, `storageClassName` |
-| `traefik/` | Authelia `address` in `middleware.yaml`; Traefik's namespace in `kustomization.yaml` |
 
-`AUTH_TRUSTED_PROXIES` is the address range of the ingress controller pods, usually the pod CIDR
-(`kubectl get nodes -o jsonpath='{.items[*].spec.podCIDR}'`; k3s uses `10.42.0.0/16`). Never set
-`ADDRESS_HEADER`: the app has to see the controller's own address, not one a client can send.
+`AUTH_TRUSTED_PROXIES` must cover Traefik's pod addresses, usually the whole pod CIDR
+(`kubectl get nodes -o jsonpath='{.items[*].spec.podCIDR}'`; k3s uses `10.42.0.0/16`). If Traefik
+runs with `hostNetwork`, its traffic comes from the node addresses instead: list those here and
+use an `ipBlock` for them in the NetworkPolicy. Never set `ADDRESS_HEADER`: the app has to see
+Traefik's own address, not one a client can send.
+
+The Middleware references in `ingress.yaml` include the namespace
+(`sous-authelia@kubernetescrd`); kustomize doesn't rewrite them, so update them if you rename it.
+
+## TLS
+
+Nothing here requests a certificate (no cert-manager annotation, no `certResolver`). The Ingress
+enables TLS on the `websecure` entrypoint and uses the existing `*.thuis.davidsoff.nl` wildcard in
+one of two ways:
+
+- **Traefik's default certificate (the default here).** If the wildcard is the `defaultCertificate`
+  of Traefik's `TLSStore` named `default` (or set through the Helm chart's `tlsStore` values), the
+  Ingress's `tls` entry needs no `secretName` and there is nothing to do.
+- **The wildcard Secret by name.** Uncomment `secretName` in `ingress.yaml`. An Ingress can only
+  use a Secret in its own namespace, so the Secret has to exist in `sous` as well. Keep a copy in
+  sync with [reflector](https://github.com/emberstack/kubernetes-reflector) (annotate the source
+  Secret with `reflector.v1.k8s.emberstack.com/reflection-allowed: "true"`,
+  `reflection-allowed-namespaces: "sous"`, `reflection-auto-enabled: "true"` and
+  `reflection-auto-namespaces: "sous"`; with cert-manager, put them in the Certificate's
+  `secretTemplate`) or [kubernetes-replicator](https://github.com/mittwald/kubernetes-replicator)
+  (`replicator.v1.mittwald.de/replicate-to: "sous"`). A one-off copy works too, but goes stale
+  when the certificate renews:
+
+  ```sh
+  kubectl -n <source-namespace> get secret <wildcard-secret> -o json \
+    | jq '{apiVersion, kind, type, data, metadata: {name: .metadata.name, namespace: "sous"}}' \
+    | kubectl apply -f -
+  ```
+
+Plain HTTP is not routed to the app. For an HTTP to HTTPS redirect, configure it on Traefik's
+`web` entrypoint.
 
 ## Secrets
 
@@ -63,22 +100,22 @@ A changed `config.env` rolls the pod by itself; after changing a Secret, run
 `kubectl -n sous rollout restart deployment/sous`. The first start clones the repo before the
 server listens; the startup probe allows five minutes.
 
-## Traefik instead of ingress-nginx
-
-Uncomment `components: [traefik]` in `kustomization.yaml`. The component switches the Ingress to
-Traefik with two Middlewares (strip client-sent `Remote-*` headers, then Authelia `forwardAuth`)
-and lets only Traefik's pods through the NetworkPolicy. Middleware references include the
-namespace (`sous-authelia@kubernetescrd`), so update them if you rename the namespace.
-
 ## Authelia
 
-Authelia passes `Remote-User`, `Remote-Name`, `Remote-Email` and `Remote-Groups`; commits are made
-as that user. Give the host a rule, for example:
+The `authelia` Middleware sends every request to Authelia's `/api/authz/forward-auth` endpoint
+and copies `Remote-User`, `Remote-Groups`, `Remote-Email` and `Remote-Name` from its answer;
+commits are made as that user. The `strip-remote-headers` Middleware runs first and drops any
+`Remote-*` headers a client sent. Authelia redirects signed-out users to the portal set in its
+session cookie configuration. In Authelia's config (placeholders; FILL IN your portal URL and group):
 
 ```yaml
+session:
+  cookies:
+    - domain: thuis.davidsoff.nl
+      authelia_url: https://auth.thuis.davidsoff.nl
 access_control:
   rules:
-    - domain: recipes.example.com
+    - domain: sous.thuis.davidsoff.nl
       policy: two_factor
       subject: ['group:household']
 ```
@@ -91,4 +128,9 @@ access_control:
   process owns it. On shutdown the app commits and pushes pending changes within the 90 s grace period.
 - The image runs as uid 10001; `fsGroup: 10001` makes the volume writable and the app creates
   `/data/recipes` itself. The root filesystem is read-only; `/tmp` and `$HOME` are emptyDirs.
-- `proxy-body-size: 128m` matches the image's `BODY_SIZE_LIMIT` for photo imports.
+- Uploads: the image's `BODY_SIZE_LIMIT` is 128M (a photo import sends up to 8 x 15 MB). Traefik
+  sets no request body limit by default, so no Buffering Middleware is needed. Traefik v3 does
+  give an entrypoint 60 s to read a whole request, body included
+  (`respondingTimeouts.readTimeout`); raise it on `websecure` if big imports over a slow uplink
+  fail (on k3s, through a `HelmChartConfig` for `traefik` in `kube-system`). Slow AI imports are
+  fine: Traefik doesn't time out waiting for the app's response by default.

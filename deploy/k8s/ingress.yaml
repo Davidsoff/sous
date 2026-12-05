@@ -1,3 +1,5 @@
+# A standard Ingress for Traefik's kubernetesIngress provider; the Middlewares come from its
+# kubernetesCRD provider (middleware.yaml).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -5,25 +7,24 @@ metadata:
   labels:
     app.kubernetes.io/name: sous
   annotations:
-    # Authelia (4.38+) forward auth. FILL IN: Authelia's in-cluster service and its public sign-in URL.
-    nginx.ingress.kubernetes.io/auth-method: GET
-    nginx.ingress.kubernetes.io/auth-url: http://authelia.authelia.svc.cluster.local/api/authz/auth-request
-    nginx.ingress.kubernetes.io/auth-signin: https://auth.example.com?rm=$request_method
-    # nginx overwrites (or drops) these request headers with Authelia's answer, so clients can't forge them.
-    nginx.ingress.kubernetes.io/auth-response-headers: Remote-User,Remote-Name,Remote-Email,Remote-Groups
-    # At least the image's BODY_SIZE_LIMIT (128M): a photo import uploads up to 8 x 15 MB.
-    nginx.ingress.kubernetes.io/proxy-body-size: 128m
-    # AI imports can take a few minutes.
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
-    # cert-manager.io/cluster-issuer: letsencrypt
+    # HTTPS only. Plain HTTP is not routed; a redirect belongs on Traefik's web entrypoint.
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    # <namespace>-<name>@kubernetescrd: strip client-sent Remote-* headers, then Authelia.
+    # Kustomize doesn't rewrite these, so change the "sous-" prefix if you rename the namespace.
+    traefik.ingress.kubernetes.io/router.middlewares: sous-strip-remote-headers@kubernetescrd,sous-authelia@kubernetescrd
+    # No request body limit here: Traefik sets none by default, and the app allows 128M.
 spec:
-  ingressClassName: nginx
+  ingressClassName: traefik
   tls:
+    # Without secretName Traefik serves its default certificate (the *.thuis.davidsoff.nl wildcard
+    # in its default TLSStore). No certificate is requested.
     - hosts:
-        - recipes.example.com # FILL IN (same host as ORIGIN in config.env)
-      secretName: sous-tls
+        - sous.thuis.davidsoff.nl # FILL IN (same host as ORIGIN in config.env)
+      # Or use the wildcard Secret by name; it must exist in this namespace (README.md):
+      # secretName: wildcard-thuis-davidsoff-nl-tls
   rules:
-    - host: recipes.example.com # FILL IN
+    - host: sous.thuis.davidsoff.nl # FILL IN
       http:
         paths:
           - path: /

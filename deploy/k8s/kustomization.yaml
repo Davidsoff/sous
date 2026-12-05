@@ -1,7 +1,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-# Sous behind ingress-nginx + Authelia forward auth.
+# Sous behind Traefik + Authelia forward auth (Traefik v3 with its CRDs installed).
 # Secrets are not part of this kustomization: create them out of band (README.md).
 namespace: sous
 
@@ -10,12 +10,9 @@ resources:
   - pvc.yaml
   - deployment.yaml
   - service.yaml
+  - middleware.yaml
   - ingress.yaml
   - networkpolicy.yaml
-
-# Traefik instead of ingress-nginx: uncomment.
-# components:
-#   - traefik
 
 # Non-secret settings; a change produces a new ConfigMap name and rolls the pod.
 configMapGenerator:

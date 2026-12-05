@@ -7,7 +7,8 @@ metadata:
     app.kubernetes.io/name: sous
 spec:
   headers:
-    # An empty value removes the header, so a client's own Remote-* headers never reach the app.
+    # An empty value removes the header. forwardAuth also replaces the headers it lists; this is
+    # a second guard so a client's own Remote-* headers never reach the app.
     customRequestHeaders:
       Remote-User: ""
       Remote-Name: ""
@@ -22,10 +23,13 @@ metadata:
     app.kubernetes.io/name: sous
 spec:
   forwardAuth:
-    # FILL IN: Authelia's in-cluster service (Authelia 4.38+ endpoint).
+    # FILL IN: Authelia's in-cluster service and namespace (Authelia 4.38+ endpoint). The sign-in
+    # portal it redirects to (e.g. https://auth.thuis.davidsoff.nl) is set in Authelia's own
+    # session.cookies[].authelia_url, see README.md.
     address: http://authelia.authelia.svc.cluster.local/api/authz/forward-auth
+    # trustForwardHeader stays off: Traefik terminates TLS, so it knows the scheme and client itself.
     authResponseHeaders:
       - Remote-User
-      - Remote-Name
-      - Remote-Email
       - Remote-Groups
+      - Remote-Email
+      - Remote-Name
