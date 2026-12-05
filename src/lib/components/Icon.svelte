@@ -13,7 +13,8 @@
 		pot: 'M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM2 10h2M20 10h2M9 3v4M12 3v4M15 3v4',
 		search: 'M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14zM20 20l-4-4',
 		'chevron-left': 'M15 6l-6 6 6 6',
-		'chevron-right': 'M9 6l6 6-6 6'
+		'chevron-right': 'M9 6l6 6-6 6',
+		offline: 'M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 12.6a10 10 0 0 1 4.3-2.5M19 12.6a10 10 0 0 0-2.8-1.9M2 8.8a15 15 0 0 1 4.4-2.7M22 8.8A15 15 0 0 0 11 5.1M12 20h.01'
 	} as const;
 
 	export type IconName = keyof typeof paths;

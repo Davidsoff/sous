@@ -2,6 +2,7 @@
 	import { Button } from '@ui-sdk/svelte/button';
 	import Icon, { type IconName } from './Icon.svelte';
 	import { api } from '../ui/api';
+	import { watchOnline } from '../ui/offline';
 	import { syncIndicator, watchSync, type SyncState, type SyncTone } from '../ui/shell';
 
 	interface Props {
@@ -12,7 +13,10 @@
 
 	// Follows the page data, until a poll brings something newer.
 	let current = $derived(sync);
-	const status = $derived(syncIndicator(current));
+	let online = $state(true);
+	const status = $derived(syncIndicator(current, online));
+
+	$effect(() => watchOnline({ navigator, window }, (next) => (online = next)));
 
 	$effect(() =>
 		watchSync(
@@ -27,7 +31,7 @@
 			(next) => (current = next)
 		)
 	);
-	const icons: Record<SyncTone, IconName> = { error: 'alert', busy: 'sync', pending: 'sync', done: 'check' };
+	const icons: Record<SyncTone, IconName> = { offline: 'offline', error: 'alert', busy: 'sync', pending: 'sync', done: 'check' };
 </script>
 
 {#if status}
@@ -61,6 +65,7 @@
 		color: var(--ui-destructive);
 	}
 
+	.sync[data-tone='offline'],
 	.sync[data-tone='pending'],
 	.sync[data-tone='busy'] {
 		color: var(--sous-warning);

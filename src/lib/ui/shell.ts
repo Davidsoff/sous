@@ -42,7 +42,7 @@ export interface SyncState {
 	syncing: boolean;
 }
 
-export type SyncTone = 'error' | 'busy' | 'pending' | 'done';
+export type SyncTone = 'offline' | 'error' | 'busy' | 'pending' | 'done';
 
 export interface SyncIndicator {
 	tone: SyncTone;
@@ -51,7 +51,8 @@ export interface SyncIndicator {
 }
 
 // What the header says about committing and syncing; null when there's nothing worth saying.
-export function syncIndicator(sync: SyncState): SyncIndicator | null {
+export function syncIndicator(sync: SyncState, online = true): SyncIndicator | null {
+	if (!online) return { tone: 'offline', text: 'Offline', detail: 'Changes can’t be saved until you’re back online.' };
 	if (sync.lastError) return { tone: 'error', text: 'Sync failed', detail: sync.lastError };
 	if (sync.syncing) return { tone: 'busy', text: 'Syncing…', detail: null };
 	if (sync.pendingChanges > 0) {

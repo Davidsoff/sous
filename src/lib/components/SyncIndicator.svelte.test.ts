@@ -41,6 +41,23 @@ describe('SyncIndicator', () => {
 		expect(screen.getByRole('link', { name: '1 change pending' })).toBeTruthy();
 	});
 
+	it('says when the browser is offline, and goes back once it reconnects', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => Response.json(clean)));
+		const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+		try {
+			render(SyncIndicator, { sync: { ...clean, remote: false } });
+			const link = screen.getByRole('link', { name: 'Offline' });
+			expect(link.dataset.tone).toBe('offline');
+			expect(link.title).toBe('Changes can’t be saved until you’re back online.');
+			onLine.mockReturnValue(true);
+			window.dispatchEvent(new Event('online'));
+			await vi.advanceTimersByTimeAsync(0);
+			expect(screen.queryByRole('link', { name: 'Offline' })).toBeNull();
+		} finally {
+			onLine.mockRestore();
+		}
+	});
+
 	it('stops polling once it is gone', async () => {
 		const fetch = vi.fn(async () => Response.json(clean));
 		vi.stubGlobal('fetch', fetch);

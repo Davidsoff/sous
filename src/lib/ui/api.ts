@@ -1,3 +1,5 @@
+import { networkErrorMessage } from './offline';
+
 export class ApiError extends Error {
 	constructor(
 		message: string,
@@ -23,7 +25,14 @@ export async function api<T>(url: string, options: RequestOptions = {}): Promise
 		headers['content-type'] = 'application/json';
 		body = JSON.stringify(options.json);
 	}
-	const response = await (options.fetch ?? fetch)(url, { method: options.method ?? (body === undefined ? 'GET' : 'POST'), headers, body });
+	let response: Response;
+	try {
+		response = await (options.fetch ?? fetch)(url, { method: options.method ?? (body === undefined ? 'GET' : 'POST'), headers, body });
+	} catch (error) {
+		// fetch rejects with a TypeError when the network (or the sign-in redirect) fails.
+		if (error instanceof TypeError) throw new ApiError(networkErrorMessage(globalThis.navigator?.onLine !== false), 0);
+		throw error;
+	}
 	if (!response.ok) {
 		let message = `Request failed (${response.status})`;
 		try {

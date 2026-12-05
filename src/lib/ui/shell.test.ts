@@ -80,6 +80,13 @@ describe('initials', () => {
 describe('syncIndicator', () => {
 	const base: SyncState = { remote: true, lastError: null, pendingChanges: 0, syncing: false };
 
+	it('reports being offline before anything else', () => {
+		const offline = { tone: 'offline', text: 'Offline', detail: 'Changes can’t be saved until you’re back online.' };
+		expect(syncIndicator({ ...base, lastError: 'push rejected' }, false)).toEqual(offline);
+		expect(syncIndicator({ ...base, remote: false }, false)).toEqual(offline);
+		expect(syncIndicator(base, true)).toEqual({ tone: 'done', text: 'Synced', detail: null });
+	});
+
 	it('reports a failed sync first, with the error', () => {
 		expect(syncIndicator({ ...base, lastError: 'push rejected', syncing: true, pendingChanges: 2 })).toEqual({
 			tone: 'error',

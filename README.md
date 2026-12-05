@@ -37,6 +37,10 @@ Crouton's documentation, so don't read it as an accurate description of Crouton.
 - **Settings**: the aisle list, default units, sync status (last sync, last error, pending
   changes) and a "Sync now" button.
 - Installable as a PWA; recipes print without the app's navigation.
+- **Offline (read-only)**: a service worker keeps the app shell and the last ~50 recipes you opened
+  (pages, recipe data and photos), so the library and cook mode keep working when the Wi-Fi drops.
+  The header and a banner say when you're offline; saving needs a connection and says so. Sign-in
+  redirects and errors are never cached, and each deploy clears the previous version's caches.
 
 Everything is stored as plain files, so the same repository works with other Cooklang tools
 (the Cooklang CLI, apps that read `aisle.conf` and `pantry.conf`).

@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { Button } from '@ui-sdk/svelte/button';
 	import Icon from './Icon.svelte';
+	import OfflineBanner from './OfflineBanner.svelte';
 	import SyncIndicator from './SyncIndicator.svelte';
 	import { hidesChrome, initials, NAV_ITEMS, navCurrent, type SyncState } from '../ui/shell';
 
@@ -59,6 +60,7 @@
 {/if}
 
 <main id="main" class="main" tabindex="-1" data-bare={bare || undefined}>
+	<OfflineBanner />
 	{@render children()}
 </main>
 
