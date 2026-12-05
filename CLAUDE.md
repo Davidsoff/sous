@@ -123,6 +123,7 @@ Read the request validation in `src/lib/server/api/actions.ts` for exact body sh
 - **`PageHeader`** `{ title, description?, actions?: Snippet }`: the page's only `<h1>`, and sets `<title>` to "<title> · Sous". Use it on every page.
 - **`EmptyState`** `{ title, description?, icon?: IconName, children?: Snippet }`: an `<h2>` box for empty lists and placeholders; `children` holds its actions.
 - **`RecipeImage`** `{ src: string | null | undefined, alt, aspect? = '4 / 3', loading? = 'lazy' }`: a recipe photo (`summary.image`) or a warm placeholder, also when the photo fails to load. Pass `alt=""` when the title sits next to it.
+- **`RecipeBody`** `{ recipe, factor? = 1, units? = 'original' }` (ingredients + steps), **`RecipeMeta`** `{ recipe, factor? = 1, showServings? = true }` (facts, source, tags, parser warnings) and **`StepText`** `{ pieces, timer?: Snippet }` (one step; pass `timer` to make timers clickable). Reuse them for previews, history and cook mode.
 - **`Icon`** `{ name: IconName, class? }`: decorative 24px stroke icons (`aria-hidden`). Names live in `Icon.svelte`; add one by appending a path there.
 - **Links an agent should follow** are a `Button` rendered as a link: `<Button>{#snippet render({ props })}<a {...props} href="/new">New recipe</a>{/snippet}</Button>`. A plain `<a>` is invisible to `createAgent`. `data-variant="solid"` on the `Button` marks the page's main action.
 - **Theme** (`src/app.css`): the `--ui-*` tokens plus `--sous-surface` (cards), `--sous-accent-soft` (soft highlight fill), `--sous-success` and `--sous-warning` (text-safe on the background and `--ui-muted`), `--sous-font-display` (headings), `--sous-page-width`, `--sous-gutter`, and `--sous-tabbar-height` (keep fixed or sticky bottom UI above the phone tab bar). Phones are `(max-width: 40rem)`. `data-print-hide` leaves an element out of print; `.visually-hidden` hides text but keeps it for screen readers.
@@ -132,7 +133,7 @@ Read the request validation in `src/lib/server/api/actions.ts` for exact body sh
 
 `src/test/setup.ts` runs before every `*.svelte.test.ts`: it stubs what jsdom lacks for ui-sdk popups, `URL.createObjectURL` and `matchMedia`, turns on `__UI_SDK_STRICT__` (development warnings fail the test) and unmounts after each test. Don't add stubs in test files; ask for a change to the setup file instead.
 
-- Put `page.svelte.test.ts` (wiring) and `page.agent.svelte.test.ts` (one `createAgent` per file) next to the route's `+page.svelte`, and `Thing.svelte.test.ts` next to a component. Render a page with its load data: `render(Page, { data })`, typed with `PageProps['data']` from `./$types`.
+- Put `page.svelte.test.ts` (wiring) and `page.agent.svelte.test.ts` (one `createAgent` per file) next to the route's `+page.svelte`, and `Thing.svelte.test.ts` next to a component. Render a page with all its props, or the type check fails: `render(Page, { data, params, form: undefined } as unknown as PageProps)` with `PageProps` from `./$types` (see `src/routes/recipes/[...path]/page.svelte.test.ts`).
 - Mock navigation and the network, never the server: `#lib/ui/kit.ts` (the mock also covers relative imports of it) and `fetch` with `vi.stubGlobal`. Pages that read `$app/state` mock it too: `vi.mock('$app/state', () => ({ page }))`, as `src/routes/error.svelte.test.ts` does.
 - Toasts and `confirm()` need the host: `render(OverlayHost)` from `@ui-sdk/svelte/overlays` beside the page, then `await screen.findByText('Saved')`. Call `toast.dismiss()` in `afterEach`, since the toaster outlives the test.
 - jsdom can't follow links; `src/lib/components/AppShell.agent.svelte.test.ts` records the clicked `href` with a document click listener.
@@ -144,6 +145,7 @@ import { render } from '@testing-library/svelte';
 import { createAgent } from '@ui-sdk/svelte/agent';
 import { afterEach, expect, test, vi } from 'vitest';
 import Page from './+page.svelte';
+import type { PageProps } from './$types';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);
@@ -154,7 +156,7 @@ const agent = createAgent({ allow: () => true });
 test('an agent can add a recipe to the shopping list', async () => {
 	const fetch = vi.fn(async () => Response.json(view));
 	vi.stubGlobal('fetch', fetch);
-	render(Page, { data });
+	render(Page, { data, params: {}, form: undefined } as unknown as PageProps);
 
 	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more');
 	for (const entry of entries) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
