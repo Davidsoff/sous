@@ -10,6 +10,7 @@ import {
 	entryServings,
 	isChecked,
 	menuHint,
+	menuWeek,
 	rowNotes,
 	servingsQuantity,
 	splitItems,
@@ -105,6 +106,17 @@ describe('menuHint', () => {
 		expect(menuHint(q(2))).toBe('Week menu × 2');
 		expect(menuHint(q(6, 'servings'))).toBe('Week menu · 6 servings');
 		expect(menuHint({ value: { kind: 'text', value: 'lots' }, unit: null, scalable: false })).toBe('Week menu × lots');
+	});
+});
+
+describe('menuWeek', () => {
+	it('finds the planner week of a week menu', () => {
+		expect(menuWeek('Plans/2026-W49.menu')).toBe('2026-W49');
+		expect(menuWeek('2026-W49.menu')).toBe('2026-W49');
+		expect(menuWeek('Plans/2026-W54.menu')).toBeNull();
+		expect(menuWeek('Plans/x2026-W49.menu')).toBeNull();
+		expect(menuWeek('Plans/2026-W49.menu.bak')).toBeNull();
+		expect(menuWeek('Plans/Party.menu')).toBeNull();
 	});
 });
 

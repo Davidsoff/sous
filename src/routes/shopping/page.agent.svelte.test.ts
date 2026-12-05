@@ -39,6 +39,7 @@ test('an agent can check off an item, add one and change servings', async () => 
 		'Hide checked',
 		'Servings for Beef stew',
 		'Remove Beef stew',
+		'Open Week 49, 2026 in planner',
 		'Remove checked',
 		'Clear list'
 	]) {

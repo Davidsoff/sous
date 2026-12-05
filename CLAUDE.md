@@ -90,6 +90,7 @@ npx stryker run                  # mutation testing; break threshold 80%, CI fai
   - `data.aiEnabled` (true when an LLM model is set)
   - `data.sync` (`store.syncStatus()`)
 - Data files in the recipe repository: `*.cook` (+ a `.jpg/.png/.webp` photo with the same name), `.shopping-list`, `.shopping-checked` (append-only, `merge=union`), `config/aisle.conf`, `config/pantry.conf`, `Plans/<YYYY-Www>.menu`.
+- Dinner servings in a week menu: the front matter keeps `dinner servings: 3` (the week default) and `dinner servings by day:` (overrides, ISO dates as keys). Sous also writes the result as `%servings` on each dinner recipe entry (`src/lib/cooklang/dinner.ts`). A new week file gets the default of the most recent earlier week file that has one.
 
 ### HTTP API
 
@@ -105,7 +106,7 @@ All routes use JSON. An error response is `{ message }` with the correct HTTP st
 | `/images/[...file]` | GET a photo from the recipe repository |
 | `/api/shopping` | GET `ShoppingView`; POST `{action: add-recipes|add-items|update|remove|remove-items|check|clear|remove-checked, ...}` → view |
 | `/api/plan/[week]` | GET `WeekView` (week like `2026-W49`) |
-| `/api/plan` | POST `{action: add|remove|move, ...}` |
+| `/api/plan` | POST `{action: add|remove|move, ...}`; `{action: 'set-dinner-servings', week, date?, servings: number|null}` sets the dinner servings of the week, or of one day if `date` is given (`null` removes the value) |
 | `/api/pantry` | GET/POST `{pantry, aisles}`; actions save, delete, aisles, set-aisle |
 | `/api/sync` | GET status; POST sync now |
 | `/api/import` | POST `{url, ai?}` or `{text}` or multipart `photos` + `note` → `Draft {text, title, imageUrl, warnings, method}` (not saved) |

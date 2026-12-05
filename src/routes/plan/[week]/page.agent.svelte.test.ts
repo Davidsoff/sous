@@ -43,7 +43,9 @@ test('an agent can plan a recipe for a day', async () => {
 		'Add this week to shopping list',
 		'Previous week',
 		'This week',
-		'Next week'
+		'Next week',
+		'Dinner servings for this week',
+		'Change dinner on Friday'
 	]) {
 		expect(labels, `${label} is missing from the snapshot`).toContain(label);
 	}
@@ -52,8 +54,8 @@ test('an agent can plan a recipe for a day', async () => {
 		steps: [
 			{ ref: 'Add meal on Tuesday', action: 'press' },
 			{ ref: 'Recipe', action: 'setValue', args: ['Tomato soup'] },
-			{ ref: 'Servings', action: 'setValue', args: [6] },
 			{ ref: 'Meal', action: 'setValue', args: ['Lunch'] },
+			{ ref: 'Servings to cook', action: 'setValue', args: [6] },
 			{ ref: 'Add to plan', action: 'press' }
 		]
 	});
@@ -89,4 +91,31 @@ test('an agent can move a meal, and removing one needs the person', async () => 
 	expect(confirmed.ok, confirmed.error?.message).toBe(true);
 	await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
 	expect(lastBody()).toEqual({ action: 'remove', date: '2026-12-01', meal: 1, entry: 0 });
+});
+
+test('an agent can set the dinner servings for the week and for one day', async () => {
+	render(OverlayHost);
+	render(Page, pageProps());
+
+	const week = await agent.act({ steps: [{ ref: 'Dinner servings for this week', action: 'setValue', args: [3] }] });
+	expect(week.ok, week.error?.message).toBe(true);
+	await waitFor(() => expect(lastBody()).toEqual({ action: 'set-dinner-servings', week: '2026-W49', servings: 3 }));
+
+	const day = await agent.act({
+		steps: [
+			{ ref: 'Change dinner on Thursday', action: 'press' },
+			{ ref: 'Dinner servings for Thursday', action: 'setValue', args: [6] }
+		]
+	});
+	expect(day.ok, day.error?.message).toBe(true);
+	await waitFor(() => expect(lastBody()).toEqual({ action: 'set-dinner-servings', week: '2026-W49', date: '2026-12-03', servings: 6 }));
+
+	const reset = await agent.act({
+		steps: [
+			{ ref: 'Change dinner on Friday', action: 'press' },
+			{ ref: "Use the week's servings on Friday", action: 'press' }
+		]
+	});
+	expect(reset.ok, reset.error?.message).toBe(true);
+	await waitFor(() => expect(lastBody()).toEqual({ action: 'set-dinner-servings', week: '2026-W49', date: '2026-12-04', servings: null }));
 });

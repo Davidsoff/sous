@@ -10,16 +10,18 @@
 	import MealLabelField from './MealLabelField.svelte';
 	import { api } from '../ui/api';
 	import { refresh } from '../ui/kit';
-	import { addMealBody, chosenLabel, recipeOptions, shortDate, type PlanRecipe } from '../ui/plan';
+	import { isDinner } from '../cooklang/dinner';
+	import { addMealBody, chosenLabel, recipeOptions, servingsLabel, shortDate, type PlanRecipe } from '../ui/plan';
 
 	interface Props {
 		date: string;
 		dayName: string;
+		dinnerServings?: number | null;
 		recipes: PlanRecipe[];
 		labels: string[];
 	}
 
-	let { date, dayName, recipes, labels }: Props = $props();
+	let { date, dayName, dinnerServings = null, recipes, labels }: Props = $props();
 
 	const options = $derived(recipeOptions(recipes));
 	const byPath = $derived(new Map(recipes.map((recipe) => [recipe.path, recipe])));
@@ -36,6 +38,8 @@
 	const optionOf = (item: unknown) => item as Option;
 
 	const chosen = $derived(recipe ? (byPath.get(recipe) ?? null) : null);
+	// The day's dinner servings win over the recipe's, like the server does.
+	const fixed = $derived(isDinner(chosenLabel(choice, custom)) ? dinnerServings : null);
 
 	function reset(open: boolean) {
 		if (!open) return;
@@ -59,7 +63,7 @@
 		if (kind === 'recipe' && !recipe) error = 'Choose a recipe to add.';
 		else if (kind === 'item' && !name.trim()) error = 'Write what to add, like Leftovers.';
 		if (error) throw new Error(error);
-		const body = addMealBody({ date, label: chosenLabel(choice, custom), recipe: kind === 'recipe' ? recipe : null, name, servings: chosen?.servings ? servings : null });
+		const body = addMealBody({ date, label: chosenLabel(choice, custom), recipe: kind === 'recipe' ? recipe : null, name, servings: chosen?.servings ? (fixed ?? servings) : null });
 		try {
 			await api('/api/plan', { json: body });
 		} catch (failure) {
@@ -116,8 +120,8 @@
 				</Combobox>
 			</Field>
 			<Field>
-				<FieldLabel>Servings</FieldLabel>
-				<NumberInput bind:value={servings} min={1} max={100} disabled={!chosen?.servings}>
+				<FieldLabel>Servings to cook</FieldLabel>
+				<NumberInput bind:value={() => (chosen?.servings ? (fixed ?? servings) : servings), (next) => (servings = next)} min={1} max={100} disabled={!chosen?.servings || fixed !== null}>
 					<NumberInputGroup>
 						<NumberInputDecrement aria-label="Fewer servings" />
 						<NumberInputControl />
@@ -126,6 +130,8 @@
 				</NumberInput>
 				{#if chosen && !chosen.servings}
 					<FieldDescription>This recipe doesn't say how many it serves, so it's planned as written.</FieldDescription>
+				{:else if fixed !== null}
+					<FieldDescription>Dinner on {dayName} is for {servingsLabel(fixed)}. Change it on the day.</FieldDescription>
 				{/if}
 			</Field>
 		{:else}

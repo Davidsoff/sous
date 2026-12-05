@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { createDialogController } from '@ui-sdk/svelte/dialog';
+	import { NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup, NumberInputIncrement } from '@ui-sdk/svelte/number-input';
 	import { toast } from '@ui-sdk/svelte/toast';
 	import ConfirmDialog, { createConfirmDialog } from '#lib/components/ConfirmDialog.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -10,7 +11,20 @@
 	import PlanDay from '#lib/components/PlanDay.svelte';
 	import { api, errorMessage, recipeUrl } from '#lib/ui/api.ts';
 	import { refresh } from '#lib/ui/kit.ts';
-	import { currentWeek, entryAmount, localIsoDate, mealHeading, mealLabels, planUrl, plannedCount, shortDate, weekRange, weekTitle } from '#lib/ui/plan.ts';
+	import {
+		currentWeek,
+		dinnerServingsBody,
+		entryAmount,
+		localIsoDate,
+		mealHeading,
+		mealLabels,
+		planUrl,
+		plannedCount,
+		servingsLabel,
+		shortDate,
+		weekRange,
+		weekTitle
+	} from '#lib/ui/plan.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -42,6 +56,18 @@
 		toast.success(`Added ${title} to the shopping list`, { action: { label: 'Open shopping list', href: '/shopping' } });
 		await refresh();
 	}
+
+	async function setDinner(servings: number | null) {
+		if (servings === view.dinnerServings) return;
+		try {
+			await api('/api/plan', { json: dinnerServingsBody(view.week, null, servings) });
+		} catch (error) {
+			toast.error(`Couldn't change the dinner servings: ${errorMessage(error)}`);
+			return;
+		}
+		toast.success(servings === null ? `Dinners in ${title} use each recipe's servings` : `Dinners in ${title} are for ${servingsLabel(servings)}`);
+		await refresh();
+	}
 </script>
 
 <PageHeader {title} description={weekRange(view.week)}>
@@ -71,9 +97,31 @@
 	</Button>
 </nav>
 
+<div class="dinner-week">
+	<div class="dinner-control">
+		<span aria-hidden="true">Dinner for</span>
+		<NumberInput value={view.dinnerServings} min={1} max={100} onValueCommit={setDinner}>
+			<NumberInputGroup class="dinner-servings">
+				<NumberInputDecrement aria-label="Fewer servings" data-print-hide />
+				<NumberInputControl aria-label="Dinner servings for this week" placeholder="–" />
+				<NumberInputIncrement aria-label="More servings" data-print-hide />
+			</NumberInputGroup>
+		</NumberInput>
+		<span aria-hidden="true">{view.dinnerServings === 1 ? 'serving' : 'servings'}</span>
+		{#if view.dinnerServings !== null}
+			<Button data-size="sm" data-variant="ghost" data-print-hide onclick={() => setDinner(null)}>Clear the week default</Button>
+		{/if}
+	</div>
+	<p class="hint">
+		{view.dinnerServings === null
+			? 'Not set: each dinner recipe keeps its own servings.'
+			: 'Every dinner recipe this week uses this number. Change a single day on its card.'}
+	</p>
+</div>
+
 <div class="week">
 	{#each view.days as day (day.date)}
-		<PlanDay {day} today={day.date === today} recipes={data.recipes} {labels} {mover} {confirmRemove} />
+		<PlanDay week={view.week} weekServings={view.dinnerServings} {day} today={day.date === today} recipes={data.recipes} {labels} {mover} {confirmRemove} />
 	{/each}
 </div>
 
@@ -116,6 +164,28 @@
 		flex-wrap: wrap;
 		gap: 0.5rem;
 		margin-bottom: 1.25rem;
+	}
+
+	.dinner-week {
+		display: grid;
+		gap: 0.25rem;
+		margin-bottom: 1.25rem;
+	}
+
+	.dinner-control {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		font-weight: 600;
+	}
+
+	.dinner-control :global(.dinner-servings) {
+		width: 8.5rem;
+	}
+
+	.dinner-week .hint {
+		font-size: 0.875rem;
 	}
 
 	.week {

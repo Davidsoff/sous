@@ -20,7 +20,8 @@ export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 		exists: true,
 		previous: '2026-W48',
 		next: '2026-W50',
-		days: days.map((date, i) => ({ date, name: names[i], meals: [] })).map((day) =>
+		dinnerServings: 4,
+		days: days.map((date, i) => ({ date, name: names[i], meals: [], dinner: date === '2026-12-04' ? { servings: 6, changed: true } : { servings: 4, changed: false } })).map((day) =>
 			day.date === '2026-12-01'
 				? {
 						...day,

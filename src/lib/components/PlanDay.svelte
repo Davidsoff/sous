@@ -4,6 +4,7 @@
 	import { toast } from '@ui-sdk/svelte/toast';
 	import AddMealDialog from './AddMealDialog.svelte';
 	import type { ConfirmDialogAsk } from './ConfirmDialog.svelte';
+	import DayDinner from './DayDinner.svelte';
 	import type { MovePayload } from './MoveMealDialog.svelte';
 	import RecipeImage from './RecipeImage.svelte';
 	import type { PlanDay, PlanEntry } from '../server/services/plan';
@@ -12,6 +13,8 @@
 	import { cookUrl, entryAmount, entryServings, mealHeading, removeBody, shortDate, type PlanRecipe } from '../ui/plan';
 
 	interface Props {
+		week: string;
+		weekServings: number | null;
 		day: PlanDay;
 		today: boolean;
 		recipes: PlanRecipe[];
@@ -20,7 +23,7 @@
 		confirmRemove: ConfirmDialogAsk;
 	}
 
-	let { day, today, recipes, labels, mover, confirmRemove }: Props = $props();
+	let { week, weekServings, day, today, recipes, labels, mover, confirmRemove }: Props = $props();
 
 	const servingsOf = $derived(new Map(recipes.map((recipe) => [recipe.path, recipe.servings])));
 
@@ -54,6 +57,8 @@
 		<span class="date">{shortDate(day.date)}</span>
 		{#if today}<span class="badge">Today</span>{/if}
 	</h2>
+
+	<DayDinner {week} {day} {weekServings} />
 
 	{#if day.meals.length === 0}
 		<p class="empty">Nothing planned</p>
@@ -110,7 +115,7 @@
 		</div>
 	{/each}
 
-	<AddMealDialog date={day.date} dayName={day.name} {recipes} {labels} />
+	<AddMealDialog date={day.date} dayName={day.name} dinnerServings={day.dinner.servings} {recipes} {labels} />
 </section>
 
 <style>

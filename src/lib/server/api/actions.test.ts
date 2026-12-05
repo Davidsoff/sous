@@ -87,6 +87,26 @@ describe('plan actions', () => {
 		expect(await store.readData('Plans/2026-W49.menu')).not.toContain('Soup');
 		await expect(planAction(store, alice, 'Plans', { action: 'add', date: '2026-12-04' })).rejects.toThrow('"name" must be text');
 	});
+
+	it('sets and removes dinner servings for a week and a day', async () => {
+		const store = await setup();
+		await planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', servings: 3 });
+		await planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-11', servings: 100 });
+		await planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-09', servings: 1 });
+		expect(await store.readData('Plans/2026-W50.menu')).toContain('dinner servings: 3\ndinner servings by day:\n  2026-12-09: 1\n  2026-12-11: 100\n');
+		await planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-11', servings: null });
+		await planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-09' });
+		await planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', date: '', servings: 5 });
+		expect(await store.readData('Plans/2026-W50.menu')).toBe('---\ntitle: Week 50, 2026\ndinner servings: 5\n---\n\n');
+		const set = (body: Record<string, unknown>) => planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', ...body });
+		await expect(set({ servings: 0 })).rejects.toThrow('"servings" must be a whole number of at least 1');
+		await expect(set({ servings: 2.5 })).rejects.toThrow('"servings" must be a whole number of at least 1');
+		await expect(set({ servings: '3' })).rejects.toThrow('"servings" must be a whole number of at least 1');
+		await expect(set({ servings: 101 })).rejects.toThrow('"servings" must be 100 or less');
+		await expect(set({ week: '2026-W50x', servings: 3 })).rejects.toThrow('"week" is longer than 8');
+		await expect(set({ week: undefined, servings: 3 })).rejects.toThrow('"week" must be text');
+		await expect(set({ date: '2026-12-110', servings: 3 })).rejects.toThrow('"date" is longer than 10');
+	});
 });
 
 describe('pantry actions', () => {

@@ -9,9 +9,12 @@ const factor = { value: { kind: 'number' as const, value: 2 }, unit: null, scala
 
 test('shows a day with scaled recipes, items and their actions', () => {
 	render(PlanDay, {
+		week: '2026-W49',
+		weekServings: null,
 		day: {
 			date: '2026-12-05',
 			name: 'Saturday',
+			dinner: { servings: null, changed: false },
 			meals: [
 				{
 					label: 'Lunch',
@@ -39,4 +42,6 @@ test('shows a day with scaled recipes, items and their actions', () => {
 	expect(day.queryByText('Nothing planned')).toBeNull();
 	expect(day.getByRole('button', { name: 'Actions for Cheese on Saturday' })).toBeTruthy();
 	expect(day.getByRole('button', { name: 'Add meal on Saturday' })).toBeTruthy();
+	expect(day.getByText('Dinner as each recipe serves')).toBeTruthy();
+	expect(day.getByRole('button', { name: 'Change dinner on Saturday' })).toBeTruthy();
 });

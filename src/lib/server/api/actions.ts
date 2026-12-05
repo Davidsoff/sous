@@ -3,9 +3,10 @@ import type { Author } from '../git';
 import { asObject, flag, integer, InputError, oneOf, optionalText, quantity, text, textList, type Body } from '../input';
 import { fileNameFor, recipePath } from '../paths';
 import type { RecipeStore } from '../store';
-import { addToPlan, moveInPlan, removeFromPlan } from '../services/plan';
+import { addToPlan, moveInPlan, removeFromPlan, setDinnerServings } from '../services/plan';
 import { deletePantryItem, saveAisleText, savePantryItem, setAisle } from '../services/pantry';
 import { addItems, addReferences, clearList, removeChecked, removeEntry, removeItems, setChecked, updateEntry } from '../services/shopping';
+import { MAX_SERVINGS } from '../../cooklang/dinner';
 import type { PantryItem } from '../../cooklang/pantry';
 
 const MAX_RECIPE = 500_000;
@@ -63,7 +64,14 @@ export async function shoppingAction(store: RecipeStore, author: Author, body: B
 	}
 }
 
-const PLAN_ACTIONS = ['add', 'remove', 'move'] as const;
+const PLAN_ACTIONS = ['add', 'remove', 'move', 'set-dinner-servings'] as const;
+
+function optionalServings(body: Body): number | null {
+	if (body.servings === undefined || body.servings === null) return null;
+	const servings = integer(body, 'servings', 1);
+	if (servings > MAX_SERVINGS) throw new InputError(`"servings" must be ${MAX_SERVINGS} or less`);
+	return servings;
+}
 
 export async function planAction(store: RecipeStore, author: Author, plansDir: string, body: Body): Promise<void> {
 	switch (oneOf(body, 'action', PLAN_ACTIONS)) {
@@ -88,6 +96,8 @@ export async function planAction(store: RecipeStore, author: Author, plansDir: s
 				{ date: text(body, 'date', { max: 10 }), meal: integer(body, 'meal'), entry: integer(body, 'entry') },
 				{ date: text(body, 'toDate', { max: 10 }), label: optionalText(body, 'toLabel', { max: 100 }) }
 			);
+		case 'set-dinner-servings':
+			return setDinnerServings(store, author, plansDir, text(body, 'week', { max: 8 }), optionalText(body, 'date', { max: 10 }), optionalServings(body));
 	}
 }
 

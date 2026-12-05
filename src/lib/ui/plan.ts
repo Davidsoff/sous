@@ -153,3 +153,16 @@ export function labelChoice(label: string | null, labels: string[]): { choice: s
 export function plannedCount(days: Array<{ meals: Array<{ entries: unknown[] }> }>): number {
 	return days.reduce((sum, day) => sum + day.meals.reduce((n, meal) => n + meal.entries.length, 0), 0);
 }
+
+export function servingsLabel(servings: number): string {
+	return `${servings} ${servings === 1 ? 'serving' : 'servings'}`;
+}
+
+export function dinnerText(dinner: { servings: number | null; changed: boolean }): string {
+	if (dinner.servings === null) return 'Dinner as each recipe serves';
+	return `Dinner for ${dinner.servings}${dinner.changed ? ' (changed)' : ''}`;
+}
+
+export function dinnerServingsBody(week: string, date: string | null, servings: number | null): Record<string, unknown> {
+	return date === null ? { action: 'set-dinner-servings', week, servings } : { action: 'set-dinner-servings', week, date, servings };
+}

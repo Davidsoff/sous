@@ -200,6 +200,16 @@ describe('shopping list page', () => {
 		expect(screen.getByText('Week menu × 2')).toBeTruthy();
 	});
 
+	it('links a week menu to the planner and offers no amount control for it', () => {
+		const view = shoppingView();
+		view.entries.push({ index: 9, kind: 'menu', path: 'Party.menu', label: 'Party', quantity: null, found: true });
+		show(view);
+		const listed = within(screen.getByRole('region', { name: 'On this list' }));
+		expect(listed.getByRole('link', { name: 'Open Week 49, 2026 in planner' }).getAttribute('href')).toBe('/plan/2026-W49');
+		expect(listed.getAllByRole('link', { name: /in planner/ })).toHaveLength(1);
+		expect(listed.getAllByRole('textbox', { name: /^Servings for/ })).toHaveLength(1);
+	});
+
 	it('moves an item to another aisle', async () => {
 		const user = userEvent.setup();
 		const fetch = vi.fn(async () => Response.json({ pantry: { items: [], error: null }, aisles: { categories: [], text: '' } }));

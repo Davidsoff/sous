@@ -6,6 +6,8 @@ import {
 	cookUrl,
 	currentWeek,
 	CUSTOM_LABEL,
+	dinnerServingsBody,
+	dinnerText,
 	entryAmount,
 	entryServings,
 	isPlanWeek,
@@ -18,6 +20,7 @@ import {
 	planUrl,
 	recipeOptions,
 	removeBody,
+	servingsLabel,
 	servingsQuantity,
 	shortDate,
 	weekRange,
@@ -178,5 +181,20 @@ describe('request bodies', () => {
 	it('counts planned entries', () => {
 		expect(plannedCount([])).toBe(0);
 		expect(plannedCount([{ meals: [{ entries: [1, 2] }, { entries: [] }] }, { meals: [{ entries: [3] }] }])).toBe(3);
+	});
+});
+
+describe('dinner servings', () => {
+	it('describes the dinner of a day', () => {
+		expect(dinnerText({ servings: 3, changed: false })).toBe('Dinner for 3');
+		expect(dinnerText({ servings: 6, changed: true })).toBe('Dinner for 6 (changed)');
+		expect(dinnerText({ servings: null, changed: false })).toBe('Dinner as each recipe serves');
+		expect(servingsLabel(1)).toBe('1 serving');
+		expect(servingsLabel(4)).toBe('4 servings');
+	});
+
+	it('builds the request bodies', () => {
+		expect(dinnerServingsBody('2026-W50', null, 3)).toEqual({ action: 'set-dinner-servings', week: '2026-W50', servings: 3 });
+		expect(dinnerServingsBody('2026-W50', '2026-12-11', null)).toEqual({ action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-11', servings: null });
 	});
 });

@@ -17,7 +17,8 @@
 	import type { ListEntry, ShoppingView } from '#lib/server/services/shopping.ts';
 	import { api, errorMessage, recipeUrl } from '#lib/ui/api.ts';
 	import { refresh } from '#lib/ui/kit.ts';
-	import { aisleOf, aisleOptions, arrangeGroups, countRows, entryServings, menuHint, servingsQuantity, splitItems, startAutoRefresh } from '#lib/ui/shopping.ts';
+	import { planUrl, weekTitle } from '#lib/ui/plan.ts';
+	import { aisleOf, aisleOptions, arrangeGroups, countRows, entryServings, menuHint, menuWeek, servingsQuantity, splitItems, startAutoRefresh } from '#lib/ui/shopping.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -189,6 +190,7 @@
 				<ul>
 					{#each listed as entry (entry.index)}
 						{const servings = $derived(entryServings(entry.quantity, data.servings[entry.path ?? ''] ?? null))}
+						{const week = $derived(entry.kind === 'menu' && entry.path ? menuWeek(entry.path) : null)}
 						<li class="entry">
 							<div class="entry-text">
 								{#if entry.kind === 'recipe' && entry.found && entry.path}
@@ -213,6 +215,12 @@
 											<NumberInputIncrement aria-label="More servings" />
 										</NumberInputGroup>
 									</NumberInput>
+								{:else if week}
+									<Button data-size="sm">
+										{#snippet render({ props })}
+											<a {...props} href={planUrl(week)}>Open <span class="visually-hidden">{weekTitle(week)}</span> in planner</a>
+										{/snippet}
+									</Button>
 								{/if}
 								<Button data-size="sm" onclick={() => change({ action: 'remove', index: entry.index })}>
 									Remove <span class="visually-hidden">{entry.label}</span>

@@ -179,4 +179,49 @@ describe('week plan page', () => {
 		expect(screen.getByRole('button', { name: 'Add this week to shopping list' }).hasAttribute('disabled')).toBe(true);
 		expect(screen.getAllByText('Nothing planned')).toHaveLength(7);
 	});
+
+	it('shows the dinner servings of the week and of each day', () => {
+		show();
+		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Dinner servings for this week' }).value).toBe('4');
+		expect(screen.getByText('Every dinner recipe this week uses this number. Change a single day on its card.')).toBeTruthy();
+		expect(within(screen.getByRole('region', { name: /^Friday/ })).getByText('Dinner for 6 (changed)')).toBeTruthy();
+		expect(within(screen.getByRole('region', { name: /^Monday/ })).getByText('Dinner for 4')).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'Change dinner on Sunday' })).toBeTruthy();
+	});
+
+	it('sets the dinner servings of the week', async () => {
+		const user = show();
+		const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Dinner servings for this week' });
+		await user.clear(input);
+		await user.type(input, '1');
+		await user.tab();
+		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+		expect(sent()).toEqual({ url: '/api/plan', body: { action: 'set-dinner-servings', week: '2026-W49', servings: 1 } });
+		expect(await screen.findByText('Dinners in Week 49, 2026 are for 1 serving')).toBeTruthy();
+	});
+
+	it('clears the dinner servings of the week', async () => {
+		const user = show();
+		await user.click(screen.getByRole('button', { name: 'Clear the week default' }));
+		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+		expect(sent()).toEqual({ url: '/api/plan', body: { action: 'set-dinner-servings', week: '2026-W49', servings: null } });
+		expect(await screen.findByText("Dinners in Week 49, 2026 use each recipe's servings")).toBeTruthy();
+	});
+
+	it('leaves the week alone when the value does not change, and says when a change fails', async () => {
+		const user = show(weekView({ dinnerServings: null }));
+		expect(screen.getByText('Not set: each dinner recipe keeps its own servings.')).toBeTruthy();
+		expect(screen.queryByRole('button', { name: 'Clear the week default' })).toBeNull();
+		const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Dinner servings for this week' });
+		expect(input.value).toBe('');
+		await user.click(input);
+		await user.tab();
+		expect(fetch).not.toHaveBeenCalled();
+
+		fetch.mockResolvedValueOnce(Response.json({ message: '"servings" must be 100 or less' }, { status: 400 }));
+		await user.type(input, '5');
+		await user.tab();
+		expect(await screen.findByText(`Couldn't change the dinner servings: "servings" must be 100 or less`)).toBeTruthy();
+		expect(kit.refresh).not.toHaveBeenCalled();
+	});
 });

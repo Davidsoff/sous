@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { RecipeStore } from '../store';
 import { alice, git } from '../test-helpers';
-import { addToPlan, checkDate, checkWeek, dateDays, moveInPlan, readWeek, removeFromPlan, weekFile } from './plan';
+import { addToPlan, checkDate, checkWeek, dateDays, inheritedDinnerServings, moveInPlan, readWeek, removeFromPlan, setDinnerServings, weekFile } from './plan';
+import { addReferences, shoppingView } from './shopping';
 import { seededStore } from './test-store';
 
 let cleanup: (() => Promise<void>) | null = null;
@@ -128,5 +129,161 @@ describe('plan service', () => {
 		expect(await store.readData('Plans/2026-W49.menu')).toBe(
 			'---\nservings: 2\n---\n\n== Monday (2026-11-30) ==\n\nDinner: @./Soup{}\n\n== Tuesday (2026-12-01) ==\n\nDinner: @./Soup{}\n\n== Friday (2026-12-04) ==\n\n@./Gone{}\n\n== Party ==\n\n@cake{1}\n'
 		);
+	});
+});
+
+describe('dinner servings', () => {
+	const servings = (n: number) => ({ value: { kind: 'number' as const, value: n }, unit: 'servings', scalable: true });
+	const recipes = {
+		'Stew.cook': '---\nservings: 4\n---\nCook @beef{500%g}.\n',
+		'Curry.cook': '---\nservings: 2\n---\nCook @rice{200%g}.\n'
+	};
+
+	it('sets the week default and rewrites every dinner of the week', async () => {
+		const store = await setup({
+			...recipes,
+			'Plans/2026-W50.menu':
+				'---\ntitle: Week 50\n---\n== Monday (2026-12-07) ==\nDinner: @./Stew{}, @./Soup{2}, @bread{}\n\nLunch: @./Curry{}\n\n== Friday (2026-12-11) ==\ndinner: @./Curry{1%servings}\n\n== Monday (2026-12-14) ==\nDinner: @./Stew{}\n'
+		});
+		await setDinnerServings(store, alice, 'Plans', '2026-W50', null, 3);
+		expect(await store.readData('Plans/2026-W50.menu')).toBe(
+			'---\ntitle: Week 50\ndinner servings: 3\n---\n\n== Monday (2026-12-07) ==\n\nDinner: @./Stew{3%servings}, @./Soup{2}, @bread{}\n\nLunch: @./Curry{}\n\n== Friday (2026-12-11) ==\n\ndinner: @./Curry{3%servings}\n\n== Monday (2026-12-14) ==\n\nDinner: @./Stew{}\n'
+		);
+		let week = await readWeek(store, 'Plans', '2026-W50');
+		expect(week.dinnerServings).toBe(3);
+		expect(week.days.map((d) => d.dinner)).toEqual(Array(7).fill({ servings: 3, changed: false }));
+
+		await setDinnerServings(store, alice, 'Plans', '2026-W50', '2026-12-11', 6);
+		await setDinnerServings(store, alice, 'Plans', '2026-W50', '2026-12-09', 1);
+		expect(await store.readData('Plans/2026-W50.menu')).toContain(
+			'dinner servings: 3\ndinner servings by day:\n  2026-12-09: 1\n  2026-12-11: 6\n---\n\n== Monday (2026-12-07) ==\n\nDinner: @./Stew{3%servings}'
+		);
+		expect(await store.readData('Plans/2026-W50.menu')).toContain('dinner: @./Curry{6%servings}');
+		week = await readWeek(store, 'Plans', '2026-W50');
+		expect(week.days[2].dinner).toEqual({ servings: 1, changed: true });
+		expect(week.days[4].dinner).toEqual({ servings: 6, changed: true });
+		expect(week.days[0].dinner).toEqual({ servings: 3, changed: false });
+
+		await addToPlan(store, alice, 'Plans', '2026-12-11', 'Dinner', { kind: 'recipe', path: 'Stew', quantity: servings(2) });
+		await addToPlan(store, alice, 'Plans', '2026-12-11', 'Lunch', { kind: 'recipe', path: 'Stew', quantity: servings(2) });
+		await addToPlan(store, alice, 'Plans', '2026-12-10', ' dinner ', { kind: 'recipe', path: 'Soup', quantity: null });
+		await addToPlan(store, alice, 'Plans', '2026-12-10', 'Dinner', { kind: 'recipe', path: 'Curry', quantity: null });
+		let text = await store.readData('Plans/2026-W50.menu');
+		expect(text).toContain('== Thursday (2026-12-10) ==\n\ndinner: @./Soup{}, @./Curry{3%servings}');
+		expect(text).toContain('dinner: @./Curry{6%servings}, @./Stew{6%servings}\n\nLunch: @./Stew{2%servings}');
+
+		await setDinnerServings(store, alice, 'Plans', '2026-W50', '2026-12-11', null);
+		text = await store.readData('Plans/2026-W50.menu');
+		expect(text).toContain('dinner servings by day:\n  2026-12-09: 1\n---');
+		expect(text).toContain('dinner: @./Curry{3%servings}, @./Stew{3%servings}');
+
+		await setDinnerServings(store, alice, 'Plans', '2026-W50', '2026-12-09', null);
+		await setDinnerServings(store, alice, 'Plans', '2026-W50', null, null);
+		text = await store.readData('Plans/2026-W50.menu');
+		expect(text.startsWith('---\ntitle: Week 50\n---\n')).toBe(true);
+		expect(text).toContain('Dinner: @./Stew{}, @./Soup{2}, @bread{}');
+		expect(text).toContain('dinner: @./Curry{}, @./Stew{}');
+		expect((await readWeek(store, 'Plans', '2026-W50')).days[4].dinner).toEqual({ servings: null, changed: false });
+
+		await store.flush();
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe(
+			[
+				'Set dinner to 3 servings for Week 50, 2026',
+				'Set dinner to 6 servings on Friday 2026-12-11',
+				'Set dinner to 1 serving on Wednesday 2026-12-09',
+				'Plan Stew on Friday 2026-12-11',
+				'Plan Stew on Friday 2026-12-11',
+				'Plan Soup on Thursday 2026-12-10',
+				'Plan Curry on Thursday 2026-12-10',
+				"Use the week's dinner servings on Friday 2026-12-11",
+				"Use the week's dinner servings on Wednesday 2026-12-09",
+				'Remove the dinner servings for Week 50, 2026'
+			]
+				.filter((m, i, all) => all.indexOf(m) === i)
+				.join('; ')
+		);
+	});
+
+	it('overrides a day of a week without a default', async () => {
+		const store = await setup(recipes);
+		await setDinnerServings(store, alice, 'Plans', '2026-W50', '2026-12-11', 6);
+		expect(await store.readData('Plans/2026-W50.menu')).toBe('---\ntitle: Week 50, 2026\ndinner servings by day:\n  2026-12-11: 6\n---\n\n');
+		const week = await readWeek(store, 'Plans', '2026-W50');
+		expect(week.dinnerServings).toBeNull();
+		expect(week.days[4].dinner).toEqual({ servings: 6, changed: true });
+		expect(week.days[3].dinner).toEqual({ servings: null, changed: false });
+	});
+
+	it('adds a title to a menu without front matter', async () => {
+		const store = await setup({ ...recipes, 'Plans/2026-W50.menu': '== Monday ==\nDinner: @./Stew\n' });
+		await setDinnerServings(store, alice, 'Plans', '2026-W50', null, 2);
+		expect(await store.readData('Plans/2026-W50.menu')).toBe('---\ntitle: Week 50, 2026\ndinner servings: 2\n---\n\n== Monday (2026-12-07) ==\n\nDinner: @./Stew{2%servings}\n');
+		await store.writeData('Plans/2026-W51.menu', '== Monday ==\nLunch: @./Stew\n', alice, 'Write by hand');
+		await addToPlan(store, alice, 'Plans', '2026-12-15', 'Lunch', { kind: 'recipe', path: 'Curry', quantity: null });
+		expect(await store.readData('Plans/2026-W51.menu')).toMatch(/^---\ntitle: Week 51, 2026\n---\n/);
+	});
+
+	it('rewrites only the day that gets an override', async () => {
+		const store = await setup({
+			...recipes,
+			'Plans/2026-W50.menu': '---\ndinner servings: 3\n---\n== Monday (2026-12-07) ==\nDinner: @./Stew{5%servings}\n\n== Friday (2026-12-11) ==\nDinner: @./Stew{}\n'
+		});
+		await setDinnerServings(store, alice, 'Plans', '2026-W50', '2026-12-11', 6);
+		const text = await store.readData('Plans/2026-W50.menu');
+		expect(text).toContain('Dinner: @./Stew{5%servings}');
+		expect(text).toContain('== Friday (2026-12-11) ==\n\nDinner: @./Stew{6%servings}');
+	});
+
+	it('refuses a day outside the week and bad weeks', async () => {
+		const store = await setup();
+		await expect(setDinnerServings(store, alice, 'Plans', '2026-W50', '2026-12-14', 6)).rejects.toMatchObject({ status: 400, message: '2026-12-14 is not in Week 50, 2026' });
+		await expect(setDinnerServings(store, alice, 'Plans', '2026-W50', '2026-12-6', 6)).rejects.toMatchObject({ status: 400 });
+		await expect(setDinnerServings(store, alice, 'Plans', 'week', null, 6)).rejects.toMatchObject({ status: 400 });
+		expect(store.dataExists('Plans/2026-W50.menu')).toBe(false);
+	});
+
+	it('starts a new week with the servings of the most recent earlier week', async () => {
+		const store = await setup({
+			...recipes,
+			'Plans/2026-W46.menu': '---\ndinner servings: 5\n---\n',
+			'Plans/2026-W47.menu': '---\ndinner servings: 4\n---\n',
+			'Plans/2026-W48.menu': '---\ntitle: No default\n---\n',
+			'Plans/2026-W51.menu': '---\ndinner servings: 8\n---\n',
+			'Plans/notes.menu': '---\ndinner servings: 9\n---\n',
+			'Plans/2026-W49.menu.bak': '---\ndinner servings: 9\n---\n'
+		});
+		expect(await inheritedDinnerServings(store, 'Plans', '2026-W50')).toBe(4);
+		expect(await inheritedDinnerServings(store, 'Plans', '2026-W47')).toBe(5);
+		expect(await inheritedDinnerServings(store, 'Plans', '2026-W46')).toBeNull();
+		expect(await inheritedDinnerServings(store, 'Elsewhere', '2026-W50')).toBeNull();
+
+		const view = await readWeek(store, 'Plans', '2026-W50');
+		expect(view).toMatchObject({ exists: false, dinnerServings: 4 });
+		expect(view.days[0].dinner).toEqual({ servings: 4, changed: false });
+		expect(store.dataExists('Plans/2026-W50.menu')).toBe(false);
+		expect((await readWeek(store, 'Plans', '2026-W48')).dinnerServings).toBeNull();
+
+		await addToPlan(store, alice, 'Plans', '2026-12-08', 'Dinner', { kind: 'recipe', path: 'Stew', quantity: null });
+		expect(await store.readData('Plans/2026-W50.menu')).toBe('---\ntitle: Week 50, 2026\ndinner servings: 4\n---\n\n== Tuesday (2026-12-08) ==\n\nDinner: @./Stew{4%servings}\n');
+
+		await setDinnerServings(store, alice, 'Plans', '2026-W52', '2026-12-25', 10);
+		expect(await store.readData('Plans/2026-W52.menu')).toBe('---\ntitle: Week 52, 2026\ndinner servings: 8\ndinner servings by day:\n  2026-12-25: 10\n---\n\n');
+	});
+
+	it('lets the shopping list follow the planned servings', async () => {
+		const store = await setup(recipes);
+		await addToPlan(store, alice, 'Plans', '2026-12-07', 'Dinner', { kind: 'recipe', path: 'Stew', quantity: null });
+		await addToPlan(store, alice, 'Plans', '2026-12-11', 'Dinner', { kind: 'recipe', path: 'Stew', quantity: null });
+		await setDinnerServings(store, alice, 'Plans', '2026-W50', null, 2);
+		await setDinnerServings(store, alice, 'Plans', '2026-W50', '2026-12-11', 6);
+		await addReferences(store, alice, [{ path: 'Plans/2026-W50.menu', quantity: null }]);
+		// 500 g serves 4: Monday cooks 2 (250 g), Friday cooks 6 (750 g).
+		const beef = (await shoppingView(store)).groups.flatMap((g) => g.rows).find((row) => row.name === 'beef');
+		expect(beef?.quantities).toEqual([{ value: { kind: 'number', value: 1 }, unit: 'kg', scalable: true }]);
+	});
+
+	it('fails when the plans folder is a file', async () => {
+		const store = await setup({ Plans: 'not a folder' });
+		await expect(inheritedDinnerServings(store, 'Plans', '2026-W50')).rejects.toMatchObject({ code: 'ENOTDIR' });
 	});
 });

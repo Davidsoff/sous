@@ -2,6 +2,7 @@ import { normalizeName } from '../cooklang/aisle';
 import { firstNumber, quantityText } from '../cooklang/quantity';
 import { ADDED_BY_HAND, OTHER, type ShoppingGroup, type ShoppingRow } from '../cooklang/shopping-list';
 import type { Quantity } from '../cooklang/types';
+import { isPlanWeek } from './plan';
 
 // Commas only split when a space follows, so "1,5 kg potatoes" stays one item.
 export function splitItems(text: string): string[] {
@@ -70,6 +71,11 @@ export function menuHint(quantity: Quantity | null): string {
 	const amount = quantityText(quantity);
 	if (!amount) return 'Week menu';
 	return quantity?.unit?.trim() ? `Week menu · ${amount}` : `Week menu × ${amount}`;
+}
+
+export function menuWeek(path: string): string | null {
+	const week = /(?:^|\/)(\d{4}-W\d{2})\.menu$/.exec(path)?.[1];
+	return week && isPlanWeek(week) ? week : null;
 }
 
 export function servingsQuantity(servings: number): string {
