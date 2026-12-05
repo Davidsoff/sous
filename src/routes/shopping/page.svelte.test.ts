@@ -1,0 +1,283 @@
+import { render, screen, waitFor, within } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
+import { OverlayHost } from '@ui-sdk/svelte/overlays';
+import { toast } from '@ui-sdk/svelte/toast';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ShoppingView } from '#lib/server/services/shopping.ts';
+import Page from './+page.svelte';
+import type { PageProps } from './$types';
+import { pageData, shoppingView } from './fixtures';
+
+const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
+vi.mock('#lib/ui/kit.ts', () => kit);
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+	vi.clearAllMocks();
+	toast.dismiss();
+});
+
+type Reply = ShoppingView | { status: number; message: string } | Promise<Response>;
+
+function stubFetch(...replies: Reply[]) {
+	const queue = [...replies];
+	const fetch = vi.fn(async (_url: string, _init?: RequestInit) => {
+		const reply = queue.shift() ?? shoppingView();
+		if (reply instanceof Promise) return reply;
+		if ('status' in reply) return Response.json({ message: reply.message }, { status: reply.status });
+		return Response.json(reply);
+	});
+	vi.stubGlobal('fetch', fetch);
+	return fetch;
+}
+
+function sent(fetch: ReturnType<typeof stubFetch>, call = 0) {
+	const [url, init] = fetch.mock.calls[call];
+	return { url, method: init?.method, body: JSON.parse(String(init?.body)) };
+}
+
+function show(view = shoppingView()) {
+	render(OverlayHost);
+	return render(Page, { data: pageData(view), params: {}, form: undefined } as unknown as PageProps);
+}
+
+const rowNames = (group: string) =>
+	within(screen.getByRole('region', { name: group }))
+		.getAllByRole('checkbox')
+		.map((box) => `${box.closest('li')?.querySelector('[data-slot="field-label"]')?.textContent?.trim()}${box.getAttribute('aria-checked') === 'true' ? '+' : ''}`);
+
+describe('shopping list page', () => {
+	it('groups items by aisle with checked ones last, and lists recipes and menus', () => {
+		show();
+		expect(screen.getByRole('heading', { level: 1, name: 'Shopping list' })).toBeTruthy();
+		expect(screen.getByText('2 of 3 left to buy')).toBeTruthy();
+		expect(rowNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
+		expect(rowNames('Dairy')).toEqual(['Milk']);
+		expect(screen.getByText('2 kg · For Beef stew · In pantry: 500 g')).toBeTruthy();
+
+		const listed = within(screen.getByRole('region', { name: 'On this list' }));
+		expect(listed.getByRole('link', { name: 'Beef stew' }).getAttribute('href')).toBe('/recipes/Mains/Stew');
+		expect(listed.getByText('Week menu')).toBeTruthy();
+		expect(listed.queryByText('milk')).toBeNull();
+		expect(listed.getByRole<HTMLInputElement>('textbox', { name: 'Servings for Beef stew' }).value).toBe('6');
+		expect(listed.getByRole('button', { name: 'Remove Beef stew' })).toBeTruthy();
+		expect(listed.getByRole('button', { name: 'Remove 2026-W49' })).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'Remove checked' }).hasAttribute('disabled')).toBe(false);
+		expect(screen.getByRole('button', { name: 'Clear list' }).getAttribute('data-agent-confirm')).toBeTruthy();
+		expect(screen.queryByRole('region', { name: 'Problems with this list' })).toBeNull();
+	});
+
+	it('checks an item off right away and saves it', async () => {
+		const user = userEvent.setup();
+		let respond: (response: Response) => void = () => {};
+		const fetch = stubFetch(new Promise<Response>((resolve) => (respond = resolve)));
+		show();
+		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
+		expect(rowNames('Produce')).toEqual(['Carrots+', 'Potatoes+']);
+		expect(screen.getByRole('button', { name: 'Remove checked' })).toBeTruthy();
+		expect(sent(fetch)).toEqual({ url: '/api/shopping', method: 'POST', body: { action: 'check', names: ['Potatoes'], checked: true } });
+
+		const saved = shoppingView();
+		saved.groups[0].rows[1].checked = true;
+		respond(Response.json(saved));
+		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+		expect(rowNames('Produce')).toEqual(['Carrots+', 'Potatoes+']);
+		expect(screen.getByText('1 of 3 left to buy')).toBeTruthy();
+	});
+
+	it('unchecks an item, and puts it back when saving fails', async () => {
+		const user = userEvent.setup();
+		const fetch = stubFetch({ status: 500, message: 'The repository is busy' });
+		show();
+		await user.click(screen.getByRole('checkbox', { name: 'Carrots' }));
+		expect(sent(fetch).body).toEqual({ action: 'check', names: ['Carrots'], checked: false });
+		expect(await screen.findByText('The repository is busy')).toBeTruthy();
+		await waitFor(() => expect(rowNames('Produce')).toEqual(['Potatoes', 'Carrots+']));
+	});
+
+	it('hides checked items', async () => {
+		const user = userEvent.setup();
+		show();
+		await user.click(screen.getByRole('switch', { name: 'Hide checked' }));
+		expect(rowNames('Produce')).toEqual(['Potatoes']);
+		await user.click(screen.getByRole('switch', { name: 'Hide checked' }));
+		expect(rowNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
+	});
+
+	it('says when every item is checked off and hidden', async () => {
+		const user = userEvent.setup();
+		const view = shoppingView();
+		view.groups = [{ name: 'Produce', rows: [{ ...view.groups[0].rows[0] }] }];
+		show(view);
+		await user.click(screen.getByRole('switch', { name: 'Hide checked' }));
+		expect(screen.getByText('Everything is checked off.')).toBeTruthy();
+	});
+
+	it('adds several typed items with Enter', async () => {
+		const user = userEvent.setup();
+		const fetch = stubFetch();
+		show();
+		const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Add items' });
+		await user.type(field, '2 kg potatoes, 1,5 l milk{Enter}');
+		expect(sent(fetch)).toEqual({ url: '/api/shopping', method: 'POST', body: { action: 'add-items', items: ['2 kg potatoes', '1,5 l milk'] } });
+		await waitFor(() => expect(field.value).toBe(''));
+		expect(kit.refresh).toHaveBeenCalled();
+	});
+
+	it('ignores an empty add and keeps the text when adding fails', async () => {
+		const user = userEvent.setup();
+		const fetch = stubFetch({ status: 400, message: '"items" must be a list of text' });
+		show();
+		await user.click(screen.getByRole('button', { name: 'Add to list' }));
+		expect(fetch).not.toHaveBeenCalled();
+		const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Add items' });
+		await user.type(field, 'eggs');
+		await user.click(screen.getByRole('button', { name: 'Add to list' }));
+		expect(await screen.findByText('"items" must be a list of text')).toBeTruthy();
+		expect(field.value).toBe('eggs');
+		expect(kit.refresh).not.toHaveBeenCalled();
+	});
+
+	it('changes the servings of a recipe', async () => {
+		const user = userEvent.setup();
+		const fetch = stubFetch();
+		show();
+		const servings = screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings for Beef stew' });
+		await user.clear(servings);
+		await user.type(servings, '8{Enter}');
+		await waitFor(() => expect(fetch).toHaveBeenCalled());
+		expect(sent(fetch).body).toEqual({ action: 'update', index: 0, quantity: '8%servings' });
+		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+	});
+
+	it('shows the recipe servings when the list gives none, and other amounts as text', async () => {
+		const view = shoppingView();
+		view.entries = [
+			{ ...view.entries[0], quantity: null },
+			{ index: 1, kind: 'recipe', path: 'Bread', label: 'Bread', quantity: { value: { kind: 'number', value: 2 }, unit: 'loaves', scalable: true }, found: true }
+		];
+		show(view);
+		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings for Beef stew' }).value).toBe('4');
+		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings for Bread' }).value).toBe('');
+		expect(screen.getByText('2 loaves')).toBeTruthy();
+	});
+
+	it('removes a recipe from the list', async () => {
+		const user = userEvent.setup();
+		const fetch = stubFetch();
+		show();
+		await user.click(screen.getByRole('button', { name: 'Remove Beef stew' }));
+		expect(sent(fetch).body).toEqual({ action: 'remove', index: 0 });
+		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+	});
+
+	it('moves an item to another aisle', async () => {
+		const user = userEvent.setup();
+		const fetch = vi.fn(async () => Response.json({ pantry: { items: [], error: null }, aisles: { categories: [], text: '' } }));
+		vi.stubGlobal('fetch', fetch);
+		show();
+		await user.click(screen.getByRole('button', { name: 'Actions for Milk' }));
+		await user.click(await screen.findByRole('menuitem', { name: 'Move to aisle…' }));
+		const dialog = await screen.findByRole('dialog', { name: 'Move Milk to an aisle' });
+		const aisle = within(dialog).getByRole<HTMLInputElement>('combobox', { name: 'Aisle' });
+		expect(aisle.value).toBe('Dairy');
+		await user.clear(aisle);
+		await user.type(aisle, 'Fridge');
+		await user.click(within(dialog).getByRole('button', { name: 'Move item' }));
+		await waitFor(() => expect(fetch).toHaveBeenCalled());
+		const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+		expect(url).toBe('/api/pantry');
+		expect(JSON.parse(String(init.body))).toEqual({ action: 'set-aisle', ingredient: 'Milk', aisle: 'Fridge' });
+		expect(await screen.findByText('Moved Milk to Fridge')).toBeTruthy();
+		expect(kit.refresh).toHaveBeenCalled();
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+	});
+
+	it('offers every aisle when moving an item from Other', async () => {
+		const user = userEvent.setup();
+		const view = shoppingView();
+		view.groups.push({ name: 'Other', rows: [{ ...view.groups[1].rows[0], key: 'glue', name: 'Glue' }] });
+		show(view);
+		await user.click(screen.getByRole('button', { name: 'Actions for Glue' }));
+		await user.click(await screen.findByRole('menuitem', { name: 'Move to aisle…' }));
+		const dialog = await screen.findByRole('dialog', { name: 'Move Glue to an aisle' });
+		const aisle = within(dialog).getByRole<HTMLInputElement>('combobox', { name: 'Aisle' });
+		expect(aisle.value).toBe('');
+		await user.click(aisle);
+		expect(within(dialog).getAllByRole('option').map((option) => option.textContent?.trim())).toEqual(['Produce', 'Dairy', 'Bakery']);
+	});
+
+	it('removes checked items', async () => {
+		const user = userEvent.setup();
+		const fetch = stubFetch();
+		show();
+		await user.click(screen.getByRole('button', { name: 'Remove checked' }));
+		expect(sent(fetch).body).toEqual({ action: 'remove-checked' });
+		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+	});
+
+	it('turns off Remove checked while nothing is checked', () => {
+		const view = shoppingView();
+		view.groups[0].rows[0].checked = false;
+		show(view);
+		expect(screen.getByRole('button', { name: 'Remove checked' }).hasAttribute('disabled')).toBe(true);
+	});
+
+	it('clears the list only after confirming', async () => {
+		const user = userEvent.setup();
+		const fetch = stubFetch(shoppingView({ entries: [], groups: [] }));
+		show();
+		await user.click(screen.getByRole('button', { name: 'Clear list' }));
+		await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+		await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+		expect(fetch).not.toHaveBeenCalled();
+
+		await user.click(screen.getByRole('button', { name: 'Clear list' }));
+		expect(await screen.findByRole('alertdialog', { name: 'Clear the shopping list?' })).toBeTruthy();
+		await user.click(screen.getByRole('button', { name: 'Clear everything' }));
+		await waitFor(() => expect(fetch).toHaveBeenCalled());
+		expect(sent(fetch).body).toEqual({ action: 'clear' });
+		expect(await screen.findByRole('heading', { name: 'Your shopping list is empty' })).toBeTruthy();
+		expect(kit.refresh).toHaveBeenCalled();
+	});
+
+	it('shows an empty state that leads to recipes and the planner', () => {
+		show(shoppingView({ entries: [], groups: [] }));
+		expect(screen.getByRole('heading', { level: 2, name: 'Your shopping list is empty' })).toBeTruthy();
+		expect(screen.getByRole('link', { name: 'Browse recipes' }).getAttribute('href')).toBe('/');
+		expect(screen.getByRole('link', { name: 'Open the planner' }).getAttribute('href')).toBe('/plan');
+		expect(screen.queryByRole('button', { name: 'Clear list' })).toBeNull();
+		expect(screen.queryByText(/left to buy/)).toBeNull();
+		expect(screen.getByRole('textbox', { name: 'Add items' })).toBeTruthy();
+	});
+
+	it('lists missing recipes and warnings', () => {
+		const view = shoppingView({ missing: ['Old/Gone'], warnings: ['No yield in loaf to scale Bread by'] });
+		view.entries[0] = { ...view.entries[0], found: false };
+		show(view);
+		const notice = screen.getByRole('region', { name: 'Problems with this list' });
+		expect(within(notice).getByText('Can’t find the recipe Old/Gone. Remove it from the list, or restore the recipe.')).toBeTruthy();
+		expect(within(notice).getByText('No yield in loaf to scale Bread by')).toBeTruthy();
+		expect(screen.getByText('Not found')).toBeTruthy();
+		expect(screen.queryByRole('link', { name: 'Beef stew' })).toBeNull();
+		expect(screen.queryByRole('textbox', { name: 'Servings for Beef stew' })).toBeNull();
+	});
+
+	it('refreshes when the window gets focus, but not while a check-off is saving', async () => {
+		const user = userEvent.setup();
+		let respond: (response: Response) => void = () => {};
+		stubFetch(new Promise<Response>((resolve) => (respond = resolve)));
+		show();
+		window.dispatchEvent(new Event('focus'));
+		expect(kit.refresh).toHaveBeenCalledTimes(1);
+		await waitFor(() => expect(kit.refresh.mock.results[0]).toBeTruthy());
+		await Promise.resolve();
+		kit.refresh.mockClear();
+
+		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
+		window.dispatchEvent(new Event('focus'));
+		expect(kit.refresh).not.toHaveBeenCalled();
+		respond(Response.json(shoppingView()));
+		await waitFor(() => expect(kit.refresh).toHaveBeenCalledTimes(1));
+	});
+});
