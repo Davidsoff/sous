@@ -3,7 +3,7 @@
 	import { Button } from '@ui-sdk/svelte/button';
 	import Icon from './Icon.svelte';
 	import SyncIndicator from './SyncIndicator.svelte';
-	import { initials, NAV_ITEMS, navCurrent, type SyncState } from '../ui/shell';
+	import { hidesChrome, initials, NAV_ITEMS, navCurrent, type SyncState } from '../ui/shell';
 
 	interface Props {
 		pathname: string;
@@ -13,48 +13,52 @@
 	}
 
 	let { pathname, user, sync, children }: Props = $props();
+
+	const bare = $derived(hidesChrome(pathname));
 </script>
 
-<a class="skip-link" href="#main" data-print-hide>Skip to content</a>
+{#if !bare}
+	<a class="skip-link" href="#main" data-print-hide>Skip to content</a>
 
-<header class="header" data-print-hide>
-	<a class="brand" href="/"><Icon name="pot" class="brand-icon" />Sous</a>
+	<header class="header" data-print-hide>
+		<a class="brand" href="/"><Icon name="pot" class="brand-icon" />Sous</a>
 
-	<nav class="nav" aria-label="Main">
-		<ul>
-			{#each NAV_ITEMS as item (item.href)}
-				<li>
-					<Button>
-						{#snippet render({ props })}
-							<a {...props} class="nav-link" href={item.href} aria-current={navCurrent(item, pathname)}>
-								<Icon name={item.icon} />
-								<span>{item.label}</span>
-							</a>
-						{/snippet}
-					</Button>
-				</li>
-			{/each}
-		</ul>
-	</nav>
+		<nav class="nav" aria-label="Main">
+			<ul>
+				{#each NAV_ITEMS as item (item.href)}
+					<li>
+						<Button>
+							{#snippet render({ props })}
+								<a {...props} class="nav-link" href={item.href} aria-current={navCurrent(item, pathname)}>
+									<Icon name={item.icon} />
+									<span>{item.label}</span>
+								</a>
+							{/snippet}
+						</Button>
+					</li>
+				{/each}
+			</ul>
+		</nav>
 
-	<div class="tools">
-		<SyncIndicator {sync} />
-		<Button data-variant="solid">
-			{#snippet render({ props })}
-				<a {...props} class="new" href="/new">
-					<Icon name="plus" />
-					<span class="new-label">New recipe</span>
-				</a>
-			{/snippet}
-		</Button>
-		<span class="user" title={user.email}>
-			<span class="avatar" aria-hidden="true">{initials(user.name)}</span>
-			<span class="user-name">{user.name}</span>
-		</span>
-	</div>
-</header>
+		<div class="tools">
+			<SyncIndicator {sync} />
+			<Button data-variant="solid">
+				{#snippet render({ props })}
+					<a {...props} class="new" href="/new">
+						<Icon name="plus" />
+						<span class="new-label">New recipe</span>
+					</a>
+				{/snippet}
+			</Button>
+			<span class="user" title={user.email}>
+				<span class="avatar" aria-hidden="true">{initials(user.name)}</span>
+				<span class="user-name">{user.name}</span>
+			</span>
+		</div>
+	</header>
+{/if}
 
-<main id="main" class="main" tabindex="-1">
+<main id="main" class="main" tabindex="-1" data-bare={bare || undefined}>
 	{@render children()}
 </main>
 
@@ -165,6 +169,14 @@
 		margin-inline: auto;
 		padding: 1.5rem max(var(--sous-gutter), env(safe-area-inset-right))
 			calc(2rem + var(--sous-tabbar-height)) max(var(--sous-gutter), env(safe-area-inset-left));
+	}
+
+	.main[data-bare] {
+		padding-top: 1rem;
+	}
+
+	:global(:root:has(#main[data-bare])) {
+		--sous-tabbar-height: 0px;
 	}
 
 	.main:focus {

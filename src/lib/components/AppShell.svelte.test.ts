@@ -91,4 +91,17 @@ describe('AppShell', () => {
 		expect(screen.queryByRole('link', { name: 'Synced' })).toBeNull();
 		expect(screen.getAllByRole('link').map((link) => link.textContent?.trim())).not.toContain('Synced');
 	});
+
+	it('leaves out the header and navigation in cook mode, keeping the page', async () => {
+		const view = renderShell('/cook/Pasta');
+		expect(screen.queryByRole('banner')).toBeNull();
+		expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
+		expect(screen.queryByRole('link', { name: 'Skip to content' })).toBeNull();
+		expect(screen.getByRole('main').hasAttribute('data-bare')).toBe(true);
+		expect(within(screen.getByRole('main')).getByText('Page content')).toBeTruthy();
+
+		await view.rerender({ pathname: '/recipes/Pasta' });
+		expect(screen.getByRole('banner')).toBeTruthy();
+		expect(screen.getByRole('main').hasAttribute('data-bare')).toBe(false);
+	});
 });

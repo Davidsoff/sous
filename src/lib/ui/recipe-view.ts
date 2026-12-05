@@ -23,7 +23,7 @@ export interface IngredientRow {
 	reference: string | null;
 }
 
-/** The ingredient list: hidden ones left out, repeats of one ingredient added up. */
+// Hidden ingredients are left out; repeats of one ingredient are added up.
 export function ingredientRows(recipe: ParsedRecipe, factor: number, system: UnitSystem): IngredientRow[] {
 	const rows = new Map<string, { row: IngredientRow; quantities: Array<Quantity | null> }>();
 	for (const ingredient of recipe.ingredients) {
@@ -83,7 +83,7 @@ export interface NumberedStep {
 	notes: string[];
 }
 
-/** Every step in order with its section, and the notes written just before it. */
+// Each step carries the notes written just before it.
 export function allSteps(recipe: ParsedRecipe): NumberedStep[] {
 	const steps: NumberedStep[] = [];
 	for (const section of recipe.sections) {

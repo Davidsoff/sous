@@ -1,5 +1,18 @@
-import { describe, expect, it } from 'vitest';
-import { initials, NAV_ITEMS, navCurrent, syncIndicator, type NavItem, type SyncState } from './shell';
+import { describe, expect, it, vi } from 'vitest';
+import {
+	hidesChrome,
+	initials,
+	NAV_ITEMS,
+	navCurrent,
+	SYNC_POLL_BUSY_MS,
+	SYNC_POLL_IDLE_MS,
+	syncIndicator,
+	syncPollDelay,
+	watchSync,
+	type NavItem,
+	type SyncState,
+	type SyncWatchEnv
+} from './shell';
 
 const item = (href: string): NavItem => NAV_ITEMS.find((entry) => entry.href === href)!;
 
@@ -102,5 +115,147 @@ describe('syncIndicator', () => {
 
 	it('says nothing without a remote and nothing waiting', () => {
 		expect(syncIndicator({ ...base, remote: false })).toBeNull();
+	});
+});
+
+describe('hidesChrome', () => {
+	it('hides the app chrome in cook mode only', () => {
+		expect(hidesChrome('/cook')).toBe(true);
+		expect(hidesChrome('/cook/Mains/Pasta')).toBe(true);
+		for (const path of ['/', '/cookbook', '/recipes/cook', '/recipes/Pasta', '/plan']) expect(hidesChrome(path), path).toBe(false);
+	});
+});
+
+const idle: SyncState = { remote: true, lastError: null, pendingChanges: 0, syncing: false };
+
+describe('syncPollDelay', () => {
+	it('checks soon while changes wait or a sync runs', () => {
+		expect(SYNC_POLL_BUSY_MS).toBe(5_000);
+		expect(SYNC_POLL_IDLE_MS).toBe(60_000);
+		expect(syncPollDelay({ ...idle, pendingChanges: 1 })).toBe(SYNC_POLL_BUSY_MS);
+		expect(syncPollDelay({ ...idle, syncing: true })).toBe(SYNC_POLL_BUSY_MS);
+		expect(syncPollDelay(idle)).toBe(SYNC_POLL_IDLE_MS);
+		expect(syncPollDelay({ ...idle, lastError: 'nope' })).toBe(SYNC_POLL_IDLE_MS);
+	});
+});
+
+describe('watchSync', () => {
+	function setup(initial: SyncState = idle) {
+		const doc = new EventTarget() as EventTarget & { visibilityState: DocumentVisibilityState };
+		doc.visibilityState = 'visible';
+		const win = new EventTarget();
+		const timers = new Map<number, { run: () => void; ms: number }>();
+		let next = 0;
+		const responses: Array<SyncState | Error> = [];
+		const load = vi.fn(async () => {
+			const response = responses.shift() ?? idle;
+			if (response instanceof Error) throw response;
+			return response;
+		});
+		const onChange = vi.fn();
+		const env: SyncWatchEnv = {
+			document: doc as unknown as SyncWatchEnv['document'],
+			window: win as unknown as SyncWatchEnv['window'],
+			load,
+			setTimeout: (run, ms) => {
+				timers.set(++next, { run, ms });
+				return next;
+			},
+			clearTimeout: (handle) => timers.delete(handle as number)
+		};
+		const stop = watchSync(env, initial, onChange);
+		const delays = () => [...timers.values()].map((timer) => timer.ms);
+		const flush = async () => {
+			for (let i = 0; i < 5; i++) await Promise.resolve();
+		};
+		async function tick() {
+			const [id, timer] = [...timers.entries()][0];
+			timers.delete(id);
+			timer.run();
+			await flush();
+		}
+		return { doc, win, timers, delays, load, onChange, stop, tick, flush, responses };
+	}
+
+	it('waits on one timer, sooner while the initial state has pending changes', () => {
+		expect(setup().delays()).toEqual([SYNC_POLL_IDLE_MS]);
+		expect(setup({ ...idle, pendingChanges: 2 }).delays()).toEqual([SYNC_POLL_BUSY_MS]);
+	});
+
+	it('loads the status when the timer fires, reports it and schedules the next check', async () => {
+		const watch = setup();
+		watch.responses.push({ ...idle, pendingChanges: 1 }, idle);
+		await watch.tick();
+		expect(watch.onChange).toHaveBeenLastCalledWith({ ...idle, pendingChanges: 1 });
+		expect(watch.delays()).toEqual([SYNC_POLL_BUSY_MS]);
+		await watch.tick();
+		expect(watch.onChange).toHaveBeenLastCalledWith(idle);
+		expect(watch.delays()).toEqual([SYNC_POLL_IDLE_MS]);
+		expect(watch.load).toHaveBeenCalledTimes(2);
+	});
+
+	it('keeps the last state when a check fails, and tries again later', async () => {
+		const watch = setup({ ...idle, pendingChanges: 1 });
+		watch.responses.push(new Error('offline'));
+		await watch.tick();
+		expect(watch.onChange).not.toHaveBeenCalled();
+		expect(watch.delays()).toEqual([SYNC_POLL_BUSY_MS]);
+	});
+
+	it('stops polling while the tab is hidden and checks right away when it comes back', async () => {
+		const watch = setup();
+		watch.doc.visibilityState = 'hidden';
+		watch.doc.dispatchEvent(new Event('visibilitychange'));
+		expect(watch.timers.size).toBe(0);
+		expect(watch.load).not.toHaveBeenCalled();
+
+		watch.doc.visibilityState = 'visible';
+		watch.doc.dispatchEvent(new Event('visibilitychange'));
+		expect(watch.load).toHaveBeenCalledTimes(1);
+		expect(watch.timers.size).toBe(0);
+		await watch.flush();
+		expect(watch.onChange).toHaveBeenCalledWith(idle);
+		expect(watch.delays()).toEqual([SYNC_POLL_IDLE_MS]);
+	});
+
+	it('does not schedule a check after a load that finishes while hidden', async () => {
+		const watch = setup();
+		watch.win.dispatchEvent(new Event('focus'));
+		watch.doc.visibilityState = 'hidden';
+		await watch.flush();
+		expect(watch.onChange).toHaveBeenCalledTimes(1);
+		expect(watch.timers.size).toBe(0);
+	});
+
+	it('checks on focus, one request at a time', async () => {
+		const watch = setup();
+		watch.win.dispatchEvent(new Event('focus'));
+		watch.doc.dispatchEvent(new Event('visibilitychange'));
+		watch.win.dispatchEvent(new Event('focus'));
+		expect(watch.load).toHaveBeenCalledTimes(1);
+		await watch.flush();
+		expect(watch.delays()).toEqual([SYNC_POLL_IDLE_MS]);
+		watch.win.dispatchEvent(new Event('focus'));
+		expect(watch.load).toHaveBeenCalledTimes(2);
+		expect(watch.timers.size).toBe(0);
+	});
+
+	it('stops: clears the timer, ignores late answers and events', async () => {
+		const watch = setup();
+		watch.win.dispatchEvent(new Event('focus'));
+		watch.stop();
+		await watch.flush();
+		expect(watch.onChange).not.toHaveBeenCalled();
+		expect(watch.timers.size).toBe(0);
+		watch.win.dispatchEvent(new Event('focus'));
+		watch.doc.dispatchEvent(new Event('visibilitychange'));
+		expect(watch.load).toHaveBeenCalledTimes(1);
+	});
+
+	it('clears a pending timer on stop', () => {
+		const watch = setup();
+		expect(watch.timers.size).toBe(1);
+		watch.stop();
+		expect(watch.timers.size).toBe(0);
 	});
 });

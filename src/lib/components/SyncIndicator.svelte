@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { Button } from '@ui-sdk/svelte/button';
 	import Icon, { type IconName } from './Icon.svelte';
-	import { syncIndicator, type SyncState, type SyncTone } from '../ui/shell';
+	import { api } from '../ui/api';
+	import { syncIndicator, watchSync, type SyncState, type SyncTone } from '../ui/shell';
 
 	interface Props {
 		sync: SyncState;
@@ -9,7 +10,23 @@
 
 	let { sync }: Props = $props();
 
-	const status = $derived(syncIndicator(sync));
+	// Follows the page data, until a poll brings something newer.
+	let current = $derived(sync);
+	const status = $derived(syncIndicator(current));
+
+	$effect(() =>
+		watchSync(
+			{
+				document,
+				window,
+				load: () => api<SyncState>('/api/sync'),
+				setTimeout: (run, ms) => globalThis.setTimeout(run, ms),
+				clearTimeout: (handle) => globalThis.clearTimeout(handle as number)
+			},
+			sync,
+			(next) => (current = next)
+		)
+	);
 	const icons: Record<SyncTone, IconName> = { error: 'alert', busy: 'sync', pending: 'sync', done: 'check' };
 </script>
 

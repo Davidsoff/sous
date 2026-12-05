@@ -48,3 +48,14 @@ test('an agent can read the navigation and go to another section', async () => {
 	expect(result.ok, result.error?.message).toBe(true);
 	expect(followed).toEqual(['/shopping', '/', '/new']);
 });
+
+test('an agent sees only the page in cook mode', () => {
+	render(AppShell, {
+		pathname: '/cook/Pasta',
+		user: { name: 'Ada Lovelace', email: 'ada@example.com' },
+		sync: { remote: true, lastError: null, pendingChanges: 2, syncing: false },
+		children
+	});
+	const labels = agent.snapshot().filter((entry) => !entry.offPage).map((entry) => entry.label);
+	for (const label of ['Recipes', 'Plan', 'New recipe', '2 changes pending']) expect(labels).not.toContain(label);
+});

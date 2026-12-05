@@ -15,9 +15,9 @@ export interface RecipeIngredient {
 	note: string | null;
 	optional: boolean;
 	hidden: boolean;
-	/** Path of a referenced recipe, relative to the collection root, without `.cook`. */
+	// A referenced recipe's path from the collection root, without `.cook`.
 	reference: string | null;
-	/** True when this occurrence refers back to an earlier definition (`@&name`). */
+	// `@&name`: refers back to an earlier definition.
 	isReference: boolean;
 }
 

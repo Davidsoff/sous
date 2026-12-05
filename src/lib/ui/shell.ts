@@ -65,3 +65,73 @@ export function syncIndicator(sync: SyncState): SyncIndicator | null {
 	if (sync.remote) return { tone: 'done', text: 'Synced', detail: null };
 	return null;
 }
+
+// Cook mode fills the screen; the page carries its own way back.
+export function hidesChrome(pathname: string): boolean {
+	return within(pathname, '/cook');
+}
+
+export const SYNC_POLL_BUSY_MS = 5_000;
+export const SYNC_POLL_IDLE_MS = 60_000;
+
+export function syncPollDelay(sync: SyncState): number {
+	return sync.syncing || sync.pendingChanges > 0 ? SYNC_POLL_BUSY_MS : SYNC_POLL_IDLE_MS;
+}
+
+export interface SyncWatchEnv {
+	document: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'>;
+	window: Pick<Window, 'addEventListener' | 'removeEventListener'>;
+	load: () => Promise<SyncState>;
+	setTimeout: (run: () => void, ms: number) => unknown;
+	clearTimeout: (handle: unknown) => void;
+}
+
+// Polls the sync status while the tab is visible, sooner while changes wait, and right away
+// when the tab comes back. One timer and one request at a time; returns a stop function.
+export function watchSync(env: SyncWatchEnv, initial: SyncState, onChange: (sync: SyncState) => void): () => void {
+	let last = initial;
+	let timer: unknown = null;
+	let loading = false;
+	let stopped = false;
+
+	function clear() {
+		if (timer !== null) env.clearTimeout(timer);
+		timer = null;
+	}
+
+	function schedule() {
+		clear();
+		if (stopped || env.document.visibilityState !== 'visible') return;
+		timer = env.setTimeout(check, syncPollDelay(last));
+	}
+
+	async function check() {
+		if (stopped || loading) return;
+		clear();
+		loading = true;
+		try {
+			last = await env.load();
+			if (!stopped) onChange(last);
+		} catch {
+			// A failed status check keeps the last known state; the next poll tries again.
+		} finally {
+			loading = false;
+			schedule();
+		}
+	}
+
+	function wake() {
+		if (env.document.visibilityState === 'visible') void check();
+		else clear();
+	}
+
+	env.document.addEventListener('visibilitychange', wake);
+	env.window.addEventListener('focus', wake);
+	schedule();
+	return () => {
+		stopped = true;
+		clear();
+		env.document.removeEventListener('visibilitychange', wake);
+		env.window.removeEventListener('focus', wake);
+	};
+}
