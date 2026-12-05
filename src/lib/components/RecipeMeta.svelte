@@ -137,4 +137,11 @@
 		padding-inline-start: 1.25rem;
 		font-size: 0.9375rem;
 	}
+
+	/* With nothing left to print, the empty box would still take a gap in the page's layout. */
+	@media print {
+		.recipe-meta:not(:has(> :not([data-print-hide]))) {
+			display: none;
+		}
+	}
 </style>

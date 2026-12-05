@@ -41,17 +41,7 @@ export function baseName(path: string): string {
 	return path.slice(path.lastIndexOf('/') + 1);
 }
 
-export function fileNameFor(title: string): string {
-	const name = title
-		.normalize('NFC')
-		.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]+/g, ' ')
-		.replace(/^\.+/, '')
-		.replace(/\s+/g, ' ')
-		.trim()
-		.slice(0, 120)
-		.trim();
-	return name || 'Untitled recipe';
-}
+export { fileNameFor } from '../cooklang/file-name';
 
 export const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'heic'] as const;
 export type ImageExtension = (typeof IMAGE_EXTENSIONS)[number];

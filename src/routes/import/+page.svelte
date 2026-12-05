@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldDescription, FieldError, FieldLabel } from '@ui-sdk/svelte/field';
 	import { FileInput, FileInputDropzone, FileInputItem, FileInputItemRemove, FileInputList, FileInputTrigger } from '@ui-sdk/svelte/file-input';
@@ -33,7 +33,8 @@
 	let { data }: PageProps = $props();
 
 	let tab = $state<ImportSource>('web');
-	let address = $state('');
+	// Shared addresses are in the server-rendered input, before the import starts on mount.
+	let address = $state(untrack(() => data.sharedUrl ?? ''));
 	let useAi = $state(false);
 	let text = $state('');
 	let photos = $state<File[]>([]);
@@ -48,7 +49,6 @@
 
 	onMount(() => {
 		if (data.sharedUrl) {
-			address = data.sharedUrl;
 			fromShare = true;
 			void importPage();
 		}

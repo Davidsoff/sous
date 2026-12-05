@@ -11,6 +11,7 @@ import {
 	photoUrl,
 	readDraft,
 	rejectionMessage,
+	renamedNotice,
 	saveRequest,
 	setFrontMatterTitle,
 	splitPath
@@ -140,6 +141,26 @@ describe('saveRequest', () => {
 			method: 'PUT',
 			json: { text: 'Mix.', path: 'Chai', message: 'Renamed' }
 		});
+	});
+});
+
+describe('renamedNotice', () => {
+	it('explains a numbered name given because the title was taken', () => {
+		expect(renamedNotice('Soup 2', 'Soup')).toBe('A recipe called “Soup” already exists, so this one is saved as “Soup 2”.');
+		expect(renamedNotice('Mains/Pie apple 12', ' Pie: apple ')).toBe('A recipe called “Pie apple” already exists, so this one is saved as “Pie apple 12”.');
+		expect(renamedNotice('Untitled recipe 3', '')).toBe('A recipe called “Untitled recipe” already exists, so this one is saved as “Untitled recipe 3”.');
+		expect(renamedNotice('Soup 2 2', 'Soup 2')).toBe('A recipe called “Soup 2” already exists, so this one is saved as “Soup 2 2”.');
+	});
+
+	it('says nothing when the recipe got the name its title asked for', () => {
+		expect(renamedNotice('Soup', 'Soup')).toBeNull();
+		expect(renamedNotice('Mains/Soup 2', 'Soup 2')).toBeNull();
+		expect(renamedNotice('Soupy 2', 'Soup')).toBeNull();
+		expect(renamedNotice('Soup 2x', 'Soup')).toBeNull();
+		expect(renamedNotice('Soup  2', 'Soup')).toBeNull();
+		expect(renamedNotice('Soup', 'Stew')).toBeNull();
+		expect(renamedNotice('Old/Soup 2/Soup', 'Soup')).toBeNull();
+		expect(renamedNotice('Old Soup 2', 'Soup')).toBeNull();
 	});
 });
 

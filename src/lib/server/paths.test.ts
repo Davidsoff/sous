@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { baseName, cleanPath, extensionForType, fileNameFor, folderOf, PathError, recipeFile, recipePath } from './paths';
+import { baseName, cleanPath, extensionForType, folderOf, PathError, recipeFile, recipePath } from './paths';
 
 describe('cleanPath', () => {
 	it('normalises slashes and spaces', () => {
@@ -50,19 +50,6 @@ describe('recipe paths', () => {
 		expect(folderOf('c')).toBe('');
 		expect(baseName('a/b/c')).toBe('c');
 		expect(baseName('c')).toBe('c');
-	});
-});
-
-describe('fileNameFor', () => {
-	it('makes a readable file name', () => {
-		expect(fileNameFor('  Mac & Cheese: the "best"  ')).toBe('Mac & Cheese the best');
-		expect(fileNameFor('a/b\\c')).toBe('a b c');
-		expect(fileNameFor('...hidden')).toBe('hidden');
-		expect(fileNameFor('Tab\there')).toBe('Tab here');
-		expect(fileNameFor('')).toBe('Untitled recipe');
-		expect(fileNameFor('///')).toBe('Untitled recipe');
-		expect(fileNameFor(`${'a'.repeat(119)} b`)).toBe('a'.repeat(119));
-		expect(fileNameFor('é')).toBe('é');
 	});
 });
 

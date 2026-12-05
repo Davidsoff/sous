@@ -1,3 +1,4 @@
+import { fileNameFor } from '../cooklang/file-name';
 import { recipeUrl } from './api';
 
 export const DRAFT_KEY = 'sous:import-draft';
@@ -118,6 +119,14 @@ export function saveRequest(input: SaveInput): SaveRequest {
 	if (target !== input.path) json.path = target;
 	if (message) json.message = message;
 	return { url: recipeUrl(input.path, '/api/recipes'), method: 'PUT', json };
+}
+
+// New recipes whose name is taken get a free numbered name on the server, like "Soup 2".
+export function renamedNotice(savedPath: string, title: string): string | null {
+	const wanted = fileNameFor(title);
+	const { name } = splitPath(savedPath);
+	if (!name.startsWith(wanted) || !/^ \d+$/.test(name.slice(wanted.length))) return null;
+	return `A recipe called “${wanted}” already exists, so this one is saved as “${name}”.`;
 }
 
 export type ErrorField = 'title' | 'name' | 'folder' | 'text' | 'form';

@@ -41,6 +41,7 @@
 		photoUrl,
 		PREVIEW_DELAY,
 		rejectionMessage,
+		renamedNotice,
 		saveRequest,
 		setFrontMatterTitle,
 		splitPath,
@@ -230,7 +231,9 @@
 		const photoProblem = await savePhoto(summary.path);
 		leaving = true;
 		onSaved?.(summary);
-		if (photoProblem) toast.warning(`Saved ${summary.title}, but not its photo`, { description: photoProblem });
+		const renamed = isNew ? renamedNotice(summary.path, title) : null;
+		if (photoProblem) toast.warning(`Saved ${summary.title}, but not its photo`, { description: renamed ? `${renamed} ${photoProblem}` : photoProblem });
+		else if (renamed) toast.info(`Saved ${summary.title}`, { description: renamed });
 		else toast.success(`Saved ${summary.title}`);
 		await navigate(recipeUrl(summary.path));
 	}

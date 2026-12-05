@@ -202,6 +202,29 @@ describe('RecipeEditor for a new recipe', () => {
 		expect(calls('PUT /api/photos/Drinks/Tea')).toHaveLength(0);
 	});
 
+	it('says when the title was taken and the recipe got a numbered name', async () => {
+		server({ 'POST /api/recipes': () => Response.json(summary('Tea 2', 'Tea'), { status: 201 }) });
+		const user = userEvent.setup();
+		editNew();
+		await user.type(titleInput(), 'Tea');
+		await user.click(save());
+		expect(await screen.findByText('Saved Tea')).toBeTruthy();
+		expect(screen.getByText('A recipe called “Tea” already exists, so this one is saved as “Tea 2”.')).toBeTruthy();
+		expect(kit.navigate).toHaveBeenCalledWith('/recipes/Tea%202');
+	});
+
+	it('mentions the numbered name next to a photo problem', async () => {
+		server({
+			'POST /api/recipes': () => Response.json(summary('Tea 2', 'Tea'), { status: 201 }),
+			'POST /api/photos/Tea%202': () => Response.json({ message: 'The page refused the download' }, { status: 502 })
+		});
+		const user = userEvent.setup();
+		editNew({ text: '---\ntitle: Tea\n---\n\nBrew.', imageUrl: 'https://example.com/tea.jpg' });
+		await user.click(save());
+		expect(await screen.findByText('Saved Tea, but not its photo')).toBeTruthy();
+		expect(screen.getByText('A recipe called “Tea” already exists, so this one is saved as “Tea 2”. The page refused the download')).toBeTruthy();
+	});
+
 	it('picks an existing folder from the list', async () => {
 		const { calls } = server({ 'POST /api/recipes': () => Response.json(summary('Desserts/Pie'), { status: 201 }) });
 		const user = userEvent.setup();
