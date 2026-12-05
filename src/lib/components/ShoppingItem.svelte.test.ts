@@ -14,15 +14,17 @@ function row(extra: Partial<ShoppingRow> = {}): ShoppingRow {
 		optionalOnly: false,
 		checked: false,
 		pantry: '500 g',
+		names: ['potatoes'],
 		...extra
 	};
 }
 
-function setup(extra: Partial<ShoppingRow> = {}) {
+function setup(extra: Partial<ShoppingRow> = {}, removable = true) {
 	const onCheckedChange = vi.fn();
 	const onMove = vi.fn();
-	const view = render(ShoppingItem, { row: row(extra), onCheckedChange, onMove });
-	return { ...view, onCheckedChange, onMove };
+	const onRemove = vi.fn();
+	const view = render(ShoppingItem, { row: row(extra), onCheckedChange, onMove, onRemove: removable ? onRemove : undefined });
+	return { ...view, onCheckedChange, onMove, onRemove };
 }
 
 describe('ShoppingItem', () => {
@@ -69,5 +71,30 @@ describe('ShoppingItem', () => {
 		await user.click(screen.getByRole('button', { name: 'Actions for Potatoes' }));
 		await user.click(await screen.findByRole('menuitem', { name: 'Move to aisle…' }));
 		expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ name: 'Potatoes' }));
+	});
+
+	it('offers Remove from list only for items typed by hand', async () => {
+		const user = userEvent.setup();
+		const { onRemove, onMove } = setup({ sources: ['Stew', 'Added by hand'] });
+		await user.click(screen.getByRole('button', { name: 'Actions for Potatoes' }));
+		await user.click(await screen.findByRole('menuitem', { name: 'Remove from list' }));
+		expect(onRemove).toHaveBeenCalledWith(expect.objectContaining({ name: 'Potatoes' }));
+		expect(onMove).not.toHaveBeenCalled();
+	});
+
+	it('leaves Remove from list out for recipe ingredients', async () => {
+		const user = userEvent.setup();
+		setup();
+		await user.click(screen.getByRole('button', { name: 'Actions for Potatoes' }));
+		await screen.findByRole('menuitem', { name: 'Move to aisle…' });
+		expect(screen.queryByRole('menuitem', { name: 'Remove from list' })).toBeNull();
+	});
+
+	it('does not offer removal without a handler', async () => {
+		const user = userEvent.setup();
+		setup({ sources: ['Added by hand'] }, false);
+		await user.click(screen.getByRole('button', { name: 'Actions for Potatoes' }));
+		await screen.findByRole('menuitem', { name: 'Move to aisle…' });
+		expect(screen.queryByRole('menuitem', { name: 'Remove from list' })).toBeNull();
 	});
 });

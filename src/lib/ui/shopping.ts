@@ -66,6 +66,12 @@ export function entryServings(quantity: Quantity | null, recipeServings: number 
 	return unit === 'servings' || unit === 'serving' ? amount : null;
 }
 
+export function menuHint(quantity: Quantity | null): string {
+	const amount = quantityText(quantity);
+	if (!amount) return 'Week menu';
+	return quantity?.unit?.trim() ? `Week menu · ${amount}` : `Week menu × ${amount}`;
+}
+
 export function servingsQuantity(servings: number): string {
 	return `${servings}%servings`;
 }

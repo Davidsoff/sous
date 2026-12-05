@@ -66,6 +66,18 @@ export function referenceFactor(recipe: ParsedRecipe, quantity: Quantity | null,
 	return { factor: inBase(amount, quantity.unit) / inBase(yieldAmount, match.unit), warning: null };
 }
 
+// A plain number multiplies the whole menu; `%servings` replaces the menu's default
+// servings, used by recipes in it that have no amount of their own.
+export function menuScale(menu: Menu, quantity: Quantity | null, label: string): { scale: number; servings: number | null; warning: string | null } {
+	const servings = typeof menu.meta.servings === 'number' ? menu.meta.servings : null;
+	const amount = quantity ? firstNumber(quantity.value) : null;
+	if (!quantity || amount === null) return { scale: 1, servings, warning: null };
+	const unit = quantity.unit?.trim().toLowerCase() ?? '';
+	if (!unit) return { scale: amount, servings, warning: null };
+	if (unit === 'servings' || unit === 'serving') return { scale: 1, servings: amount, warning: null };
+	return { scale: 1, servings, warning: `Can't scale ${label} by ${quantity.unit}, only by a number or servings` };
+}
+
 function recipeTitle(path: string, recipe: ParsedRecipe): string {
 	return recipe.meta.title ?? path.split('/').pop() ?? path;
 }
@@ -86,7 +98,7 @@ export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoa
 		}
 	};
 
-	const expandPath = async (path: string, quantity: Quantity | null, optional: boolean, trail: string[], defaultServings: number | null) => {
+	const expandPath = async (path: string, quantity: Quantity | null, optional: boolean, trail: string[], defaultServings: number | null, scale = 1) => {
 		if (trail.includes(path) || trail.length >= MAX_DEPTH) {
 			result.warnings.push(`Skipped ${path}: it refers back to itself`);
 			return;
@@ -98,7 +110,7 @@ export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoa
 		}
 		const { factor, warning } = referenceFactor(recipe, quantity, defaultServings);
 		if (warning) result.warnings.push(warning);
-		await expandRecipe(path, recipe, factor, optional, [...trail, path]);
+		await expandRecipe(path, recipe, factor * scale, optional, [...trail, path]);
 	};
 
 	// Only optional children are expanded, so a ref's own flag says whether it is optional.
@@ -106,14 +118,17 @@ export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoa
 		const isOptional = ref.optional;
 		const menu = await loader.menu(ref.path);
 		if (menu) {
-			const servings = typeof menu.meta.servings === 'number' ? menu.meta.servings : null;
+			const label = ref.path.replace(/\.menu$/, '');
+			const { scale, servings, warning } = menuScale(menu, ref.quantity, label);
+			if (warning) result.warnings.push(warning);
 			for (const day of menu.days) {
 				for (const meal of day.meals) {
 					for (const entry of meal.entries) {
 						if (entry.kind === 'recipe') {
-							await expandPath(entry.path, entry.quantity, isOptional, [], servings);
+							await expandPath(entry.path, entry.quantity, isOptional, [], servings, scale);
 						} else {
-							result.needs.push({ name: entry.name, quantity: entry.quantity, optional: isOptional, source: ref.path.replace(/\.menu$/, '') });
+							const quantity = scaleQuantity(entry.quantity, scale);
+							result.needs.push({ name: entry.name, quantity, optional: isOptional, source: label });
 						}
 					}
 				}
@@ -149,6 +164,8 @@ export interface ShoppingRow {
 	optionalOnly: boolean;
 	checked: boolean;
 	pantry: string | null;
+	// Every normalized name merged into this row, so check-offs under a synonym can be undone.
+	names: string[];
 }
 
 export interface ShoppingGroup {
@@ -190,7 +207,8 @@ export function buildShoppingList(
 					sources: [],
 					optionalOnly: true,
 					checked: false,
-					pantry: null
+					pantry: null,
+					names: []
 				},
 				required: [],
 				optional: [],
@@ -212,7 +230,8 @@ export function buildShoppingList(
 		const { row } = building;
 		row.quantities = addQuantities(building.required);
 		row.optionalQuantities = addQuantities(building.optional);
-		row.checked = [row.key, ...building.names].some((name) => checked.get(name) === true);
+		row.names = [...new Set([row.key, ...building.names])];
+		row.checked = row.names.some((name) => checked.get(name) === true);
 		const inPantry = [row.name, ...building.names].map((name) => findPantryItem(pantry, name)).find(Boolean);
 		row.pantry = inPantry ? quantityText(inPantry.quantity) || 'in stock' : null;
 		const group = groups.get(building.category) ?? { index: building.categoryIndex, rows: [] };

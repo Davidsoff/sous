@@ -2,18 +2,25 @@
 	import { Checkbox, CheckboxIndicator } from '@ui-sdk/svelte/checkbox';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/svelte/menu';
-	import type { ShoppingRow } from '../cooklang/shopping-list';
+	import { ADDED_BY_HAND, type ShoppingRow } from '../cooklang/shopping-list';
 	import { rowNotes } from '../ui/shopping';
 
 	interface Props {
 		row: ShoppingRow;
 		onCheckedChange: (row: ShoppingRow, checked: boolean) => void;
 		onMove: (row: ShoppingRow) => void;
+		onRemove?: (row: ShoppingRow) => void;
 	}
 
-	let { row, onCheckedChange, onMove }: Props = $props();
+	let { row, onCheckedChange, onMove, onRemove }: Props = $props();
 
 	const notes = $derived(rowNotes(row));
+	const removable = $derived(onRemove !== undefined && row.sources.includes(ADDED_BY_HAND));
+
+	function act(value: string) {
+		if (value === 'remove') onRemove?.(row);
+		else onMove(row);
+	}
 </script>
 
 <li class="item" data-done={row.checked || undefined}>
@@ -29,7 +36,7 @@
 		</div>
 	</Field>
 	<div data-print-hide>
-		<Menu onAction={() => onMove(row)}>
+		<Menu onAction={act}>
 			<MenuTrigger aria-label={`Actions for ${row.name}`} data-variant="ghost" data-size="sm">
 				<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false">
 					<circle cx="5" cy="12" r="1.75" />
@@ -39,6 +46,9 @@
 			</MenuTrigger>
 			<MenuContent align="end">
 				<MenuItem value="move">Move to aisle…</MenuItem>
+				{#if removable}
+					<MenuItem value="remove">Remove from list</MenuItem>
+				{/if}
 			</MenuContent>
 		</Menu>
 	</div>

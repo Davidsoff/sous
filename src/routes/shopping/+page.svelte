@@ -17,7 +17,7 @@
 	import type { ListEntry, ShoppingView } from '#lib/server/services/shopping.ts';
 	import { api, errorMessage, recipeUrl } from '#lib/ui/api.ts';
 	import { refresh } from '#lib/ui/kit.ts';
-	import { aisleOf, aisleOptions, arrangeGroups, countRows, entryServings, servingsQuantity, splitItems, startAutoRefresh } from '#lib/ui/shopping.ts';
+	import { aisleOf, aisleOptions, arrangeGroups, countRows, entryServings, menuHint, servingsQuantity, splitItems, startAutoRefresh } from '#lib/ui/shopping.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -65,7 +65,8 @@
 
 	async function check(row: ShoppingRow, checked: boolean) {
 		overrides.set(row.key, checked);
-		await send({ action: 'check', names: [row.name], checked });
+		// Unchecking sends every synonym, since another client may have checked it under one.
+		await send({ action: 'check', names: checked ? [row.name] : row.names, checked });
 		if (overrides.get(row.key) === checked) overrides.delete(row.key);
 		await refresh();
 	}
@@ -90,6 +91,10 @@
 			confirmLabel: 'Clear everything'
 		});
 		if (yes) await change({ action: 'clear' });
+	}
+
+	async function removeItem(row: ShoppingRow) {
+		if (await change({ action: 'remove-items', names: row.names })) toast.success(`Removed ${row.name} from the list`);
 	}
 
 	function startMove(row: ShoppingRow) {
@@ -167,7 +172,7 @@
 					<h2 id={`aisle-${i}`}>{group.name}</h2>
 					<ul>
 						{#each group.rows as row (row.key)}
-							<ShoppingItem {row} onCheckedChange={check} onMove={startMove} />
+							<ShoppingItem {row} onCheckedChange={check} onMove={startMove} onRemove={removeItem} />
 						{/each}
 					</ul>
 				</section>
@@ -192,7 +197,7 @@
 								{#if !entry.found}
 									<span class="warning">Not found</span>
 								{:else if entry.kind === 'menu'}
-									<span class="hint">Week menu</span>
+									<span class="hint">{menuHint(entry.quantity)}</span>
 								{:else if servings === null}
 									<span class="hint">{quantityText(entry.quantity)}</span>
 								{/if}

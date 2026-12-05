@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { RecipeStore } from '../store';
 import { alice, git } from '../test-helpers';
-import { addItems, addReferences, clearList, readMenu, removeChecked, removeEntry, setChecked, shoppingLoader, shoppingView, updateEntry } from './shopping';
+import { addItems, addReferences, clearList, readMenu, removeChecked, removeEntry, removeItems, setChecked, shoppingLoader, shoppingView, updateEntry } from './shopping';
 import { seededStore } from './test-store';
 
 let cleanup: (() => Promise<void>) | null = null;
@@ -121,6 +121,36 @@ describe('shopping service', () => {
 		expect(await store.readData('.shopping-list')).toBe('');
 		expect(await store.readData('.shopping-checked')).toBe('');
 		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Clear the shopping list');
+	});
+
+	it('removes items typed by hand, also under an aisle synonym', async () => {
+		const store = await setup({ '.shopping-list': './Pasta\ncourgette{2}\nmilk\nZucchini\n' });
+		await removeItems(store, alice, ['Zucchini ']);
+		expect(await store.readData('.shopping-list')).toBe('./Pasta\nmilk\n');
+		await store.flush();
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Remove courgette, Zucchini from the shopping list');
+		await expect(removeItems(store, alice, ['zucchini', ' '])).rejects.toThrow('That item is no longer on the list');
+		await removeItems(store, alice, ['', 'MILK']);
+		expect(await store.readData('.shopping-list')).toBe('./Pasta\n');
+	});
+
+	it('names every synonym a row was checked under, so all of them can be unchecked', async () => {
+		const store = await setup({ '.shopping-list': './Pasta\n' });
+		await setChecked(store, alice, ['courgette'], true);
+		let zucchini = row(await shoppingView(store), 'zucchini');
+		expect(zucchini?.checked).toBe(true);
+		expect(zucchini?.names).toEqual(['zucchini', 'courgette']);
+		await setChecked(store, alice, zucchini!.names, false);
+		zucchini = row(await shoppingView(store), 'zucchini');
+		expect(zucchini?.checked).toBe(false);
+	});
+
+	it('scales a menu on the list by its amount', async () => {
+		const store = await setup({ '.shopping-list': './Plans/2026-W49.menu{2}\n' });
+		const view = await shoppingView(store);
+		expect(view.entries[0]).toMatchObject({ kind: 'menu', quantity: { value: { kind: 'number', value: 2 } } });
+		expect(row(view, 'spaghetti')?.quantities).toEqual([{ value: { kind: 'number', value: 800 }, unit: 'g', scalable: true }]);
+		expect(row(view, 'bread')?.quantities).toEqual([{ value: { kind: 'number', value: 2 }, unit: null, scalable: true }]);
 	});
 
 	it('keeps check-offs made under an aisle name', async () => {

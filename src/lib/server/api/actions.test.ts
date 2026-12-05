@@ -53,6 +53,9 @@ describe('shopping actions', () => {
 		await shoppingAction(store, alice, { action: 'update', index: 1, quantity: '3' });
 		await shoppingAction(store, alice, { action: 'remove', index: 3 });
 		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Mains/Pasta{3}\nmilk\n');
+		await shoppingAction(store, alice, { action: 'add-items', items: ['eggs'] });
+		await shoppingAction(store, alice, { action: 'remove-items', names: ['Eggs'] });
+		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Mains/Pasta{3}\nmilk\n');
 		await shoppingAction(store, alice, { action: 'check', names: ['milk'], checked: true });
 		await shoppingAction(store, alice, { action: 'remove-checked' });
 		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Mains/Pasta{3}\n');
@@ -68,6 +71,8 @@ describe('shopping actions', () => {
 		await expect(shoppingAction(store, alice, { action: 'add-recipes', recipes: Array(101).fill({ path: 'Soup' }) })).rejects.toThrow('1 to 100');
 		await expect(shoppingAction(store, alice, { action: 'add-recipes', recipes: ['Soup'] })).rejects.toThrow('Each recipe must be a JSON object');
 		await expect(shoppingAction(store, alice, { action: 'remove', index: -1 })).rejects.toThrow('"index"');
+		await expect(shoppingAction(store, alice, { action: 'remove-items', names: 'milk' })).rejects.toThrow('"names" must be a list of text');
+		await expect(shoppingAction(store, alice, { action: 'remove-items', names: Array(501).fill('milk') })).rejects.toThrow('"names" has more than 500');
 	});
 });
 

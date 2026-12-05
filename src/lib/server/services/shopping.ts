@@ -2,7 +2,7 @@ import { indexAisle, matchAisle, normalizeName, parseAisle } from '../../cooklan
 import { parseIngredientLine } from '../../cooklang/ingredient-line';
 import { parseMenu, type Menu } from '../../cooklang/menu';
 import { parsePantry } from '../../cooklang/pantry';
-import { checkLine, compactChecked, parseChecked, parseShoppingList, serializeShoppingList, type ShoppingEntry } from '../../cooklang/shopping';
+import { checkLine, compactChecked, parseChecked, parseShoppingList, serializeShoppingList, type ShoppingEntry, type ShoppingFree } from '../../cooklang/shopping';
 import { buildShoppingList, collectNeeds, type ShoppingGroup, type ShoppingLoader } from '../../cooklang/shopping-list';
 import type { Quantity } from '../../cooklang/types';
 import type { Author } from '../git';
@@ -12,7 +12,6 @@ import { AISLE_FILE, PANTRY_FILE, SHOPPING_CHECKED, SHOPPING_LIST, StoreError, t
 export interface ListEntry {
 	index: number;
 	kind: 'recipe' | 'menu' | 'item';
-	/** Recipe or menu path for references; the item's name otherwise. */
 	path: string | null;
 	label: string;
 	quantity: Quantity | null;
@@ -87,7 +86,6 @@ export async function shoppingView(store: RecipeStore): Promise<ShoppingView> {
 	return { entries: view, groups, missing, warnings };
 }
 
-/** Adds recipes (or a week menu) to the list as references, so amounts follow the recipe. */
 export async function addReferences(store: RecipeStore, author: Author, refs: Array<{ path: string; quantity: Quantity | null }>): Promise<void> {
 	const entries = await readList(store);
 	const added: string[] = [];
@@ -105,7 +103,6 @@ export async function addReferences(store: RecipeStore, author: Author, refs: Ar
 	if (added.length) await writeList(store, entries, author, `Add ${added.join(', ')} to the shopping list`);
 }
 
-/** Adds things typed by hand, like `2 l milk`. */
 export async function addItems(store: RecipeStore, author: Author, lines: string[]): Promise<void> {
 	const entries = await readList(store);
 	const names: string[] = [];
@@ -134,19 +131,32 @@ export async function removeEntry(store: RecipeStore, author: Author, index: num
 	await writeList(store, entries, author, `Remove ${name} from the shopping list`);
 }
 
+// Matches by aisle common name too, so "whole milk" goes when the row is "Milk".
+export async function removeItems(store: RecipeStore, author: Author, names: string[]): Promise<void> {
+	const wanted = new Set(names.map(normalizeName));
+	const aisle = indexAisle(parseAisle(await store.readData(AISLE_FILE)));
+	const entries = await readList(store);
+	const matches = (name: string) => [name, matchAisle(aisle, name)?.commonName ?? name].some((n) => wanted.has(normalizeName(n)));
+	const removed = entries.filter((entry): entry is ShoppingFree => entry.kind === 'item' && matches(entry.name));
+	if (!removed.length) throw new StoreError('That item is no longer on the list', 404);
+	const gone = new Set<ShoppingEntry>(removed);
+	const kept = entries.filter((entry) => !gone.has(entry));
+	const label = [...new Set(removed.map((entry) => entry.name))].join(', ');
+	await writeList(store, kept, author, `Remove ${label} from the shopping list`);
+}
+
 export async function setChecked(store: RecipeStore, author: Author, names: string[], checked: boolean): Promise<void> {
 	const lines = names.filter((n) => n.trim()).map((n) => checkLine(n, checked));
 	if (!lines.length) return;
 	await store.appendData(SHOPPING_CHECKED, lines.join(''), author, checked ? 'Check off shopping' : 'Uncheck shopping');
 }
 
-/** Empties the list after shopping. */
 export async function clearList(store: RecipeStore, author: Author): Promise<void> {
 	await store.writeData(SHOPPING_LIST, '', author, 'Clear the shopping list');
 	await store.writeData(SHOPPING_CHECKED, '', author, 'Clear the shopping list', 'now');
 }
 
-/** Removes checked-off items typed by hand and drops check-offs for things no longer on the list. */
+// Also drops check-offs for things no longer on the list, so the log stays short.
 export async function removeChecked(store: RecipeStore, author: Author): Promise<void> {
 	const state = parseChecked(await store.readData(SHOPPING_CHECKED));
 	const entries = (await readList(store)).filter((entry) => entry.kind !== 'item' || state.get(normalizeName(entry.name)) !== true);

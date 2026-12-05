@@ -5,7 +5,7 @@ import { fileNameFor, recipePath } from '../paths';
 import type { RecipeStore } from '../store';
 import { addToPlan, moveInPlan, removeFromPlan } from '../services/plan';
 import { deletePantryItem, saveAisleText, savePantryItem, setAisle } from '../services/pantry';
-import { addItems, addReferences, clearList, removeChecked, removeEntry, setChecked, updateEntry } from '../services/shopping';
+import { addItems, addReferences, clearList, removeChecked, removeEntry, removeItems, setChecked, updateEntry } from '../services/shopping';
 import type { PantryItem } from '../../cooklang/pantry';
 
 const MAX_RECIPE = 500_000;
@@ -33,7 +33,7 @@ export async function updateRecipe(store: RecipeStore, author: Author, path: str
 	return store.save(target, content, author, { previousPath: path, message: optionalText(body, 'message', { max: 500 }) ?? undefined });
 }
 
-const SHOPPING_ACTIONS = ['add-recipes', 'add-items', 'update', 'remove', 'check', 'clear', 'remove-checked'] as const;
+const SHOPPING_ACTIONS = ['add-recipes', 'add-items', 'update', 'remove', 'remove-items', 'check', 'clear', 'remove-checked'] as const;
 
 export async function shoppingAction(store: RecipeStore, author: Author, body: Body): Promise<void> {
 	switch (oneOf(body, 'action', SHOPPING_ACTIONS)) {
@@ -52,6 +52,8 @@ export async function shoppingAction(store: RecipeStore, author: Author, body: B
 			return updateEntry(store, author, integer(body, 'index'), quantity(body, 'quantity'));
 		case 'remove':
 			return removeEntry(store, author, integer(body, 'index'));
+		case 'remove-items':
+			return removeItems(store, author, textList(body, 'names', 500));
 		case 'check':
 			return setChecked(store, author, textList(body, 'names', 500), flag(body, 'checked'));
 		case 'clear':

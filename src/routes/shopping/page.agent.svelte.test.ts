@@ -65,6 +65,11 @@ test('an agent can check off an item, add one and change servings', async () => 
 	expect(servings.ok, servings.error?.message).toBe(true);
 	await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
 	expect(JSON.parse(String(fetch.mock.calls[2][1]?.body))).toEqual({ action: 'update', index: 0, quantity: '8%servings' });
+
+	const remove = await agent.act({ steps: [{ ref: 'Actions for Milk', action: 'press', args: ['Remove from list'] }] });
+	expect(remove.ok, remove.error?.message).toBe(true);
+	await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
+	expect(JSON.parse(String(fetch.mock.calls[3][1]?.body))).toEqual({ action: 'remove-items', names: ['milk'] });
 });
 
 test('an agent needs a person to clear the list', async () => {

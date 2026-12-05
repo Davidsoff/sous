@@ -36,7 +36,6 @@ function indentLevel(line: string): number {
 	return Math.floor(leading.replace(/\t/g, '  ').length / 2);
 }
 
-/** Parses a `.shopping-list` file: nested recipe references, `?` selection lines and free-hand items. */
 export function parseShoppingList(text: string): ShoppingEntry[] {
 	const entries: ShoppingEntry[] = [];
 	const stack: ShoppingRef[] = [];
@@ -102,7 +101,7 @@ export function serializeShoppingList(entries: ShoppingEntry[]): string {
 	return lines.length ? lines.join('\n') + '\n' : '';
 }
 
-/** Replays a `.shopping-checked` log; the last `+`/`-` line for a name wins. */
+// The log is append-only, so the last `+`/`-` line for a name wins.
 export function parseChecked(text: string): Map<string, boolean> {
 	const state = new Map<string, boolean>();
 	for (const line of text.split(/\r?\n/)) {
@@ -116,7 +115,6 @@ export function checkLine(name: string, checked: boolean): string {
 	return `${checked ? '+' : '-'} ${name.trim()}\n`;
 }
 
-/** Rewrites the log with one `+` line per checked ingredient still on the list. */
 export function compactChecked(state: Map<string, boolean>, current: Iterable<string>): string {
 	const keep = new Set([...current].map(normalizeName));
 	const lines = [...state.entries()]

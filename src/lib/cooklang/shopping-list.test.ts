@@ -4,7 +4,7 @@ import { parseMenu, type Menu } from './menu';
 import { parsePantry } from './pantry';
 import { parseQuantity } from './quantity';
 import { parseShoppingList } from './shopping';
-import { buildShoppingList, collectNeeds, OTHER, referenceFactor, type Need, type ShoppingLoader } from './shopping-list';
+import { buildShoppingList, collectNeeds, menuScale, OTHER, referenceFactor, type Need, type ShoppingLoader } from './shopping-list';
 import type { ParsedRecipe, RecipeIngredient } from './types';
 
 function ingredient(name: string, quantity: string | null, extra: Partial<RecipeIngredient> = {}): RecipeIngredient {
@@ -179,9 +179,52 @@ describe('collectNeeds', () => {
 		expect(result.needs.find((n) => n.name === 'spaghetti')?.quantity).toEqual(parseQuantity('200%g'));
 	});
 
+	it('multiplies a whole menu by a plain number', async () => {
+		const result = await collectNeeds(parseShoppingList('./Plans/Week{2}\n'), loader);
+		expect(result.needs.find((n) => n.name === 'spaghetti')?.quantity).toEqual(parseQuantity('800%g'));
+		expect(result.needs.find((n) => n.name === 'bread')?.quantity).toEqual(parseQuantity('2'));
+		expect(result.needs.find((n) => n.name === 'lettuce')?.quantity).toEqual(parseQuantity('4'));
+		expect(result.needs.find((n) => n.name === 'tomatoes')?.quantity).toEqual(parseQuantity('800%g'));
+		expect(result.warnings).toEqual([]);
+	});
+
+	it('sets the default servings of a menu with %servings', async () => {
+		const result = await collectNeeds(parseShoppingList('./Plans/Week{6%servings}\n'), loader);
+		expect(result.needs.find((n) => n.name === 'spaghetti')?.quantity).toEqual(parseQuantity('600%g'));
+		expect(result.needs.find((n) => n.name === 'bread')?.quantity).toEqual(parseQuantity('1'));
+		expect(result.needs.find((n) => n.name === 'lettuce')?.quantity).toEqual(parseQuantity('2'));
+	});
+
+	it('warns about a menu amount in another unit and leaves the menu as planned', async () => {
+		const result = await collectNeeds(parseShoppingList('./Plans/Week{2%kg}\n'), loader);
+		expect(result.needs.find((n) => n.name === 'spaghetti')?.quantity).toEqual(parseQuantity('400%g'));
+		expect(result.warnings).toEqual(["Can't scale Plans/Week by kg, only by a number or servings"]);
+	});
+
 	it('passes on yield warnings', async () => {
 		const result = await collectNeeds(parseShoppingList('./Pasta{2%cups}\n'), loader);
 		expect(result.warnings).toEqual(['No yield in cups to scale Pasta by']);
+	});
+});
+
+describe('menuScale', () => {
+	const menu = parseMenu('---\nservings: 4\n---\n== Monday ==\n@./Pasta{}');
+	const plain = parseMenu('== Monday ==\n@./Pasta{}');
+
+	it('keeps the menu as planned without an amount', () => {
+		expect(menuScale(menu, null, 'W')).toEqual({ scale: 1, servings: 4, warning: null });
+		expect(menuScale(plain, null, 'W')).toEqual({ scale: 1, servings: null, warning: null });
+		expect(menuScale(menu, parseQuantity('some'), 'W')).toEqual({ scale: 1, servings: 4, warning: null });
+	});
+
+	it('multiplies by a number and overrides servings', () => {
+		expect(menuScale(menu, parseQuantity('3'), 'W')).toEqual({ scale: 3, servings: 4, warning: null });
+		expect(menuScale(plain, parseQuantity('2%Servings'), 'W')).toEqual({ scale: 1, servings: 2, warning: null });
+		expect(menuScale(menu, parseQuantity('1%serving'), 'W')).toEqual({ scale: 1, servings: 1, warning: null });
+	});
+
+	it('warns about other units', () => {
+		expect(menuScale(menu, parseQuantity('2%kg'), 'W')).toEqual({ scale: 1, servings: 4, warning: "Can't scale W by kg, only by a number or servings" });
 	});
 });
 
@@ -232,6 +275,14 @@ describe('buildShoppingList', () => {
 	it('matches checked state by any of the names used', () => {
 		const [group] = buildShoppingList([needs[1]], aisle, [], new Map([['tomato', true]]));
 		expect(group.rows[0].checked).toBe(true);
+		expect(group.rows[0].names).toEqual(['tomatoes', 'tomato']);
+	});
+
+	it('lists each name merged into a row once', () => {
+		const groups = build();
+		expect(groups[0].rows[0].names).toEqual(['tomatoes', 'tomato']);
+		expect(groups[0].rows[1].names).toEqual(['garlic']);
+		expect(groups[2].rows.find((r) => r.name === 'olive oil')?.names).toEqual(['olive oil']);
 	});
 
 	it('trims names and lists each source once', () => {

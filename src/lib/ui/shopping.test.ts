@@ -9,6 +9,7 @@ import {
 	countRows,
 	entryServings,
 	isChecked,
+	menuHint,
 	rowNotes,
 	servingsQuantity,
 	splitItems,
@@ -18,7 +19,7 @@ import {
 const q = (value: number, unit: string | null = null): Quantity => ({ value: { kind: 'number', value }, unit, scalable: true });
 
 function row(name: string, extra: Partial<ShoppingRow> = {}): ShoppingRow {
-	return { key: name.toLowerCase(), name, quantities: [], optionalQuantities: [], sources: [], optionalOnly: false, checked: false, pantry: null, ...extra };
+	return { key: name.toLowerCase(), name, quantities: [], optionalQuantities: [], sources: [], optionalOnly: false, checked: false, pantry: null, names: [name.toLowerCase()], ...extra };
 }
 
 describe('splitItems', () => {
@@ -95,6 +96,15 @@ describe('amountText and rowNotes', () => {
 	it('marks an item only some recipes may want as optional', () => {
 		expect(rowNotes(row('Chives', { optionalOnly: true }))).toEqual(['Optional']);
 		expect(rowNotes(row('Salt'))).toEqual([]);
+	});
+});
+
+describe('menuHint', () => {
+	it('names a week menu and how it is scaled', () => {
+		expect(menuHint(null)).toBe('Week menu');
+		expect(menuHint(q(2))).toBe('Week menu × 2');
+		expect(menuHint(q(6, 'servings'))).toBe('Week menu · 6 servings');
+		expect(menuHint({ value: { kind: 'text', value: 'lots' }, unit: null, scalable: false })).toBe('Week menu × lots');
 	});
 });
 

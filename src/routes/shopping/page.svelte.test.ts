@@ -90,7 +90,7 @@ describe('shopping list page', () => {
 		const fetch = stubFetch({ status: 500, message: 'The repository is busy' });
 		show();
 		await user.click(screen.getByRole('checkbox', { name: 'Carrots' }));
-		expect(sent(fetch).body).toEqual({ action: 'check', names: ['Carrots'], checked: false });
+		expect(sent(fetch).body).toEqual({ action: 'check', names: ['carrots', 'carrot'], checked: false });
 		expect(await screen.findByText('The repository is busy')).toBeTruthy();
 		await waitFor(() => expect(rowNames('Produce')).toEqual(['Potatoes', 'Carrots+']));
 	});
@@ -169,6 +169,35 @@ describe('shopping list page', () => {
 		await user.click(screen.getByRole('button', { name: 'Remove Beef stew' }));
 		expect(sent(fetch).body).toEqual({ action: 'remove', index: 0 });
 		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+	});
+
+	it('removes an item typed by hand from its row menu', async () => {
+		const user = userEvent.setup();
+		const fetch = stubFetch();
+		show();
+		await user.click(screen.getByRole('button', { name: 'Actions for Milk' }));
+		await user.click(await screen.findByRole('menuitem', { name: 'Remove from list' }));
+		expect(sent(fetch).body).toEqual({ action: 'remove-items', names: ['milk'] });
+		expect(await screen.findByText('Removed Milk from the list')).toBeTruthy();
+		expect(kit.refresh).toHaveBeenCalled();
+	});
+
+	it('keeps quiet when removing an item fails', async () => {
+		const user = userEvent.setup();
+		stubFetch({ status: 404, message: 'That item is no longer on the list' });
+		show();
+		await user.click(screen.getByRole('button', { name: 'Actions for Milk' }));
+		await user.click(await screen.findByRole('menuitem', { name: 'Remove from list' }));
+		expect(await screen.findByText('That item is no longer on the list')).toBeTruthy();
+		expect(screen.queryByText('Removed Milk from the list')).toBeNull();
+		expect(kit.refresh).not.toHaveBeenCalled();
+	});
+
+	it('shows how a menu on the list is scaled', () => {
+		const view = shoppingView();
+		view.entries[1] = { ...view.entries[1], quantity: { value: { kind: 'number', value: 2 }, unit: null, scalable: true } };
+		show(view);
+		expect(screen.getByText('Week menu × 2')).toBeTruthy();
 	});
 
 	it('moves an item to another aisle', async () => {

@@ -98,7 +98,7 @@ Tests that touch git set `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=
 | `/api/history/[...path]` | GET `{history}`; `?rev=<hash>` → `{text, parsed}` |
 | `/api/photos/[...path]` | PUT raw image body (jpg/png/webp/heic); POST `{url}` downloads one |
 | `/images/[...file]` | GET a repo photo |
-| `/api/shopping` | GET `ShoppingView`; POST `{action: add-recipes|add-items|update|remove|check|clear|remove-checked, ...}` → view |
+| `/api/shopping` | GET `ShoppingView`; POST `{action: add-recipes|add-items|update|remove|remove-items|check|clear|remove-checked, ...}` → view |
 | `/api/plan/[week]` | GET `WeekView` (week like `2026-W49`) |
 | `/api/plan` | POST `{action: add|remove|move, ...}` |
 | `/api/pantry` | GET/POST `{pantry, aisles}`; actions save, delete, aisles, set-aisle |
