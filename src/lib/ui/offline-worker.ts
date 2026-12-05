@@ -1,4 +1,4 @@
-import { isCacheable, offlinePage, overflow, preferCache } from './offline';
+import { isCacheable, isStartPage, offlinePage, overflow, preferCache, savedPages } from './offline';
 
 export interface RuntimeCache {
 	match(request: Request): Promise<Response | undefined>;
@@ -18,7 +18,8 @@ export async function remember(cache: RuntimeCache, request: Request, response: 
 	// Deleting first moves a refreshed entry to the end, so the oldest-opened go first.
 	await cache.delete(request);
 	await cache.put(request, response);
-	for (const old of overflow(await cache.keys(), max)) await cache.delete(old);
+	const evictable = (await cache.keys()).filter((key) => !isStartPage(key.url));
+	for (const old of overflow(evictable, max)) await cache.delete(old);
 }
 
 // Redirects aren't followed here, so a redirect to the sign-in page never looks like being offline.
@@ -44,11 +45,14 @@ export async function networkFirst(request: Request, env: WorkerEnv): Promise<Re
 		return response;
 	}
 	if (!preferCache(response)) return response as Response;
-	const cached = await (await env.open()).match(request);
+	const cache = await env.open();
+	const cached = await cache.match(request);
 	if (cached) return cached;
 	if (response) return response;
 	if (request.mode === 'navigate') {
-		return new Response(offlinePage(), { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
+		const saved = savedPages((await cache.keys()).map((key) => key.url));
+		const page = offlinePage(new URL(request.url).pathname, saved);
+		return new Response(page, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
 	}
 	throw failure;
 }

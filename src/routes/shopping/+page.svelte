@@ -30,7 +30,7 @@
 	let newItems = $state('');
 	let moving = $state<ShoppingRow | null>(null);
 	let moveOpen = $state(false);
-	const confirmClear = createConfirmDialog();
+	const ask = createConfirmDialog();
 
 	const groups = $derived(arrangeGroups(view.groups, overrides, hideChecked));
 	const counts = $derived(countRows(view.groups, overrides));
@@ -87,7 +87,7 @@
 	}
 
 	async function clearList() {
-		const yes = await confirmClear({
+		const yes = await ask({
 			title: 'Clear the shopping list?',
 			description: 'This removes every recipe, menu and item from the list, and all check-offs.',
 			confirmLabel: 'Clear everything',
@@ -96,7 +96,33 @@
 		if (yes) await change({ action: 'clear' });
 	}
 
+	async function removeChecked() {
+		const yes = await ask({
+			title: 'Remove the checked items?',
+			description: `This removes ${counts.checked} checked ${counts.checked === 1 ? 'item' : 'items'} from the list.`,
+			confirmLabel: 'Remove checked items',
+			agentConfirm: 'Removes every checked item from the shopping list'
+		});
+		if (yes) await change({ action: 'remove-checked' });
+	}
+
+	async function removeEntry(entry: ListEntry) {
+		const yes = await ask({
+			title: `Remove ${entry.label} from the list?`,
+			description: 'Its ingredients leave the shopping list too.',
+			confirmLabel: 'Remove from list',
+			agentConfirm: `Removes ${entry.label} and its ingredients from the shopping list`
+		});
+		if (yes) await change({ action: 'remove', index: entry.index });
+	}
+
 	async function removeItem(row: ShoppingRow) {
+		const yes = await ask({
+			title: `Remove ${row.name} from the list?`,
+			confirmLabel: 'Remove item',
+			agentConfirm: `Removes ${row.name} from the shopping list`
+		});
+		if (!yes) return;
 		if (await change({ action: 'remove-items', names: row.names })) toast.success(`Removed ${row.name} from the list`);
 	}
 
@@ -122,7 +148,7 @@
 <PageHeader title="Shopping list" {description}>
 	{#snippet actions()}
 		{#if !empty}
-			<Button disabled={counts.checked === 0} onclick={() => change({ action: 'remove-checked' })}>Remove checked</Button>
+			<Button disabled={counts.checked === 0} onclick={() => void removeChecked()}>Remove checked</Button>
 			<Button onclick={() => void clearList()}>Clear list</Button>
 		{/if}
 	{/snippet}
@@ -222,7 +248,7 @@
 										{/snippet}
 									</Button>
 								{/if}
-								<Button data-size="sm" onclick={() => change({ action: 'remove', index: entry.index })}>
+								<Button data-size="sm" onclick={() => void removeEntry(entry)}>
 									Remove <span class="visually-hidden">{entry.label}</span>
 								</Button>
 							</div>
@@ -242,7 +268,7 @@
 	onMove={moveTo}
 />
 
-<ConfirmDialog ask={confirmClear} />
+<ConfirmDialog {ask} />
 
 <style>
 	.add {

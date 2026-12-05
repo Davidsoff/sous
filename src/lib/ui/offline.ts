@@ -59,7 +59,35 @@ export function overflow<T>(keys: readonly T[], max: number): T[] {
 	return keys.slice(0, Math.max(0, keys.length - max));
 }
 
-export function offlinePage(): string {
+// The installed app opens at the start page, so eviction never removes it.
+export function isStartPage(href: string): boolean {
+	const url = new URL(href);
+	return url.pathname === '/' && url.search === '';
+}
+
+export interface SavedPage {
+	href: string;
+	title: string;
+}
+
+// Recipe pages that a full page load can open from the cache, newest first.
+export function savedPages(hrefs: readonly string[]): SavedPage[] {
+	const pages = new Map<string, SavedPage>();
+	for (const href of [...hrefs].reverse()) {
+		const { pathname } = new URL(href);
+		if (!pathname.startsWith('/recipes/') || pathname.endsWith('/__data.json') || pages.has(pathname)) continue;
+		pages.set(pathname, { href: pathname, title: decodeURIComponent(pathname.slice(pathname.lastIndexOf('/') + 1)) });
+	}
+	return [...pages.values()];
+}
+
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+export function offlinePage(pathname: string, saved: readonly SavedPage[]): string {
+	const list = saved.length
+		? `<p>These recipes are saved on this device:</p>\n<ul>\n${saved.map((page) => `<li><a href="${escapeHtml(page.href)}">${escapeHtml(page.title)}</a></li>`).join('\n')}\n</ul>`
+		: '<p>No recipes are saved on this device yet. Open recipes while you’re online to keep them for offline use.</p>';
+	const home = pathname === '/' ? '' : '\n<p><a href="/">Go to your recipes</a></p>';
 	return `<!doctype html>
 <html lang="en">
 <head>
@@ -70,8 +98,8 @@ export function offlinePage(): string {
 </head>
 <body>
 <h1>You’re offline</h1>
-<p>This page hasn’t been opened on this device yet, so there’s no saved copy. Recipes you opened recently still work.</p>
-<p><a href="/">Go to your recipes</a></p>
+<p>There’s no saved copy of this page on this device.</p>
+${list}${home}
 </body>
 </html>`;
 }

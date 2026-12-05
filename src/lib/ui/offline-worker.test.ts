@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { MAX_RUNTIME_ENTRIES } from './offline';
 import { cacheFirst, networkFirst, remember, type RuntimeCache, type WorkerEnv } from './offline-worker';
 
 const url = 'https://sous.example/api/recipes/Soup';
@@ -43,6 +44,13 @@ describe('remember', () => {
 		await remember(cache, new Request(`${url}/b`), new Response('b2'), 2);
 		expect([...cache.entries.keys()]).toEqual([`${url}/c`, `${url}/b`]);
 		expect(await cache.entries.get(`${url}/b`)!.text()).toBe('b2');
+	});
+
+	it('never evicts the start page', async () => {
+		const cache = new FakeCache();
+		await remember(cache, new Request('https://sous.example/'), new Response('home'), 2);
+		for (const name of ['a', 'b', 'c']) await remember(cache, new Request(`${url}/${name}`), new Response(name), 2);
+		expect([...cache.entries.keys()]).toEqual(['https://sous.example/', `${url}/b`, `${url}/c`]);
 	});
 });
 
@@ -127,7 +135,39 @@ describe('networkFirst', () => {
 		const response = await networkFirst(navigation('https://sous.example/plan'), env);
 		expect(response.status).toBe(503);
 		expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
-		expect(await response.text()).toContain('You’re offline');
+		const html = await response.text();
+		expect(html).toContain('You’re offline');
+		expect(html).toContain('No recipes are saved on this device yet.');
+		expect(html).toContain('<a href="/">Go to your recipes</a>');
+	});
+
+	it('still opens offline after the runtime cache is full', async () => {
+		const { cache, env, settle } = setup(async () => respond('home'), MAX_RUNTIME_ENTRIES);
+		await networkFirst(navigation('https://sous.example/'), env);
+		await settle();
+		vi.mocked(env.fetch).mockImplementation(async (request) => respond(`page ${request.url}`));
+		for (let i = 0; i < MAX_RUNTIME_ENTRIES; i++) await networkFirst(navigation(`https://sous.example/recipes/R${i}`), env);
+		await settle();
+		expect(cache.entries.size).toBe(MAX_RUNTIME_ENTRIES + 1);
+
+		vi.mocked(env.fetch).mockRejectedValue(new TypeError('Failed to fetch'));
+		const home = await networkFirst(navigation('https://sous.example/'), env);
+		expect(home.status).toBe(200);
+		expect(await home.text()).toBe('home');
+	});
+
+	it('links to saved recipes when the start page is not saved', async () => {
+		const { cache, env } = setup(async () => {
+			throw new TypeError('Failed to fetch');
+		});
+		cache.entries.set('https://sous.example/recipes/Soup', new Response('soup'));
+		cache.entries.set('https://sous.example/recipes/Bread/__data.json', new Response('{}'));
+		const response = await networkFirst(navigation('https://sous.example/'), env);
+		expect(response.status).toBe(503);
+		const html = await response.text();
+		expect(html).toContain('<li><a href="/recipes/Soup">Soup</a></li>');
+		expect(html).not.toContain('Bread');
+		expect(html).not.toContain('href="/"');
 	});
 
 	it('fails other requests the way the network did', async () => {

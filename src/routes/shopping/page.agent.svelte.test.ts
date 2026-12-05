@@ -66,14 +66,43 @@ test('an agent can check off an item, add one and change servings', async () => 
 	expect(servings.ok, servings.error?.message).toBe(true);
 	await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
 	expect(JSON.parse(String(fetch.mock.calls[2][1]?.body))).toEqual({ action: 'update', index: 0, quantity: '8%servings' });
-
-	const remove = await agent.act({ steps: [{ ref: 'Actions for Milk', action: 'press', args: ['Remove from list'] }] });
-	expect(remove.ok, remove.error?.message).toBe(true);
-	await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
-	expect(JSON.parse(String(fetch.mock.calls[3][1]?.body))).toEqual({ action: 'remove-items', names: ['milk'] });
 });
 
+const removals = [
+	{ open: { ref: 'Remove checked', action: 'press' }, dialog: 'Remove the checked items?', confirm: 'Remove checked items', body: { action: 'remove-checked' } },
+	{ open: { ref: 'Remove Beef stew', action: 'press' }, dialog: 'Remove Beef stew from the list?', confirm: 'Remove from list', body: { action: 'remove', index: 0 } },
+	{
+		open: { ref: 'Actions for Milk', action: 'press', args: ['Remove from list'] },
+		dialog: 'Remove Milk from the list?',
+		confirm: 'Remove item',
+		body: { action: 'remove-items', names: ['milk'] }
+	}
+];
+
+for (const removal of removals) {
+	test(`an agent needs a person to confirm: ${removal.dialog}`, async () => {
+		approve = false;
+		const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(shoppingView()));
+		vi.stubGlobal('fetch', fetch);
+		render(OverlayHost);
+		render(Page, { data: pageData(), params: {}, form: undefined } as unknown as PageProps);
+
+		const opened = await agent.act({ steps: [removal.open] });
+		expect(opened.ok, opened.error?.message).toBe(true);
+		const confirm = { steps: [{ ref: removal.dialog, action: 'press', args: [removal.confirm] }] };
+		expect((await agent.act(confirm)).ok).toBe(false);
+		expect(fetch).not.toHaveBeenCalled();
+
+		approve = true;
+		const confirmed = await agent.act(confirm);
+		expect(confirmed.ok, confirmed.error?.message).toBe(true);
+		await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+		expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual(removal.body);
+	});
+}
+
 test('an agent needs a person to clear the list', async () => {
+	approve = false;
 	const fetch = vi.fn(async () => Response.json(shoppingView({ entries: [], groups: [] })));
 	vi.stubGlobal('fetch', fetch);
 	render(OverlayHost);

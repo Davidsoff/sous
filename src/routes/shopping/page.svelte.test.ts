@@ -41,6 +41,11 @@ function show(view = shoppingView()) {
 	return render(Page, { data: pageData(view), params: {}, form: undefined } as unknown as PageProps);
 }
 
+async function cancel(user: ReturnType<typeof userEvent.setup>) {
+	await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+	await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+}
+
 const rowNames = (group: string) =>
 	within(screen.getByRole('region', { name: group }))
 		.getAllByRole('checkbox')
@@ -162,21 +167,40 @@ describe('shopping list page', () => {
 		expect(screen.getByText('2 loaves')).toBeTruthy();
 	});
 
-	it('removes a recipe from the list', async () => {
+	it('removes a recipe from the list only after confirming', async () => {
 		const user = userEvent.setup();
 		const fetch = stubFetch();
 		show();
 		await user.click(screen.getByRole('button', { name: 'Remove Beef stew' }));
+		await cancel(user);
+		expect(fetch).not.toHaveBeenCalled();
+
+		await user.click(screen.getByRole('button', { name: 'Remove Beef stew' }));
+		expect(await screen.findByRole('alertdialog', { name: 'Remove Beef stew from the list?' })).toBeTruthy();
+		const confirm = screen.getByRole('button', { name: 'Remove from list' });
+		expect(confirm.getAttribute('data-agent-confirm')).toBe('Removes Beef stew and its ingredients from the shopping list');
+		await user.click(confirm);
+		await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
 		expect(sent(fetch).body).toEqual({ action: 'remove', index: 0 });
 		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
 	});
 
-	it('removes an item typed by hand from its row menu', async () => {
+	it('removes an item typed by hand from its row menu only after confirming', async () => {
 		const user = userEvent.setup();
 		const fetch = stubFetch();
 		show();
 		await user.click(screen.getByRole('button', { name: 'Actions for Milk' }));
 		await user.click(await screen.findByRole('menuitem', { name: 'Remove from list' }));
+		await cancel(user);
+		expect(fetch).not.toHaveBeenCalled();
+
+		await user.click(screen.getByRole('button', { name: 'Actions for Milk' }));
+		await user.click(await screen.findByRole('menuitem', { name: 'Remove from list' }));
+		expect(await screen.findByRole('alertdialog', { name: 'Remove Milk from the list?' })).toBeTruthy();
+		const confirm = screen.getByRole('button', { name: 'Remove item' });
+		expect(confirm.getAttribute('data-agent-confirm')).toBe('Removes Milk from the shopping list');
+		await user.click(confirm);
+		await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
 		expect(sent(fetch).body).toEqual({ action: 'remove-items', names: ['milk'] });
 		expect(await screen.findByText('Removed Milk from the list')).toBeTruthy();
 		expect(kit.refresh).toHaveBeenCalled();
@@ -188,6 +212,7 @@ describe('shopping list page', () => {
 		show();
 		await user.click(screen.getByRole('button', { name: 'Actions for Milk' }));
 		await user.click(await screen.findByRole('menuitem', { name: 'Remove from list' }));
+		await user.click(await screen.findByRole('button', { name: 'Remove item' }));
 		expect(await screen.findByText('That item is no longer on the list')).toBeTruthy();
 		expect(screen.queryByText('Removed Milk from the list')).toBeNull();
 		expect(kit.refresh).not.toHaveBeenCalled();
@@ -246,11 +271,21 @@ describe('shopping list page', () => {
 		expect(within(dialog).getAllByRole('option').map((option) => option.textContent?.trim())).toEqual(['Produce', 'Dairy', 'Bakery']);
 	});
 
-	it('removes checked items', async () => {
+	it('removes checked items only after confirming', async () => {
 		const user = userEvent.setup();
 		const fetch = stubFetch();
 		show();
 		await user.click(screen.getByRole('button', { name: 'Remove checked' }));
+		await cancel(user);
+		expect(fetch).not.toHaveBeenCalled();
+
+		await user.click(screen.getByRole('button', { name: 'Remove checked' }));
+		const dialog = await screen.findByRole('alertdialog', { name: 'Remove the checked items?' });
+		expect(within(dialog).getByText('This removes 1 checked item from the list.')).toBeTruthy();
+		const confirm = screen.getByRole('button', { name: 'Remove checked items' });
+		expect(confirm.getAttribute('data-agent-confirm')).toBe('Removes every checked item from the shopping list');
+		await user.click(confirm);
+		await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
 		expect(sent(fetch).body).toEqual({ action: 'remove-checked' });
 		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
 	});

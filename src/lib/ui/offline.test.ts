@@ -3,6 +3,7 @@ import {
 	cacheNames,
 	cacheStrategy,
 	isCacheable,
+	isStartPage,
 	MAX_RUNTIME_ENTRIES,
 	networkErrorMessage,
 	OFFLINE_MESSAGE,
@@ -10,6 +11,7 @@ import {
 	overflow,
 	precachePaths,
 	preferCache,
+	savedPages,
 	staleCaches,
 	UNREACHABLE_MESSAGE,
 	watchOnline
@@ -109,14 +111,57 @@ describe('precachePaths', () => {
 	});
 });
 
+describe('isStartPage', () => {
+	it('matches only the start page without a query', () => {
+		expect(isStartPage(`${origin}/`)).toBe(true);
+		expect(isStartPage(`${origin}/?q=soup`)).toBe(false);
+		expect(isStartPage(`${origin}/__data.json`)).toBe(false);
+		expect(isStartPage(`${origin}/recipes/Soup`)).toBe(false);
+	});
+});
+
+describe('savedPages', () => {
+	it('lists each saved recipe page once, newest first, with its name', () => {
+		const hrefs = [
+			`${origin}/recipes/Soup?v=2`,
+			`${origin}/recipes/Soup`,
+			`${origin}/recipes/Mains/Beef%20stew`,
+			`${origin}/recipes/Mains/Beef%20stew/__data.json`,
+			`${origin}/recipes/Bread/__data.json`,
+			`${origin}/api/recipes/Soup`,
+			`${origin}/images/Soup.jpg`,
+			`${origin}/recipes`,
+			`${origin}/`
+		];
+		expect(savedPages(hrefs)).toEqual([
+			{ href: '/recipes/Mains/Beef%20stew', title: 'Beef stew' },
+			{ href: '/recipes/Soup', title: 'Soup' }
+		]);
+		expect(savedPages([])).toEqual([]);
+	});
+});
+
 describe('offlinePage', () => {
-	it('explains there is no saved copy and links to the library', () => {
-		const html = offlinePage();
+	it('explains there is no saved copy and links to saved recipes and the library', () => {
+		const html = offlinePage('/plan', [
+			{ href: '/recipes/Soup', title: 'Soup' },
+			{ href: '/recipes/Fish%20%26%20chips', title: 'Fish & <chips> "x" \'y\'' }
+		]);
 		expect(html).toMatch(/^<!doctype html>/);
 		expect(html).toContain('<title>Offline · Sous</title>');
 		expect(html).toContain('<h1>You’re offline</h1>');
-		expect(html).toContain('hasn’t been opened on this device yet');
-		expect(html).toContain('<a href="/">Go to your recipes</a>');
+		expect(html).toContain('<p>There’s no saved copy of this page on this device.</p>');
+		expect(html).not.toContain('opened');
+		expect(html).toContain('<p>These recipes are saved on this device:</p>\n<ul>\n<li><a href="/recipes/Soup">Soup</a></li>\n');
+		expect(html).toContain('<li><a href="/recipes/Fish%20%26%20chips">Fish &#38; &#60;chips&#62; &#34;x&#34; &#39;y&#39;</a></li>\n</ul>');
+		expect(html).toContain('</ul>\n<p><a href="/">Go to your recipes</a></p>\n</body>');
+	});
+
+	it('does not link the start page to itself, and says when nothing is saved', () => {
+		const html = offlinePage('/', []);
+		expect(html).not.toContain('href="/"');
+		expect(html).not.toContain('<ul>');
+		expect(html).toContain('<p>No recipes are saved on this device yet. Open recipes while you’re online to keep them for offline use.</p>\n</body>');
 	});
 });
 
