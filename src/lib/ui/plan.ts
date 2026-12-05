@@ -1,4 +1,5 @@
-import { isoWeek, parseIsoDate, weekDates, weekStart } from '../cooklang/menu';
+import { isIsoWeek } from '../cooklang/calendar';
+import { isoWeek, parseIsoDate, weekDates } from '../cooklang/menu';
 import { firstNumber, quantityText } from '../cooklang/quantity';
 import type { Quantity, RecipeSummary } from '../cooklang/types';
 import { recipeUrl } from './api';
@@ -19,11 +20,7 @@ export function currentWeek(date: Date = new Date()): string {
 	return isoWeek(localIsoDate(date));
 }
 
-export function isPlanWeek(week: string): boolean {
-	const match = /^(\d{4})-W(\d{2})$/.exec(week);
-	if (!match || Number(match[2]) < 1) return false;
-	return isoWeek(weekStart(week)) === week;
-}
+export const isPlanWeek = isIsoWeek;
 
 export function planUrl(week: string): string {
 	return `/plan/${week}`;

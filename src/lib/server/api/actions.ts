@@ -6,8 +6,10 @@ import type { RecipeStore } from '../store';
 import { addToPlan, moveInPlan, removeFromPlan, setDinnerServings } from '../services/plan';
 import { deletePantryItem, saveAisleText, savePantryItem, setAisle } from '../services/pantry';
 import { addItems, addReferences, clearList, removeChecked, removeEntry, removeItems, setChecked, updateEntry } from '../services/shopping';
+import { isCalendarDate, isIsoWeek } from '../../cooklang/calendar';
 import { MAX_SERVINGS } from '../../cooklang/dinner';
-import type { PantryItem } from '../../cooklang/pantry';
+import { mealLabelProblem } from '../../cooklang/menu';
+import { parsePantryDate, type PantryItem } from '../../cooklang/pantry';
 
 const MAX_RECIPE = 500_000;
 
@@ -73,11 +75,29 @@ function optionalServings(body: Body): number | null {
 	return servings;
 }
 
+function planDate(value: string, key: string): string {
+	if (!isCalendarDate(value)) throw new InputError(`"${key}" must be a real date like 2026-12-04`);
+	return value;
+}
+
+function planWeek(body: Body): string {
+	const week = text(body, 'week', { max: 8 });
+	if (!isIsoWeek(week)) throw new InputError(`"week" must be a week that exists, like 2026-W49`);
+	return week;
+}
+
+function mealLabel(body: Body, key: string): string | null {
+	const label = optionalText(body, key, { max: 1000 })?.trim() || null;
+	const problem = mealLabelProblem(label);
+	if (problem) throw new InputError(`"${key}": ${problem}`);
+	return label;
+}
+
 export async function planAction(store: RecipeStore, author: Author, plansDir: string, body: Body): Promise<void> {
 	switch (oneOf(body, 'action', PLAN_ACTIONS)) {
 		case 'add': {
-			const date = text(body, 'date', { max: 10 });
-			const label = optionalText(body, 'label', { max: 100 });
+			const date = planDate(text(body, 'date', { max: 10 }), 'date');
+			const label = mealLabel(body, 'label');
 			const path = optionalText(body, 'path', { max: 1000 });
 			const amount = quantity(body, 'quantity');
 			const entry = path
@@ -86,18 +106,18 @@ export async function planAction(store: RecipeStore, author: Author, plansDir: s
 			return addToPlan(store, author, plansDir, date, label, entry);
 		}
 		case 'remove':
-			await removeFromPlan(store, author, plansDir, text(body, 'date', { max: 10 }), integer(body, 'meal'), integer(body, 'entry'));
+			await removeFromPlan(store, author, plansDir, planDate(text(body, 'date', { max: 10 }), 'date'), integer(body, 'meal'), integer(body, 'entry'));
 			return;
-		case 'move':
-			return moveInPlan(
-				store,
-				author,
-				plansDir,
-				{ date: text(body, 'date', { max: 10 }), meal: integer(body, 'meal'), entry: integer(body, 'entry') },
-				{ date: text(body, 'toDate', { max: 10 }), label: optionalText(body, 'toLabel', { max: 100 }) }
-			);
-		case 'set-dinner-servings':
-			return setDinnerServings(store, author, plansDir, text(body, 'week', { max: 8 }), optionalText(body, 'date', { max: 10 }), optionalServings(body));
+		case 'move': {
+			const from = { date: planDate(text(body, 'date', { max: 10 }), 'date'), meal: integer(body, 'meal'), entry: integer(body, 'entry') };
+			const to = { date: planDate(text(body, 'toDate', { max: 10 }), 'toDate'), label: mealLabel(body, 'toLabel') };
+			return moveInPlan(store, author, plansDir, from, to);
+		}
+		case 'set-dinner-servings': {
+			const week = planWeek(body);
+			const date = optionalText(body, 'date', { max: 10 });
+			return setDinnerServings(store, author, plansDir, week, date === null ? null : planDate(date, 'date'), optionalServings(body));
+		}
 	}
 }
 
@@ -106,7 +126,8 @@ const PANTRY_ACTIONS = ['save', 'delete', 'aisles', 'set-aisle'] as const;
 function pantryItem(body: Body): PantryItem {
 	const date = (key: string) => {
 		const value = optionalText(body, key, { max: 20 });
-		if (value !== null && !/^(\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4})$/.test(value.trim())) throw new InputError(`"${key}" must be a date`);
+		const valid = value === null || (/^(\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4})$/.test(value.trim()) && parsePantryDate(value) !== null);
+		if (!valid) throw new InputError(`"${key}" must be a real date like 2026-12-04 or 04.12.2026`);
 		return value?.trim() ?? null;
 	};
 	return {

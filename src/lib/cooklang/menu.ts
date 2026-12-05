@@ -68,8 +68,23 @@ export function parseComponents(text: string): MenuEntry[] {
 	return entries;
 }
 
+export const MAX_MEAL_LABEL = 100;
+const LABEL = new RegExp(`^\\s*-?\\s*([^@\\n:]{1,${MAX_MEAL_LABEL}}):`);
+
+// The same rules keep a label intact through serializeMenu() and parseMenu().
+export function mealLabelProblem(label: string | null): string | null {
+	if (label === null) return null;
+	const name = label.trim();
+	if (name.length > MAX_MEAL_LABEL) return `The meal name is longer than ${MAX_MEAL_LABEL} characters.`;
+	if (/[\u0000-\u001f\u007f]/.test(name)) return 'The meal name must be one line of text.';
+	if (/[@:]/.test(name)) return 'The meal name cannot contain @ or :.';
+	if (/^[=-]/.test(name)) return 'The meal name cannot start with = or -.';
+	if (/--|\[-|-\]/.test(name)) return 'The meal name cannot contain --, [- or -].';
+	return null;
+}
+
 function parseMeal(paragraph: string): MenuMeal | null {
-	const label = /^\s*-?\s*([^@\n:]{1,60}):/.exec(paragraph);
+	const label = LABEL.exec(paragraph);
 	const rest = label ? paragraph.slice(label[0].length) : paragraph;
 	const entries = parseComponents(rest);
 	if (entries.length === 0 && !label) return null;

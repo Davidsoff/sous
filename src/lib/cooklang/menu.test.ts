@@ -4,6 +4,7 @@ import {
 	addToMenu,
 	isoWeek,
 	joinFrontMatter,
+	mealLabelProblem,
 	menuRecipes,
 	parseComponents,
 	parseMenu,
@@ -15,7 +16,8 @@ import {
 	weekDates,
 	weekdayName,
 	weekStart,
-	type Menu
+	type Menu,
+	type MenuEntry
 } from './menu';
 import { parseQuantity } from './quantity';
 
@@ -100,6 +102,11 @@ describe('parseMenu', () => {
 		expect(parseMenu('== Mon ==\n\nJust some text.\n').days[0].meals).toEqual([]);
 	});
 
+	it('reads meal names up to 100 characters', () => {
+		expect(parseMenu(`${'A'.repeat(100)}: @rice`).days[0].meals[0].label).toBe('A'.repeat(100));
+		expect(parseMenu(`${'A'.repeat(101)}: @rice`).days[0].meals[0].label).toBeNull();
+	});
+
 	it('keeps labelled meals without entries', () => {
 		expect(parseMenu('== Mon ==\nDinner: eat out').days[0].meals).toEqual([{ label: 'Dinner', entries: [] }]);
 	});
@@ -147,6 +154,30 @@ describe('front matter', () => {
 });
 
 describe('serializeMenu', () => {
+	it('keeps every accepted meal name through a round trip', () => {
+		const rice: MenuEntry = { kind: 'ingredient', name: 'Rice', quantity: null };
+		for (const label of ['A'.repeat(60), 'A'.repeat(61), 'A'.repeat(100), 'Pre-dinner', 'Tea & cake (late)', 'Brunch #2']) {
+			expect(mealLabelProblem(label), label).toBeNull();
+			const menu: Menu = { meta: {}, days: [{ name: 'Monday', date: '2026-11-30', meals: [{ label, entries: [rice] }] }] };
+			expect(parseMenu(serializeMenu(menu)).days[0].meals, label).toEqual([{ label, entries: [rice] }]);
+		}
+	});
+
+	it('names the problem with a meal name the file cannot keep', () => {
+		expect(mealLabelProblem(null)).toBeNull();
+		expect(mealLabelProblem('  ')).toBeNull();
+		expect(mealLabelProblem(` ${'A'.repeat(100)} `)).toBeNull();
+		expect(mealLabelProblem('A'.repeat(101))).toBe('The meal name is longer than 100 characters.');
+		expect(mealLabelProblem('Tea\nlate')).toBe('The meal name must be one line of text.');
+		expect(mealLabelProblem('Tea\tlate')).toBe('The meal name must be one line of text.');
+		expect(mealLabelProblem('Tea\u007flate')).toBe('The meal name must be one line of text.');
+		expect(mealLabelProblem('Tea: late')).toBe('The meal name cannot contain @ or :.');
+		expect(mealLabelProblem('Tea @ home')).toBe('The meal name cannot contain @ or :.');
+		expect(mealLabelProblem('= Tea')).toBe('The meal name cannot start with = or -.');
+		expect(mealLabelProblem('- Tea')).toBe('The meal name cannot start with = or -.');
+		for (const label of ['Tea -- late', 'Tea [- late', 'Tea -] late']) expect(mealLabelProblem(label)).toBe('The meal name cannot contain --, [- or -].');
+	});
+
 	it('writes days, labels and entries', () => {
 		const menu: Menu = {
 			meta: { title: 'Week' },

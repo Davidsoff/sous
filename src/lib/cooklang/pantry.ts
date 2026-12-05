@@ -1,5 +1,6 @@
 import { parse as parseToml } from 'smol-toml';
 import { normalizeName } from './aisle';
+import { calendarDate } from './calendar';
 import { firstNumber, parseQuantity, quantityToCooklang } from './quantity';
 import type { Quantity } from './types';
 import { findUnit, toBase } from './units';
@@ -110,9 +111,9 @@ export function isDepleted(item: PantryItem): boolean {
 export function parsePantryDate(text: string | null): Date | null {
 	if (!text) return null;
 	const dotted = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(text.trim());
-	if (dotted) return new Date(Date.UTC(Number(dotted[3]), Number(dotted[2]) - 1, Number(dotted[1])));
+	if (dotted) return calendarDate(Number(dotted[3]), Number(dotted[2]), Number(dotted[1]));
 	const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(text.trim());
-	if (iso) return new Date(Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])));
+	if (iso) return calendarDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
 	return null;
 }
 

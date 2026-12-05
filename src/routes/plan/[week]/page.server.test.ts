@@ -40,6 +40,6 @@ describe('/plan/[week]', () => {
 			thrown = error;
 		}
 		expect(isHttpError(thrown, 400)).toBe(true);
-		expect(thrown).toMatchObject({ body: { message: '"2025-W53" is not a week like 2026-W49' } });
+		expect(thrown).toMatchObject({ body: { message: '"2025-W53" is not a week that exists, like 2026-W49' } });
 	});
 });

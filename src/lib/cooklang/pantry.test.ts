@@ -128,6 +128,11 @@ describe('dates', () => {
 		expect(parsePantryDate('2024-06-05')?.toISOString()).toBe('2024-06-05T00:00:00.000Z');
 		expect(parsePantryDate('5.6.2024')?.toISOString()).toBe('2024-06-05T00:00:00.000Z');
 		expect(parsePantryDate('June 5')).toBeNull();
+		expect(parsePantryDate(' 5.6.2024 ')?.toISOString()).toBe('2024-06-05T00:00:00.000Z');
+		for (const date of ['5.6.2024x', 'x5.6.2024', 'x2024-06-05']) expect(parsePantryDate(date), date).toBeNull();
+		expect(parsePantryDate('29.02.2028')?.toISOString()).toBe('2028-02-29T00:00:00.000Z');
+		for (const date of ['31.02.2026', '29.02.2027', '1.13.2026', '0.1.2026', '2026-02-31', '2026-13-01', '2026-00-10']) expect(parsePantryDate(date), date).toBeNull();
+		expect(daysUntilExpiry(item({ expire: '31.02.2026' }), new Date(Date.UTC(2026, 1, 1)))).toBeNull();
 		expect(parsePantryDate(null)).toBeNull();
 	});
 

@@ -11,6 +11,7 @@
 	import { api } from '../ui/api';
 	import { refresh } from '../ui/kit';
 	import { isDinner } from '../cooklang/dinner';
+	import { mealLabelProblem } from '../cooklang/menu';
 	import { addMealBody, chosenLabel, recipeOptions, servingsLabel, shortDate, type PlanRecipe } from '../ui/plan';
 
 	interface Props {
@@ -62,6 +63,7 @@
 		error = '';
 		if (kind === 'recipe' && !recipe) error = 'Choose a recipe to add.';
 		else if (kind === 'item' && !name.trim()) error = 'Write what to add, like Leftovers.';
+		else error = mealLabelProblem(chosenLabel(choice, custom)) ?? '';
 		if (error) throw new Error(error);
 		const body = addMealBody({ date, label: chosenLabel(choice, custom), recipe: kind === 'recipe' ? recipe : null, name, servings: chosen?.servings ? (fixed ?? servings) : null });
 		try {

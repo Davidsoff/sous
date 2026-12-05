@@ -17,7 +17,7 @@
 	import { api } from '../ui/api';
 	import { refresh } from '../ui/kit';
 	import { chosenLabel, labelChoice, moveBody, shortDate } from '../ui/plan';
-	import { weekdayName } from '../cooklang/menu';
+	import { mealLabelProblem, weekdayName } from '../cooklang/menu';
 
 	interface Props {
 		controller: DialogController<MovePayload>;
@@ -43,10 +43,9 @@
 	async function move() {
 		error = '';
 		if (!payload) return;
-		if (!date) {
-			error = 'Enter the whole date to move it to.';
-			throw new Error(error);
-		}
+		if (!date) error = 'Enter the whole date to move it to.';
+		else error = mealLabelProblem(chosenLabel(choice, custom)) ?? '';
+		if (error || !date) throw new Error(error);
 		try {
 			await api('/api/plan', { json: moveBody(payload.ref, date, chosenLabel(choice, custom)) });
 		} catch (failure) {

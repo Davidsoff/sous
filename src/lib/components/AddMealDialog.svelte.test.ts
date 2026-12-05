@@ -90,3 +90,14 @@ test("uses the day's dinner servings for a dinner, and the recipe's for other me
 	const [, init] = fetch.mock.calls[0] as [string, RequestInit];
 	expect(JSON.parse(String(init.body))).toEqual({ action: 'add', date: '2026-12-01', label: 'Dinner', path: 'Soup', quantity: '6%servings' });
 });
+
+test('refuses a meal name the menu file cannot keep, before it calls the server', async () => {
+	const { user, dialog } = await open([]);
+	await user.type(within(dialog).getByRole('textbox', { name: 'Dish or note' }), 'Leftovers');
+	await user.click(within(dialog).getByRole('combobox', { name: 'Meal' }));
+	await user.click(await screen.findByRole('option', { name: 'Something else…' }));
+	await user.type(await within(dialog).findByRole('textbox', { name: 'Meal name' }), 'Tea @ home');
+	await user.click(within(dialog).getByRole('button', { name: 'Add to plan' }));
+	await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toBe('The meal name cannot contain @ or :.'));
+	expect(fetch).not.toHaveBeenCalled();
+});

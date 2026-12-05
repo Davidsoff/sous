@@ -4,7 +4,7 @@ import { isPlanWeek, localIsoDate, type PlanRecipe } from '#lib/ui/plan.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
-	if (!isPlanWeek(params.week)) error(400, `"${params.week}" is not a week like 2026-W49`);
+	if (!isPlanWeek(params.week)) error(400, `"${params.week}" is not a week that exists, like 2026-W49`);
 	const { store, config } = locals.app;
 	const view = await readWeek(store, config.plansDir, params.week);
 	const recipes: PlanRecipe[] = store

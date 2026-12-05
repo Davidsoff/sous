@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { Field, FieldLabel } from '@ui-sdk/svelte/field';
+	import { Field, FieldError, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Input } from '@ui-sdk/svelte/input';
 	import { Select, SelectContent, SelectItem, SelectItemIndicator, SelectTrigger, SelectValue } from '@ui-sdk/svelte/select';
+	import { MAX_MEAL_LABEL, mealLabelProblem } from '../cooklang/menu';
 	import { CUSTOM_LABEL } from '../ui/plan';
 
 	interface Props {
@@ -12,6 +13,7 @@
 
 	let { labels, choice = $bindable(), custom = $bindable() }: Props = $props();
 
+	const problem = $derived(choice === CUSTOM_LABEL ? mealLabelProblem(custom) : null);
 	const items = $derived([...labels.map((label) => ({ value: label, label })), { value: CUSTOM_LABEL, label: 'Something else…' }]);
 </script>
 
@@ -32,8 +34,9 @@
 	</Select>
 </Field>
 {#if choice === CUSTOM_LABEL}
-	<Field>
+	<Field invalid={problem ? true : undefined}>
 		<FieldLabel>Meal name</FieldLabel>
-		<Input bind:value={custom} placeholder="Brunch, picnic, party…" maxlength={100} />
+		<Input bind:value={custom} placeholder="Brunch, picnic, party…" maxlength={MAX_MEAL_LABEL} />
+		<FieldError>{problem}</FieldError>
 	</Field>
 {/if}
