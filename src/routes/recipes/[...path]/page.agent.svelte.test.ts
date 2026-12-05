@@ -1,0 +1,101 @@
+import { render, waitFor } from '@testing-library/svelte';
+import { createAgent } from '@ui-sdk/svelte/agent';
+import { OverlayHost } from '@ui-sdk/svelte/overlays';
+import { toast } from '@ui-sdk/svelte/toast';
+import { afterEach, expect, test, vi } from 'vitest';
+import { parseRecipe } from '#lib/server/cooklang/parse.ts';
+import Page from './+page.svelte';
+import type { PageProps } from './$types';
+
+const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
+vi.mock('#lib/ui/kit.ts', () => kit);
+afterEach(() => {
+	vi.unstubAllGlobals();
+	vi.clearAllMocks();
+	toast.dismiss();
+});
+
+let approve = false;
+const agent = createAgent({ allow: (step) => !step.confirm || approve });
+
+const text = `---
+title: Pancakes
+servings: 2
+---
+Whisk @flour{200%g} with @milk{250%ml} and serve with @./Sauces/Syrup{2%tbsp}.
+`;
+const parsed = parseRecipe(text);
+const data = {
+	user: { name: 'Ada', email: 'ada@example.com' },
+	aiEnabled: false,
+	sync: { remote: false, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
+	path: 'Pancakes',
+	text,
+	parsed,
+	summary: {
+		path: 'Pancakes',
+		name: 'Pancakes',
+		folder: '',
+		title: 'Pancakes',
+		description: null,
+		tags: [],
+		image: null,
+		servings: 2,
+		totalTime: null,
+		course: null,
+		cuisine: null,
+		ingredients: [],
+		hasErrors: false
+	},
+	servings: null
+} as PageProps['data'];
+
+function show() {
+	render(OverlayHost);
+	render(Page, { data, params: { path: 'Pancakes' }, form: undefined } as unknown as PageProps);
+}
+
+test('an agent can scale the recipe and add it to the shopping list', async () => {
+	const fetch = vi.fn(async () => Response.json({}));
+	vi.stubGlobal('fetch', fetch);
+	show();
+
+	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more');
+	for (const entry of entries) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+	const labels = entries.map((entry) => entry.label);
+	for (const label of ['Cook', 'Add to shopping list', 'Add to plan', 'Edit', 'More actions', 'Servings', 'Units', 'Syrup']) {
+		expect(labels, `${label} is missing from the snapshot`).toContain(label);
+	}
+
+	const result = await agent.act({
+		steps: [
+			{ ref: 'Servings', action: 'setValue', args: [6] },
+			{ ref: 'Units', action: 'setValue', args: ['Metric'] },
+			{ ref: 'Add to shopping list', action: 'press' }
+		]
+	});
+	expect(result.ok, result.error?.message).toBe(true);
+	await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+	expect(fetch).toHaveBeenCalledWith('/api/shopping', expect.objectContaining({ method: 'POST' }));
+	expect(JSON.parse((fetch.mock.calls[0] as unknown as [string, { body: string }])[1].body)).toEqual({
+		action: 'add-recipes',
+		recipes: [{ path: 'Pancakes', quantity: '6%servings' }]
+	});
+});
+
+test('an agent needs a person to delete the recipe', async () => {
+	const fetch = vi.fn(async () => new Response(null, { status: 204 }));
+	vi.stubGlobal('fetch', fetch);
+	show();
+
+	const remove = { steps: [{ ref: 'More actions', action: 'press', args: ['Delete'] }, { ref: 'Delete Pancakes?', action: 'press', args: ['Delete forever'] }] };
+	approve = false;
+	expect((await agent.act(remove)).ok).toBe(false);
+	expect(fetch).not.toHaveBeenCalled();
+
+	approve = true;
+	const result = await agent.act(remove);
+	expect(result.ok, result.error?.message).toBe(true);
+	await waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/'));
+	expect(fetch).toHaveBeenCalledWith('/api/recipes/Pancakes', expect.objectContaining({ method: 'DELETE' }));
+});

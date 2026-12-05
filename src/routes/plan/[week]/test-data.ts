@@ -1,0 +1,58 @@
+import type { WeekView } from '#lib/server/services/plan.ts';
+import type { PlanRecipe } from '#lib/ui/plan.ts';
+import type { PageProps } from './$types';
+
+const servings = (n: number) => ({ value: { kind: 'number' as const, value: n }, unit: 'servings', scalable: true });
+
+export const recipes: PlanRecipe[] = [
+	{ path: 'Mains/Pasta', title: 'Pasta', folder: 'Mains', image: '/images/Mains/Pasta.jpg', servings: 2, tags: ['quick'], ingredients: ['spaghetti'] },
+	{ path: 'Soup', title: 'Tomato soup', folder: '', image: null, servings: 4, tags: ['vegetarian'], ingredients: ['tomato'] },
+	{ path: 'Bread', title: 'Bread', folder: '', image: null, servings: null, tags: [], ingredients: ['flour'] }
+];
+
+const days = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06'];
+const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+export function weekView(overrides: Partial<WeekView> = {}): WeekView {
+	return {
+		week: '2026-W49',
+		file: 'Plans/2026-W49.menu',
+		exists: true,
+		previous: '2026-W48',
+		next: '2026-W50',
+		days: days.map((date, i) => ({ date, name: names[i], meals: [] })).map((day) =>
+			day.date === '2026-12-01'
+				? {
+						...day,
+						meals: [
+							{
+								label: 'Dinner',
+								entries: [
+									{ kind: 'recipe', path: 'Mains/Pasta', name: 'Pasta', title: 'Pasta', image: null, quantity: servings(4), found: true },
+									{ kind: 'recipe', path: 'Gone', name: 'Gone', title: 'Gone', image: null, quantity: null, found: false }
+								]
+							},
+							{ label: null, entries: [{ kind: 'ingredient', path: null, name: 'Bread', title: 'Bread', image: null, quantity: null, found: true }] }
+						]
+					}
+				: day
+		),
+		other: [{ name: 'Feast day', date: null, meals: [{ label: 'Brunch', entries: [{ kind: 'recipe', path: 'Soup', name: 'Soup', title: 'Tomato soup', image: null, quantity: null, found: true }] }] }],
+		...overrides
+	};
+}
+
+export function pageData(view: WeekView = weekView()): PageProps['data'] {
+	return {
+		user: { name: 'Ada Lovelace', email: 'ada@example.com' },
+		aiEnabled: false,
+		sync: { remote: false, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
+		view,
+		recipes,
+		today: '2026-12-02'
+	} as PageProps['data'];
+}
+
+export function pageProps(view: WeekView = weekView()): PageProps {
+	return { data: pageData(view), params: { week: view.week }, form: undefined };
+}

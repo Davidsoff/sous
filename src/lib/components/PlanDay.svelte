@@ -1,0 +1,231 @@
+<script lang="ts">
+	import { confirm } from '@ui-sdk/svelte/alert-dialog';
+	import type { DialogController } from '@ui-sdk/svelte/dialog';
+	import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/svelte/menu';
+	import { toast } from '@ui-sdk/svelte/toast';
+	import AddMealDialog from './AddMealDialog.svelte';
+	import type { MovePayload } from './MoveMealDialog.svelte';
+	import RecipeImage from './RecipeImage.svelte';
+	import type { PlanDay, PlanEntry } from '../server/services/plan';
+	import { api, errorMessage, recipeUrl } from '../ui/api';
+	import { refresh } from '../ui/kit';
+	import { cookUrl, entryAmount, entryServings, mealHeading, removeBody, shortDate, type PlanRecipe } from '../ui/plan';
+
+	interface Props {
+		day: PlanDay;
+		today: boolean;
+		recipes: PlanRecipe[];
+		labels: string[];
+		mover: DialogController<MovePayload>;
+	}
+
+	let { day, today, recipes, labels, mover }: Props = $props();
+
+	const servingsOf = $derived(new Map(recipes.map((recipe) => [recipe.path, recipe.servings])));
+
+	function recipeServings(entry: PlanEntry): number | null {
+		return entry.path ? (servingsOf.get(entry.path) ?? null) : null;
+	}
+
+	async function remove(entry: PlanEntry, meal: number, index: number) {
+		const yes = await confirm({
+			title: `Remove ${entry.title} from ${day.name}?`,
+			description: 'It comes off the plan. The recipe itself stays in your library.',
+			confirmLabel: 'Remove from plan',
+			cancelLabel: 'Keep it'
+		});
+		if (!yes) return;
+		try {
+			await api('/api/plan', { json: removeBody({ date: day.date, meal, entry: index }) });
+		} catch (error) {
+			toast.error(`Couldn't remove ${entry.title}: ${errorMessage(error)}`);
+			return;
+		}
+		toast.success(`Removed ${entry.title} from ${day.name}`);
+		await refresh();
+	}
+</script>
+
+<section class="day" aria-labelledby="day-{day.date}" aria-current={today ? 'date' : undefined} data-today={today || undefined}>
+	<h2 id="day-{day.date}">
+		<span class="name">{day.name}</span>
+		<span class="date">{shortDate(day.date)}</span>
+		{#if today}<span class="badge">Today</span>{/if}
+	</h2>
+
+	{#if day.meals.length === 0}
+		<p class="empty">Nothing planned</p>
+	{/if}
+
+	{#each day.meals as meal, m (`${m}-${meal.label}`)}
+		<div class="meal">
+			<h3>{mealHeading(meal.label)}</h3>
+			<ul>
+				{#each meal.entries as entry, e (`${m}-${e}-${entry.path ?? entry.name}`)}
+					{const amount = $derived(entryAmount(entry.kind, entry.quantity, recipeServings(entry)))}
+					<li class="entry" data-missing={!entry.found || undefined}>
+						{#if entry.kind === 'recipe'}
+							<div class="thumb"><RecipeImage src={entry.image} alt="" aspect="1 / 1" /></div>
+						{/if}
+						<div class="text">
+							{#if entry.kind === 'recipe' && entry.found && entry.path}
+								<a class="title" href={recipeUrl(entry.path)}>{entry.title}</a>
+							{:else}
+								<span class="title">{entry.title}</span>
+							{/if}
+							{#if amount}<span class="amount">{amount}</span>{/if}
+							{#if !entry.found}<span class="missing">Recipe not found</span>{/if}
+						</div>
+						<Menu>
+							<MenuTrigger class="entry-actions" aria-label="Actions for {entry.title} on {day.name}" data-print-hide>
+								<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"
+									><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg
+								>
+							</MenuTrigger>
+							<MenuContent align="end">
+								{#if entry.kind === 'recipe' && entry.found && entry.path}
+									<MenuItem>
+										{#snippet render({ props })}
+											<a {...props} href={cookUrl(entry.path!, entryServings(entry.quantity, recipeServings(entry)))}>Cook</a>
+										{/snippet}
+									</MenuItem>
+									<MenuItem>
+										{#snippet render({ props })}
+											<a {...props} href={recipeUrl(entry.path!)}>Open recipe</a>
+										{/snippet}
+									</MenuItem>
+								{/if}
+								<MenuItem onSelect={() => void mover.open({ payload: { ref: { date: day.date, meal: m, entry: e }, title: entry.title, label: meal.label } })}>
+									Move to another day…
+								</MenuItem>
+								<MenuSeparator />
+								<MenuItem
+									destructive
+									data-agent-confirm="Removes {entry.title} from the plan for {day.name}"
+									onSelect={() => void remove(entry, m, e)}
+								>
+									Remove
+								</MenuItem>
+							</MenuContent>
+						</Menu>
+					</li>
+				{/each}
+			</ul>
+		</div>
+	{/each}
+
+	<AddMealDialog date={day.date} dayName={day.name} {recipes} {labels} />
+</section>
+
+<style>
+	.day {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		min-width: 0;
+		padding: 0.875rem;
+		border: 1px solid var(--ui-border);
+		border-radius: calc(var(--ui-radius) * 1.5);
+		background: var(--sous-surface);
+	}
+
+	.day[data-today] {
+		border-color: var(--ui-primary);
+		box-shadow: inset 0 0 0 1px var(--ui-primary);
+	}
+
+	h2 {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.25rem 0.5rem;
+		font-size: 1.125rem;
+	}
+
+	.date {
+		color: var(--ui-muted-foreground);
+		font-family: var(--ui-font-sans);
+		font-size: 0.875rem;
+		font-weight: 400;
+	}
+
+	.badge {
+		padding: 0 0.5rem;
+		border-radius: 999px;
+		background: var(--ui-primary);
+		color: var(--ui-primary-foreground);
+		font-family: var(--ui-font-sans);
+		font-size: 0.75rem;
+		font-weight: 600;
+		line-height: 1.5rem;
+	}
+
+	.empty {
+		color: var(--ui-muted-foreground);
+		font-size: 0.875rem;
+	}
+
+	.meal {
+		display: grid;
+		gap: 0.375rem;
+	}
+
+	h3 {
+		color: var(--ui-muted-foreground);
+		font-size: 0.75rem;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	ul {
+		display: grid;
+		gap: 0.375rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.entry {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-width: 0;
+	}
+
+	.thumb {
+		flex: none;
+		width: 2.5rem;
+	}
+
+	.text {
+		display: grid;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.title {
+		overflow-wrap: anywhere;
+		font-weight: 600;
+	}
+
+	.amount {
+		color: var(--ui-muted-foreground);
+		font-size: 0.8125rem;
+	}
+
+	.missing {
+		color: var(--sous-warning);
+		font-size: 0.8125rem;
+		font-weight: 600;
+	}
+
+	:global(.entry-actions) {
+		flex: none;
+	}
+
+	@media print {
+		.day {
+			break-inside: avoid;
+		}
+	}
+</style>
