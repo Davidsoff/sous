@@ -1,20 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import {
-		AlertDialog,
-		AlertDialogBackdrop,
-		AlertDialogClose,
-		AlertDialogContent,
-		AlertDialogDescription,
-		AlertDialogTitle,
-		createConfirm
-	} from '@ui-sdk/svelte/alert-dialog';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/svelte/menu';
 	import { NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup, NumberInputIncrement } from '@ui-sdk/svelte/number-input';
 	import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from '@ui-sdk/svelte/segmented-control';
 	import { toast } from '@ui-sdk/svelte/toast';
+	import ConfirmDialog, { createConfirmDialog } from '#lib/components/ConfirmDialog.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import RecipeBody from '#lib/components/RecipeBody.svelte';
 	import RecipeImage from '#lib/components/RecipeImage.svelte';
@@ -35,7 +27,7 @@
 	let servings = $derived<number | null>(base ? (data.servings ?? base) : null);
 	let units = $state<UnitSystem>('original');
 	const factor = $derived(servingsFactor(base, servings));
-	const confirmDelete = createConfirm<{ title: string }>();
+	const confirmDelete = createConfirmDialog();
 
 	onMount(() => {
 		units = loadUnitSystem(storage);
@@ -76,7 +68,14 @@
 	}
 
 	async function remove() {
-		if (!(await confirmDelete({ title }))) return;
+		const yes = await confirmDelete({
+			title: `Delete ${title}?`,
+			description: 'The recipe and its photo are removed. Its earlier versions stay in the history.',
+			confirmLabel: 'Delete forever',
+			cancelLabel: 'Keep it',
+			agentConfirm: `Deletes the recipe ${title}`
+		});
+		if (!yes) return;
 		try {
 			await api(recipeUrl(data.path, '/api/recipes'), { method: 'DELETE' });
 		} catch (error) {
@@ -165,17 +164,7 @@
 
 <RecipeBody recipe={data.parsed} {factor} {units} />
 
-<AlertDialog controller={confirmDelete.controller}>
-	<AlertDialogBackdrop />
-	<AlertDialogContent>
-		<AlertDialogTitle>Delete {title}?</AlertDialogTitle>
-		<AlertDialogDescription>The recipe and its photo are removed. Its earlier versions stay in the history.</AlertDialogDescription>
-		<div class="confirm-buttons">
-			<AlertDialogClose>Keep it</AlertDialogClose>
-			<AlertDialogClose value="confirm" data-agent-confirm={`Deletes the recipe ${title}`}>Delete forever</AlertDialogClose>
-		</div>
-	</AlertDialogContent>
-</AlertDialog>
+<ConfirmDialog ask={confirmDelete} />
 
 <style>
 	.overview {
@@ -206,13 +195,6 @@
 
 	.controls :global([data-slot='number-input-group']) {
 		max-width: 10rem;
-	}
-
-	.confirm-buttons {
-		display: flex;
-		justify-content: flex-end;
-		gap: 0.5rem;
-		margin-top: 1rem;
 	}
 
 	.print-only {

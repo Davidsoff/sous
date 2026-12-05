@@ -1,18 +1,10 @@
 <script lang="ts">
-	import {
-		AlertDialog,
-		AlertDialogBackdrop,
-		AlertDialogClose,
-		AlertDialogContent,
-		AlertDialogDescription,
-		AlertDialogTitle,
-		createConfirm
-	} from '@ui-sdk/svelte/alert-dialog';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Input } from '@ui-sdk/svelte/input';
 	import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/svelte/menu';
 	import { toast } from '@ui-sdk/svelte/toast';
+	import ConfirmDialog, { createConfirmDialog } from '#lib/components/ConfirmDialog.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -29,8 +21,7 @@
 	let filter = $state('');
 	let editorOpen = $state(false);
 	let editing = $state<PantryItem | null>(null);
-	let removing = $state<PantryItem | null>(null);
-	const confirmDelete = createConfirm();
+	const confirmDelete = createConfirmDialog();
 
 	const items = $derived(data.pantry.items);
 	const locked = $derived(data.pantry.error !== null);
@@ -50,8 +41,14 @@
 	}
 
 	async function remove(item: PantryItem) {
-		removing = item;
-		if (!(await confirmDelete())) return;
+		const yes = await confirmDelete({
+			title: `Remove ${item.name} from the pantry?`,
+			description: 'It’s taken out of config/pantry.conf. Its earlier versions stay in the git history.',
+			confirmLabel: 'Remove from pantry',
+			cancelLabel: 'Keep it',
+			agentConfirm: `Removes ${item.name} (${item.section}) from the pantry`
+		});
+		if (!yes) return;
 		try {
 			await api('/api/pantry', { json: { action: 'delete', name: item.name, section: item.section } });
 		} catch (error) {
@@ -143,19 +140,7 @@
 
 <PantryItemDialog bind:open={editorOpen} item={editing} {sections} onSave={save} />
 
-<AlertDialog controller={confirmDelete.controller}>
-	<AlertDialogBackdrop />
-	<AlertDialogContent>
-		<AlertDialogTitle>Remove {removing?.name} from the pantry?</AlertDialogTitle>
-		<AlertDialogDescription>It’s taken out of config/pantry.conf. Its earlier versions stay in the git history.</AlertDialogDescription>
-		<div class="confirm-buttons">
-			<AlertDialogClose>Keep it</AlertDialogClose>
-			<AlertDialogClose value="confirm" data-agent-confirm={`Removes ${removing?.name} (${removing?.section}) from the pantry`}>
-				Remove from pantry
-			</AlertDialogClose>
-		</div>
-	</AlertDialogContent>
-</AlertDialog>
+<ConfirmDialog ask={confirmDelete} />
 
 <style>
 	.problem {
@@ -252,12 +237,5 @@
 
 	.badge[data-tone='danger'] {
 		color: var(--ui-destructive);
-	}
-
-	.confirm-buttons {
-		display: flex;
-		justify-content: flex-end;
-		gap: 0.5rem;
-		margin-top: 1rem;
 	}
 </style>

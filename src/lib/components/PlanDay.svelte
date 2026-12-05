@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { confirm } from '@ui-sdk/svelte/alert-dialog';
 	import type { DialogController } from '@ui-sdk/svelte/dialog';
 	import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/svelte/menu';
 	import { toast } from '@ui-sdk/svelte/toast';
 	import AddMealDialog from './AddMealDialog.svelte';
+	import type { ConfirmDialogAsk } from './ConfirmDialog.svelte';
 	import type { MovePayload } from './MoveMealDialog.svelte';
 	import RecipeImage from './RecipeImage.svelte';
 	import type { PlanDay, PlanEntry } from '../server/services/plan';
@@ -17,9 +17,10 @@
 		recipes: PlanRecipe[];
 		labels: string[];
 		mover: DialogController<MovePayload>;
+		confirmRemove: ConfirmDialogAsk;
 	}
 
-	let { day, today, recipes, labels, mover }: Props = $props();
+	let { day, today, recipes, labels, mover, confirmRemove }: Props = $props();
 
 	const servingsOf = $derived(new Map(recipes.map((recipe) => [recipe.path, recipe.servings])));
 
@@ -28,11 +29,12 @@
 	}
 
 	async function remove(entry: PlanEntry, meal: number, index: number) {
-		const yes = await confirm({
+		const yes = await confirmRemove({
 			title: `Remove ${entry.title} from ${day.name}?`,
 			description: 'It comes off the plan. The recipe itself stays in your library.',
 			confirmLabel: 'Remove from plan',
-			cancelLabel: 'Keep it'
+			cancelLabel: 'Keep it',
+			agentConfirm: `Removes ${entry.title} from the plan for ${day.name}`
 		});
 		if (!yes) return;
 		try {
@@ -99,13 +101,7 @@
 									Move to another day…
 								</MenuItem>
 								<MenuSeparator />
-								<MenuItem
-									destructive
-									data-agent-confirm="Removes {entry.title} from the plan for {day.name}"
-									onSelect={() => void remove(entry, m, e)}
-								>
-									Remove
-								</MenuItem>
+								<MenuItem destructive onSelect={() => void remove(entry, m, e)}>Remove</MenuItem>
 							</MenuContent>
 						</Menu>
 					</li>

@@ -1,16 +1,8 @@
 <script lang="ts">
-	import {
-		AlertDialog,
-		AlertDialogBackdrop,
-		AlertDialogClose,
-		AlertDialogContent,
-		AlertDialogDescription,
-		AlertDialogTitle,
-		createConfirm
-	} from '@ui-sdk/svelte/alert-dialog';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Listbox, ListboxItem } from '@ui-sdk/svelte/listbox';
 	import { toast } from '@ui-sdk/svelte/toast';
+	import ConfirmDialog, { createConfirmDialog } from '#lib/components/ConfirmDialog.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import RecipeBody from '#lib/components/RecipeBody.svelte';
@@ -37,7 +29,7 @@
 	const entry = $derived(data.history.find((item) => item.hash === selected) ?? null);
 	const changes = $derived(revision ? lineDiff(revision.text, data.text) : []);
 	const isCurrent = $derived(revision !== null && revision.text === data.text);
-	const confirmRestore = createConfirm();
+	const confirmRestore = createConfirmDialog();
 
 	async function choose(hash: string | null) {
 		selected = hash;
@@ -53,8 +45,15 @@
 	}
 
 	async function restore() {
-		if (!revision || !(await confirmRestore())) return;
+		if (!revision) return;
 		const { hash, text } = revision;
+		const yes = await confirmRestore({
+			title: `Restore ${data.title} to this version?`,
+			description: 'The recipe’s text is replaced with this version and saved as a new change. The current text stays in the history.',
+			confirmLabel: 'Yes, restore',
+			agentConfirm: `Replaces the recipe ${data.title} with version ${shortHash(hash)}`
+		});
+		if (!yes) return;
 		restoring = true;
 		try {
 			await api(recipeUrl(data.path, '/api/recipes'), { method: 'PUT', json: { text, message: restoreMessage(data.path, hash) } });
@@ -125,19 +124,7 @@
 	</div>
 {/if}
 
-<AlertDialog controller={confirmRestore.controller}>
-	<AlertDialogBackdrop />
-	<AlertDialogContent>
-		<AlertDialogTitle>Restore {data.title} to this version?</AlertDialogTitle>
-		<AlertDialogDescription>The recipe’s text is replaced with this version and saved as a new change. The current text stays in the history.</AlertDialogDescription>
-		<div class="confirm-buttons">
-			<AlertDialogClose>Cancel</AlertDialogClose>
-			<AlertDialogClose value="confirm" data-agent-confirm={`Replaces the recipe ${data.title} with version ${revision ? shortHash(revision.hash) : ''}`}>
-				Yes, restore
-			</AlertDialogClose>
-		</div>
-	</AlertDialogContent>
-</AlertDialog>
+<ConfirmDialog ask={confirmRestore} />
 
 <style>
 	.layout {
@@ -198,12 +185,5 @@
 	h3 {
 		margin: 1.5rem 0 0.5rem;
 		font-family: var(--sous-font-display);
-	}
-
-	.confirm-buttons {
-		display: flex;
-		justify-content: flex-end;
-		gap: 0.5rem;
-		margin-top: 1rem;
 	}
 </style>

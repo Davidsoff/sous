@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import { beforeNavigate } from '$app/navigation';
-	import { confirm } from '@ui-sdk/svelte/alert-dialog';
 	import { Button } from '@ui-sdk/svelte/button';
 	import {
 		Combobox,
@@ -48,6 +47,7 @@
 		type ErrorField
 	} from '../ui/recipe-editor';
 	import { resizeImage } from '../ui/resize';
+	import ConfirmDialog, { createConfirmDialog } from './ConfirmDialog.svelte';
 	import PageHeader from './PageHeader.svelte';
 	import RecipeBody from './RecipeBody.svelte';
 	import RecipeImage from './RecipeImage.svelte';
@@ -102,6 +102,7 @@
 	let errors = $state<Partial<Record<ErrorField | 'photo', string>>>({});
 	let saving = $state(false);
 	let leaving = false;
+	const confirmLeave = createConfirmDialog();
 	let editorArea: HTMLDivElement | undefined = $state();
 
 	const folderValue = $derived(cleanFolder(folderQuery || folder || ''));
@@ -260,11 +261,12 @@
 		const to = navigation.to.url;
 		navigation.cancel();
 		void (async () => {
-			const yes = await confirm({
+			const yes = await confirmLeave({
 				title: 'Leave without saving?',
 				description: 'Your changes to this recipe haven’t been saved and will be lost.',
 				confirmLabel: 'Discard changes',
-				cancelLabel: 'Keep editing'
+				cancelLabel: 'Keep editing',
+				agentConfirm: 'Leaves the editor and throws away the unsaved changes'
 			});
 			if (!yes) return;
 			leaving = true;
@@ -418,6 +420,8 @@
 		</section>
 	</TabsPanel>
 </Tabs>
+
+<ConfirmDialog ask={confirmLeave} />
 
 <style>
 	.notice {

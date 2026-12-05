@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/svelte';
 import { createDialogController } from '@ui-sdk/svelte/dialog';
 import { expect, test } from 'vitest';
 import PlanDay from './PlanDay.svelte';
+import { createConfirmDialog } from './ConfirmDialog.svelte';
 import type { MovePayload } from './MoveMealDialog.svelte';
 
 const factor = { value: { kind: 'number' as const, value: 2 }, unit: null, scalable: true };
@@ -28,7 +29,8 @@ test('shows a day with scaled recipes, items and their actions', () => {
 			{ path: 'Bread', title: 'Bread', folder: '', image: null, servings: null, tags: [], ingredients: [] }
 		],
 		labels: ['Lunch'],
-		mover: createDialogController<MovePayload>()
+		mover: createDialogController<MovePayload>(),
+		confirmRemove: createConfirmDialog()
 	});
 	const day = within(screen.getByRole('region', { name: 'Saturday 5 Dec Today' }));
 	expect(day.getByText('8 servings')).toBeTruthy();

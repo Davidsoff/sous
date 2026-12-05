@@ -78,13 +78,14 @@ test('an agent needs a person to clear the list', async () => {
 	render(OverlayHost);
 	render(Page, { data: pageData(), params: {}, form: undefined } as unknown as PageProps);
 
-	const clear = { steps: [{ ref: 'Clear list', action: 'press' }] };
+	const opened = await agent.act({ steps: [{ ref: 'Clear list', action: 'press' }] });
+	expect(opened.ok, opened.error?.message).toBe(true);
+	const clear = { steps: [{ ref: 'Clear the shopping list?', action: 'press', args: ['Clear everything'] }] };
 	expect((await agent.act(clear)).ok).toBe(false);
 	expect(fetch).not.toHaveBeenCalled();
 
 	approve = true;
-	expect((await agent.act(clear)).ok).toBe(true);
-	const confirmed = await agent.act({ steps: [{ ref: 'Clear the shopping list?', action: 'press', args: ['Clear everything'] }] });
+	const confirmed = await agent.act(clear);
 	expect(confirmed.ok, confirmed.error?.message).toBe(true);
 	await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
 	expect(await screen.findByRole('heading', { name: 'Your shopping list is empty' })).toBeTruthy();

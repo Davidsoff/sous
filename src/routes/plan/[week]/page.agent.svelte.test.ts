@@ -79,12 +79,13 @@ test('an agent can move a meal, and removing one needs the person', async () => 
 	await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Move Pasta' })).toBeNull());
 
 	fetch.mockClear();
-	const remove = { steps: [{ ref: 'Actions for Bread on Tuesday', action: 'press', args: ['Remove'] }] };
-	expect((await agent.act(remove)).ok).toBe(false);
-	expect(screen.queryByRole('alertdialog')).toBeNull();
+	const remove = await agent.act({ steps: [{ ref: 'Actions for Bread on Tuesday', action: 'press', args: ['Remove'] }] });
+	expect(remove.ok, remove.error?.message).toBe(true);
+	const confirm = { steps: [{ ref: 'Remove from plan', action: 'press' }] };
+	expect((await agent.act(confirm)).ok).toBe(false);
+	expect(fetch).not.toHaveBeenCalled();
 	approve = true;
-	expect((await agent.act(remove)).ok).toBe(true);
-	const confirmed = await agent.act({ steps: [{ ref: 'Remove from plan', action: 'press' }] });
+	const confirmed = await agent.act(confirm);
 	expect(confirmed.ok, confirmed.error?.message).toBe(true);
 	await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
 	expect(lastBody()).toEqual({ action: 'remove', date: '2026-12-01', meal: 1, entry: 0 });

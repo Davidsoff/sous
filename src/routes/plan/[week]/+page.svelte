@@ -3,6 +3,7 @@
 	import { Button } from '@ui-sdk/svelte/button';
 	import { createDialogController } from '@ui-sdk/svelte/dialog';
 	import { toast } from '@ui-sdk/svelte/toast';
+	import ConfirmDialog, { createConfirmDialog } from '#lib/components/ConfirmDialog.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import MoveMealDialog, { type MovePayload } from '#lib/components/MoveMealDialog.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -29,6 +30,7 @@
 	const servingsOf = $derived(new Map(data.recipes.map((recipe) => [recipe.path, recipe.servings])));
 
 	const mover = createDialogController<MovePayload>();
+	const confirmRemove = createConfirmDialog();
 
 	async function addToShopping() {
 		try {
@@ -71,7 +73,7 @@
 
 <div class="week">
 	{#each view.days as day (day.date)}
-		<PlanDay {day} today={day.date === today} recipes={data.recipes} {labels} {mover} />
+		<PlanDay {day} today={day.date === today} recipes={data.recipes} {labels} {mover} {confirmRemove} />
 	{/each}
 </div>
 
@@ -106,6 +108,7 @@
 {/if}
 
 <MoveMealDialog controller={mover} {labels} />
+<ConfirmDialog ask={confirmRemove} />
 
 <style>
 	.weeks {

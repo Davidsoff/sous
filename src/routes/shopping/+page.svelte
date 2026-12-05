@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { confirm } from '@ui-sdk/svelte/alert-dialog';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Input } from '@ui-sdk/svelte/input';
@@ -8,6 +7,7 @@
 	import { toast } from '@ui-sdk/svelte/toast';
 	import { onMount } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
+	import ConfirmDialog, { createConfirmDialog } from '#lib/components/ConfirmDialog.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import MoveToAisleDialog from '#lib/components/MoveToAisleDialog.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -29,6 +29,7 @@
 	let newItems = $state('');
 	let moving = $state<ShoppingRow | null>(null);
 	let moveOpen = $state(false);
+	const confirmClear = createConfirmDialog();
 
 	const groups = $derived(arrangeGroups(view.groups, overrides, hideChecked));
 	const counts = $derived(countRows(view.groups, overrides));
@@ -85,10 +86,11 @@
 	}
 
 	async function clearList() {
-		const yes = await confirm({
+		const yes = await confirmClear({
 			title: 'Clear the shopping list?',
 			description: 'This removes every recipe, menu and item from the list, and all check-offs.',
-			confirmLabel: 'Clear everything'
+			confirmLabel: 'Clear everything',
+			agentConfirm: 'Removes every recipe and item from the shopping list'
 		});
 		if (yes) await change({ action: 'clear' });
 	}
@@ -120,7 +122,7 @@
 	{#snippet actions()}
 		{#if !empty}
 			<Button disabled={counts.checked === 0} onclick={() => change({ action: 'remove-checked' })}>Remove checked</Button>
-			<Button data-agent-confirm="Removes every recipe and item from the shopping list" onclick={() => void clearList()}>Clear list</Button>
+			<Button onclick={() => void clearList()}>Clear list</Button>
 		{/if}
 	{/snippet}
 </PageHeader>
@@ -231,6 +233,8 @@
 	aisles={aisleOptions(data.aisles, view.groups)}
 	onMove={moveTo}
 />
+
+<ConfirmDialog ask={confirmClear} />
 
 <style>
 	.add {

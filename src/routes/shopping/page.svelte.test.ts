@@ -63,7 +63,7 @@ describe('shopping list page', () => {
 		expect(listed.getByRole('button', { name: 'Remove Beef stew' })).toBeTruthy();
 		expect(listed.getByRole('button', { name: 'Remove 2026-W49' })).toBeTruthy();
 		expect(screen.getByRole('button', { name: 'Remove checked' }).hasAttribute('disabled')).toBe(false);
-		expect(screen.getByRole('button', { name: 'Clear list' }).getAttribute('data-agent-confirm')).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'Clear list' }).hasAttribute('data-agent-confirm')).toBe(false);
 		expect(screen.queryByRole('region', { name: 'Problems with this list' })).toBeNull();
 	});
 
@@ -263,7 +263,9 @@ describe('shopping list page', () => {
 
 		await user.click(screen.getByRole('button', { name: 'Clear list' }));
 		expect(await screen.findByRole('alertdialog', { name: 'Clear the shopping list?' })).toBeTruthy();
-		await user.click(screen.getByRole('button', { name: 'Clear everything' }));
+		const confirm = screen.getByRole('button', { name: 'Clear everything' });
+		expect(confirm.getAttribute('data-agent-confirm')).toBe('Removes every recipe and item from the shopping list');
+		await user.click(confirm);
 		await waitFor(() => expect(fetch).toHaveBeenCalled());
 		expect(sent(fetch).body).toEqual({ action: 'clear' });
 		expect(await screen.findByRole('heading', { name: 'Your shopping list is empty' })).toBeTruthy();
