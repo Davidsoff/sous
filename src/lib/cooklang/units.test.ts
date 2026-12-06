@@ -15,6 +15,9 @@ describe('findUnit', () => {
 		['el', 'tbsp'],
 		['tl', 'tsp'],
 		['fl oz', 'fl oz'],
+		['fl. oz.', 'fl oz'],
+		['fl. oz', 'fl oz'],
+		['fl.oz', 'fl oz'],
 		['minutes', 'min'],
 		['uur', 'h']
 	])('%s -> %s', (alias, id) => {

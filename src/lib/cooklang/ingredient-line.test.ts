@@ -71,6 +71,24 @@ describe('parseIngredientLine', () => {
 		expect(parseIngredientLine(line)).toEqual(expected);
 	});
 
+	it.each([
+		['2 fl. oz. milk', 'fl. oz.', 'milk'],
+		['2 fl. oz milk', 'fl. oz', 'milk'],
+		['2 fl oz. milk', 'fl oz', 'milk'],
+		['2 fl oz milk', 'fl oz', 'milk'],
+		['2 fl.oz. milk', 'fl.oz', 'milk'],
+		['2 fl.oz milk', 'fl.oz', 'milk'],
+		['2 Tbsp. butter', 'Tbsp', 'butter'],
+		['2 tsp. salt', 'tsp', 'salt'],
+		['2 lb. beef', 'lb', 'beef'],
+		['2 oz. cheese', 'oz', 'cheese'],
+		['2 c. flour', 'c', 'flour'],
+		['2 in. ginger', 'inch', 'ginger'],
+		['2 fluid ounces. milk', 'fluid ounces', 'milk']
+	])('reads the unit in %j with or without periods', (line, unit, name) => {
+		expect(parseIngredientLine(line)).toEqual({ name, quantity: num(2, unit), note: null, optional: false });
+	});
+
 	it('reads ranges', () => {
 		expect(parseIngredientLine('2-3 tbsp honey').quantity).toEqual({ value: { kind: 'range', start: 2, end: 3 }, unit: 'tbsp', scalable: true });
 		expect(parseIngredientLine('2 to 3 carrots').quantity).toEqual({ value: { kind: 'range', start: 2, end: 3 }, unit: null, scalable: true });

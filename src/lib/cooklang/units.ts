@@ -25,7 +25,7 @@ const defs: Array<[UnitDef, string[]]> = [
 	[{ id: 'l', dimension: 'volume', toBase: 1000, system: 'metric', singular: 'l', plural: 'l', fractions: false }, ['l', 'ltr', 'litre', 'litres', 'liter', 'liters']],
 	[{ id: 'tsp', dimension: 'volume', toBase: 4.92892159375, system: 'both', singular: 'tsp', plural: 'tsp', fractions: true }, ['tsp', 'tsps', 'teaspoon', 'teaspoons', 'tl', 'theelepel', 'theelepels', 'teelöffel']],
 	[{ id: 'tbsp', dimension: 'volume', toBase: 14.78676478125, system: 'both', singular: 'tbsp', plural: 'tbsp', fractions: true }, ['tbsp', 'tbsps', 'tbs', 'tbl', 'tablespoon', 'tablespoons', 'el', 'eetlepel', 'eetlepels', 'esslöffel']],
-	[{ id: 'fl oz', dimension: 'volume', toBase: 29.5735295625, system: 'imperial', singular: 'fl oz', plural: 'fl oz', fractions: true }, ['fl oz', 'fl. oz.', 'fl.oz', 'floz', 'fluid ounce', 'fluid ounces']],
+	[{ id: 'fl oz', dimension: 'volume', toBase: 29.5735295625, system: 'imperial', singular: 'fl oz', plural: 'fl oz', fractions: true }, ['fl oz', 'fl. oz.', 'fl. oz', 'fl.oz', 'floz', 'fluid ounce', 'fluid ounces']],
 	[{ id: 'cup', dimension: 'volume', toBase: 236.5882365, system: 'imperial', singular: 'cup', plural: 'cups', fractions: true }, ['cup', 'cups', 'c']],
 	[{ id: 'pint', dimension: 'volume', toBase: 473.176473, system: 'imperial', singular: 'pint', plural: 'pints', fractions: true }, ['pint', 'pints', 'pt']],
 	[{ id: 'quart', dimension: 'volume', toBase: 946.352946, system: 'imperial', singular: 'quart', plural: 'quarts', fractions: true }, ['quart', 'quarts', 'qt']],

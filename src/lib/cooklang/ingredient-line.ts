@@ -60,17 +60,20 @@ function ingredientUnit(word: string): string | null {
 	return COUNT_UNITS.has(lower) ? lower : null;
 }
 
+// Looks up the word as written first, so aliases that end in a period (`fl. oz.`) match.
+function unitWord(word: string): string | null {
+	return ingredientUnit(word) ?? ingredientUnit(word.replace(/\.$/, ''));
+}
+
 // Tries two words before one.
 function readUnit(rest: string): { unit: string; length: number } | null {
 	const words = /(\S+)(?:\s+(\S+))?/.exec(rest);
 	if (!words) return null;
 	if (words[2]) {
-		const two = `${words[1]} ${words[2]}`.replace(/\.$/, '');
-		const unit = ingredientUnit(two);
+		const unit = unitWord(`${words[1]} ${words[2]}`);
 		if (unit) return { unit, length: words[0].length };
 	}
-	const one = words[1].replace(/\.$/, '');
-	const unit = ingredientUnit(one);
+	const unit = unitWord(words[1]);
 	return unit ? { unit, length: words[1].length } : null;
 }
 
