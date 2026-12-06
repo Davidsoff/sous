@@ -18,7 +18,8 @@ export interface GitOptions {
 	networkTimeoutMs?: number;
 }
 
-export const NETWORK_TIMEOUT_MS = 120_000;
+// A backstop only: git itself stops an HTTP transfer that stalls (see run()).
+export const NETWORK_TIMEOUT_MS = 30 * 60_000;
 
 export interface LogEntry {
 	hash: string;
@@ -62,7 +63,7 @@ export function sshEnv(keyFile: string, knownHostsFile: string | null): Record<s
 	const hosts = knownHostsFile
 		? `-o UserKnownHostsFile=${quote(knownHostsFile)} -o StrictHostKeyChecking=yes`
 		: '-o StrictHostKeyChecking=accept-new';
-	// ssh closes a connection to a server that stops answering, often before the git time limit.
+	// ssh closes a connection to a server that stops answering; the git low-speed limit covers HTTP only.
 	const alive = '-o ConnectTimeout=30 -o ServerAliveInterval=15';
 	return { GIT_SSH_COMMAND: `ssh -i ${quote(keyFile)} -o IdentitiesOnly=yes ${hosts} ${alive}` };
 }
@@ -97,14 +98,16 @@ export class GitRepo {
 						...process.env,
 						GIT_TERMINAL_PROMPT: '0',
 						GIT_LITERAL_PATHSPECS: '1',
+						// Stop an HTTP transfer that stays below 1000 bytes per second for 60 s.
+						GIT_HTTP_LOW_SPEED_LIMIT: '1000',
+						GIT_HTTP_LOW_SPEED_TIME: '60',
 						GIT_COMMITTER_NAME: this.options.committer.name,
 						GIT_COMMITTER_EMAIL: this.options.committer.email,
 						...this.options.env,
 						...extraEnv
 					},
 					maxBuffer: 64 * 1024 * 1024,
-					timeout: timeoutMs,
-					killSignal: 'SIGKILL'
+					timeout: timeoutMs
 				},
 				(error, stdout, stderr) => {
 					if (error?.killed) {
@@ -175,21 +178,21 @@ export class GitRepo {
 	}
 
 	// On conflicting lines the local change wins; the remote version stays in history.
-	async sync(): Promise<{ pulled: boolean; pushed: boolean }> {
-		if (!this.options.remote) return { pulled: false, pushed: false };
+	async sync(): Promise<{ pushed: boolean }> {
+		if (!this.options.remote) return { pushed: false };
 		const branch = this.options.branch;
 		const before = await this.head();
 		await this.network(['fetch', '--quiet', '--prune', 'origin']);
 		const remote = `refs/remotes/origin/${branch}`;
 		const remoteHash = await this.run(['rev-parse', '--verify', '--quiet', remote]).catch(() => '');
 		if (!remoteHash) {
-			if (!before) return { pulled: false, pushed: false };
+			if (!before) return { pushed: false };
 			await this.network(['push', '--quiet', '-u', 'origin', `HEAD:${branch}`]);
-			return { pulled: false, pushed: true };
+			return { pushed: true };
 		}
 		if (!before) {
 			await this.run(['reset', '--quiet', '--hard', remote]);
-			return { pulled: true, pushed: false };
+			return { pushed: false };
 		}
 		try {
 			await this.run(['rebase', '--quiet', '-X', 'theirs', remote]);
@@ -197,11 +200,9 @@ export class GitRepo {
 			await this.run(['rebase', '--abort']).catch(() => undefined);
 			throw error;
 		}
-		const after = await this.head();
 		const ahead = Number(await this.run(['rev-list', '--count', `${remote}..HEAD`]));
 		if (ahead > 0) await this.network(['push', '--quiet', 'origin', `HEAD:${branch}`]);
-		const merged = Number(await this.run(['rev-list', '--count', `${before}..${after}`]));
-		return { pulled: merged > 0, pushed: ahead > 0 };
+		return { pushed: ahead > 0 };
 	}
 
 	async log(path: string | null, limit = 50): Promise<LogEntry[]> {

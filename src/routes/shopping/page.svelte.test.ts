@@ -91,6 +91,24 @@ describe('shopping list page', () => {
 		expect(screen.getByText('1 of 3 left to buy')).toBeTruthy();
 	});
 
+	it('takes a full refresh, not an old view, when two check-offs overlap', async () => {
+		const user = userEvent.setup();
+		let first: (response: Response) => void = () => {};
+		let second: (response: Response) => void = () => {};
+		stubFetch(new Promise<Response>((resolve) => (first = resolve)), new Promise<Response>((resolve) => (second = resolve)));
+		show();
+		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
+		await user.click(screen.getByRole('checkbox', { name: 'Milk' }));
+
+		second(Response.json(shoppingView({ warnings: ['Second view'] })));
+		await waitFor(() => expect(kit.refresh).toHaveBeenCalledTimes(1));
+		first(Response.json(shoppingView({ warnings: ['First view'] })));
+		await waitFor(() => expect(kit.refresh).toHaveBeenCalledTimes(2));
+		expect(kit.refreshSync).not.toHaveBeenCalled();
+		expect(screen.queryByText('First view')).toBeNull();
+		expect(screen.queryByText('Second view')).toBeNull();
+	});
+
 	it('keeps the saved view when only the sync status refreshes, and takes a full refresh', async () => {
 		const user = userEvent.setup();
 		const saved = shoppingView();

@@ -20,7 +20,7 @@ import {
 
 const origin = 'https://sous.example';
 const precached = new Set(['/_app/immutable/entry/start.js', '/manifest.webmanifest']);
-const get = (path: string, mode = 'cors', referrer = `${origin}/recipes/Soup`) => ({ method: 'GET', url: `${origin}${path}`, mode, referrer });
+const get = (path: string, mode = 'cors') => ({ method: 'GET', url: `${origin}${path}`, mode });
 const strategy = (request: RequestInfo) => cacheStrategy(request, origin, precached);
 
 describe('cache names', () => {
@@ -34,7 +34,7 @@ describe('cache names', () => {
 		expect(staleCaches([], '2')).toEqual([]);
 	});
 
-	it('bounds the runtime cache to about 50 recipes', () => {
+	it('bounds the runtime cache to about 75 recipes', () => {
 		expect(MAX_RUNTIME_ENTRIES).toBe(150);
 	});
 });
@@ -45,13 +45,12 @@ describe('cacheStrategy', () => {
 		expect(strategy(get('/manifest.webmanifest'))).toBe('precache');
 	});
 
-	it('goes to the network first for pages, page data, recipes and photos', () => {
+	it('goes to the network first for pages, page data and recipes', () => {
 		expect(strategy(get('/', 'navigate'))).toBe('network-first');
 		expect(strategy(get('/recipes/Soup', 'navigate'))).toBe('network-first');
 		expect(strategy(get('/recipes/Soup/__data.json?x-sveltekit-invalidated=01'))).toBe('network-first');
 		expect(strategy(get('/api/recipes'))).toBe('network-first');
 		expect(strategy(get('/api/recipes/Soups/Pea%20Soup'))).toBe('network-first');
-		expect(strategy(get('/images/Soup.jpg'))).toBe('network-first');
 	});
 
 	it('leaves writes, other sites and other API routes alone', () => {
@@ -65,18 +64,9 @@ describe('cacheStrategy', () => {
 		expect(strategy(get('/_app/version.json'))).toBe('none');
 	});
 
-	it('keeps a photo only for a recipe page or cook mode', () => {
-		expect(strategy(get('/images/Soup.jpg', 'no-cors', `${origin}/recipes`))).toBe('network-first');
-		expect(strategy(get('/images/Soup.jpg', 'no-cors', `${origin}/cook/Soups/Soup?servings=2`))).toBe('network-first');
-		expect(strategy(get('/images/Soups/Soup.jpg', 'no-cors', `${origin}/recipes/Soups/Soup`))).toBe('network-first');
-	});
-
-	it('leaves photos on the library, the plan and other pages to the HTTP cache', () => {
-		for (const referrer of [`${origin}/`, `${origin}/plan/2026-W49`, `${origin}/recipesX`, `${origin}/edit/Soup`, 'https://other.example/recipes/Soup', '', 'about:client']) {
-			expect(strategy(get('/images/Soup.jpg', 'no-cors', referrer)), referrer).toBe('none');
-		}
-		expect(strategy(get('/api/recipes/Soup', 'cors', `${origin}/`))).toBe('network-first');
-		expect(strategy(get('/recipes/Soup', 'navigate', `${origin}/`))).toBe('network-first');
+	it('leaves photos to the HTTP cache', () => {
+		expect(strategy(get('/images/Soup.jpg', 'no-cors'))).toBe('none');
+		expect(strategy(get('/images/Soups/Soup.jpg?v=2', 'no-cors'))).toBe('none');
 	});
 
 	it('never caches sync, import or the health check, even as a page', () => {

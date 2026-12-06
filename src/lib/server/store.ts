@@ -432,8 +432,13 @@ export class RecipeStore {
 		try {
 			await this.lock.run(async () => {
 				await this.flushLocked();
-				const result = await this.repo.sync();
-				if (result.pulled) await this.reindexLocked();
+				const before = await this.repo.head();
+				try {
+					await this.repo.sync();
+				} finally {
+					// A failed push comes after the rebase, so HEAD can hold pulled recipes.
+					if ((await this.repo.head()) !== before) await this.reindexLocked();
+				}
 			});
 			this.status.lastSync = new Date().toISOString();
 			this.status.lastError = null;

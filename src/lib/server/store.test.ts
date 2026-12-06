@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SHOPPING_CHECKED } from './paths';
@@ -189,6 +189,31 @@ describe('RecipeStore', () => {
 		const status = await store.syncNow();
 		expect(status.lastError).toMatch(/git/);
 		expect(store.exists('Bread')).toBe(true);
+	});
+
+	it('reindexes pulled recipes when the push after the pull fails', async () => {
+		const remote = remoteWithRecipes(root.dir, { 'Pasta.cook': 'Cook @pasta.\n' });
+		const store = storeAt(join(root.dir, 'a'), remote);
+		await store.start();
+		const other = storeAt(join(root.dir, 'b'), remote);
+		await other.start();
+		await other.save('Soup', 'Boil @water.\n', alice);
+		await other.syncNow();
+		const hook = join(remote, 'hooks', 'pre-receive');
+		writeFileSync(hook, '#!/bin/sh\nexit 1\n');
+		chmodSync(hook, 0o755);
+		await store.save('Salad', 'Mix @lettuce.\n', alice);
+		expect((await store.syncNow()).lastError).toMatch(/git push failed/);
+		expect(store.list().map((s) => s.path)).toEqual(['Pasta', 'Salad', 'Soup']);
+	});
+
+	it('does not reindex after a sync that pulls nothing', async () => {
+		const remote = remoteWithRecipes(root.dir, { 'Pasta.cook': 'Cook @pasta.\n' });
+		const store = storeAt(join(root.dir, 'a'), remote);
+		await store.start();
+		writeFileSync(join(store.root, 'Manual.cook'), 'Add @salt.\n');
+		expect((await store.syncNow()).lastError).toBeNull();
+		expect(store.list().map((s) => s.path)).toEqual(['Pasta']);
 	});
 
 	it('reads recipes that appear on disk and rejects bad paths', async () => {

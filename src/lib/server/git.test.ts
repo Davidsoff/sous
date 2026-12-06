@@ -69,7 +69,7 @@ describe('GitRepo without a remote', () => {
 		expect(entry.date).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}([+-]\d{2}:\d{2}|Z)$/);
 		expect(git(dir, 'remote').trim()).toBe('');
 		expect(git(dir, 'log', '-1', '--format=%cn <%ce>').trim()).toBe('Sous <sous@test>');
-		expect(await repo.sync()).toEqual({ pulled: false, pushed: false });
+		expect(await repo.sync()).toEqual({ pushed: false });
 		expect(git(dir, 'status', '--porcelain')).toBe('');
 	});
 
@@ -209,11 +209,11 @@ describe('GitRepo with a remote', () => {
 
 		writeFileSync(join(a.dir, 'Soup.cook'), 'Boil @water.\n');
 		await a.commit('Add soup', alice);
-		expect(await a.sync()).toEqual({ pulled: false, pushed: true });
+		expect(await a.sync()).toEqual({ pushed: true });
 
-		expect(await b.sync()).toEqual({ pulled: true, pushed: false });
+		expect(await b.sync()).toEqual({ pushed: false });
 		expect(existsSync(join(b.dir, 'Soup.cook'))).toBe(true);
-		expect(await b.sync()).toEqual({ pulled: false, pushed: false });
+		expect(await b.sync()).toEqual({ pushed: false });
 	});
 
 	it('rebases local work on top of remote changes, local lines winning', async () => {
@@ -228,7 +228,7 @@ describe('GitRepo with a remote', () => {
 		writeFileSync(join(b.dir, 'Pasta.cook'), 'from b\n');
 		writeFileSync(join(b.dir, 'Other.cook'), 'other\n');
 		await b.commit('B edits', alice);
-		expect(await b.sync()).toEqual({ pulled: true, pushed: true });
+		expect(await b.sync()).toEqual({ pushed: true });
 		expect(readFileSync(join(b.dir, 'Pasta.cook'), 'utf8')).toBe('from b\n');
 		expect(git(b.dir, 'log', '--format=%s').trim().split('\n')).toEqual(['B edits', 'A edits', 'Seed']);
 	});
@@ -238,7 +238,7 @@ describe('GitRepo with a remote', () => {
 		const repo = repoAt(join(root.dir, 'a'), remote, 'recipes');
 		await repo.init();
 		expect(git(repo.dir, 'branch', '--show-current').trim()).toBe('recipes');
-		expect(await repo.sync()).toEqual({ pulled: false, pushed: true });
+		expect(await repo.sync()).toEqual({ pushed: true });
 		expect(git(root.dir, 'ls-remote', '--heads', remote, 'recipes')).toContain('refs/heads/recipes');
 	});
 
@@ -248,7 +248,7 @@ describe('GitRepo with a remote', () => {
 		const repo = new GitRepo({ dir, remote, branch: 'main', committer: alice });
 		await repoAt(dir, null).init();
 		await repo.init();
-		expect(await repo.sync()).toEqual({ pulled: true, pushed: false });
+		expect(await repo.sync()).toEqual({ pushed: false });
 		expect(readFileSync(join(dir, 'Pasta.cook'), 'utf8')).toBe('x\n');
 	});
 
@@ -262,7 +262,8 @@ describe('GitRepo with a remote', () => {
 		writeFileSync(join(a.dir, 'Soup.cook'), 'Boil @water.\n');
 		await a.commit('Add soup', alice);
 		await a.sync();
-		expect(await b.sync()).toEqual({ pulled: true, pushed: false });
+		expect(await b.sync()).toEqual({ pushed: false });
+		expect(existsSync(join(b.dir, 'Soup.cook'))).toBe(true);
 	});
 
 	it('stops when the clone fails for another reason than a missing branch', async () => {
@@ -275,7 +276,7 @@ describe('GitRepo with a remote', () => {
 		git(root.dir, 'init', '--bare', '--initial-branch', 'main', remote);
 		const repo = repoAt(join(root.dir, 'a'), remote);
 		await repo.init();
-		expect(await repo.sync()).toEqual({ pulled: false, pushed: false });
+		expect(await repo.sync()).toEqual({ pushed: false });
 	});
 
 	it('aborts a rebase that cannot be resolved', async () => {
@@ -303,8 +304,12 @@ describe('GitRepo time limits', () => {
 		return new GitRepo({ dir, remote, branch: 'main', committer: alice, env, networkTimeoutMs: 500 });
 	}
 
-	it('waits 120 s for the network by default', () => {
-		expect(NETWORK_TIMEOUT_MS).toBe(120_000);
+	it('waits 30 minutes for the network by default and lets git stop a stalled HTTP transfer', async () => {
+		expect(NETWORK_TIMEOUT_MS).toBe(1_800_000);
+		const repo = repoAt(join(root.dir, 'a'), null);
+		await repo.init();
+		const env = await repo.run(['-c', 'alias.env=!printenv GIT_HTTP_LOW_SPEED_LIMIT GIT_HTTP_LOW_SPEED_TIME', 'env']);
+		expect(env).toBe('1000\n60\n');
 	});
 
 	it('stops a clone that takes too long', async () => {

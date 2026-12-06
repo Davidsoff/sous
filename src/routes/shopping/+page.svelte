@@ -29,6 +29,7 @@
 	let view = $derived(serverView);
 	const overrides = new SvelteMap<string, boolean>();
 	let saving = 0;
+	let latest = 0;
 	let hideChecked = $state(false);
 	let newItems = $state('');
 	let moving = $state<ShoppingRow | null>(null);
@@ -50,12 +51,15 @@
 	);
 
 	async function send(body: Record<string, unknown>, failure: string, success?: string): Promise<boolean> {
+		const id = ++latest;
 		saving++;
 		try {
 			return await mutate(() => api<ShoppingView>('/api/shopping', { json: body }), {
 				failure,
 				success,
 				after: (result) => {
+					// The server builds each view outside the lock, so an overlapping send can return an old list.
+					if (id !== latest || saving > 1) return refresh();
 					view = result;
 					return refreshSync();
 				}
