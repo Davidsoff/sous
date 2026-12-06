@@ -194,6 +194,10 @@ function parseSafely(text: string): { raw: RawParseResult; warnings: string[] } 
 	throw new Error('unreachable');
 }
 
+export function parserErrors(parsed: ParsedRecipe): string[] {
+	return parsed.warnings.filter((w) => /\bError\b/.test(w));
+}
+
 export function parseRecipe(text: string): ParsedRecipe {
 	const { raw, warnings } = parseSafely(text);
 	const sections: Section[] = raw.recipe.sections.map((section) => ({

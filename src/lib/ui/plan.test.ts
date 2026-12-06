@@ -3,7 +3,6 @@ import { parseQuantity } from '../cooklang/quantity';
 import {
 	addMealBody,
 	chosenLabel,
-	cookUrl,
 	currentWeek,
 	CUSTOM_LABEL,
 	dinnerServingsBody,
@@ -20,7 +19,6 @@ import {
 	planUrl,
 	recipeOptions,
 	removeBody,
-	servingsLabel,
 	servingsQuantity,
 	shortDate,
 	weekRange,
@@ -117,8 +115,17 @@ describe('recipe options', () => {
 describe('servings and amounts', () => {
 	it('writes servings the way the shopping list scales them', () => {
 		expect(servingsQuantity(4)).toBe('4%servings');
+		expect(servingsQuantity(1.5)).toBe('1.5%servings');
 		expect(servingsQuantity(null)).toBeNull();
 		expect(servingsQuantity(0)).toBeNull();
+		expect(servingsQuantity(-1)).toBeNull();
+	});
+
+	it('asks for servings only when the recipe states its own', () => {
+		expect(servingsQuantity(6, 4)).toBe('6%servings');
+		expect(servingsQuantity(6, null)).toBeNull();
+		expect(servingsQuantity(6, 0)).toBeNull();
+		expect(servingsQuantity(null, 4)).toBeNull();
 	});
 
 	it('works out how many a planned recipe serves', () => {
@@ -142,11 +149,6 @@ describe('servings and amounts', () => {
 		expect(entryAmount('ingredient', parseQuantity('2%kg'), 4)).toBe('2 kg');
 		expect(entryAmount('ingredient', null, 4)).toBe('');
 	});
-
-	it('links to cook mode with the servings', () => {
-		expect(cookUrl('Mains/Pasta al forno', 6)).toBe('/cook/Mains/Pasta%20al%20forno?servings=6');
-		expect(cookUrl('Soup', null)).toBe('/cook/Soup');
-	});
 });
 
 describe('request bodies', () => {
@@ -158,6 +160,8 @@ describe('request bodies', () => {
 			path: 'Mains/Pasta',
 			quantity: '4%servings'
 		});
+		expect(addMealBody({ date: '2026-12-01', label: '  ', recipe: 'Soup', name: '', servings: 3, baseServings: null })).toMatchObject({ label: null, quantity: null });
+		expect(addMealBody({ date: '2026-12-01', label: 'Lunch', recipe: 'Soup', name: '', servings: 3, baseServings: 2 })).toMatchObject({ quantity: '3%servings' });
 		expect(addMealBody({ date: '2026-12-01', label: null, recipe: 'Soup', name: '', servings: null })).toEqual({
 			action: 'add',
 			date: '2026-12-01',
@@ -192,8 +196,6 @@ describe('dinner servings', () => {
 		expect(dinnerText({ servings: 3, changed: false })).toBe('Dinner for 3');
 		expect(dinnerText({ servings: 6, changed: true })).toBe('Dinner for 6 (changed)');
 		expect(dinnerText({ servings: null, changed: false })).toBe('Dinner as each recipe serves');
-		expect(servingsLabel(1)).toBe('1 serving');
-		expect(servingsLabel(4)).toBe('4 servings');
 	});
 
 	it('builds the request bodies', () => {

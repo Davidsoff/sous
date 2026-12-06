@@ -14,7 +14,6 @@ describe('cook page load', () => {
 	it('loads the recipe with the servings asked for in the link', async () => {
 		expect(await load(event('Mains/Soup', '?servings=6'))).toEqual({
 			path: 'Mains/Soup',
-			text: recipe.text,
 			parsed: recipe.parsed,
 			summary: recipe.summary,
 			servings: 6

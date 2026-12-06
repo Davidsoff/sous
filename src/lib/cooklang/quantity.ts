@@ -5,6 +5,7 @@ import {
 	findUnit,
 	fromBase,
 	toBase,
+	unitKey,
 	unitLabel,
 	type UnitDef
 } from './units';
@@ -246,9 +247,9 @@ export function addQuantities(quantities: Array<Quantity | null>): Quantity[] {
 			continue;
 		}
 		const def = findUnit(quantity.unit);
-		const convertible = def !== null && def.dimension !== 'temperature';
-		const key = convertible ? `dim:${def.dimension}` : `unit:${(quantity.unit ?? '').toLowerCase()}`;
-		const base: Bounds = convertible ? [toBase(range[0], def), toBase(range[1], def)] : range;
+		// °C and °F share a dimension but do not add up.
+		const key = def?.dimension === 'temperature' ? def.id : unitKey(quantity.unit);
+		const base: Bounds = def ? [toBase(range[0], def), toBase(range[1], def)] : range;
 		const existing = buckets.get(key);
 		if (existing) {
 			existing.sum = [existing.sum[0] + base[0], existing.sum[1] + base[1]];
@@ -257,7 +258,7 @@ export function addQuantities(quantities: Array<Quantity | null>): Quantity[] {
 				key,
 				sum: base,
 				unit: quantity.unit,
-				def: convertible ? def : null,
+				def,
 				system: def?.system === 'metric' ? 'metric' : 'imperial'
 			});
 		}

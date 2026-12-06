@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calendarDate, isCalendarDate, isIsoWeek } from './calendar';
+import { addDays, calendarDate, DAY_MS, isCalendarDate, isIsoWeek, isoWeek, isoWeekday, parseIsoDate, toIsoDate, weekDates, weekdayName, weekStart, WEEKDAYS } from './calendar';
 
 describe('calendarDate', () => {
 	it('gives the date at midnight UTC', () => {
@@ -39,5 +39,39 @@ describe('isIsoWeek', () => {
 		for (const week of ['2026-W00', '2026-W54', '2026-W99', '2025-W53', '2027-W53', '2026-49', '2026-W5', '2026-W049', 'x2026-W49']) {
 			expect(isIsoWeek(week), week).toBe(false);
 		}
+	});
+});
+
+describe('dates and weeks', () => {
+	it('computes ISO weeks', () => {
+		expect(isoWeek('2026-12-04')).toBe('2026-W49');
+		expect(isoWeek('2021-01-03')).toBe('2020-W53');
+		expect(isoWeek('2024-12-30')).toBe('2025-W01');
+		expect(isoWeek('2026-01-01')).toBe('2026-W01');
+	});
+	it('finds week starts and dates', () => {
+		expect(weekStart('2026-W49')).toBe('2026-11-30');
+		expect(weekStart('2020-W53')).toBe('2020-12-28');
+		expect(weekDates('2026-W49')).toEqual(['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
+		expect(() => weekStart('2026-49')).toThrow('Invalid week');
+		expect(() => weekStart('x2026-W49')).toThrow('Invalid week');
+		expect(() => weekStart('2026-W490')).toThrow('Invalid week');
+	});
+	it('names weekdays and adds days', () => {
+		expect(weekdayName('2026-11-30')).toBe('Monday');
+		expect(weekdayName('2026-12-06')).toBe('Sunday');
+		expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+		expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+		expect(WEEKDAYS).toHaveLength(7);
+	});
+	it('counts weekdays from Monday', () => {
+		expect(isoWeekday(parseIsoDate('2026-11-30'))).toBe(0);
+		expect(isoWeekday(parseIsoDate('2026-12-05'))).toBe(5);
+		expect(isoWeekday(parseIsoDate('2026-12-06'))).toBe(6);
+	});
+	it('reads and writes ISO dates in UTC', () => {
+		expect(parseIsoDate('2026-02-03').toISOString()).toBe('2026-02-03T00:00:00.000Z');
+		expect(toIsoDate(new Date(Date.UTC(2026, 11, 31, 23, 59)))).toBe('2026-12-31');
+		expect(DAY_MS).toBe(24 * 60 * 60 * 1000);
 	});
 });

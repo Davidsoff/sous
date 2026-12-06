@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GitRepo, type Author } from './git';
+import type { RecipeStore } from './store';
 
 export const committer: Author = { name: 'Sous', email: 'sous@test' };
 export const alice: Author = { name: 'Alice', email: 'alice@test' };
@@ -45,4 +46,16 @@ export function remoteWithRecipes(root: string, files: Record<string, string>): 
 
 export function repoAt(dir: string, remote: string | null, branch = 'main'): GitRepo {
 	return new GitRepo({ dir, remote, branch, committer });
+}
+
+export function writeData(store: RecipeStore, file: string, content: string, author: Author, message: string, mode?: 'now' | 'later'): Promise<void> {
+	return store.update(author, (tx) => tx.write(file, content, message), mode);
+}
+
+export function appendData(store: RecipeStore, file: string, content: string, author: Author, message: string): Promise<void> {
+	return store.update(author, (tx) => tx.append(file, content, message));
+}
+
+export function removeData(store: RecipeStore, file: string, author: Author, message: string): Promise<void> {
+	return store.update(author, (tx) => tx.remove(file, message), 'now');
 }

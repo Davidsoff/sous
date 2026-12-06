@@ -17,8 +17,8 @@
 	import type { ListEntry, ShoppingView } from '#lib/server/services/shopping.ts';
 	import { api, errorMessage, recipeUrl } from '#lib/ui/api.ts';
 	import { refresh } from '#lib/ui/kit.ts';
-	import { planUrl, weekTitle } from '#lib/ui/plan.ts';
-	import { aisleOf, aisleOptions, arrangeGroups, countRows, entryServings, menuHint, menuWeek, servingsQuantity, splitItems, startAutoRefresh } from '#lib/ui/shopping.ts';
+	import { planUrl, servingsQuantity, weekTitle } from '#lib/ui/plan.ts';
+	import { aisleOf, aisleOptions, arrangeGroups, countRows, listServings, menuHint, menuWeek, splitItems, startAutoRefresh } from '#lib/ui/shopping.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -82,7 +82,7 @@
 
 	async function setServings(entry: ListEntry, servings: number | null) {
 		if (servings === null || servings <= 0) return;
-		if (servings === entryServings(entry.quantity, data.servings[entry.path ?? ''] ?? null)) return;
+		if (servings === listServings(entry.quantity, data.servings[entry.path ?? ''] ?? null)) return;
 		await change({ action: 'update', index: entry.index, quantity: servingsQuantity(servings) });
 	}
 
@@ -215,7 +215,7 @@
 				<h2 id="on-this-list">On this list</h2>
 				<ul>
 					{#each listed as entry (entry.index)}
-						{const servings = $derived(entryServings(entry.quantity, data.servings[entry.path ?? ''] ?? null))}
+						{const servings = $derived(listServings(entry.quantity, data.servings[entry.path ?? ''] ?? null))}
 						{const week = $derived(entry.kind === 'menu' && entry.path ? menuWeek(entry.path) : null)}
 						<li class="entry">
 							<div class="entry-text">

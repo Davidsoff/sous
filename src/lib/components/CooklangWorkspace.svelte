@@ -1,0 +1,196 @@
+<script lang="ts">
+	import { tick, untrack } from 'svelte';
+	import { Field, FieldError, FieldLabel } from '@ui-sdk/svelte/field';
+	import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/svelte/tabs';
+	import { Textarea } from '@ui-sdk/svelte/textarea';
+	import { Toolbar, ToolbarButton, ToolbarSeparator } from '@ui-sdk/svelte/toolbar';
+	import type { ParsedRecipe } from '../cooklang/types';
+	import { api, errorMessage } from '../ui/api';
+	import { insertSnippet, type SnippetKind } from '../ui/editor';
+	import { PREVIEW_DELAY } from '../ui/recipe-editor';
+	import RecipeBody from './RecipeBody.svelte';
+	import RecipeMeta from './RecipeMeta.svelte';
+
+	interface Props {
+		text: string;
+		title: string;
+		parsed?: ParsedRecipe | null;
+		error?: string;
+		onTextChange: (text: string) => void;
+	}
+
+	let { text, title, parsed = null, error, onTextChange }: Props = $props();
+
+	let view = $state<string | null>('edit');
+	let preview = $state<ParsedRecipe | null>(untrack(() => parsed));
+	let previewError = $state('');
+	let editorArea: HTMLDivElement | undefined = $state();
+	let previewRun = 0;
+	let first = true;
+
+	async function updatePreview(source: string) {
+		const run = ++previewRun;
+		try {
+			const result = await api<ParsedRecipe>('/api/preview', { json: { text: source } });
+			if (run !== previewRun) return;
+			preview = result;
+			previewError = '';
+		} catch (failure) {
+			if (run === previewRun) previewError = `The preview couldn’t be updated: ${errorMessage(failure)}`;
+		}
+	}
+
+	// The first run previews at once unless the page already has a parsed recipe.
+	$effect(() => {
+		const source = text;
+		if (first) {
+			first = false;
+			if (!untrack(() => preview)) void updatePreview(source);
+			return;
+		}
+		const timer = setTimeout(() => void updatePreview(source), PREVIEW_DELAY);
+		return () => clearTimeout(timer);
+	});
+
+	async function insert(kind: SnippetKind) {
+		const field = editorArea?.querySelector('textarea') ?? null;
+		const at = field ? [field.selectionStart, field.selectionEnd] : [text.length, text.length];
+		const edit = insertSnippet(text, at[0], at[1], kind);
+		onTextChange(edit.text);
+		await tick();
+		field?.focus();
+		field?.setSelectionRange(edit.selectionStart, edit.selectionEnd);
+	}
+
+	const snippets: { kind: SnippetKind; label: string }[] = [
+		{ kind: 'ingredient', label: 'Ingredient' },
+		{ kind: 'cookware', label: 'Cookware' },
+		{ kind: 'timer', label: 'Timer' }
+	];
+	const blocks: { kind: SnippetKind; label: string }[] = [
+		{ kind: 'section', label: 'Section' },
+		{ kind: 'note', label: 'Note' }
+	];
+</script>
+
+<Tabs class="workspace" bind:value={view}>
+	<TabsList class="views" aria-label="Editor view">
+		<TabsTab value="edit">Edit</TabsTab>
+		<TabsTab value="preview">Preview</TabsTab>
+	</TabsList>
+	<TabsPanel value="edit" keepMounted class="pane">
+		<Toolbar aria-label="Insert Cooklang" class="snippets">
+			{#each snippets as snippet (snippet.kind)}
+				<ToolbarButton onclick={() => insert(snippet.kind)}>{snippet.label}</ToolbarButton>
+			{/each}
+			<ToolbarSeparator />
+			{#each blocks as snippet (snippet.kind)}
+				<ToolbarButton onclick={() => insert(snippet.kind)}>{snippet.label}</ToolbarButton>
+			{/each}
+		</Toolbar>
+		<div class="source" bind:this={editorArea}>
+			<Field invalid={error ? true : undefined}>
+				<FieldLabel>Cooklang</FieldLabel>
+				<Textarea value={text} onValueChange={onTextChange} spellcheck="false" rows={24} />
+				{#if error}<FieldError match>{error}</FieldError>{/if}
+			</Field>
+		</div>
+	</TabsPanel>
+	<TabsPanel value="preview" keepMounted class="pane">
+		<section class="preview" aria-label="Preview">
+			{#if previewError}
+				<p class="preview-error" role="status">{previewError}</p>
+			{/if}
+			{#if preview}
+				<p class="preview-title">{preview.meta.title ?? (title || 'Untitled recipe')}</p>
+				<RecipeMeta recipe={preview} />
+				<RecipeBody recipe={preview} />
+			{:else if !previewError}
+				<p class="hint">Loading the preview…</p>
+			{/if}
+		</section>
+	</TabsPanel>
+</Tabs>
+
+<style>
+	.hint {
+		color: var(--ui-muted-foreground);
+		font-size: 0.875rem;
+	}
+
+	.preview-error {
+		color: var(--ui-destructive);
+		font-size: 0.875rem;
+	}
+
+	:global(.workspace) {
+		display: grid;
+		gap: 1rem;
+	}
+
+	:global(.workspace .views) {
+		display: none;
+	}
+
+	:global(.workspace .snippets) {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem;
+		margin-bottom: 0.5rem;
+	}
+
+	.source :global(textarea) {
+		width: 100%;
+		min-height: 28rem;
+		font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+		font-size: 0.9375rem;
+		line-height: 1.55;
+		tab-size: 4;
+	}
+
+	.preview {
+		padding: 1rem 1.25rem;
+		border: 1px solid var(--ui-border);
+		border-radius: calc(var(--ui-radius) * 2);
+		display: grid;
+		gap: 1rem;
+	}
+
+	.preview-title {
+		font-family: var(--sous-font-display);
+		font-size: 1.5rem;
+		font-weight: 600;
+	}
+
+	@media (min-width: 40.0625rem) {
+		:global(.workspace) {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			align-items: start;
+		}
+
+		:global(.workspace > .pane[hidden]) {
+			display: block;
+		}
+
+		.preview {
+			position: sticky;
+			top: 1rem;
+			max-height: calc(100vh - 2rem);
+			overflow: auto;
+		}
+
+		:global(.workspace .preview .recipe-body) {
+			grid-template-columns: 1fr;
+		}
+	}
+
+	@media (max-width: 40rem) {
+		:global(.workspace .views) {
+			display: flex;
+		}
+
+		.source :global(textarea) {
+			min-height: 60vh;
+		}
+	}
+</style>

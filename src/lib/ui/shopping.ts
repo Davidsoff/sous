@@ -1,4 +1,5 @@
 import { normalizeName } from '../cooklang/aisle';
+import { isServingsUnit } from '../cooklang/dinner';
 import { firstNumber, quantityText } from '../cooklang/quantity';
 import { ADDED_BY_HAND, OTHER, type ShoppingGroup, type ShoppingRow } from '../cooklang/shopping-list';
 import type { Quantity } from '../cooklang/types';
@@ -39,14 +40,14 @@ export function countRows(groups: ShoppingGroup[], overrides: ReadonlyMap<string
 	return { total, checked };
 }
 
-export function amountText(quantities: Quantity[]): string {
+export function quantitiesText(quantities: Quantity[]): string {
 	return quantities.map(quantityText).filter(Boolean).join(' + ');
 }
 
 export function rowNotes(row: ShoppingRow): string[] {
 	const notes: string[] = [];
-	const amount = amountText(row.quantities);
-	const optional = amountText(row.optionalQuantities);
+	const amount = quantitiesText(row.quantities);
+	const optional = quantitiesText(row.optionalQuantities);
 	if (amount) notes.push(amount);
 	if (optional) notes.push(`${optional} optional`);
 	else if (row.optionalOnly) notes.push('Optional');
@@ -57,14 +58,14 @@ export function rowNotes(row: ShoppingRow): string[] {
 	return notes;
 }
 
-export function entryServings(quantity: Quantity | null, recipeServings: number | null): number | null {
+// Unlike entryServings in plan.ts, a recipe without servings counts as 1.
+export function listServings(quantity: Quantity | null, recipeServings: number | null): number | null {
 	const base = recipeServings ?? 1;
 	if (!quantity) return base;
 	const amount = firstNumber(quantity.value);
 	if (amount === null) return null;
-	const unit = quantity.unit?.trim().toLowerCase() ?? '';
-	if (!unit) return amount * base;
-	return unit === 'servings' || unit === 'serving' ? amount : null;
+	if (!quantity.unit?.trim()) return amount * base;
+	return isServingsUnit(quantity.unit) ? amount : null;
 }
 
 export function menuHint(quantity: Quantity | null): string {
@@ -76,10 +77,6 @@ export function menuHint(quantity: Quantity | null): string {
 export function menuWeek(path: string): string | null {
 	const week = /(?:^|\/)(\d{4}-W\d{2})\.menu$/.exec(path)?.[1];
 	return week && isPlanWeek(week) ? week : null;
-}
-
-export function servingsQuantity(servings: number): string {
-	return `${servings}%servings`;
 }
 
 export function aisleOptions(categories: string[], groups: ShoppingGroup[]): string[] {

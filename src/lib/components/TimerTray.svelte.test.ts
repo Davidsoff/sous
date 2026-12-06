@@ -35,6 +35,7 @@ describe('TimerTray', () => {
 		expect(screen.getByText('10:00')).toBeTruthy();
 		expect(screen.getByText('1:05')).toBeTruthy();
 		expect(screen.getByRole('progressbar', { name: 'Pasta (step 2) progress' })).toBeTruthy();
+		expect(document.querySelectorAll('.timer-tray [data-icon="timer"]')).toHaveLength(2);
 
 		vi.advanceTimersByTime(60_000);
 		flushSync();

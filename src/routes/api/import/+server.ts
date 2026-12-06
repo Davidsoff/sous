@@ -1,6 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import { importPhotos, importText, importUrl } from '#lib/server/import/index.ts';
-import { sniffImage } from '#lib/server/images.ts';
+import { checkImage, checkImageSize } from '#lib/server/images.ts';
 import { flag, optionalText, readJson, text } from '#lib/server/input.ts';
 import { IMAGE_TYPES } from '#lib/server/paths.ts';
 import type { RequestHandler } from './$types';
@@ -16,11 +16,9 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		if (files.length > MAX_PHOTOS) error(400, `Add at most ${MAX_PHOTOS} photos`);
 		const photos = [];
 		for (const file of files) {
-			if (file.size > config.maxImageBytes) error(413, `${file.name} is larger than ${config.maxImageBytes / 1024 / 1024} MB`);
+			checkImageSize(file.size, config.maxImageBytes, file.name);
 			const data = new Uint8Array(await file.arrayBuffer());
-			const ext = sniffImage(data);
-			if (!ext) error(415, `${file.name} is not a JPEG, PNG, WebP or HEIC photo`);
-			photos.push({ data, mediaType: IMAGE_TYPES[ext] });
+			photos.push({ data, mediaType: IMAGE_TYPES[checkImage(data, config.maxImageBytes, file.name)] });
 		}
 		const note = form.get('note');
 		return json(await importPhotos(photos, typeof note === 'string' && note.trim() ? note.trim().slice(0, 2000) : null, importer));

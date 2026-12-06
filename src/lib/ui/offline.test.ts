@@ -105,9 +105,8 @@ describe('overflow', () => {
 });
 
 describe('precachePaths', () => {
-	it('turns build paths into request paths under the base path', () => {
-		expect(precachePaths('', ['_app/immutable/a.js', '/robots.txt'])).toEqual(['/_app/immutable/a.js', '/robots.txt']);
-		expect(precachePaths('/sous', ['//a.js'])).toEqual(['/sous/a.js']);
+	it('turns build paths into request paths from the site root', () => {
+		expect(precachePaths(['_app/immutable/a.js', '/robots.txt', '//a.js'])).toEqual(['/_app/immutable/a.js', '/robots.txt', '/a.js']);
 	});
 });
 

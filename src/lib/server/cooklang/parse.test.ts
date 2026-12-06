@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { cleanReport, parseRecipe, parseServings, referencePath } from './parse';
+import { cleanReport, parseRecipe, parserErrors, parseServings, referencePath } from './parse';
 import type { ParsedRecipe } from '../../cooklang/types';
 
 const recipe = `---
@@ -222,6 +222,15 @@ describe('cleanReport', () => {
 			"Warning: key 'a' & <b>"
 		]);
 		expect(cleanReport('  ')).toEqual([]);
+	});
+});
+
+describe('parserErrors', () => {
+	it('keeps only the warnings that name an error', () => {
+		const parsed = parseRecipe('x');
+		expect(parserErrors(parsed)).toEqual([]);
+		const warnings = ['Error: bad timer', 'Warning: Errors ahead', 'Some Error here', 'error: lower case'];
+		expect(parserErrors({ ...parsed, warnings })).toEqual(['Error: bad timer', 'Some Error here']);
 	});
 });
 

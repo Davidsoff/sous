@@ -59,6 +59,17 @@ export function findUnit(unit: string | null | undefined): UnitDef | null {
 	return byAlias.get(trimmed.toLowerCase()) ?? null;
 }
 
+// Amounts with the same key can be compared: a known unit gives its dimension, any other unit its own text.
+export function unitKey(unit: string | null | undefined): string {
+	const def = findUnit(unit);
+	return def ? `dim:${def.dimension}` : `unit:${(unit ?? '').trim().toLowerCase()}`;
+}
+
+export function amountInBase(amount: number, unit: string | null | undefined): number {
+	const def = findUnit(unit);
+	return def ? toBase(amount, def) : amount;
+}
+
 export function unitById(id: string): UnitDef {
 	const def = byId.get(id);
 	if (!def) throw new Error(`Unknown unit id: ${id}`);

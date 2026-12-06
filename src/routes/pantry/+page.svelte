@@ -120,11 +120,7 @@
 						</div>
 						<Menu onAction={(action) => run(action, item)}>
 							<MenuTrigger aria-label={actionLabel(item, items)} data-variant="ghost" data-size="sm">
-								<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false">
-									<circle cx="5" cy="12" r="1.75" />
-									<circle cx="12" cy="12" r="1.75" />
-									<circle cx="19" cy="12" r="1.75" />
-								</svg>
+								<Icon name="more" class="more-icon" />
 							</MenuTrigger>
 							<MenuContent align="end">
 								<MenuItem value="edit">Edit</MenuItem>
@@ -198,6 +194,11 @@
 		gap: 0.5rem;
 		padding: 0.625rem 0;
 		border-bottom: 1px solid var(--ui-border);
+	}
+
+	.item :global(.more-icon) {
+		width: 1.25rem;
+		height: 1.25rem;
 	}
 
 	.text {

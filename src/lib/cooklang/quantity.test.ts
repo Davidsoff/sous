@@ -314,6 +314,7 @@ describe('addQuantities', () => {
 	it('keeps temperatures apart', () => {
 		expect(addQuantities([q(180, '°C'), q(20, '°C')])).toEqual([q(200, '°C')]);
 		expect(addQuantities([q(180, '°C'), q(350, '°F')])).toEqual([q(180, '°C'), q(350, '°F')]);
+		expect(addQuantities([q(180, 'C'), q(20, '°C')])).toEqual([q(200, 'C')]);
 	});
 	it('keeps different dimensions apart', () => {
 		expect(addQuantities([q(200, 'g'), q(1, 'l')])).toEqual([q(200, 'g'), q(1, 'l')]);

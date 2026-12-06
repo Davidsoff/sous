@@ -17,7 +17,8 @@
 	import { api } from '../ui/api';
 	import { refresh } from '../ui/kit';
 	import { chosenLabel, labelChoice, moveBody, shortDate } from '../ui/plan';
-	import { mealLabelProblem, weekdayName } from '../cooklang/menu';
+	import { weekdayName } from '../cooklang/calendar';
+	import { mealLabelProblem } from '../cooklang/menu';
 
 	interface Props {
 		controller: DialogController<MovePayload>;

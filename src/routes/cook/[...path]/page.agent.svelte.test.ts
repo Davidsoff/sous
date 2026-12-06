@@ -33,7 +33,6 @@ const data = {
 	aiEnabled: false,
 	sync: { remote: false, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
 	path: 'Rice',
-	text,
 	parsed,
 	summary: {
 		path: 'Rice',

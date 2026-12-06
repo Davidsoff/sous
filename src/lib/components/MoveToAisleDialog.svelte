@@ -1,17 +1,9 @@
 <script lang="ts">
 	import { Button } from '@ui-sdk/svelte/button';
-	import {
-		Combobox,
-		ComboboxContent,
-		ComboboxEmpty,
-		ComboboxInput,
-		ComboboxItem,
-		ComboboxLabel,
-		ComboboxList
-	} from '@ui-sdk/svelte/combobox';
 	import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@ui-sdk/svelte/dialog';
 	import { untrack } from 'svelte';
 	import { errorMessage } from '../ui/api';
+	import CreatableCombobox from './CreatableCombobox.svelte';
 
 	interface Props {
 		open: boolean;
@@ -67,24 +59,7 @@
 		<DialogTitle>Move {item} to an aisle</DialogTitle>
 		<DialogDescription>Sous remembers the aisle in aisle.conf for every list after this one.</DialogDescription>
 		<form class="form" onsubmit={submit}>
-			<div class="field">
-				<Combobox allowCustomValue bind:value bind:query>
-					<ComboboxLabel>Aisle</ComboboxLabel>
-					<ComboboxInput placeholder="Pick or type a new aisle" />
-					<ComboboxContent>
-						<ComboboxEmpty>
-							{#snippet children(state)}
-								{#if state.empty}New aisle “{state.query}”{/if}
-							{/snippet}
-						</ComboboxEmpty>
-						<ComboboxList>
-							{#each aisles as aisle (aisle)}
-								<ComboboxItem value={aisle}>{aisle}</ComboboxItem>
-							{/each}
-						</ComboboxList>
-					</ComboboxContent>
-				</Combobox>
-			</div>
+			<CreatableCombobox label="Aisle" placeholder="Pick or type a new aisle" noun="aisle" options={aisles} bind:value bind:query />
 			{#if error}
 				<p class="error" role="alert">{error}</p>
 			{/if}
@@ -101,11 +76,6 @@
 		display: grid;
 		gap: 1rem;
 		margin-top: 1rem;
-	}
-
-	.field {
-		display: grid;
-		gap: 0.375rem;
 	}
 
 	.error {

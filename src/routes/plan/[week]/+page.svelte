@@ -9,6 +9,7 @@
 	import MoveMealDialog, { type MovePayload } from '#lib/components/MoveMealDialog.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import PlanDay from '#lib/components/PlanDay.svelte';
+	import { servingsLabel } from '#lib/cooklang/dinner.ts';
 	import { api, errorMessage, recipeUrl } from '#lib/ui/api.ts';
 	import { refresh } from '#lib/ui/kit.ts';
 	import {
@@ -20,7 +21,6 @@
 		mealLabels,
 		planUrl,
 		plannedCount,
-		servingsLabel,
 		shortDate,
 		weekRange,
 		weekTitle

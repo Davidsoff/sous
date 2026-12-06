@@ -1,8 +1,7 @@
-import { isIsoWeek } from '../cooklang/calendar';
-import { isoWeek, parseIsoDate, weekDates } from '../cooklang/menu';
-import { firstNumber, quantityText } from '../cooklang/quantity';
+import { isIsoWeek, isoWeek, parseIsoDate, weekDates } from '../cooklang/calendar';
+import { isServingsUnit, servingsAmount, servingsLabel } from '../cooklang/dinner';
+import { firstNumber, quantityText, quantityToCooklang } from '../cooklang/quantity';
 import type { Quantity, RecipeSummary } from '../cooklang/types';
-import { recipeUrl } from './api';
 
 export type PlanRecipe = Pick<RecipeSummary, 'path' | 'title' | 'folder' | 'image' | 'servings' | 'tags' | 'ingredients'>;
 
@@ -81,31 +80,28 @@ export function recipeOptions(recipes: PlanRecipe[]): Array<{ value: string; lab
 		.sort((a, b) => a.label.localeCompare(b.label));
 }
 
-export function servingsQuantity(servings: number | null): string | null {
-	return (servings ?? 0) > 0 ? `${servings}%servings` : null;
+// A recipe without its own servings (base null or 0) cannot scale to a number of servings.
+export function servingsQuantity(servings: number | null, base: number | null = 1): string | null {
+	const count = servings ?? 0;
+	if (!base || count <= 0) return null;
+	return quantityToCooklang(servingsAmount(count));
 }
 
 export function entryServings(quantity: Quantity | null, recipeServings: number | null): number | null {
 	if (!quantity) return recipeServings;
 	const amount = firstNumber(quantity.value);
 	if (amount === null) return null;
-	const unit = quantity.unit?.trim().toLowerCase() ?? null;
-	if (unit === 'servings' || unit === 'serving') return amount;
-	if (unit === null && recipeServings !== null) return amount * recipeServings;
+	if (isServingsUnit(quantity.unit)) return amount;
+	if (quantity.unit === null && recipeServings !== null) return amount * recipeServings;
 	return null;
 }
 
 export function entryAmount(kind: 'recipe' | 'ingredient', quantity: Quantity | null, recipeServings: number | null): string {
 	if (kind === 'ingredient') return quantityText(quantity);
 	const servings = entryServings(quantity, recipeServings);
-	if (servings !== null) return `${servings} ${servings === 1 ? 'serving' : 'servings'}`;
+	if (servings !== null) return servingsLabel(servings);
 	if (quantity && !quantity.unit) return `× ${quantityText(quantity)}`;
 	return quantityText(quantity);
-}
-
-export function cookUrl(path: string, servings: number | null): string {
-	const base = recipeUrl(path, '/cook');
-	return servings === null ? base : `${base}?servings=${servings}`;
 }
 
 export interface AddMeal {
@@ -114,11 +110,12 @@ export interface AddMeal {
 	recipe: string | null;
 	name: string;
 	servings: number | null;
+	baseServings?: number | null;
 }
 
 export function addMealBody(meal: AddMeal): Record<string, unknown> {
 	const label = meal.label?.trim() || null;
-	if (meal.recipe) return { action: 'add', date: meal.date, label, path: meal.recipe, quantity: servingsQuantity(meal.servings) };
+	if (meal.recipe) return { action: 'add', date: meal.date, label, path: meal.recipe, quantity: servingsQuantity(meal.servings, meal.baseServings) };
 	return { action: 'add', date: meal.date, label, name: meal.name.trim() };
 }
 
@@ -149,10 +146,6 @@ export function labelChoice(label: string | null, labels: string[]): { choice: s
 
 export function plannedCount(days: Array<{ meals: Array<{ entries: unknown[] }> }>): number {
 	return days.reduce((sum, day) => sum + day.meals.reduce((n, meal) => n + meal.entries.length, 0), 0);
-}
-
-export function servingsLabel(servings: number): string {
-	return `${servings} ${servings === 1 ? 'serving' : 'servings'}`;
 }
 
 export function dinnerText(dinner: { servings: number | null; changed: boolean }): string {

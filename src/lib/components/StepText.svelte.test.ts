@@ -26,6 +26,7 @@ describe('StepText', () => {
 		expect(container.querySelector('.cookware')?.textContent).toBe('oven');
 		expect([...container.querySelectorAll('[data-ingredient]')].map((el) => el.textContent)).toEqual(['butter (50 g)', 'salt']);
 		expect(container.querySelector('[data-timer]')?.textContent).toBe('20 min');
+		expect(container.querySelector('[data-timer] [data-icon="timer"]')).toBeTruthy();
 	});
 
 	it('renders timers through the timer snippet when given', () => {

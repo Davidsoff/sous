@@ -1,21 +1,8 @@
 import { readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { isCalendarDate, isIsoWeek } from '../../cooklang/calendar';
-import { applyDinnerServings, dinnerEntry, dinnerServings, isDinner, resolveDinner, withDinnerServings, type DinnerServings } from '../../cooklang/dinner';
-import {
-	addDays,
-	addToMenu,
-	isoWeek,
-	parseMenu,
-	removeFromMenu,
-	serializeMenu,
-	splitFrontMatter,
-	weekDates,
-	weekdayName,
-	weekStart,
-	type Menu,
-	type MenuEntry
-} from '../../cooklang/menu';
+import { addDays, isCalendarDate, isIsoWeek, isoWeek, weekDates, weekdayName, weekStart } from '../../cooklang/calendar';
+import { applyDinnerServings, dinnerEntry, dinnerServings, isDinner, resolveDinner, servingsLabel, withDinnerServings, type DinnerServings } from '../../cooklang/dinner';
+import { addToMenu, parseMenu, removeFromMenu, serializeMenu, splitFrontMatter, type Menu, type MenuEntry } from '../../cooklang/menu';
 import type { Quantity } from '../../cooklang/types';
 import type { Author } from '../git';
 import { InputError } from '../input';
@@ -92,10 +79,6 @@ function weekTitle(week: string): string {
 
 function titled(meta: Record<string, unknown>, week: string): Record<string, unknown> {
 	return Object.keys(meta).length ? meta : { title: weekTitle(week) };
-}
-
-function servingsText(servings: number): string {
-	return `${servings} ${servings === 1 ? 'serving' : 'servings'}`;
 }
 
 export async function inheritedDinnerServings(store: RecipeStore, plansDir: string, week: string): Promise<number | null> {
@@ -244,9 +227,9 @@ export async function moveInPlan(
 }
 
 function dinnerMessage(week: string, date: string | null, servings: number | null): string {
-	if (date === null) return servings === null ? `Remove the dinner servings for ${weekTitle(week)}` : `Set dinner to ${servingsText(servings)} for ${weekTitle(week)}`;
+	if (date === null) return servings === null ? `Remove the dinner servings for ${weekTitle(week)}` : `Set dinner to ${servingsLabel(servings)} for ${weekTitle(week)}`;
 	const day = `${weekdayName(date)} ${date}`;
-	return servings === null ? `Use the week's dinner servings on ${day}` : `Set dinner to ${servingsText(servings)} on ${day}`;
+	return servings === null ? `Use the week's dinner servings on ${day}` : `Set dinner to ${servingsLabel(servings)} on ${day}`;
 }
 
 // Without a date this sets the week's default; with one it overrides that day. Null removes it.

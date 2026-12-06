@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-	addDays,
 	addToMenu,
-	isoWeek,
 	joinFrontMatter,
 	mealLabelProblem,
 	menuRecipes,
@@ -13,9 +11,6 @@ import {
 	serializeMenu,
 	splitFrontMatter,
 	stripComments,
-	weekDates,
-	weekdayName,
-	weekStart,
 	type Menu,
 	type MenuEntry
 } from './menu';
@@ -238,29 +233,6 @@ describe('serializeMenu', () => {
 		const menu: Menu = { meta: {}, days: [{ name: null, date: null, meals: [{ label: 'Lunch', entries: [] }] }] };
 		expect(serializeMenu(menu)).toBe('Lunch:\n');
 		expect(serializeMenu({ meta: {}, days: [{ name: null, date: '2026-01-01', meals: [] }] })).toBe('== (2026-01-01) ==\n');
-	});
-});
-
-describe('dates and weeks', () => {
-	it('computes ISO weeks', () => {
-		expect(isoWeek('2026-12-04')).toBe('2026-W49');
-		expect(isoWeek('2021-01-03')).toBe('2020-W53');
-		expect(isoWeek('2024-12-30')).toBe('2025-W01');
-		expect(isoWeek('2026-01-01')).toBe('2026-W01');
-	});
-	it('finds week starts and dates', () => {
-		expect(weekStart('2026-W49')).toBe('2026-11-30');
-		expect(weekStart('2020-W53')).toBe('2020-12-28');
-		expect(weekDates('2026-W49')).toEqual(['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
-		expect(() => weekStart('2026-49')).toThrow('Invalid week');
-		expect(() => weekStart('x2026-W49')).toThrow('Invalid week');
-		expect(() => weekStart('2026-W490')).toThrow('Invalid week');
-	});
-	it('names weekdays and adds days', () => {
-		expect(weekdayName('2026-11-30')).toBe('Monday');
-		expect(weekdayName('2026-12-06')).toBe('Sunday');
-		expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
-		expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
 	});
 });
 

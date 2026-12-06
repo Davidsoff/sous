@@ -1,4 +1,5 @@
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
+import { weekdayName } from './calendar';
 import { parseQuantity, quantityToCooklang } from './quantity';
 import type { Quantity } from './types';
 
@@ -21,8 +22,6 @@ export interface Menu {
 	meta: Record<string, unknown>;
 	days: MenuDay[];
 }
-
-export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 export function splitFrontMatter(text: string): { meta: Record<string, unknown>; body: string } {
 	const match = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text);
@@ -151,50 +150,6 @@ export function serializeMenu(menu: Menu): string {
 		}
 	}
 	return joinFrontMatter(menu.meta, blocks.join('\n\n') + '\n');
-}
-
-export function parseIsoDate(date: string): Date {
-	const [y, m, d] = date.split('-').map(Number);
-	return new Date(Date.UTC(y, m - 1, d));
-}
-
-export function toIsoDate(date: Date): string {
-	return date.toISOString().slice(0, 10);
-}
-
-export function addDays(date: string, days: number): string {
-	const d = parseIsoDate(date);
-	d.setUTCDate(d.getUTCDate() + days);
-	return toIsoDate(d);
-}
-
-export function weekdayName(date: string): string {
-	return WEEKDAYS[(parseIsoDate(date).getUTCDay() + 6) % 7];
-}
-
-export function isoWeek(date: string): string {
-	const d = parseIsoDate(date);
-	const weekday = (d.getUTCDay() + 6) % 7;
-	d.setUTCDate(d.getUTCDate() - weekday + 3);
-	const year = d.getUTCFullYear();
-	const firstThursday = new Date(Date.UTC(year, 0, 4));
-	const firstWeekday = (firstThursday.getUTCDay() + 6) % 7;
-	firstThursday.setUTCDate(firstThursday.getUTCDate() - firstWeekday + 3);
-	const week = 1 + Math.round((d.getTime() - firstThursday.getTime()) / (7 * 86_400_000));
-	return `${year}-W${String(week).padStart(2, '0')}`;
-}
-
-export function weekStart(week: string): string {
-	const match = /^(\d{4})-W(\d{2})$/.exec(week);
-	if (!match) throw new Error(`Invalid week: ${week}`);
-	const jan4 = new Date(Date.UTC(Number(match[1]), 0, 4));
-	const monday = addDays(toIsoDate(jan4), -((jan4.getUTCDay() + 6) % 7));
-	return addDays(monday, (Number(match[2]) - 1) * 7);
-}
-
-export function weekDates(week: string): string[] {
-	const start = weekStart(week);
-	return Array.from({ length: 7 }, (_, i) => addDays(start, i));
 }
 
 function sameLabel(a: string | null, b: string | null): boolean {

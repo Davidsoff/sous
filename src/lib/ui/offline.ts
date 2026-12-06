@@ -131,7 +131,7 @@ export function watchOnline(env: OnlineEnv, onChange: (online: boolean) => void)
 	};
 }
 
-// Build file paths are relative to the base path; turn them into the pathnames requests use.
-export function precachePaths(base: string, paths: readonly string[]): string[] {
-	return paths.map((path) => `${base}/${path.replace(/^\/+/, '')}`);
+// Build file paths are relative to the site root; turn them into the pathnames requests use.
+export function precachePaths(paths: readonly string[]): string[] {
+	return paths.map((path) => `/${path.replace(/^\/+/, '')}`);
 }

@@ -140,10 +140,6 @@ export class GitRepo {
 		}
 	}
 
-	async isDirty(): Promise<boolean> {
-		return (await this.run(['status', '--porcelain'])) !== '';
-	}
-
 	async commit(message: string, author: Author, paths: string[] | null = null): Promise<string | null> {
 		const targets = paths ? await this.existingOrTracked(paths) : ['.'];
 		if (targets.length === 0) return null;
@@ -164,7 +160,7 @@ export class GitRepo {
 		return unique.filter((path) => tracked.has(path) || existsSync(join(this.dir, path)));
 	}
 
-	async remoteBranchExists(): Promise<boolean> {
+	private async remoteBranchExists(): Promise<boolean> {
 		const out = await this.run(['ls-remote', '--heads', 'origin', this.options.branch]);
 		return out !== '';
 	}

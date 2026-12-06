@@ -2,17 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { parseRecipe } from '../server/cooklang/parse';
 import type { RecipeMeta } from '../cooklang/types';
 import {
-	cookUrl,
 	copyText,
 	formatServings,
-	isWebUrl,
 	loadUnitSystem,
-	localIsoDate,
 	metaFacts,
 	parseServings,
-	planBody,
 	saveUnitSystem,
-	servingsQuantity,
 	shareLink,
 	shoppingBody,
 	sourceInfo,
@@ -100,35 +95,10 @@ describe('parseServings', () => {
 	});
 });
 
-describe('request bodies and links', () => {
-	it('links to cook mode with the servings', () => {
-		expect(cookUrl('Mains/Pad Thai', 6)).toBe('/cook/Mains/Pad%20Thai?servings=6');
-		expect(cookUrl('Soup', null)).toBe('/cook/Soup');
-	});
-
-	it('asks for servings only when the recipe states its own', () => {
-		expect(servingsQuantity(4, 6)).toBe('6%servings');
-		expect(servingsQuantity(null, 6)).toBeNull();
-		expect(servingsQuantity(4, null)).toBeNull();
-		expect(servingsQuantity(4, 0)).toBeNull();
-		expect(servingsQuantity(4, -1)).toBeNull();
-	});
-
-	it('builds the shopping and plan bodies', () => {
+describe('shoppingBody', () => {
+	it('builds the shopping body', () => {
 		expect(shoppingBody('Soup', 2, 4)).toEqual({ action: 'add-recipes', recipes: [{ path: 'Soup', quantity: '4%servings' }] });
-		expect(planBody('Soup', 2, { date: '2026-12-05', label: ' Lunch ', servings: 3 })).toEqual({
-			action: 'add',
-			date: '2026-12-05',
-			label: 'Lunch',
-			path: 'Soup',
-			quantity: '3%servings'
-		});
-		expect(planBody('Soup', null, { date: '2026-12-05', label: '  ', servings: 3 })).toMatchObject({ label: null, quantity: null });
-	});
-
-	it('writes local dates', () => {
-		expect(localIsoDate(new Date(2026, 0, 5))).toBe('2026-01-05');
-		expect(localIsoDate(new Date(2026, 11, 25))).toBe('2026-12-25');
+		expect(shoppingBody('Soup', null, 4)).toEqual({ action: 'add-recipes', recipes: [{ path: 'Soup', quantity: null }] });
 	});
 });
 
@@ -171,15 +141,6 @@ describe('metaFacts', () => {
 });
 
 describe('source', () => {
-	it('recognises web links', () => {
-		expect(isWebUrl('https://example.com/a')).toBe(true);
-		expect(isWebUrl('http://example.com')).toBe(true);
-		expect(isWebUrl('javascript:alert(1)')).toBe(false);
-		expect(isWebUrl('Grandma')).toBe(false);
-		expect(isWebUrl(null)).toBe(false);
-		expect(isWebUrl('')).toBe(false);
-	});
-
 	it('names the source and links it only when it is a web address', () => {
 		expect(sourceInfo(meta({ sourceName: 'Grandma' }))).toEqual({ text: 'Grandma', href: null });
 		expect(sourceInfo(meta({ sourceName: 'Serious Eats', sourceUrl: 'https://www.seriouseats.com/x' }))).toEqual({

@@ -4,15 +4,14 @@ import type { Quantity } from '../cooklang/types';
 import {
 	aisleOf,
 	aisleOptions,
-	amountText,
 	arrangeGroups,
 	countRows,
-	entryServings,
 	isChecked,
+	listServings,
 	menuHint,
 	menuWeek,
+	quantitiesText,
 	rowNotes,
-	servingsQuantity,
 	splitItems,
 	startAutoRefresh
 } from './shopping';
@@ -74,11 +73,11 @@ describe('countRows and isChecked', () => {
 	});
 });
 
-describe('amountText and rowNotes', () => {
+describe('quantitiesText and rowNotes', () => {
 	it('joins amounts with a plus', () => {
-		expect(amountText([q(2, 'kg'), q(3)])).toBe('2 kg + 3');
-		expect(amountText([])).toBe('');
-		expect(amountText([{ value: { kind: 'text', value: '' }, unit: null, scalable: false }, q(3)])).toBe('3');
+		expect(quantitiesText([q(2, 'kg'), q(3)])).toBe('2 kg + 3');
+		expect(quantitiesText([])).toBe('');
+		expect(quantitiesText([{ value: { kind: 'text', value: '' }, unit: null, scalable: false }, q(3)])).toBe('3');
 	});
 
 	it('lists amounts, optional amounts, recipes and pantry stock', () => {
@@ -122,26 +121,23 @@ describe('menuWeek', () => {
 	});
 });
 
-describe('entryServings', () => {
+describe('listServings', () => {
 	it('uses the recipe servings when the list gives no amount', () => {
-		expect(entryServings(null, 4)).toBe(4);
-		expect(entryServings(null, null)).toBe(1);
+		expect(listServings(null, 4)).toBe(4);
+		expect(listServings(null, null)).toBe(1);
 	});
 
 	it('reads servings, and multiplies a plain number by the recipe servings', () => {
-		expect(entryServings(q(6, 'servings'), 4)).toBe(6);
-		expect(entryServings(q(1, ' Serving '), 4)).toBe(1);
-		expect(entryServings(q(2), 4)).toBe(8);
-		expect(entryServings(q(2, ''), null)).toBe(2);
+		expect(listServings(q(6, 'servings'), 4)).toBe(6);
+		expect(listServings(q(1, ' Serving '), 4)).toBe(1);
+		expect(listServings(q(2), 4)).toBe(8);
+		expect(listServings(q(2, ''), null)).toBe(2);
+		expect(listServings(q(2, ' '), 4)).toBe(8);
 	});
 
 	it('gives null for other units and text amounts', () => {
-		expect(entryServings(q(1, 'loaf'), 4)).toBeNull();
-		expect(entryServings({ value: { kind: 'text', value: 'some' }, unit: null, scalable: false }, 4)).toBeNull();
-	});
-
-	it('writes servings the Cooklang way', () => {
-		expect(servingsQuantity(3)).toBe('3%servings');
+		expect(listServings(q(1, 'loaf'), 4)).toBeNull();
+		expect(listServings({ value: { kind: 'text', value: 'some' }, unit: null, scalable: false }, 4)).toBeNull();
 	});
 });
 

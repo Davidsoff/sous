@@ -41,6 +41,11 @@ export function baseName(path: string): string {
 	return path.slice(path.lastIndexOf('/') + 1);
 }
 
+export const SHOPPING_LIST = '.shopping-list';
+export const SHOPPING_CHECKED = '.shopping-checked';
+export const AISLE_FILE = 'config/aisle.conf';
+export const PANTRY_FILE = 'config/pantry.conf';
+
 export { fileNameFor } from '../cooklang/file-name';
 
 export const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'heic'] as const;
@@ -53,19 +58,3 @@ export const IMAGE_TYPES: Record<ImageExtension, string> = {
 	webp: 'image/webp',
 	heic: 'image/heic'
 };
-
-export function extensionForType(type: string): ImageExtension | null {
-	switch (type.toLowerCase()) {
-		case 'image/jpeg':
-		case 'image/jpg':
-			return 'jpg';
-		case 'image/png':
-			return 'png';
-		case 'image/webp':
-			return 'webp';
-		case 'image/heic':
-			return 'heic';
-		default:
-			return null;
-	}
-}

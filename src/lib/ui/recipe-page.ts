@@ -1,7 +1,12 @@
 import { formatDuration } from '../cooklang/quantity';
 import type { ParsedRecipe, RecipeMeta, UnitSystem } from '../cooklang/types';
-import { recipeUrl } from './api';
+import { isAbort } from './import';
+import { isWebUrl } from './links';
+import { servingsQuantity } from './plan';
 import { allSteps, type NumberedStep } from './recipe-view';
+
+// The recipe page imports cookUrl from here.
+export { cookUrl } from './links';
 
 export const UNIT_SYSTEMS: readonly UnitSystem[] = ['original', 'metric', 'imperial'];
 export const UNIT_STORAGE_KEY = 'sous:units';
@@ -38,39 +43,8 @@ export function parseServings(text: string | null | undefined): number | null {
 	return value;
 }
 
-export function cookUrl(path: string, servings: number | null): string {
-	const url = recipeUrl(path, '/cook');
-	return servings ? `${url}?servings=${servings}` : url;
-}
-
-export function servingsQuantity(base: number | null, servings: number | null): string | null {
-	if (!base || !((servings ?? 0) > 0)) return null;
-	return `${servings}%servings`;
-}
-
 export function shoppingBody(path: string, base: number | null, servings: number | null) {
-	return { action: 'add-recipes', recipes: [{ path, quantity: servingsQuantity(base, servings) }] };
-}
-
-export interface PlanChoice {
-	date: string;
-	label: string;
-	servings: number | null;
-}
-
-export function planBody(path: string, base: number | null, choice: PlanChoice) {
-	return {
-		action: 'add',
-		date: choice.date,
-		label: choice.label.trim() || null,
-		path,
-		quantity: servingsQuantity(base, choice.servings)
-	};
-}
-
-export function localIsoDate(date: Date): string {
-	const pad = (n: number) => String(n).padStart(2, '0');
-	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+	return { action: 'add-recipes', recipes: [{ path, quantity: servingsQuantity(servings, base) }] };
 }
 
 export interface MetaFact {
@@ -101,16 +75,6 @@ export function metaFacts(meta: RecipeMeta, servings: number | null): MetaFact[]
 	return facts;
 }
 
-export function isWebUrl(value: string | null): value is string {
-	try {
-		// new URL() throws for null and for the empty string.
-		const url = new URL(value as string);
-		return url.protocol === 'http:' || url.protocol === 'https:';
-	} catch {
-		return false;
-	}
-}
-
 export interface SourceInfo {
 	text: string;
 	href: string | null;
@@ -134,7 +98,7 @@ export async function shareLink(nav: Sharer, title: string, url: string): Promis
 			await nav.share({ title, url });
 			return 'shared';
 		} catch (error) {
-			if (error instanceof Error && error.name === 'AbortError') return 'cancelled';
+			if (isAbort(error)) return 'cancelled';
 			throw error;
 		}
 	}

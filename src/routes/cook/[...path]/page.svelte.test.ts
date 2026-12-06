@@ -35,7 +35,6 @@ function pageData(source = text, servings: number | null = null): PageProps['dat
 		aiEnabled: false,
 		sync: { remote: false, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
 		path: 'Mains/Pasta Bake',
-		text: source,
 		parsed,
 		summary: {
 			path: 'Mains/Pasta Bake',

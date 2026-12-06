@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseRecipe } from '../cooklang/parse';
 import { parseIngredientLine } from '../../cooklang/ingredient-line';
 import type { ImportedRecipe } from './jsonld';
-import { annotateSteps, escapeStep, frontMatter, markTimers, nameVariants, toCooklang } from './to-cooklang';
+import { annotateSteps, escapeRegex, escapeStep, frontMatter, markTimers, nameVariants, toCooklang } from './to-cooklang';
 
 const empty: ImportedRecipe = {
 	title: null,
@@ -21,6 +21,15 @@ const empty: ImportedRecipe = {
 	ingredients: [],
 	sections: []
 };
+
+describe('escapeRegex', () => {
+	it('escapes every regex special character', () => {
+		const special = '.*+?^${}()|[]\\';
+		expect(escapeRegex(special)).toBe('\\.\\*\\+\\?\\^\\$\\{\\}\\(\\)\\|\\[\\]\\\\');
+		expect(new RegExp(`^${escapeRegex(special)}$`).test(special)).toBe(true);
+		expect(escapeRegex('a-b c')).toBe('a-b c');
+	});
+});
 
 describe('escapeStep', () => {
 	it('removes characters Cooklang would read as markup', () => {

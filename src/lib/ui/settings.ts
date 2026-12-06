@@ -1,9 +1,4 @@
-import { normalizeName } from '../cooklang/aisle';
-
-function stripComment(line: string): string {
-	const index = line.indexOf('//');
-	return (index === -1 ? line : line.slice(0, index)).trim();
-}
+import { aisleHeader, aisleNames, normalizeName, stripComment } from '../cooklang/aisle';
 
 // Mirrors parseAisle and reports what it silently skips or resolves by order.
 export function aisleProblems(text: string): string[] {
@@ -15,9 +10,9 @@ export function aisleProblems(text: string): string[] {
 		const line = stripComment(rawLine);
 		const at = `Line ${index + 1}`;
 		if (!line) continue;
-		const header = /^\[(.*)\]$/.exec(line);
-		if (header) {
-			const name = header[1].trim();
+		const header = aisleHeader(line);
+		if (header !== null) {
+			const name = header.trim();
 			if (!name) {
 				problems.push(`${at}: the aisle has no name between [ and ].`);
 				continue;
@@ -37,7 +32,7 @@ export function aisleProblems(text: string): string[] {
 			problems.push(`${at}: "${line}" is not under an aisle, so it is ignored.`);
 			continue;
 		}
-		for (const name of line.split('|').map((n) => n.trim()).filter(Boolean)) {
+		for (const name of aisleNames(line)) {
 			const key = normalizeName(name);
 			const owner = owners.get(key);
 			if (owner === undefined) owners.set(key, current);

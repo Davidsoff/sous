@@ -111,6 +111,6 @@ describe('downloadImage', () => {
 		const d = deps({ 'https://x/a.jpg': { body: Buffer.from([0xff, 0xd8, 0xff, 1]) }, 'https://x/b.gif': { body: Buffer.from('GIF89a') } });
 		expect(await downloadImage('https://x/a.jpg', d, 100)).toEqual({ data: new Uint8Array([0xff, 0xd8, 0xff, 1]), ext: 'jpg' });
 		expect(d.asked[0]).toMatch(/^image\//);
-		await expect(downloadImage('https://x/b.gif', d, 100)).rejects.toMatchObject({ status: 415, message: 'That image is not a JPEG, PNG, WebP or HEIC photo' });
+		await expect(downloadImage('https://x/b.gif', d, 100)).rejects.toMatchObject({ status: 415, message: 'The photo is not a JPEG, PNG, WebP or HEIC image' });
 	});
 });

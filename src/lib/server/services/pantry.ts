@@ -1,7 +1,8 @@
 import { assignAisle, normalizeName, parseAisle, serializeAisle, type AisleCategory } from '../../cooklang/aisle';
 import { parsePantry, serializePantry, type PantryItem } from '../../cooklang/pantry';
 import type { Author } from '../git';
-import { AISLE_FILE, PANTRY_FILE, StoreError, type RecipeStore } from '../store';
+import { AISLE_FILE, PANTRY_FILE } from '../paths';
+import { StoreError, type RecipeStore } from '../store';
 
 function pantryFrom(text: string): { items: PantryItem[]; error: string | null } {
 	try {
@@ -62,7 +63,7 @@ export async function readAisles(store: RecipeStore): Promise<{ categories: Aisl
 export async function saveAisleText(store: RecipeStore, author: Author, text: string): Promise<AisleCategory[]> {
 	const categories = parseAisle(text);
 	const normalised = text.endsWith('\n') || !text ? text : `${text}\n`;
-	await store.writeData(AISLE_FILE, normalised, author, 'Update aisles', 'now');
+	await store.update(author, (tx) => tx.write(AISLE_FILE, normalised, 'Update aisles'), 'now');
 	return categories;
 }
 

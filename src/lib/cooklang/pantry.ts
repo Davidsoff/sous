@@ -1,9 +1,9 @@
 import { parse as parseToml } from 'smol-toml';
 import { normalizeName } from './aisle';
-import { calendarDate } from './calendar';
+import { calendarDate, DAY_MS } from './calendar';
 import { firstNumber, parseQuantity, quantityToCooklang } from './quantity';
 import type { Quantity } from './types';
-import { findUnit, toBase } from './units';
+import { amountInBase, unitKey } from './units';
 
 export interface PantryItem {
 	name: string;
@@ -89,20 +89,18 @@ export function findPantryItem(items: PantryItem[], ingredient: string): PantryI
 	return items.find((item) => normalizeName(item.name) === key) ?? null;
 }
 
-function comparable(quantity: Quantity | null): { amount: number; dimension: string } | null {
+function comparable(quantity: Quantity | null): { amount: number; key: string } | null {
 	if (!quantity) return null;
 	const amount = firstNumber(quantity.value);
 	if (amount === null) return null;
-	const unit = findUnit(quantity.unit);
-	if (unit) return { amount: toBase(amount, unit), dimension: unit.dimension };
-	return { amount, dimension: `unit:${(quantity.unit ?? '').toLowerCase()}` };
+	return { amount: amountInBase(amount, quantity.unit), key: unitKey(quantity.unit) };
 }
 
 export function isDepleted(item: PantryItem): boolean {
 	const have = comparable(item.quantity);
 	if (have && have.amount <= 0) return true;
 	const low = comparable(item.low);
-	if (!have || !low || have.dimension !== low.dimension) return false;
+	if (!have || !low || have.key !== low.key) return false;
 	return have.amount <= low.amount;
 }
 
@@ -126,5 +124,5 @@ export function daysUntilExpiry(item: PantryItem, today: Date): number | null {
 	const expire = parsePantryDate(item.expire);
 	if (!expire) return null;
 	const start = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
-	return Math.round((expire.getTime() - start) / 86_400_000);
+	return Math.round((expire.getTime() - start) / DAY_MS);
 }

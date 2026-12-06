@@ -1,5 +1,5 @@
 import type { LanguageModel } from 'ai';
-import { sniffImage } from '../images';
+import { checkImage } from '../images';
 import type { ImageExtension } from '../paths';
 import { parseRecipe } from '../cooklang/parse';
 import { ImportError } from './errors';
@@ -68,7 +68,5 @@ export async function importPhotos(photos: Array<{ data: Uint8Array; mediaType: 
 export async function downloadImage(url: string, deps: ImportDeps, maxBytes: number): Promise<{ data: Uint8Array; ext: ImageExtension }> {
 	const page = await deps.fetchPage(url, 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8', maxBytes);
 	const data = new Uint8Array(page.body);
-	const ext = sniffImage(data);
-	if (!ext) throw new ImportError('That image is not a JPEG, PNG, WebP or HEIC photo', 415);
-	return { data, ext };
+	return { data, ext: checkImage(data, maxBytes) };
 }

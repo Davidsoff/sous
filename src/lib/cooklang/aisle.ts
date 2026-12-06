@@ -11,9 +11,21 @@ export interface AisleMatch {
 	itemIndex: number;
 }
 
-function stripComment(line: string): string {
+export function stripComment(line: string): string {
 	const index = line.indexOf('//');
 	return (index === -1 ? line : line.slice(0, index)).trim();
+}
+
+// The text between [ and ], not trimmed, or null when the line is not a header.
+export function aisleHeader(line: string): string | null {
+	return /^\[(.*)\]$/.exec(line)?.[1] ?? null;
+}
+
+export function aisleNames(line: string): string[] {
+	return line
+		.split('|')
+		.map((name) => name.trim())
+		.filter(Boolean);
 }
 
 // CookCLI's `aisle.conf`: `[category]` headers, one ingredient per line, synonyms after `|`.
@@ -22,17 +34,15 @@ export function parseAisle(text: string): AisleCategory[] {
 	let current: AisleCategory | null = null;
 	for (const rawLine of text.split(/\r?\n/)) {
 		const line = stripComment(rawLine);
-		const header = /^\[(.+)\]$/.exec(line);
+		// An empty `[]` is not a header.
+		const header = aisleHeader(line);
 		if (header) {
-			current = { name: header[1].trim(), items: [] };
+			current = { name: header.trim(), items: [] };
 			categories.push(current);
 			continue;
 		}
 		if (!current) continue;
-		const names = line
-			.split('|')
-			.map((name) => name.trim())
-			.filter(Boolean);
+		const names = aisleNames(line);
 		if (names.length) current.items.push(names);
 	}
 	return categories;

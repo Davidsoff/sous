@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	cleanFolder,
 	DRAFT_KEY,
@@ -12,10 +12,15 @@ import {
 	readDraft,
 	rejectionMessage,
 	renamedNotice,
+	savePhoto,
 	saveRequest,
 	setFrontMatterTitle,
 	splitPath
 } from './recipe-editor';
+
+const resize = vi.hoisted(() => ({ resizeImage: vi.fn(async (file: Blob) => new Blob([file], { type: file.type === 'image/heic' ? '' : 'image/jpeg' })) }));
+vi.mock('./resize', () => resize);
+afterEach(() => vi.unstubAllGlobals());
 
 const storage = (value: string | null) => ({ getItem: (key: string) => (key === DRAFT_KEY ? value : null) });
 
@@ -216,5 +221,52 @@ describe('photo messages', () => {
 		expect(rejectionMessage(['file-type', 'file-too-large'], 2 * 1024 * 1024)).toBe('That photo is larger than 2 MB. Pick a smaller one.');
 		expect(rejectionMessage(['file-type'], 1)).toBe('Pick a JPEG, PNG, WebP or HEIC photo.');
 		expect(rejectionMessage(['too-many-files'], 1)).toBe('That file can’t be used as a photo.');
+	});
+});
+
+describe('savePhoto', () => {
+	function server(response: () => Response = () => Response.json({})) {
+		const fetch = vi.fn(async (_url: string, _init: RequestInit) => response());
+		vi.stubGlobal('fetch', fetch);
+		return fetch;
+	}
+
+	it('uploads a chosen file, resized, with its type', async () => {
+		const fetch = server();
+		const file = new File(['pixels'], 'pie.png', { type: 'image/png' });
+		expect(await savePhoto('Desserts/Apple pie', file, 'https://example.com/pie.jpg')).toBeNull();
+		expect(resize.resizeImage).toHaveBeenCalledWith(file);
+		const [url, init] = fetch.mock.calls[0];
+		expect(url).toBe('/api/photos/Desserts/Apple%20pie');
+		expect(init.method).toBe('PUT');
+		expect(init.body).toBeInstanceOf(Blob);
+		expect((init.headers as Record<string, string>)['content-type']).toBe('image/jpeg');
+		expect(fetch).toHaveBeenCalledTimes(1);
+	});
+
+	it('sends a file without a type as raw bytes', async () => {
+		const fetch = server();
+		await savePhoto('Pie', new File(['x'], 'pie.heic', { type: 'image/heic' }), null);
+		expect((fetch.mock.calls[0][1].headers as Record<string, string>)['content-type']).toBe('application/octet-stream');
+	});
+
+	it('asks the server to download an imported photo', async () => {
+		const fetch = server();
+		expect(await savePhoto('Tea', undefined, 'https://example.com/tea.jpg')).toBeNull();
+		const [url, init] = fetch.mock.calls[0];
+		expect(url).toBe('/api/photos/Tea');
+		expect(init.method).toBe('POST');
+		expect(JSON.parse(String(init.body))).toEqual({ url: 'https://example.com/tea.jpg' });
+	});
+
+	it('does nothing without a photo', async () => {
+		const fetch = server();
+		expect(await savePhoto('Tea', undefined, null)).toBeNull();
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it('returns the problem when the upload fails', async () => {
+		server(() => Response.json({ message: 'The page refused the download' }, { status: 502 }));
+		expect(await savePhoto('Tea', undefined, 'https://example.com/tea.jpg')).toBe('The page refused the download');
 	});
 });

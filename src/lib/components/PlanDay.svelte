@@ -10,7 +10,8 @@
 	import type { PlanDay, PlanEntry } from '../server/services/plan';
 	import { api, errorMessage, recipeUrl } from '../ui/api';
 	import { refresh } from '../ui/kit';
-	import { cookUrl, entryAmount, entryServings, mealHeading, removeBody, shortDate, type PlanRecipe } from '../ui/plan';
+	import { cookUrl } from '../ui/links';
+	import { entryAmount, entryServings, mealHeading, removeBody, shortDate, type PlanRecipe } from '../ui/plan';
 
 	interface Props {
 		week: string;

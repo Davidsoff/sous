@@ -18,7 +18,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import { api, errorMessage } from '#lib/ui/api.ts';
 	import { refresh } from '#lib/ui/kit.ts';
-	import { localIsoDate, planBody } from '#lib/ui/recipe-page.ts';
+	import { addMealBody, localIsoDate } from '#lib/ui/plan.ts';
 
 	interface Props {
 		path: string;
@@ -48,7 +48,7 @@
 			throw new Error(problem);
 		}
 		try {
-			await api('/api/plan', { json: planBody(path, baseServings, { date, label, servings: planServings }) });
+			await api('/api/plan', { json: addMealBody({ date, label, recipe: path, name: '', servings: planServings, baseServings }) });
 		} catch (error) {
 			problem = errorMessage(error);
 			throw error;

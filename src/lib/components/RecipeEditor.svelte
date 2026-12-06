@@ -1,57 +1,30 @@
 <script lang="ts">
-	import { onMount, tick, untrack } from 'svelte';
+	import { untrack } from 'svelte';
 	import { beforeNavigate } from '$app/navigation';
 	import { Button } from '@ui-sdk/svelte/button';
-	import {
-		Combobox,
-		ComboboxContent,
-		ComboboxEmpty,
-		ComboboxInput,
-		ComboboxItem,
-		ComboboxLabel,
-		ComboboxList
-	} from '@ui-sdk/svelte/combobox';
 	import { Field, FieldDescription, FieldError, FieldLabel } from '@ui-sdk/svelte/field';
-	import {
-		FileInput,
-		FileInputItem,
-		FileInputItemRemove,
-		FileInputList,
-		FileInputTrigger,
-		formatFileSize,
-		type FileRejection
-	} from '@ui-sdk/svelte/file-input';
 	import { Input } from '@ui-sdk/svelte/input';
-	import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/svelte/tabs';
-	import { Textarea } from '@ui-sdk/svelte/textarea';
 	import { toast } from '@ui-sdk/svelte/toast';
-	import { Toolbar, ToolbarButton, ToolbarSeparator } from '@ui-sdk/svelte/toolbar';
 	import type { ParsedRecipe, RecipeSummary } from '../cooklang/types';
 	import { api, ApiError, errorMessage, recipeUrl } from '../ui/api';
-	import { insertSnippet, type SnippetKind } from '../ui/editor';
 	import { navigate } from '../ui/kit';
 	import {
 		cleanFolder,
 		errorField,
 		frontMatterTitle,
 		isSaveShortcut,
-		joinPath,
-		PHOTO_TYPES,
-		photoUrl,
-		PREVIEW_DELAY,
-		rejectionMessage,
 		renamedNotice,
 		saveRequest,
+		savePhoto,
 		setFrontMatterTitle,
 		splitPath,
 		type ErrorField
 	} from '../ui/recipe-editor';
-	import { resizeImage } from '../ui/resize';
 	import ConfirmDialog, { createConfirmDialog } from './ConfirmDialog.svelte';
+	import CooklangWorkspace from './CooklangWorkspace.svelte';
+	import CreatableCombobox from './CreatableCombobox.svelte';
 	import PageHeader from './PageHeader.svelte';
-	import RecipeBody from './RecipeBody.svelte';
-	import RecipeImage from './RecipeImage.svelte';
-	import RecipeMeta from './RecipeMeta.svelte';
+	import PhotoField from './PhotoField.svelte';
 
 	interface Props {
 		path: string | null;
@@ -71,7 +44,7 @@
 		text: initialText,
 		folders,
 		maxImageBytes,
-		parsed: initialParsed = null,
+		parsed = null,
 		image = null,
 		warnings = [],
 		imageUrl = null,
@@ -81,7 +54,6 @@
 
 	const start = untrack(() => ({
 		text: initialText,
-		parsed: initialParsed,
 		imageUrl,
 		...(path === null ? { folder: '', name: '' } : splitPath(path))
 	}));
@@ -95,15 +67,11 @@
 	let message = $state('');
 	let photos = $state<File[]>([]);
 	let remotePhoto = $state(start.imageUrl);
-	let view = $state<string | null>('edit');
 
-	let preview = $state<ParsedRecipe | null>(start.parsed);
-	let previewError = $state('');
 	let errors = $state<Partial<Record<ErrorField | 'photo', string>>>({});
 	let saving = $state(false);
 	let leaving = false;
 	const confirmLeave = createConfirmDialog();
-	let editorArea: HTMLDivElement | undefined = $state();
 
 	const folderValue = $derived(cleanFolder(folderQuery || folder || ''));
 	const dirty = $derived(
@@ -111,99 +79,16 @@
 	);
 	const pageTitle = $derived(isNew ? 'New recipe' : `Edit ${frontMatterTitle(start.text) ?? start.name}`);
 
-	let previewTimer: ReturnType<typeof setTimeout> | undefined;
-	let previewRun = 0;
-
-	async function updatePreview(source: string) {
-		const run = ++previewRun;
-		try {
-			const result = await api<ParsedRecipe>('/api/preview', { json: { text: source } });
-			if (run !== previewRun) return;
-			preview = result;
-			previewError = '';
-		} catch (error) {
-			if (run === previewRun) previewError = `The preview couldn’t be updated: ${errorMessage(error)}`;
-		}
-	}
-
-	function schedulePreview() {
-		clearTimeout(previewTimer);
-		const source = text;
-		previewTimer = setTimeout(() => void updatePreview(source), PREVIEW_DELAY);
-	}
-
-	onMount(() => {
-		if (!start.parsed) void updatePreview(text);
-		return () => clearTimeout(previewTimer);
-	});
-
 	function changeText(value: string) {
 		text = value;
 		title = frontMatterTitle(value) ?? '';
 		delete errors.text;
-		schedulePreview();
 	}
 
 	function changeTitle(value: string) {
 		title = value;
 		text = setFrontMatterTitle(text, value);
 		delete errors.title;
-		schedulePreview();
-	}
-
-	function textarea(): HTMLTextAreaElement | null {
-		return editorArea?.querySelector('textarea') ?? null;
-	}
-
-	async function insert(kind: SnippetKind) {
-		const field = textarea();
-		const at = field ? [field.selectionStart, field.selectionEnd] : [text.length, text.length];
-		const edit = insertSnippet(text, at[0], at[1], kind);
-		changeText(edit.text);
-		await tick();
-		field?.focus();
-		field?.setSelectionRange(edit.selectionStart, edit.selectionEnd);
-	}
-
-	const snippets: { kind: SnippetKind; label: string }[] = [
-		{ kind: 'ingredient', label: 'Ingredient' },
-		{ kind: 'cookware', label: 'Cookware' },
-		{ kind: 'timer', label: 'Timer' }
-	];
-	const blocks: { kind: SnippetKind; label: string }[] = [
-		{ kind: 'section', label: 'Section' },
-		{ kind: 'note', label: 'Note' }
-	];
-
-	function rejectPhoto(rejected: FileRejection[]) {
-		const first = rejected[0];
-		if (first) errors.photo = rejectionMessage(first.reasons, maxImageBytes);
-	}
-
-	function choosePhotos(value: File[]) {
-		photos = value;
-		delete errors.photo;
-	}
-
-	const previewSource = (file: File) => (img: HTMLImageElement) => {
-		const url = URL.createObjectURL(file);
-		img.src = url;
-		return () => URL.revokeObjectURL(url);
-	};
-
-	async function savePhoto(target: string): Promise<string | null> {
-		try {
-			const [file] = photos;
-			if (file) {
-				const body = await resizeImage(file);
-				await api(photoUrl(target), { method: 'PUT', body, headers: { 'content-type': body.type || 'application/octet-stream' } });
-			} else if (remotePhoto) {
-				await api(photoUrl(target), { json: { url: remotePhoto } });
-			}
-			return null;
-		} catch (error) {
-			return errorMessage(error);
-		}
 	}
 
 	async function save() {
@@ -229,7 +114,7 @@
 			errors[field] = errorMessage(error);
 			return;
 		}
-		const photoProblem = await savePhoto(summary.path);
+		const photoProblem = await savePhoto(summary.path, photos[0], remotePhoto);
 		leaving = true;
 		onSaved?.(summary);
 		const renamed = isNew ? renamedNotice(summary.path, title) : null;
@@ -323,57 +208,12 @@
 	{/if}
 
 	<div class="field">
-		<Combobox allowCustomValue bind:value={folder} bind:query={folderQuery}>
-			<ComboboxLabel>Folder</ComboboxLabel>
-			<ComboboxInput placeholder="No folder" />
-			<ComboboxContent>
-				<ComboboxEmpty>
-					{#snippet children(state)}
-						{#if state.empty}New folder “{state.query}”{/if}
-					{/snippet}
-				</ComboboxEmpty>
-				<ComboboxList>
-					{#each folders as option (option)}
-						<ComboboxItem value={option}>{option}</ComboboxItem>
-					{/each}
-				</ComboboxList>
-			</ComboboxContent>
-		</Combobox>
+		<CreatableCombobox label="Folder" placeholder="No folder" noun="folder" options={folders} bind:value={folder} bind:query={folderQuery} />
 		<p class="hint">Pick a folder or type a new one. Leave it empty for the top level.</p>
 		{#if errors.folder}<p class="field-error" role="alert">{errors.folder}</p>{/if}
 	</div>
 
-	<Field invalid={errors.photo ? true : undefined}>
-		<FieldLabel>Photo</FieldLabel>
-		<div class="photo">
-			{#if photos.length === 0}
-				<div class="current-photo">
-					<RecipeImage src={image} alt="" />
-				</div>
-			{/if}
-			<FileInput accept={PHOTO_TYPES} maxSize={maxImageBytes} value={photos} onValueChange={choosePhotos} onReject={rejectPhoto}>
-				<FileInputList aria-label="New photo">
-					<FileInputItem>
-						{#snippet children({ file })}
-							<img class="chosen" {@attach previewSource(file)} alt="" />
-							<span class="file-name">{file.name}</span>
-							<span class="hint">{formatFileSize(file.size)}</span>
-							<FileInputItemRemove>Remove</FileInputItemRemove>
-						{/snippet}
-					</FileInputItem>
-				</FileInputList>
-				<FileInputTrigger>{photos.length || image ? 'Replace photo' : 'Choose a photo'}</FileInputTrigger>
-			</FileInput>
-		</div>
-		<FieldDescription>JPEG, PNG, WebP or HEIC up to {formatFileSize(maxImageBytes)}. Large photos are scaled to 2000 px.</FieldDescription>
-		{#if errors.photo}<FieldError match>{errors.photo}</FieldError>{/if}
-	</Field>
-	{#if remotePhoto && photos.length === 0}
-		<div class="remote-photo">
-			<p>The photo from the imported page is saved with the recipe.</p>
-			<Button onclick={() => (remotePhoto = null)}>Skip the imported photo</Button>
-		</div>
-	{/if}
+	<PhotoField {image} {maxImageBytes} bind:photos bind:remotePhoto bind:error={errors.photo} />
 
 	<Field>
 		<FieldLabel>Commit message</FieldLabel>
@@ -382,44 +222,7 @@
 	</Field>
 </form>
 
-<Tabs class="workspace" bind:value={view}>
-	<TabsList class="views" aria-label="Editor view">
-		<TabsTab value="edit">Edit</TabsTab>
-		<TabsTab value="preview">Preview</TabsTab>
-	</TabsList>
-	<TabsPanel value="edit" keepMounted class="pane">
-		<Toolbar aria-label="Insert Cooklang" class="snippets">
-			{#each snippets as snippet (snippet.kind)}
-				<ToolbarButton onclick={() => insert(snippet.kind)}>{snippet.label}</ToolbarButton>
-			{/each}
-			<ToolbarSeparator />
-			{#each blocks as snippet (snippet.kind)}
-				<ToolbarButton onclick={() => insert(snippet.kind)}>{snippet.label}</ToolbarButton>
-			{/each}
-		</Toolbar>
-		<div class="source" bind:this={editorArea}>
-			<Field invalid={errors.text ? true : undefined}>
-				<FieldLabel>Cooklang</FieldLabel>
-				<Textarea value={text} onValueChange={changeText} spellcheck="false" rows={24} />
-				{#if errors.text}<FieldError match>{errors.text}</FieldError>{/if}
-			</Field>
-		</div>
-	</TabsPanel>
-	<TabsPanel value="preview" keepMounted class="pane">
-		<section class="preview" aria-label="Preview">
-			{#if previewError}
-				<p class="field-error" role="status">{previewError}</p>
-			{/if}
-			{#if preview}
-				<p class="preview-title">{preview.meta.title ?? (title || 'Untitled recipe')}</p>
-				<RecipeMeta recipe={preview} />
-				<RecipeBody recipe={preview} />
-			{:else if !previewError}
-				<p class="hint">Loading the preview…</p>
-			{/if}
-		</section>
-	</TabsPanel>
-</Tabs>
+<CooklangWorkspace {text} {title} {parsed} error={errors.text} onTextChange={changeText} />
 
 <ConfirmDialog ask={confirmLeave} />
 
@@ -468,112 +271,5 @@
 	.hint {
 		color: var(--ui-muted-foreground);
 		font-size: 0.875rem;
-	}
-
-	.photo {
-		display: flex;
-		gap: 0.75rem;
-		align-items: center;
-		flex-wrap: wrap;
-	}
-
-	.current-photo {
-		width: 6rem;
-	}
-
-	.chosen {
-		width: 6rem;
-		aspect-ratio: 4 / 3;
-		object-fit: cover;
-		border-radius: var(--ui-radius);
-	}
-
-	.photo :global([data-slot='file-input-item']) {
-		display: flex;
-		gap: 0.5rem;
-		align-items: center;
-		margin-bottom: 0.5rem;
-	}
-
-	.file-name {
-		overflow-wrap: anywhere;
-	}
-
-	.remote-photo {
-		display: grid;
-		gap: 0.5rem;
-		justify-items: start;
-		font-size: 0.875rem;
-	}
-
-	:global(.workspace) {
-		display: grid;
-		gap: 1rem;
-	}
-
-	:global(.workspace .views) {
-		display: none;
-	}
-
-	:global(.workspace .snippets) {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.25rem;
-		margin-bottom: 0.5rem;
-	}
-
-	.source :global(textarea) {
-		width: 100%;
-		min-height: 28rem;
-		font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-		font-size: 0.9375rem;
-		line-height: 1.55;
-		tab-size: 4;
-	}
-
-	.preview {
-		padding: 1rem 1.25rem;
-		border: 1px solid var(--ui-border);
-		border-radius: calc(var(--ui-radius) * 2);
-		display: grid;
-		gap: 1rem;
-	}
-
-	.preview-title {
-		font-family: var(--sous-font-display);
-		font-size: 1.5rem;
-		font-weight: 600;
-	}
-
-	@media (min-width: 40.0625rem) {
-		:global(.workspace) {
-			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-			align-items: start;
-		}
-
-		:global(.workspace > .pane[hidden]) {
-			display: block;
-		}
-
-		.preview {
-			position: sticky;
-			top: 1rem;
-			max-height: calc(100vh - 2rem);
-			overflow: auto;
-		}
-
-		:global(.workspace .preview .recipe-body) {
-			grid-template-columns: 1fr;
-		}
-	}
-
-	@media (max-width: 40rem) {
-		:global(.workspace .views) {
-			display: flex;
-		}
-
-		.source :global(textarea) {
-			min-height: 60vh;
-		}
 	}
 </style>

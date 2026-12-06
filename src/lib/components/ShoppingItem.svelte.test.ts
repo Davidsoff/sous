@@ -35,7 +35,7 @@ describe('ShoppingItem', () => {
 		expect(screen.getByText('2 kg · For Stew · In pantry: 500 g')).toBeTruthy();
 		expect(box.getAttribute('aria-describedby')).toBeTruthy();
 		expect(container.querySelector('li')?.hasAttribute('data-done')).toBe(false);
-		expect(screen.getByRole('button', { name: 'Actions for Potatoes' })).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'Actions for Potatoes' }).querySelector('[data-icon="more"]')).toBeTruthy();
 	});
 
 	it('leaves out the description when there is nothing to say', () => {

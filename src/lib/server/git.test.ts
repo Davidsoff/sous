@@ -70,7 +70,7 @@ describe('GitRepo without a remote', () => {
 		expect(git(dir, 'remote').trim()).toBe('');
 		expect(git(dir, 'log', '-1', '--format=%cn <%ce>').trim()).toBe('Sous <sous@test>');
 		expect(await repo.sync()).toEqual({ pulled: false, pushed: false });
-		expect(await repo.isDirty()).toBe(false);
+		expect(git(dir, 'status', '--porcelain')).toBe('');
 	});
 
 	it('commits everything when no paths are given and skips unknown paths', async () => {
@@ -79,7 +79,7 @@ describe('GitRepo without a remote', () => {
 		await repo.init();
 		writeFileSync(join(dir, 'a.cook'), 'A');
 		expect(await repo.commit('Only ghosts', alice, ['ghost.cook'])).toBeNull();
-		expect(await repo.isDirty()).toBe(true);
+		expect(git(dir, 'status', '--porcelain')).toBe('?? a.cook\n');
 		expect(await repo.commit('All', alice)).not.toBeNull();
 		expect((await repo.log(null)).map((e) => e.message)).toEqual(['All']);
 		rmSync(join(dir, 'a.cook'));

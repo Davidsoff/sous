@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestUnit, convertTemperature, findUnit, fromBase, toBase, toSeconds, unitById, unitLabel } from './units';
+import { amountInBase, bestUnit, convertTemperature, findUnit, fromBase, toBase, toSeconds, unitById, unitKey, unitLabel } from './units';
 
 describe('findUnit', () => {
 	it.each([
@@ -105,5 +105,29 @@ describe('toSeconds', () => {
 	it('returns null for other units', () => {
 		expect(toSeconds(1, 'kg')).toBeNull();
 		expect(toSeconds(1, null)).toBeNull();
+	});
+});
+
+describe('unitKey', () => {
+	it('gives known units the key of their dimension', () => {
+		expect(unitKey('g')).toBe('dim:mass');
+		expect(unitKey(' KG ')).toBe('dim:mass');
+		expect(unitKey('cups')).toBe('dim:volume');
+		expect(unitKey('°C')).toBe('dim:temperature');
+	});
+
+	it('gives other units their trimmed lower-case text', () => {
+		expect(unitKey(' Cloves ')).toBe('unit:cloves');
+		expect(unitKey('')).toBe('unit:');
+		expect(unitKey(null)).toBe('unit:');
+		expect(unitKey(undefined)).toBe('unit:');
+	});
+});
+
+describe('amountInBase', () => {
+	it('converts known units to the base unit and keeps other amounts', () => {
+		expect(amountInBase(2, 'kg')).toBe(2000);
+		expect(amountInBase(3, 'cloves')).toBe(3);
+		expect(amountInBase(3, null)).toBe(3);
 	});
 });

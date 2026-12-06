@@ -1,14 +1,5 @@
 <script lang="ts">
 	import { Button } from '@ui-sdk/svelte/button';
-	import {
-		Combobox,
-		ComboboxContent,
-		ComboboxEmpty,
-		ComboboxInput,
-		ComboboxItem,
-		ComboboxLabel,
-		ComboboxList
-	} from '@ui-sdk/svelte/combobox';
 	import { DateInput } from '@ui-sdk/svelte/date-input';
 	import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@ui-sdk/svelte/dialog';
 	import { Field, FieldDescription, FieldError, FieldLabel } from '@ui-sdk/svelte/field';
@@ -17,6 +8,7 @@
 	import type { PantryItem } from '../cooklang/pantry';
 	import { ApiError, errorMessage } from '../ui/api';
 	import { formProblem, pantryBody, pantryForm, type PantryForm, type PantryItemBody } from '../ui/pantry';
+	import CreatableCombobox from './CreatableCombobox.svelte';
 
 	interface Props {
 		open: boolean;
@@ -85,24 +77,15 @@
 						<FieldError match>{nameError}</FieldError>
 					{/if}
 				</Field>
-				<div class="field">
-					<Combobox allowCustomValue bind:value={sectionChoice} bind:query={form.section}>
-						<ComboboxLabel>Section</ComboboxLabel>
-						<ComboboxInput placeholder="Pick or type a new section" maxlength={100} />
-						<ComboboxContent>
-							<ComboboxEmpty>
-								{#snippet children(state)}
-									{#if state.empty}New section “{state.query}”{/if}
-								{/snippet}
-							</ComboboxEmpty>
-							<ComboboxList>
-								{#each sections as name (name)}
-									<ComboboxItem value={name}>{name}</ComboboxItem>
-								{/each}
-							</ComboboxList>
-						</ComboboxContent>
-					</Combobox>
-				</div>
+				<CreatableCombobox
+					label="Section"
+					placeholder="Pick or type a new section"
+					noun="section"
+					options={sections}
+					bind:value={sectionChoice}
+					bind:query={form.section}
+					maxlength={100}
+				/>
 				<div class="pair">
 					<Field>
 						<FieldLabel>Quantity</FieldLabel>
@@ -141,11 +124,6 @@
 		display: grid;
 		gap: 1rem;
 		margin-top: 1rem;
-	}
-
-	.field {
-		display: grid;
-		gap: 0.375rem;
 	}
 
 	.pair {

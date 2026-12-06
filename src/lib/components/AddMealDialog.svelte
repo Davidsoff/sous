@@ -10,9 +10,9 @@
 	import MealLabelField from './MealLabelField.svelte';
 	import { api } from '../ui/api';
 	import { refresh } from '../ui/kit';
-	import { isDinner } from '../cooklang/dinner';
+	import { isDinner, servingsLabel } from '../cooklang/dinner';
 	import { mealLabelProblem } from '../cooklang/menu';
-	import { addMealBody, chosenLabel, recipeOptions, servingsLabel, shortDate, type PlanRecipe } from '../ui/plan';
+	import { addMealBody, chosenLabel, recipeOptions, shortDate, type PlanRecipe } from '../ui/plan';
 
 	interface Props {
 		date: string;

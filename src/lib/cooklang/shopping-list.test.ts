@@ -72,6 +72,7 @@ describe('referenceFactor', () => {
 	});
 	it('multiplies by a plain number', () => {
 		expect(referenceFactor(pasta, parseQuantity('3')).factor).toBe(3);
+		expect(referenceFactor(pasta, { value: { kind: 'number', value: 3 }, unit: ' ', scalable: true }).factor).toBe(3);
 		expect(referenceFactor(pasta, parseQuantity('2-3')).factor).toBe(2);
 	});
 	it('targets servings', () => {
@@ -233,6 +234,7 @@ describe('menuScale', () => {
 
 	it('multiplies by a number and overrides servings', () => {
 		expect(menuScale(menu, parseQuantity('3'), 'W')).toEqual({ scale: 3, servings: 4, warning: null });
+		expect(menuScale(menu, { value: { kind: 'number', value: 2 }, unit: ' ', scalable: true }, 'W')).toEqual({ scale: 2, servings: 4, warning: null });
 		expect(menuScale(plain, parseQuantity('2%Servings'), 'W')).toEqual({ scale: 1, servings: 2, warning: null });
 		expect(menuScale(menu, parseQuantity('1%serving'), 'W')).toEqual({ scale: 1, servings: 1, warning: null });
 	});

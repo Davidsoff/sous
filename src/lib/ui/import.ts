@@ -1,4 +1,5 @@
 import { ApiError } from './api';
+import { isWebUrl } from './links';
 import { DRAFT_KEY } from './recipe-editor';
 
 export const MAX_IMPORT_PHOTOS = 8;
@@ -14,15 +15,9 @@ export interface Draft {
 	method: 'structured' | 'ai';
 }
 
+// trim() also strips a no-break space, which new URL() keeps.
 export function isWebAddress(value: string): boolean {
-	let url: URL;
-	try {
-		url = new URL(value.trim());
-	} catch {
-		return false;
-	}
-	// The URL parser rejects http and https addresses that have no host.
-	return url.protocol === 'http:' || url.protocol === 'https:';
+	return isWebUrl(value.trim());
 }
 
 const URL_IN_TEXT = /https?:\/\/[^\s<>"']+/i;

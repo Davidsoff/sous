@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { assignAisle, indexAisle, matchAisle, normalizeName, parseAisle, serializeAisle, type AisleCategory, type AisleIndex } from './aisle';
+import { aisleHeader, aisleNames, assignAisle, indexAisle, matchAisle, normalizeName, parseAisle, serializeAisle, stripComment, type AisleCategory, type AisleIndex } from './aisle';
 
 const conf = `// In the order you walk the store
 [produce]
@@ -40,6 +40,29 @@ describe('parseAisle', () => {
 
 	it('skips blank lines and lines without a name', () => {
 		expect(parseAisle('[dairy]\n\n | \nmilk\n\n')).toEqual([{ name: 'dairy', items: [['milk']] }]);
+	});
+});
+
+describe('aisle.conf lines', () => {
+	it('strips comments and spaces', () => {
+		expect(stripComment('  basil // fresh  ')).toBe('basil');
+		expect(stripComment('// only a comment')).toBe('');
+		expect(stripComment(' garlic ')).toBe('garlic');
+	});
+
+	it('reads the text of a header', () => {
+		expect(aisleHeader('[produce]')).toBe('produce');
+		expect(aisleHeader('[ dairy ]')).toBe(' dairy ');
+		expect(aisleHeader('[]')).toBe('');
+		expect(aisleHeader('[produce')).toBeNull();
+		expect(aisleHeader('x[produce]')).toBeNull();
+		expect(aisleHeader('[produce]x')).toBeNull();
+	});
+
+	it('splits a line into names', () => {
+		expect(aisleNames(' tomatoes | tomato ')).toEqual(['tomatoes', 'tomato']);
+		expect(aisleNames('stray|')).toEqual(['stray']);
+		expect(aisleNames('')).toEqual([]);
 	});
 });
 

@@ -4,10 +4,11 @@
 	import { NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup, NumberInputIncrement } from '@ui-sdk/svelte/number-input';
 	import { Popover, PopoverClose, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@ui-sdk/svelte/popover';
 	import { toast } from '@ui-sdk/svelte/toast';
+	import { servingsLabel } from '../cooklang/dinner';
 	import type { PlanDay } from '../server/services/plan';
 	import { api, errorMessage } from '../ui/api';
 	import { refresh } from '../ui/kit';
-	import { dinnerServingsBody, dinnerText, servingsLabel } from '../ui/plan';
+	import { dinnerServingsBody, dinnerText } from '../ui/plan';
 
 	interface Props {
 		week: string;

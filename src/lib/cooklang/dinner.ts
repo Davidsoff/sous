@@ -50,16 +50,20 @@ export function servingsAmount(servings: number): Quantity {
 	return { value: { kind: 'number', value: servings }, unit: 'servings', scalable: true };
 }
 
-function isServings(quantity: Quantity): boolean {
-	const unit = quantity.unit?.trim().toLowerCase();
-	return unit === 'servings' || unit === 'serving';
+export function isServingsUnit(unit: string | null | undefined): boolean {
+	const key = unit?.trim().toLowerCase();
+	return key === 'servings' || key === 'serving';
+}
+
+export function servingsLabel(servings: number): string {
+	return `${servings} ${servings === 1 ? 'serving' : 'servings'}`;
 }
 
 // With no servings to use, an entry goes back to the recipe's own servings.
 export function dinnerEntry(entry: MenuEntry, servings: number | null, scalable: (path: string) => boolean): MenuEntry {
 	if (entry.kind !== 'recipe' || !scalable(entry.path)) return entry;
 	if (servings !== null) return { ...entry, quantity: servingsAmount(servings) };
-	return entry.quantity && isServings(entry.quantity) ? { ...entry, quantity: null } : entry;
+	return entry.quantity && isServingsUnit(entry.quantity.unit) ? { ...entry, quantity: null } : entry;
 }
 
 export function applyDinnerServings(menu: Menu, dates: string[], scalable: (path: string) => boolean): Menu {

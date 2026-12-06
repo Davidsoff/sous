@@ -1,5 +1,6 @@
 import { normalizeName } from '../cooklang/aisle';
 import { amountText, parseAmountText } from '../cooklang/ingredient-line';
+import { toIsoDate } from '../cooklang/calendar';
 import { daysUntilExpiry, formatPantryDate, isDepleted, parsePantryDate, type PantryItem } from '../cooklang/pantry';
 import { quantityToCooklang, quantityText } from '../cooklang/quantity';
 
@@ -90,7 +91,7 @@ export function pantryDetails(item: PantryItem): string[] {
 
 export function isoDate(text: string | null): string | null {
 	const date = parsePantryDate(text);
-	return date ? date.toISOString().slice(0, 10) : null;
+	return date ? toIsoDate(date) : null;
 }
 
 export function pantryDate(iso: string | null): string | null {

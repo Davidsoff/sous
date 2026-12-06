@@ -1,3 +1,5 @@
+import { escapeRegex } from './to-cooklang';
+
 const NAMED: Record<string, string> = {
 	amp: '&',
 	lt: '<',
@@ -57,9 +59,8 @@ export function pageText(html: string): string {
 }
 
 export function metaContent(html: string, name: string): string | null {
-	const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 	for (const [tag] of html.matchAll(/<meta\b[^>]*>/gi)) {
-		if (!new RegExp(`\\b(?:property|name)\\s*=\\s*["']${escaped}["']`, 'i').test(tag)) continue;
+		if (!new RegExp(`\\b(?:property|name)\\s*=\\s*["']${escapeRegex(name)}["']`, 'i').test(tag)) continue;
 		const content = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
 		if (content) return decodeEntities(content[1] ?? content[2]).trim() || null;
 	}

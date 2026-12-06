@@ -1,10 +1,11 @@
 import { matchAisle, normalizeName, type AisleIndex } from './aisle';
+import { isServingsUnit } from './dinner';
 import type { Menu } from './menu';
 import { findPantryItem, type PantryItem } from './pantry';
 import { addQuantities, firstNumber, parseQuantity, quantityText, scaleQuantity } from './quantity';
 import type { ShoppingEntry, ShoppingRef } from './shopping';
 import type { ParsedRecipe, Quantity } from './types';
-import { findUnit, toBase } from './units';
+import { amountInBase, unitKey } from './units';
 
 export interface ShoppingLoader {
 	recipe(path: string): Promise<ParsedRecipe | null>;
@@ -33,19 +34,6 @@ function yields(recipe: ParsedRecipe): Quantity[] {
 	return list.map((item) => parseQuantity(String(item))).filter((q): q is Quantity => q !== null);
 }
 
-function sameUnit(a: string | null, b: string | null): boolean {
-	const ua = findUnit(a);
-	const ub = findUnit(b);
-	if (ua && ub) return ua.dimension === ub.dimension;
-	const loose = (unit: string | null) => (unit ?? '').trim().toLowerCase();
-	return loose(a) === loose(b);
-}
-
-function inBase(amount: number, unit: string | null): number {
-	const def = findUnit(unit);
-	return def ? toBase(amount, def) : amount;
-}
-
 // A plain number multiplies the recipe, `%servings` targets a number of servings,
 // any other unit is matched against the recipe's `yield`.
 export function referenceFactor(recipe: ParsedRecipe, quantity: Quantity | null, defaultServings: number | null = null): { factor: number; warning: string | null } {
@@ -55,17 +43,14 @@ export function referenceFactor(recipe: ParsedRecipe, quantity: Quantity | null,
 	}
 	const amount = firstNumber(quantity.value);
 	if (amount === null) return { factor: 1, warning: null };
-	const unit = quantity.unit?.trim().toLowerCase() ?? null;
-	if (!unit) return { factor: amount, warning: null };
-	if (unit === 'servings' || unit === 'serving') {
-		return { factor: amount / (recipe.meta.servings ?? 1), warning: null };
-	}
-	const match = yields(recipe).find((y) => sameUnit(y.unit, quantity.unit));
+	if (!quantity.unit?.trim()) return { factor: amount, warning: null };
+	if (isServingsUnit(quantity.unit)) return { factor: amount / (recipe.meta.servings ?? 1), warning: null };
+	const match = yields(recipe).find((y) => unitKey(y.unit) === unitKey(quantity.unit));
 	const yieldAmount = match ? firstNumber(match.value) : null;
 	if (!match || !yieldAmount) {
 		return { factor: 1, warning: `No yield in ${quantity.unit} to scale ${recipe.meta.title ?? 'a recipe'} by` };
 	}
-	return { factor: inBase(amount, quantity.unit) / inBase(yieldAmount, match.unit), warning: null };
+	return { factor: amountInBase(amount, quantity.unit) / amountInBase(yieldAmount, match.unit), warning: null };
 }
 
 // A plain number multiplies the whole menu; `%servings` replaces the menu's default
@@ -74,9 +59,8 @@ export function menuScale(menu: Menu, quantity: Quantity | null, label: string):
 	const servings = typeof menu.meta.servings === 'number' ? menu.meta.servings : null;
 	const amount = quantity ? firstNumber(quantity.value) : null;
 	if (!quantity || amount === null) return { scale: 1, servings, warning: null };
-	const unit = quantity.unit?.trim().toLowerCase() ?? '';
-	if (!unit) return { scale: amount, servings, warning: null };
-	if (unit === 'servings' || unit === 'serving') return { scale: 1, servings: amount, warning: null };
+	if (!quantity.unit?.trim()) return { scale: amount, servings, warning: null };
+	if (isServingsUnit(quantity.unit)) return { scale: 1, servings: amount, warning: null };
 	return { scale: 1, servings, warning: `Can't scale ${label} by ${quantity.unit}, only by a number or servings` };
 }
 

@@ -4,7 +4,7 @@ import { createOpenAI } from '@ai-sdk/openai';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { generateText, type LanguageModel } from 'ai';
 import { ConfigError, type LlmConfig } from '../config';
-import { parseRecipe } from '../cooklang/parse';
+import { parseRecipe, parserErrors } from '../cooklang/parse';
 import { ImportError } from './errors';
 
 // Providers with a default address; any other OpenAI-compatible server works with `LLM_BASE_URL`.
@@ -83,7 +83,7 @@ export function extractCooklang(reply: string): string {
 
 export function problems(cooklang: string): string[] {
 	const parsed = parseRecipe(cooklang);
-	const issues = parsed.warnings.filter((w) => /\bError\b/.test(w));
+	const issues = parserErrors(parsed);
 	const steps = parsed.sections.some((section) => section.content.some((c) => c.type === 'step'));
 	if (parsed.ingredients.length === 0) issues.push('No ingredients are marked with @.');
 	if (!steps) issues.push('There are no steps.');

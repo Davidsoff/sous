@@ -48,7 +48,7 @@ interface Found {
 	ingredient: number;
 }
 
-function escapeRegex(text: string): string {
+export function escapeRegex(text: string): string {
 	return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 

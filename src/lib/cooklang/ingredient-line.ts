@@ -1,4 +1,4 @@
-import { parseAmount } from './quantity';
+import { parseAmount, valueToCooklang } from './quantity';
 import type { Quantity, QuantityValue } from './types';
 import { findUnit } from './units';
 
@@ -141,9 +141,7 @@ export function parseIngredientLine(input: string): IngredientLine {
 }
 
 function cooklangAmount(quantity: Quantity): string {
-	const n = (value: number) => String(Math.round(value * 1000) / 1000);
-	const value = quantity.value;
-	const amount = value.kind === 'number' ? n(value.value) : value.kind === 'range' ? `${n(value.start)}-${n(value.end)}` : value.value;
+	const amount = valueToCooklang(quantity.value);
 	return quantity.unit ? `${amount}%${quantity.unit}` : amount;
 }
 
@@ -171,6 +169,6 @@ export function parseAmountText(input: string): Quantity | null {
 
 export function amountText(quantity: Quantity | null): string {
 	if (!quantity) return '';
-	const amount = cooklangAmount({ ...quantity, unit: null });
+	const amount = valueToCooklang(quantity.value);
 	return quantity.unit ? `${amount} ${quantity.unit}` : amount;
 }

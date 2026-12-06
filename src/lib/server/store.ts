@@ -5,7 +5,8 @@ import type { ParsedRecipe, RecipeSummary } from '../cooklang/types';
 import { parseRecipe } from './cooklang/parse';
 import { messageFor } from './errors';
 import { GitRepo, type Author, type LogEntry } from './git';
-import { baseName, folderOf, IMAGE_EXTENSIONS, recipeFile, recipePath, type ImageExtension } from './paths';
+import { baseName, folderOf, IMAGE_EXTENSIONS, recipeFile, recipePath, SHOPPING_CHECKED, type ImageExtension } from './paths';
+import { encodePath, summarize } from './summary';
 
 export class Mutex {
 	private last: Promise<unknown> = Promise.resolve();
@@ -65,41 +66,6 @@ interface Entry {
 	summary: RecipeSummary;
 	parsed: ParsedRecipe;
 	mtimeMs: number;
-}
-
-export const SHOPPING_LIST = '.shopping-list';
-export const SHOPPING_CHECKED = '.shopping-checked';
-export const AISLE_FILE = 'config/aisle.conf';
-export const PANTRY_FILE = 'config/pantry.conf';
-
-export function encodePath(path: string): string {
-	return path.split('/').map(encodeURIComponent).join('/');
-}
-
-function isWebUrl(value: string | null): value is string {
-	return value !== null && /^https?:\/\//i.test(value);
-}
-
-export function summarize(path: string, parsed: ParsedRecipe, image: string | null): RecipeSummary {
-	const names = new Set<string>();
-	for (const ingredient of parsed.ingredients) {
-		if (!ingredient.hidden && !ingredient.isReference) names.add(ingredient.name);
-	}
-	return {
-		path,
-		name: baseName(path),
-		folder: folderOf(path),
-		title: parsed.meta.title ?? baseName(path),
-		description: parsed.meta.description,
-		tags: parsed.meta.tags,
-		image: image ?? (isWebUrl(parsed.meta.image) ? parsed.meta.image : null),
-		servings: parsed.meta.servings,
-		totalTime: parsed.meta.time.total,
-		course: parsed.meta.course,
-		cuisine: parsed.meta.cuisine,
-		ingredients: [...names],
-		hasErrors: parsed.warnings.some((w) => /\bError\b/.test(w))
-	};
 }
 
 export class RecipeStore {
@@ -270,32 +236,32 @@ export class RecipeStore {
 		const previous = options.previousPath ? recipePath(options.previousPath) : null;
 		return this.lock.run(async () => {
 			const targetFile = recipeFile(target);
-			const paths = [targetFile];
-			if (previous && previous !== target) {
-				if (this.exists(target)) throw new StoreError(`A recipe called ${target} already exists`, 409);
-				if (!this.exists(previous)) throw new StoreError(`${previous} does not exist`, 404);
-				await mkdir(dirname(join(this.root, targetFile)), { recursive: true });
-				await rename(join(this.root, recipeFile(previous)), join(this.root, targetFile));
-				paths.push(recipeFile(previous));
-				const image = await this.findImage(previous);
-				if (image) {
-					const imageTarget = `${target}${posix.extname(image.path)}`;
-					await rename(image.file, join(this.root, imageTarget));
-					paths.push(image.path, imageTarget);
-				}
-				this.index.delete(previous);
-			} else if (!previous && this.exists(target)) {
-				throw new StoreError(`A recipe called ${target} already exists`, 409);
-			} else if (previous && !this.exists(target)) {
-				throw new StoreError(`${target} does not exist`, 404);
-			}
+			const renaming = previous !== null && previous !== target;
+			if ((previous === null || renaming) && this.exists(target)) throw new StoreError(`A recipe called ${target} already exists`, 409);
+			if (previous !== null && !this.exists(previous)) throw new StoreError(`${previous} does not exist`, 404);
 			await mkdir(dirname(join(this.root, targetFile)), { recursive: true });
+			const paths = [targetFile];
+			if (renaming) paths.push(...(await this.moveRecipe(previous, target)));
 			await writeFile(join(this.root, targetFile), text.endsWith('\n') ? text : `${text}\n`);
-			const verb = previous === null ? 'Add' : previous !== target ? 'Rename' : 'Update';
+			const verb = previous === null ? 'Add' : renaming ? 'Rename' : 'Update';
 			await this.repo.commit(options.message ?? `${verb} ${target}`, author, paths);
 			this.scheduleSync();
 			return (await this.indexFile(target))!.summary;
 		});
+	}
+
+	// Renames the .cook file and its photo; returns the changed paths besides the new .cook file.
+	private async moveRecipe(from: string, to: string): Promise<string[]> {
+		await rename(join(this.root, recipeFile(from)), join(this.root, recipeFile(to)));
+		const paths = [recipeFile(from)];
+		const image = await this.findImage(from);
+		if (image) {
+			const imageTarget = `${to}${posix.extname(image.path)}`;
+			await rename(image.file, join(this.root, imageTarget));
+			paths.push(image.path, imageTarget);
+		}
+		this.index.delete(from);
+		return paths;
 	}
 
 	async delete(path: string, author: Author): Promise<void> {
@@ -419,18 +385,6 @@ export class RecipeStore {
 		} catch (error) {
 			throw new StoreError(`Sous could not commit the earlier changes by ${earlier.name}, so it did not make this change. ${messageFor(error)}`, 503);
 		}
-	}
-
-	async writeData(file: string, content: string, author: Author, message: string, mode?: 'now' | 'later'): Promise<void> {
-		await this.update(author, (tx) => tx.write(file, content, message), mode);
-	}
-
-	async appendData(file: string, content: string, author: Author, message: string): Promise<void> {
-		await this.update(author, (tx) => tx.append(file, content, message));
-	}
-
-	async deleteData(file: string, author: Author, message: string): Promise<void> {
-		await this.update(author, (tx) => tx.remove(file, message), 'now');
 	}
 
 	private scheduleCommit(): void {

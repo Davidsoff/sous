@@ -22,7 +22,7 @@
 	let { data }: PageProps = $props();
 
 	const storage = () => globalThis.localStorage;
-	const title = $derived(data.parsed.meta.title ?? data.summary.title);
+	const title = $derived(data.summary.title);
 	const base = $derived(data.parsed.meta.servings);
 	let servings = $derived<number | null>(base ? (data.servings ?? base) : null);
 	let units = $state<UnitSystem>('original');

@@ -3,6 +3,7 @@
 	import { Progress, ProgressIndicator, ProgressTrack } from '@ui-sdk/svelte/progress';
 	import { formatClock } from '../cooklang/quantity';
 	import { getCookTimers } from '../ui/cook-timers.svelte';
+	import Icon from './Icon.svelte';
 
 	const timers = getCookTimers();
 </script>
@@ -13,9 +14,7 @@
 			{#each timers.timers as timer (timer.id)}
 				<li class="timer" data-done={timer.done || undefined} data-paused={(!timer.running && !timer.done) || undefined}>
 					<div class="top">
-						<svg class="timer-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"
-							><path d="M12 7v6l3 2M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18" /></svg
-						>
+						<Icon name="timer" class="timer-icon" />
 						<span class="label">{timer.label}</span>
 						<span class="clock">{timer.done ? 'Done' : formatClock(timer.remaining)}</span>
 					</div>
@@ -81,13 +80,11 @@
 		gap: 0.5rem;
 	}
 
-	.timer-icon {
+	.top :global(.timer-icon) {
 		flex: none;
-		fill: none;
-		stroke: var(--ui-primary);
-		stroke-width: 2;
-		stroke-linecap: round;
-		stroke-linejoin: round;
+		width: 1.25rem;
+		height: 1.25rem;
+		color: var(--ui-primary);
 	}
 
 	.label {

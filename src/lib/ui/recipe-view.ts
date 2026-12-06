@@ -12,6 +12,11 @@ export function displayAmount(quantity: Quantity | null, factor: number, system:
 	return scaled && quantityText(convertQuantity(scaled, system));
 }
 
+// Cook mode matches these keys to highlight the ingredients of a step.
+export function ingredientKey(ingredient: Pick<ParsedRecipe['ingredients'][number], 'name' | 'reference' | 'optional'>): string {
+	return `${ingredient.name.toLowerCase()}|${ingredient.reference ?? ''}|${ingredient.optional}`;
+}
+
 export interface IngredientRow {
 	key: string;
 	name: string;
@@ -26,7 +31,7 @@ export function ingredientRows(recipe: ParsedRecipe, factor: number, system: Uni
 	const rows = new Map<string, { row: IngredientRow; quantities: Array<Quantity | null> }>();
 	for (const ingredient of recipe.ingredients) {
 		if (ingredient.hidden || ingredient.isReference) continue;
-		const key = `${ingredient.name.toLowerCase()}|${ingredient.reference ?? ''}|${ingredient.optional}`;
+		const key = ingredientKey(ingredient);
 		let entry = rows.get(key);
 		if (!entry) {
 			entry = { row: { key, name: ingredient.name, amount: null, notes: [], optional: ingredient.optional, reference: ingredient.reference }, quantities: [] };

@@ -46,28 +46,17 @@ export function parseShoppingList(text: string): ShoppingEntry[] {
 		while (stack.length > level) stack.pop();
 		const parent = stack.at(-1);
 		const selection = /^\?\s+(.*)/.exec(content);
-		if (selection && parent) {
-			const { name, quantity } = splitNameQuantity(selection[1]);
-			if (name.startsWith('./')) {
-				const ref: ShoppingRef = { kind: 'ref', path: name.slice(2), quantity, optional: true, selections: [], children: [] };
-				parent.children.push(ref);
-				stack.length = level;
-				stack.push(ref);
-			} else {
-				parent.selections.push({ name, quantity });
-			}
-			continue;
-		}
+		// A top-level `? x` line has no parent to select from, so it reads as `x`.
+		const selections = selection && parent ? parent.selections : null;
 		const { name, quantity } = splitNameQuantity(selection ? selection[1] : content);
 		if (name.startsWith('./')) {
-			const ref: ShoppingRef = { kind: 'ref', path: name.slice(2), quantity, optional: false, selections: [], children: [] };
-			if (parent) {
-				parent.children.push(ref);
-			} else {
-				entries.push(ref);
-			}
+			const ref: ShoppingRef = { kind: 'ref', path: name.slice(2), quantity, optional: selections !== null, selections: [], children: [] };
+			if (parent) parent.children.push(ref);
+			else entries.push(ref);
 			stack.length = level;
 			stack.push(ref);
+		} else if (selections) {
+			selections.push({ name, quantity });
 		} else if (name) {
 			entries.push({ kind: 'item', name, quantity });
 		}

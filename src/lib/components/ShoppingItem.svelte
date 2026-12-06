@@ -4,6 +4,7 @@
 	import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/svelte/menu';
 	import { ADDED_BY_HAND, type ShoppingRow } from '../cooklang/shopping-list';
 	import { rowNotes } from '../ui/shopping';
+	import Icon from './Icon.svelte';
 
 	interface Props {
 		row: ShoppingRow;
@@ -38,11 +39,7 @@
 	<div data-print-hide>
 		<Menu onAction={act}>
 			<MenuTrigger aria-label={`Actions for ${row.name}`} data-variant="ghost" data-size="sm">
-				<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false">
-					<circle cx="5" cy="12" r="1.75" />
-					<circle cx="12" cy="12" r="1.75" />
-					<circle cx="19" cy="12" r="1.75" />
-				</svg>
+				<Icon name="more" class="more-icon" />
 			</MenuTrigger>
 			<MenuContent align="end">
 				<MenuItem value="move">Move to aisle…</MenuItem>
@@ -62,6 +59,11 @@
 		gap: 0.5rem;
 		padding: 0.625rem 0;
 		border-bottom: 1px solid var(--ui-border);
+	}
+
+	.item :global(.more-icon) {
+		width: 1.25rem;
+		height: 1.25rem;
 	}
 
 	.item:last-child {

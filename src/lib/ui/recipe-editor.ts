@@ -1,5 +1,6 @@
 import { fileNameFor } from '../cooklang/file-name';
-import { recipeUrl } from './api';
+import { api, errorMessage, recipeUrl } from './api';
+import { resizeImage } from './resize';
 
 export const DRAFT_KEY = 'sous:import-draft';
 export const PREVIEW_DELAY = 300;
@@ -153,4 +154,18 @@ export function rejectionMessage(reasons: readonly string[], maxBytes: number): 
 	if (reasons.includes('file-too-large')) return `That photo is larger than ${megabytes(maxBytes)}. Pick a smaller one.`;
 	if (reasons.includes('file-type')) return 'Pick a JPEG, PNG, WebP or HEIC photo.';
 	return 'That file can’t be used as a photo.';
+}
+
+export async function savePhoto(path: string, file: File | undefined, url: string | null): Promise<string | null> {
+	try {
+		if (file) {
+			const body = await resizeImage(file);
+			await api(photoUrl(path), { method: 'PUT', body, headers: { 'content-type': body.type || 'application/octet-stream' } });
+		} else if (url) {
+			await api(photoUrl(path), { json: { url } });
+		}
+		return null;
+	} catch (error) {
+		return errorMessage(error);
+	}
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { baseName, cleanPath, extensionForType, folderOf, PathError, recipeFile, recipePath } from './paths';
+import { baseName, cleanPath, folderOf, PathError, recipeFile, recipePath } from './paths';
 
 describe('cleanPath', () => {
 	it('normalises slashes and spaces', () => {
@@ -51,16 +51,5 @@ describe('recipe paths', () => {
 		expect(folderOf('c')).toBe('');
 		expect(baseName('a/b/c')).toBe('c');
 		expect(baseName('c')).toBe('c');
-	});
-});
-
-describe('extensionForType', () => {
-	it('maps image types', () => {
-		expect(extensionForType('image/jpeg')).toBe('jpg');
-		expect(extensionForType('IMAGE/JPG')).toBe('jpg');
-		expect(extensionForType('image/png')).toBe('png');
-		expect(extensionForType('image/webp')).toBe('webp');
-		expect(extensionForType('image/heic')).toBe('heic');
-		expect(extensionForType('image/gif')).toBeNull();
 	});
 });

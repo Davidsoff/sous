@@ -6,8 +6,8 @@ import { checkLine, compactChecked, parseChecked, parseShoppingList, serializeSh
 import { buildShoppingList, collectNeeds, type ShoppingGroup, type ShoppingLoader } from '../../cooklang/shopping-list';
 import type { Quantity } from '../../cooklang/types';
 import type { Author } from '../git';
-import { cleanPath } from '../paths';
-import { AISLE_FILE, PANTRY_FILE, SHOPPING_CHECKED, SHOPPING_LIST, StoreError, type DataEdit, type RecipeStore } from '../store';
+import { AISLE_FILE, cleanPath, PANTRY_FILE, SHOPPING_CHECKED, SHOPPING_LIST } from '../paths';
+import { StoreError, type DataEdit, type RecipeStore } from '../store';
 
 export interface ListEntry {
 	index: number;
@@ -165,7 +165,7 @@ export async function removeItems(store: RecipeStore, author: Author, names: str
 export async function setChecked(store: RecipeStore, author: Author, names: string[], checked: boolean): Promise<void> {
 	const lines = names.filter((n) => n.trim()).map((n) => checkLine(n, checked));
 	if (!lines.length) return;
-	await store.appendData(SHOPPING_CHECKED, lines.join(''), author, checked ? 'Check off shopping' : 'Uncheck shopping');
+	await store.update(author, (tx) => tx.append(SHOPPING_CHECKED, lines.join(''), checked ? 'Check off shopping' : 'Uncheck shopping'));
 }
 
 export async function clearList(store: RecipeStore, author: Author): Promise<void> {

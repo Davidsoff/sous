@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseRecipe } from '../server/cooklang/parse';
-import { allSteps, displayAmount, ingredientRows, servingsFactor, stepPieces, stepText } from './recipe-view';
+import { allSteps, displayAmount, ingredientKey, ingredientRows, servingsFactor, stepPieces, stepText } from './recipe-view';
 
 const recipe = parseRecipe(`---
 servings: 2
@@ -118,5 +118,12 @@ describe('steps', () => {
 		expect(stepText(original)).toBe('Heat the oven to 220 °C. Bake 20 min.');
 		expect(stepText(stepPieces(hot, step.step, 3, 'metric'))).toBe('Heat the oven to 220 °C. Bake 20 min.');
 		expect(stepText(stepPieces(hot, step.step, 3, 'imperial'))).toBe('Heat the oven to 428 °F. Bake 20 min.');
+	});
+});
+
+describe('ingredientKey', () => {
+	it('keys references and optional ingredients apart', () => {
+		expect(ingredientKey({ name: 'Syrup', reference: 'Sauces/Syrup', optional: true })).toBe('syrup|Sauces/Syrup|true');
+		expect(ingredientKey({ name: 'Salt', reference: null, optional: false })).toBe('salt||false');
 	});
 });

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { StepPiece } from '../ui/recipe-view';
+	import Icon from './Icon.svelte';
 
 	type TimerPiece = Extract<StepPiece, { kind: 'timer' }>;
 
@@ -22,9 +23,7 @@
 			>{:else if timer}{@render timer(
 				piece
 			)}{:else}<span class="timer" data-timer
-				><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"
-					><path d="M12 7v6l3 2M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18" /></svg
-				>{piece.label}</span
+				><Icon name="timer" class="timer-icon" />{piece.label}</span
 			>{/if}{/each}</span
 >
 
@@ -59,11 +58,9 @@
 		white-space: nowrap;
 	}
 
-	.timer svg {
-		fill: none;
-		stroke: var(--ui-primary);
-		stroke-width: 2;
-		stroke-linecap: round;
-		stroke-linejoin: round;
+	.timer :global(.timer-icon) {
+		width: 1rem;
+		height: 1rem;
+		color: var(--ui-primary);
 	}
 </style>

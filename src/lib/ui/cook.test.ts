@@ -6,7 +6,6 @@ import {
 	browserAlarmEnv,
 	clampStep,
 	exitUrl,
-	ingredientKey,
 	keepScreenOn,
 	notify,
 	ringAlarm,
@@ -75,8 +74,12 @@ describe('stepIngredientKeys', () => {
 		expect(stepIngredientKeys(recipe, steps[2].step).size).toBe(0);
 	});
 
-	it('keys references and optional ingredients apart', () => {
-		expect(ingredientKey({ name: 'Syrup', reference: 'Sauces/Syrup', optional: true })).toBe('syrup|Sauces/Syrup|true');
+	it('gives the same keys as the ingredient rows, also for references and optional ingredients', () => {
+		const recipe = parseRecipe('Mix @?Sugar{1%tbsp} and @./Sauces/Syrup{2%tbsp}.\n\nAdd @sugar{1%tsp}.\n');
+		const rows = ingredientRows(recipe, 1, 'original').map((row) => row.key);
+		const keys = allSteps(recipe).flatMap(({ step }) => [...stepIngredientKeys(recipe, step)]);
+		expect(keys.length).toBeGreaterThan(2);
+		for (const key of keys) expect(rows).toContain(key);
 	});
 });
 

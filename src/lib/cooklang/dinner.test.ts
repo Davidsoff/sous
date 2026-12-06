@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyDinnerServings, dinnerEntry, dinnerServings, isDinner, resolveDinner, servingsAmount, servingsCount, withDinnerServings } from './dinner';
+import { applyDinnerServings, dinnerEntry, dinnerServings, isDinner, isServingsUnit, resolveDinner, servingsAmount, servingsCount, servingsLabel, withDinnerServings } from './dinner';
 import { parseMenu, serializeMenu, type MenuEntry } from './menu';
 
 const all = () => true;
@@ -21,6 +21,20 @@ describe('dinner servings', () => {
 		expect(servingsCount('three')).toBeNull();
 		expect(servingsCount(null)).toBeNull();
 		expect(servingsCount(true)).toBeNull();
+	});
+
+	it('knows the servings unit in any case and spacing', () => {
+		expect(isServingsUnit('servings')).toBe(true);
+		expect(isServingsUnit(' Serving ')).toBe(true);
+		expect(isServingsUnit('portions')).toBe(false);
+		expect(isServingsUnit('')).toBe(false);
+		expect(isServingsUnit(null)).toBe(false);
+		expect(isServingsUnit(undefined)).toBe(false);
+	});
+
+	it('labels a number of servings', () => {
+		expect(servingsLabel(1)).toBe('1 serving');
+		expect(servingsLabel(4)).toBe('4 servings');
 	});
 
 	it('knows a dinner by its label', () => {

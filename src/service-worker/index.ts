@@ -5,7 +5,7 @@ import { cacheFirst, networkFirst } from '#lib/ui/offline-worker.ts';
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
 const names = cacheNames(version);
-const shell = precachePaths('', [...immutable, ...assets].map((file) => file.path));
+const shell = precachePaths([...immutable, ...assets].map((file) => file.path));
 const precached = new Set(shell);
 // Called through a wrapper: fetch throws "Illegal invocation" as a method of another object.
 const send = (request: Request) => fetch(request);

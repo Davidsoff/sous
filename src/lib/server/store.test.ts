@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { encodePath, Mutex, RecipeStore, SHOPPING_CHECKED, StoreError, summarize } from './store';
-import { parseRecipe } from './cooklang/parse';
-import { alice, committer, git, remoteWithRecipes, repoAt, tempDir } from './test-helpers';
+import { SHOPPING_CHECKED } from './paths';
+import { Mutex, RecipeStore, StoreError } from './store';
+import { alice, appendData, committer, git, remoteWithRecipes, removeData, repoAt, tempDir, writeData } from './test-helpers';
 
 let root: { dir: string; cleanup: () => void };
 const stores: RecipeStore[] = [];
@@ -48,37 +48,6 @@ describe('Mutex', () => {
 		await expect(failing).rejects.toThrow('boom');
 		expect(await fast).toBe(42);
 		expect(order).toEqual(['slow', 'failing', 'fast']);
-	});
-});
-
-describe('summarize', () => {
-	it('falls back to the file name and remote images', () => {
-		const parsed = parseRecipe('---\nimage: https://x/y.jpg\n---\nAdd @salt, @-water{1%l}, @&salt{1}, @pepper.');
-		const summary = summarize('Soups/Broth', parsed, null);
-		expect(summary).toMatchObject({
-			path: 'Soups/Broth',
-			name: 'Broth',
-			folder: 'Soups',
-			title: 'Broth',
-			image: 'https://x/y.jpg',
-			ingredients: ['salt', 'pepper'],
-			hasErrors: false
-		});
-		expect(summarize('A', parseRecipe('---\nimage: local.jpg\n---\nx'), null).image).toBeNull();
-		expect(summarize('A', parsed, '/images/A.jpg').image).toBe('/images/A.jpg');
-	});
-	it('keeps only http and https photo links and flags parser errors', () => {
-		const withImage = (image: string) => summarize('A', parseRecipe(`---\nimage: ${image}\n---\nx`), null).image;
-		expect(withImage('http://x/y.jpg')).toBe('http://x/y.jpg');
-		expect(withImage('HTTPS://x/y.jpg')).toBe('HTTPS://x/y.jpg');
-		expect(withImage('ftp://x/y.jpg')).toBeNull();
-		expect(withImage('see https://x/y.jpg')).toBeNull();
-		const parsed = parseRecipe('x');
-		expect(summarize('A', { ...parsed, warnings: ['Error: bad timer'] }, null).hasErrors).toBe(true);
-		expect(summarize('A', { ...parsed, warnings: ['Warning: Errors ahead'] }, null).hasErrors).toBe(false);
-	});
-	it('encodes paths for URLs', () => {
-		expect(encodePath('Soups/Pea & Ham')).toBe('Soups/Pea%20%26%20Ham');
 	});
 });
 
@@ -168,19 +137,19 @@ describe('RecipeStore', () => {
 	it('groups data edits into one commit', async () => {
 		const store = storeAt(join(root.dir, 'local'), null);
 		await store.start();
-		await store.writeData('.shopping-list', './Soup\n', alice, 'Update shopping list');
-		await store.appendData('.shopping-checked', '+ salt\n', alice, 'Check off items');
-		await store.appendData('.shopping-checked', '+ pepper\n', alice, 'Check off items');
+		await writeData(store, '.shopping-list', './Soup\n', alice, 'Update shopping list');
+		await appendData(store, '.shopping-checked', '+ salt\n', alice, 'Check off items');
+		await appendData(store, '.shopping-checked', '+ pepper\n', alice, 'Check off items');
 		expect(store.syncStatus().pendingChanges).toBe(2);
 		expect(await store.readData('.shopping-checked')).toBe('+ salt\n+ pepper\n');
 		await store.flush();
 		expect(subjects(store.root)[0]).toBe('Update shopping list; Check off items');
 		expect(store.syncStatus().pendingChanges).toBe(0);
 
-		await store.writeData('config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now');
+		await writeData(store, 'config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now');
 		expect(subjects(store.root)[0]).toBe('Update aisles');
 		expect(store.dataExists('config/aisle.conf')).toBe(true);
-		await store.deleteData('config/aisle.conf', alice, 'Remove aisles');
+		await removeData(store, 'config/aisle.conf', alice, 'Remove aisles');
 		expect(subjects(store.root)[0]).toBe('Remove aisles');
 		expect(await store.readData('config/aisle.conf')).toBe('');
 	});
@@ -189,7 +158,7 @@ describe('RecipeStore', () => {
 		const store = new RecipeStore(repoAt(join(root.dir, 'local'), null), { ...options, commitDelayMs: 20 });
 		stores.push(store);
 		await store.start();
-		await store.writeData('.shopping-list', 'salt\n', alice, 'Update shopping list');
+		await writeData(store, '.shopping-list', 'salt\n', alice, 'Update shopping list');
 		await new Promise((r) => setTimeout(r, 200));
 		expect(subjects(store.root)[0]).toBe('Update shopping list');
 	});
@@ -201,9 +170,9 @@ describe('RecipeStore', () => {
 		await a.start();
 		await b.start();
 		await a.save('Bread', 'Bake @flour.\n', alice);
-		await a.appendData('.shopping-checked', '+ salt\n', alice, 'Check off items');
+		await appendData(a, '.shopping-checked', '+ salt\n', alice, 'Check off items');
 		await a.syncNow();
-		await b.appendData('.shopping-checked', '+ pepper\n', alice, 'Check off items');
+		await appendData(b, '.shopping-checked', '+ pepper\n', alice, 'Check off items');
 		const status = await b.syncNow();
 		expect(status.lastError).toBeNull();
 		expect(b.list().map((s) => s.path)).toEqual(['Bread', 'Soup']);
@@ -381,7 +350,7 @@ describe('RecipeStore details', () => {
 	it('deletes data files that do not exist without failing', async () => {
 		const store = storeAt(join(root.dir, 'local'), null);
 		await store.start();
-		await store.deleteData('config/none.conf', alice, 'Remove nothing');
+		await removeData(store, 'config/none.conf', alice, 'Remove nothing');
 		expect(subjects(store.root)[0]).toBe('Merge shopping check-offs from every device');
 	});
 
@@ -440,7 +409,7 @@ describe('RecipeStore details', () => {
 		await waitFor(() => pushed() === 'Update photo of Bread');
 		await store.delete('Bread', alice);
 		await waitFor(() => pushed() === 'Delete Bread');
-		await store.writeData('.shopping-list', 'salt\n', alice, 'Update shopping list');
+		await writeData(store, '.shopping-list', 'salt\n', alice, 'Update shopping list');
 		await store.flush();
 		await waitFor(() => pushed() === 'Update shopping list');
 	});
@@ -457,7 +426,7 @@ describe('RecipeStore details', () => {
 		await waitFor(() => a.exists('Bread'));
 		await waitFor(() => a.list().some((s) => s.path === 'Bread'));
 
-		await b.writeData('.shopping-list', 'salt\n', alice, 'Update shopping list');
+		await writeData(b, '.shopping-list', 'salt\n', alice, 'Update shopping list');
 		await b.stop();
 		expect(git(remote, 'log', '-1', '--format=%s').trim()).toBe('Update shopping list');
 	});
@@ -485,7 +454,7 @@ describe('RecipeStore data commits', () => {
 		await store.start();
 		const errors = quietErrors();
 		const commit = vi.spyOn(store.repo, 'commit').mockRejectedValueOnce(new Error('disk full'));
-		await store.writeData('.shopping-list', 'milk\n', alice, 'Update shopping list');
+		await writeData(store, '.shopping-list', 'milk\n', alice, 'Update shopping list');
 		expect(store.syncStatus()).toMatchObject({ pendingChanges: 1, lastError: null });
 		await expect(store.flush()).rejects.toThrow('disk full');
 		expect(store.syncStatus()).toMatchObject({ pendingChanges: 1, lastError: 'Sous could not commit .shopping-list: disk full' });
@@ -514,7 +483,7 @@ describe('RecipeStore data commits', () => {
 				await gate;
 				return real(...args);
 			});
-		await store.writeData('.shopping-list', 'milk\n', alice, 'Update shopping list');
+		await writeData(store, '.shopping-list', 'milk\n', alice, 'Update shopping list');
 		await waitFor(() => commit.mock.calls.length === 2);
 		expect(store.syncStatus()).toMatchObject({ pendingChanges: 1, lastError: 'Sous could not commit .shopping-list: disk full' });
 		release();
@@ -531,7 +500,7 @@ describe('RecipeStore data commits', () => {
 		quietErrors();
 		vi.spyOn(store.repo, 'commit').mockRejectedValueOnce(new Error('disk full'));
 		const sync = vi.spyOn(store.repo, 'sync');
-		await store.writeData('.shopping-list', 'milk\n', alice, 'Update shopping list');
+		await writeData(store, '.shopping-list', 'milk\n', alice, 'Update shopping list');
 		expect(await store.syncNow()).toMatchObject({ pendingChanges: 1, lastError: 'Sous could not commit .shopping-list: disk full' });
 		expect(sync).not.toHaveBeenCalled();
 		expect(await store.syncNow()).toMatchObject({ pendingChanges: 0, lastError: null });
@@ -543,7 +512,7 @@ describe('RecipeStore data commits', () => {
 		await store.start();
 		quietErrors();
 		vi.spyOn(store.repo, 'commit').mockRejectedValueOnce(new Error('disk full'));
-		await store.writeData('config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now');
+		await writeData(store, 'config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now');
 		expect(await store.readData('config/aisle.conf')).toBe('[produce]\n');
 		expect(store.syncStatus()).toMatchObject({ pendingChanges: 1, lastError: 'Sous could not commit config/aisle.conf: disk full' });
 		await store.flush();
@@ -553,10 +522,10 @@ describe('RecipeStore data commits', () => {
 	it('gives each person their own commit', async () => {
 		const store = storeAt(join(root.dir, 'local'), null);
 		await store.start();
-		await store.writeData('.shopping-list', 'milk\n', alice, 'Add milk');
-		await store.appendData('.shopping-list', 'eggs\n', alice, 'Add eggs');
-		await store.writeData('config/aisle.conf', '[dairy]\nmilk\n', bob, 'Put milk in dairy');
-		await store.appendData('.shopping-list', 'bread\n', bob, 'Add bread');
+		await writeData(store, '.shopping-list', 'milk\n', alice, 'Add milk');
+		await appendData(store, '.shopping-list', 'eggs\n', alice, 'Add eggs');
+		await writeData(store, 'config/aisle.conf', '[dairy]\nmilk\n', bob, 'Put milk in dairy');
+		await appendData(store, '.shopping-list', 'bread\n', bob, 'Add bread');
 		await store.flush();
 		expect(git(store.root, 'log', '-2', '--format=%an|%s').trim().split('\n')).toEqual(['Bob|Put milk in dairy; Add bread', 'Alice|Add milk; Add eggs']);
 		expect(git(store.root, 'show', 'HEAD~1:.shopping-list')).toBe('milk\neggs\n');
@@ -568,14 +537,14 @@ describe('RecipeStore data commits', () => {
 		const store = storeAt(join(root.dir, 'local'), null);
 		await store.start();
 		quietErrors();
-		await store.writeData('.shopping-list', 'milk\n', alice, 'Add milk');
+		await writeData(store, '.shopping-list', 'milk\n', alice, 'Add milk');
 		vi.spyOn(store.repo, 'commit').mockRejectedValueOnce(new Error('disk full'));
-		const error = await store.writeData('.shopping-list', 'bread\n', bob, 'Add bread').catch((e: unknown) => e);
+		const error = await writeData(store, '.shopping-list', 'bread\n', bob, 'Add bread').catch((e: unknown) => e);
 		expect(error).toBeInstanceOf(StoreError);
 		expect(error).toMatchObject({ status: 503, message: 'Sous could not commit the earlier changes by Alice, so it did not make this change. disk full' });
 		expect(await store.readData('.shopping-list')).toBe('milk\n');
 		expect(store.syncStatus().pendingChanges).toBe(1);
-		await store.writeData('.shopping-list', 'bread\n', bob, 'Add bread');
+		await writeData(store, '.shopping-list', 'bread\n', bob, 'Add bread');
 		await store.flush();
 		expect(git(store.root, 'log', '-2', '--format=%an|%s').trim().split('\n')).toEqual(['Bob|Add bread', 'Alice|Add milk']);
 	});
@@ -583,8 +552,8 @@ describe('RecipeStore data commits', () => {
 	it('puts every touched file back when an update fails', async () => {
 		const store = storeAt(join(root.dir, 'local'), null);
 		await store.start();
-		await store.writeData('.shopping-list', 'milk\n', alice, 'Add milk');
-		await store.appendData('.shopping-checked', '+ milk\n', alice, 'Check off milk');
+		await writeData(store, '.shopping-list', 'milk\n', alice, 'Add milk');
+		await appendData(store, '.shopping-checked', '+ milk\n', alice, 'Check off milk');
 		await store.flush();
 		const failed = store.update(alice, async (tx) => {
 			await tx.write('.shopping-list', 'bread\n', 'Add bread');
@@ -607,7 +576,7 @@ describe('RecipeStore data commits', () => {
 		const store = storeAt(join(root.dir, 'local'), null);
 		await store.start();
 		const errors = quietErrors();
-		await store.writeData('.shopping-list', 'milk\n', alice, 'Add milk');
+		await writeData(store, '.shopping-list', 'milk\n', alice, 'Add milk');
 		const failed = store.update(alice, async (tx) => {
 			await tx.write('.shopping-list', 'bread\n', 'Add bread');
 			rmSync(join(store.root, '.shopping-list'));
@@ -624,7 +593,7 @@ describe('RecipeStore data commits', () => {
 		const store = new RecipeStore(repoAt(join(root.dir, 'a'), remote), { ...options, syncDelayMs: 20, commitDelayMs: 20 });
 		stores.push(store);
 		await store.start();
-		await store.writeData('config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now');
+		await writeData(store, 'config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now');
 		await waitFor(() => git(remote, 'log', '-1', '--format=%s').trim() === 'Update aisles');
 		await store.update(alice, (tx) => tx.write('.shopping-list', 'milk\n', 'Add milk'));
 		await waitFor(() => git(remote, 'log', '-1', '--format=%s').trim() === 'Add milk');
@@ -633,9 +602,9 @@ describe('RecipeStore data commits', () => {
 	it('gives a person with the same name but another email their own commit, and the reverse', async () => {
 		const store = storeAt(join(root.dir, 'local'), null);
 		await store.start();
-		await store.writeData('.shopping-list', 'milk\n', alice, 'Add milk');
-		await store.writeData('.shopping-list', 'eggs\n', { name: 'Alice', email: 'other@test' }, 'Add eggs');
-		await store.writeData('.shopping-list', 'bread\n', { name: 'Alicia', email: 'other@test' }, 'Add bread');
+		await writeData(store, '.shopping-list', 'milk\n', alice, 'Add milk');
+		await writeData(store, '.shopping-list', 'eggs\n', { name: 'Alice', email: 'other@test' }, 'Add eggs');
+		await writeData(store, '.shopping-list', 'bread\n', { name: 'Alicia', email: 'other@test' }, 'Add bread');
 		await store.flush();
 		expect(git(store.root, 'log', '-3', '--format=%an <%ae>|%s').trim().split('\n')).toEqual([
 			'Alicia <other@test>|Add bread',
@@ -677,7 +646,7 @@ describe('RecipeStore data commits', () => {
 		const store = new RecipeStore(repoAt(join(root.dir, 'a'), remote), { ...options, syncDelayMs: 20 });
 		stores.push(store);
 		await store.start();
-		await store.writeData('config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now');
+		await writeData(store, 'config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now');
 		await waitFor(() => git(remote, 'log', '-1', '--format=%s').trim() === 'Update aisles');
 	});
 
@@ -687,7 +656,7 @@ describe('RecipeStore data commits', () => {
 		await store.start();
 		quietErrors();
 		vi.spyOn(store.repo, 'commit').mockRejectedValueOnce(new Error('disk full'));
-		await store.writeData('config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now');
+		await writeData(store, 'config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now');
 		expect(store.syncStatus().pendingChanges).toBe(1);
 		await waitFor(() => store.syncStatus().pendingChanges === 0);
 		expect(subjects(store.root)[0]).toBe('Update aisles');
@@ -698,9 +667,9 @@ describe('RecipeStore data commits', () => {
 		stores.push(store);
 		await store.start();
 		const commit = vi.spyOn(store.repo, 'commit');
-		await store.writeData('.shopping-list', 'milk\n', alice, 'Add milk');
+		await writeData(store, '.shopping-list', 'milk\n', alice, 'Add milk');
 		await new Promise((r) => setTimeout(r, 200));
-		await store.writeData('.shopping-list', 'eggs\n', alice, 'Add eggs');
+		await writeData(store, '.shopping-list', 'eggs\n', alice, 'Add eggs');
 		await new Promise((r) => setTimeout(r, 300));
 		expect(commit).not.toHaveBeenCalled();
 		await waitFor(() => subjects(store.root)[0] === 'Add milk; Add eggs');
@@ -726,7 +695,7 @@ describe('RecipeStore data commits', () => {
 		stores.push(store);
 		await store.start();
 		const sync = vi.spyOn(store.repo, 'sync');
-		await store.writeData('.shopping-list', 'milk\n', alice, 'Add milk');
+		await writeData(store, '.shopping-list', 'milk\n', alice, 'Add milk');
 		await store.flush();
 		await waitFor(() => sync.mock.calls.length === 1);
 		await new Promise((r) => setTimeout(r, 250));
@@ -749,7 +718,7 @@ describe('RecipeStore data commits', () => {
 		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'x\n' });
 		const store = new RecipeStore(repoAt(join(root.dir, 'a'), remote), { ...options, syncDelayMs: 20, syncIntervalMs: 20 });
 		await store.start();
-		await store.writeData('.shopping-list', 'milk\n', alice, 'Add milk');
+		await writeData(store, '.shopping-list', 'milk\n', alice, 'Add milk');
 		const sync = vi.spyOn(store.repo, 'sync');
 		await store.stop();
 		expect(sync).toHaveBeenCalledTimes(1);

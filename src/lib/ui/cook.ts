@@ -1,9 +1,10 @@
 import type { ParsedRecipe, Step } from '../cooklang/types';
 import { recipeUrl } from './api';
+import { withServings } from './links';
+import { ingredientKey } from './recipe-view';
 
 export function exitUrl(path: string, servings: number | null): string {
-	const url = recipeUrl(path);
-	return servings ? `${url}?servings=${servings}` : url;
+	return withServings(recipeUrl(path), servings);
 }
 
 export function clampStep(index: number, count: number): number {
@@ -35,10 +36,6 @@ export function stepKey(event: KeyLike): StepKey {
 	if (event.key === 'ArrowLeft') return 'previous';
 	if (event.key === 'ArrowRight') return 'next';
 	return null;
-}
-
-export function ingredientKey(ingredient: Pick<ParsedRecipe['ingredients'][number], 'name' | 'reference' | 'optional'>): string {
-	return `${ingredient.name.toLowerCase()}|${ingredient.reference ?? ''}|${ingredient.optional}`;
 }
 
 export function stepIngredientKeys(recipe: ParsedRecipe, step: Step): Set<string> {

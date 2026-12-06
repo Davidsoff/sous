@@ -1,0 +1,82 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadConfig } from '#lib/server/config.ts';
+import { StoreError } from '#lib/server/store.ts';
+
+const context = vi.hoisted(() => ({ appContext: vi.fn(), shutdown: vi.fn() }));
+vi.mock('#lib/server/context.ts', () => ({ appContext: context.appContext, shutdown: context.shutdown }));
+
+const { handle, handleError } = await import('./hooks.server');
+
+type HandleInput = Parameters<typeof handle>[0];
+type ErrorInput = Parameters<typeof handleError>[0];
+
+function setApp(env: Record<string, string>) {
+	const app = { config: loadConfig(env), proxies: undefined };
+	context.appContext.mockResolvedValue(app);
+	return app;
+}
+
+async function request(path: string, headers: Record<string, string> = {}) {
+	const event = { url: new URL(path, 'http://sous.test'), request: new Request(new URL(path, 'http://sous.test'), { headers }), getClientAddress: () => '10.0.0.1', locals: {} as Record<string, unknown> };
+	const resolve = vi.fn(async () => new Response('page'));
+	const response = await handle({ event, resolve } as unknown as HandleInput);
+	return { response, resolve, locals: event.locals };
+}
+
+afterEach(() => vi.clearAllMocks());
+
+describe('handle', () => {
+	it('returns JSON { message } when an API request is not signed in', async () => {
+		setApp({});
+		const { response, resolve } = await request('/api/recipes');
+		expect(response.status).toBe(401);
+		expect(response.headers.get('content-type')).toMatch(/^application\/json/);
+		expect(await response.json()).toEqual({ message: 'You are not signed in. Open the app through the sign-in proxy (Authelia).' });
+		expect(resolve).not.toHaveBeenCalled();
+	});
+
+	it('returns JSON { message } with 403 when the group is not allowed', async () => {
+		setApp({ AUTH_ALLOWED_GROUPS: 'cooks' });
+		const { response } = await request('/api/shopping', { 'remote-user': 'ann', 'remote-groups': 'guests' });
+		expect(response.status).toBe(403);
+		expect(await response.json()).toEqual({ message: 'Your account is not in a group allowed to use this app.' });
+	});
+
+	it.each(['/', '/recipes/Pasta', '/api', '/apiary'])('returns plain text for the page request %s', async (path) => {
+		setApp({});
+		const { response } = await request(path);
+		expect(response.status).toBe(401);
+		expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+		expect(await response.text()).toBe('You are not signed in. Open the app through the sign-in proxy (Authelia).');
+	});
+
+	it('lets /healthz through without the app or a sign-in', async () => {
+		const { response, resolve } = await request('/healthz');
+		expect(await response.text()).toBe('page');
+		expect(resolve).toHaveBeenCalled();
+		expect(context.appContext).not.toHaveBeenCalled();
+	});
+
+	it('puts the user and the app on locals when the sign-in is valid', async () => {
+		const app = setApp({});
+		const { response, locals } = await request('/api/recipes', { 'remote-user': 'ann', 'remote-name': 'Ann', 'remote-email': 'ann@example.test' });
+		expect(await response.text()).toBe('page');
+		expect(locals.app).toBe(app);
+		expect(locals.user).toMatchObject({ id: 'ann' });
+	});
+});
+
+describe('handleError', () => {
+	it('maps app errors to their status and message', () => {
+		expect(handleError({ kind: 'unknown', error: new StoreError('No such recipe', 404) } as unknown as ErrorInput)).toEqual({ status: 404, message: 'No such recipe' });
+	});
+
+	it('logs bugs and leaves other kinds to SvelteKit', () => {
+		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const bug = new Error('boom');
+		expect(handleError({ kind: 'unknown', error: bug } as unknown as ErrorInput)).toBeUndefined();
+		expect(log).toHaveBeenCalledWith(bug);
+		log.mockRestore();
+		expect(handleError({ kind: 'not-found', error: new StoreError('x', 404) } as unknown as ErrorInput)).toBeUndefined();
+	});
+});

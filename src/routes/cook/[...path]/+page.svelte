@@ -6,6 +6,7 @@
 	import { Progress, ProgressIndicator, ProgressLabel, ProgressTrack } from '@ui-sdk/svelte/progress';
 	import { toast } from '@ui-sdk/svelte/toast';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import StepText from '#lib/components/StepText.svelte';
 	import TimerTray from '#lib/components/TimerTray.svelte';
@@ -29,7 +30,7 @@
 
 	let { data }: PageProps = $props();
 
-	const title = $derived(data.parsed.meta.title ?? data.summary.title);
+	const title = $derived(data.summary.title);
 	const base = $derived(data.parsed.meta.servings);
 	const servings = $derived(base ? (data.servings ?? base) : null);
 	const factor = $derived(servingsFactor(base, servings));
@@ -171,7 +172,7 @@
 								<label>
 									<Checkbox checked={ready[row.key] ?? false} onCheckedChange={(checked) => setReady(row.key, checked)}>
 										<CheckboxIndicator>
-											<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5 12l5 5L20 7" /></svg>
+											<Icon name="check" class="check-icon" />
 										</CheckboxIndicator>
 									</Checkbox>
 									<span class="row-text">
@@ -329,12 +330,10 @@
 		cursor: pointer;
 	}
 
-	.ingredients svg {
-		fill: none;
-		stroke: currentColor;
+	.ingredients :global(.check-icon) {
+		width: 1rem;
+		height: 1rem;
 		stroke-width: 3;
-		stroke-linecap: round;
-		stroke-linejoin: round;
 	}
 
 	.amount {

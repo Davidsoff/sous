@@ -3,7 +3,7 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RecipeStore } from '../store';
-import { alice, git } from '../test-helpers';
+import { alice, git, writeData } from '../test-helpers';
 import { addToPlan, checkDate, checkWeek, dateDays, inheritedDinnerServings, moveInPlan, readWeek, removeFromPlan, setDinnerServings, weekFile } from './plan';
 import { addReferences, shoppingView } from './shopping';
 import { holdFirstRead, seededStore } from './test-store';
@@ -256,7 +256,7 @@ describe('dinner servings', () => {
 		const store = await setup({ ...recipes, 'Plans/2026-W50.menu': '== Monday ==\nDinner: @./Stew\n' });
 		await setDinnerServings(store, alice, 'Plans', '2026-W50', null, 2);
 		expect(await store.readData('Plans/2026-W50.menu')).toBe('---\ntitle: Week 50, 2026\ndinner servings: 2\n---\n\n== Monday (2026-12-07) ==\n\nDinner: @./Stew{2%servings}\n');
-		await store.writeData('Plans/2026-W51.menu', '== Monday ==\nLunch: @./Stew\n', alice, 'Write by hand');
+		await writeData(store, 'Plans/2026-W51.menu', '== Monday ==\nLunch: @./Stew\n', alice, 'Write by hand');
 		await addToPlan(store, alice, 'Plans', '2026-12-15', 'Lunch', { kind: 'recipe', path: 'Curry', quantity: null });
 		expect(await store.readData('Plans/2026-W51.menu')).toMatch(/^---\ntitle: Week 51, 2026\n---\n/);
 	});
