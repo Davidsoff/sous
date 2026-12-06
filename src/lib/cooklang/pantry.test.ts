@@ -67,6 +67,8 @@ describe('parsePantry', () => {
 	it('reads TOML dates', () => {
 		const [dated] = parsePantry('[fridge]\nmilk = { expire = 2024-05-10 }');
 		expect(dated.expire).toBe('2024-05-10');
+		const [timed] = parsePantry('[fridge]\nmilk = { expire = 2024-05-10T23:30:00-05:00 }');
+		expect(timed.expire).toBe('2024-05-10');
 	});
 });
 
@@ -113,6 +115,7 @@ describe('isDepleted', () => {
 	it('compares unknown units by name', () => {
 		expect(isDepleted(item({ quantity: parseQuantity('2%cans'), low: parseQuantity('2%Cans') }))).toBe(true);
 		expect(isDepleted(item({ quantity: parseQuantity('2%cans'), low: parseQuantity('1%jar') }))).toBe(false);
+		expect(isDepleted(item({ quantity: parseQuantity('1%jar'), low: parseQuantity('2%cans') }))).toBe(false);
 	});
 	it('is not depleted without enough information', () => {
 		expect(isDepleted(item({ quantity: parseQuantity('2%kg') }))).toBe(false);

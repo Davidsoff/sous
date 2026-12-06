@@ -13,8 +13,8 @@ export interface DinnerServings {
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function servingsCount(value: unknown): number | null {
-	const number = typeof value === 'string' ? Number(value) : value;
-	return typeof number === 'number' && Number.isInteger(number) && number >= 1 && number <= MAX_SERVINGS ? number : null;
+	const number = typeof value === 'string' || typeof value === 'number' ? Number(value) : NaN;
+	return Number.isInteger(number) && number >= 1 && number <= MAX_SERVINGS ? number : null;
 }
 
 export function isDinner(label: string | null): boolean {

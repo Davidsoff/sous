@@ -107,6 +107,29 @@ describe('parseMenu', () => {
 		expect(parseMenu(`${'A'.repeat(101)}: @rice`).days[0].meals[0].label).toBeNull();
 	});
 
+	it('trims meal labels', () => {
+		expect(parseMenu('Dinner : @rice').days[0].meals[0].label).toBe('Dinner');
+	});
+
+	it('ends a meal at a section header or a line with only spaces', () => {
+		expect(parseMenu('@a\n== Mon ==\n@b\n  \n@c').days).toEqual([
+			{ name: null, date: null, meals: [{ label: null, entries: [{ kind: 'ingredient', name: 'a', quantity: null }] }] },
+			{
+				name: 'Mon',
+				date: null,
+				meals: [
+					{ label: null, entries: [{ kind: 'ingredient', name: 'b', quantity: null }] },
+					{ label: null, entries: [{ kind: 'ingredient', name: 'c', quantity: null }] }
+				]
+			}
+		]);
+	});
+
+	it('keeps the lines of a meal apart and removes a backslash only at the end of a line', () => {
+		const [meal] = parseMenu('@salt\\\n@pepper\\  \nand @basil\n@a\\b').days[0].meals;
+		expect(meal.entries.map((entry) => (entry.kind === 'ingredient' ? entry.name : entry.path))).toEqual(['salt', 'pepper', 'basil', 'a\\b']);
+	});
+
 	it('keeps labelled meals without entries', () => {
 		expect(parseMenu('== Mon ==\nDinner: eat out').days[0].meals).toEqual([{ label: 'Dinner', entries: [] }]);
 	});
@@ -122,6 +145,13 @@ describe('parseComponents', () => {
 	});
 	it('skips empty names', () => {
 		expect(parseComponents('@{2}')).toEqual([]);
+		expect(parseComponents('@ {2} @...')).toEqual([]);
+	});
+	it('trims names and removes all trailing punctuation', () => {
+		expect(parseComponents('@./Pasta {2} (@salt).')).toEqual([
+			{ kind: 'recipe', path: 'Pasta', quantity: parseQuantity('2') },
+			{ kind: 'ingredient', name: 'salt', quantity: null }
+		]);
 	});
 });
 
@@ -130,12 +160,14 @@ describe('parseSectionHeader', () => {
 		['= Monday', { name: 'Monday', date: null }],
 		['== Monday (2026-12-07) ==', { name: 'Monday', date: '2026-12-07' }],
 		['==2026-12-07==', { name: null, date: '2026-12-07' }],
+		['== Monday ( 2026-12-07 ) ==', { name: 'Monday', date: '2026-12-07' }],
 		['===', { name: null, date: null }]
 	])('%s', (line, expected) => {
 		expect(parseSectionHeader(line)).toEqual(expected);
 	});
 	it('ignores other lines', () => {
 		expect(parseSectionHeader('Dinner: x')).toBeNull();
+		expect(parseSectionHeader('Dinner == x')).toBeNull();
 	});
 });
 
@@ -145,6 +177,11 @@ describe('front matter', () => {
 		expect(splitFrontMatter('body')).toEqual({ meta: {}, body: 'body' });
 		expect(splitFrontMatter('---\n- a\n---\nbody')).toEqual({ meta: {}, body: 'body' });
 		expect(splitFrontMatter('---\na: [\n---\nbody')).toEqual({ meta: {}, body: 'body' });
+		expect(splitFrontMatter('---\n~\n---\nbody')).toEqual({ meta: {}, body: 'body' });
+		expect(splitFrontMatter('---\nhello\n---\nbody')).toEqual({ meta: {}, body: 'body' });
+		expect(splitFrontMatter('---  \na: 1\n---')).toEqual({ meta: { a: 1 }, body: '' });
+		expect(splitFrontMatter('intro\n---\na: 1\n---\n')).toEqual({ meta: {}, body: 'intro\n---\na: 1\n---\n' });
+		expect(joinFrontMatter({ a: undefined }, 'body')).toBe('body');
 		expect(joinFrontMatter({ a: 1, b: null, c: '' }, '\n\nbody')).toBe('---\na: 1\n---\n\nbody');
 		expect(joinFrontMatter({}, 'body')).toBe('body');
 	});
@@ -216,6 +253,8 @@ describe('dates and weeks', () => {
 		expect(weekStart('2020-W53')).toBe('2020-12-28');
 		expect(weekDates('2026-W49')).toEqual(['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
 		expect(() => weekStart('2026-49')).toThrow('Invalid week');
+		expect(() => weekStart('x2026-W49')).toThrow('Invalid week');
+		expect(() => weekStart('2026-W490')).toThrow('Invalid week');
 	});
 	it('names weekdays and adds days', () => {
 		expect(weekdayName('2026-11-30')).toBe('Monday');
@@ -244,6 +283,23 @@ describe('editing', () => {
 		expect(menu.days[1].meals).toEqual([
 			{ label: 'Dinner', entries: [pasta, soup] },
 			{ label: null, entries: [soup] }
+		]);
+	});
+
+	it('adds a dated day after days without a date', () => {
+		const menu: Menu = { meta: {}, days: [{ name: 'Ideas', date: null, meals: [{ label: null, entries: [pasta] }] }] };
+		expect(addToMenu(menu, '2026-12-01', null, soup).days.map((d) => d.name)).toEqual(['Ideas', 'Tuesday']);
+	});
+
+	it('matches meal names with other spaces and case, and the meal without a name', () => {
+		let menu: Menu = { meta: {}, days: [{ name: 'Monday', date: '2026-11-30', meals: [{ label: null, entries: [pasta] }] }] };
+		menu = addToMenu(menu, '2026-11-30', null, soup);
+		menu = addToMenu(menu, '2026-11-30', ' Dinner ', pasta);
+		menu = addToMenu(menu, '2026-11-30', 'dinner', soup);
+		menu = addToMenu(menu, '2026-11-30', '  DINNER', pasta);
+		expect(menu.days[0].meals).toEqual([
+			{ label: null, entries: [pasta, soup] },
+			{ label: ' Dinner ', entries: [pasta, soup, pasta] }
 		]);
 	});
 

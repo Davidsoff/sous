@@ -97,9 +97,10 @@ function toItem(raw: RawItem, inline: RawQuantity[]): StepItem {
 }
 
 function asText(value: unknown): string | null {
-	if (value === null || value === undefined) return null;
+	// null is an object, so the object check below covers it.
+	if (value === undefined) return null;
 	if (Array.isArray(value)) {
-		const parts = value.map(asText).filter((v): v is string => v !== null && v !== '');
+		const parts = value.map(asText).filter((v): v is string => v !== null);
 		return parts.length ? parts.join(', ') : null;
 	}
 	if (typeof value === 'object') return null;
@@ -124,7 +125,7 @@ export function parseServings(value: unknown): { servings: number | null; label:
 	const match = /^(\d+(?:[.,]\d+)?)\s*(.*)$/.exec(text);
 	if (!match) return { servings: null, label: text };
 	const servings = Number(match[1].replace(',', '.'));
-	return { servings: servings > 0 ? servings : null, label: match[2].trim() || null };
+	return { servings: servings > 0 ? servings : null, label: match[2] || null };
 }
 
 function toMeta(raw: ScaledRecipeWithReport): RecipeMeta {
@@ -136,7 +137,7 @@ function toMeta(raw: ScaledRecipeWithReport): RecipeMeta {
 	let cook: number | null = null;
 	if (typeof m.time === 'number') {
 		total = m.time;
-	} else if (m.time && typeof m.time === 'object') {
+	} else if (m.time) {
 		prep = m.time.prep_time ?? null;
 		cook = m.time.cook_time ?? null;
 		total = prep !== null || cook !== null ? (prep ?? 0) + (cook ?? 0) : null;
@@ -166,7 +167,6 @@ function toMeta(raw: ScaledRecipeWithReport): RecipeMeta {
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", apos: "'" };
 
 export function cleanReport(report: string): string[] {
-	if (!report.trim()) return [];
 	const text = report
 		.replace(/<[^>]*>/g, '')
 		.replace(/&(amp|lt|gt|quot|#39|apos);/g, (_, name: string) => ENTITIES[name])

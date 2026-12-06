@@ -65,12 +65,13 @@ const RANGE_RE = new RegExp(`^(${AMOUNT})\\s*[-–—]\\s*(${AMOUNT})$`);
 export function parseAmount(text: string): number | null {
 	const trimmed = text.trim();
 	if (!AMOUNT_RE.test(trimmed)) return null;
-	const mixed = /^(\d+)\s+(\d+)\s*\/\s*(\d+)$/.exec(trimmed);
+	// AMOUNT_RE already checked the whole text, so these patterns need no anchors.
+	const mixed = /(\d+)\s+(\d+)\s*\/\s*(\d+)/.exec(trimmed);
 	if (mixed) {
 		const den = Number(mixed[3]);
 		return den === 0 ? null : Number(mixed[1]) + Number(mixed[2]) / den;
 	}
-	const fraction = /^(\d+)\s*\/\s*(\d+)$/.exec(trimmed);
+	const fraction = /(\d+)\s*\/\s*(\d+)/.exec(trimmed);
 	if (fraction) {
 		const den = Number(fraction[2]);
 		return den === 0 ? null : Number(fraction[1]) / den;
@@ -181,8 +182,7 @@ export interface FormattedQuantity {
 }
 
 function displayUnit(unit: string | null, def: UnitDef | null, amount: number | null): string | null {
-	if (!unit) return null;
-	if (!def) return unit;
+	if (!def) return unit || null;
 	return unitLabel(def, amount ?? 1);
 }
 

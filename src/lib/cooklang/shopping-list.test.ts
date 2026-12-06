@@ -97,6 +97,11 @@ describe('referenceFactor', () => {
 		expect(referenceFactor(jam, parseQuantity('250%g')).factor).toBe(0.5);
 		expect(referenceFactor(jam, parseQuantity('3%bottles'))).toEqual({ factor: 1, warning: 'No yield in bottles to scale Jam by' });
 	});
+	it('matches an unknown unit with other spaces and case', () => {
+		const jam = recipe('Jam', null, [], { yield: '2%jars' });
+		const loose = { value: { kind: 'number' as const, value: 4 }, unit: ' Jars ', scalable: true };
+		expect(referenceFactor(jam, loose).factor).toBe(2);
+	});
 	it('ignores text quantities', () => {
 		expect(referenceFactor(pasta, parseQuantity('a lot'))).toEqual({ factor: 1, warning: null });
 	});
@@ -168,6 +173,15 @@ describe('collectNeeds', () => {
 			{ name: 'basil', quantity: null, optional: true, source: 'Pasta' }
 		]);
 		expect(result.missing).toEqual(['Pasta', 'Mains/Pasta']);
+	});
+
+	it('removes only the final .menu from the menu name', async () => {
+		const plans: ShoppingLoader = {
+			recipe: async () => null,
+			menu: async (path) => (path === 'Old.menu/Week.menu' ? parseMenu('== Monday ==\n@bread{1}') : null)
+		};
+		const result = await collectNeeds(parseShoppingList('./Old.menu/Week.menu\n'), plans);
+		expect(result.needs.map((need) => need.source)).toEqual(['Old.menu/Week']);
 	});
 
 	it('uses menu servings only when they are a number', async () => {

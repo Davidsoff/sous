@@ -23,13 +23,12 @@ export function itemKey(name: string): string {
 }
 
 function asString(value: unknown): string | null {
-	if (value === undefined || value === null) return null;
+	if (value === undefined) return null;
 	if (value instanceof Date) return value.toISOString().slice(0, 10);
 	return String(value);
 }
 
 export function parsePantry(text: string): PantryItem[] {
-	if (!text.trim()) return [];
 	const data = parseToml(text) as Record<string, unknown>;
 	const items: PantryItem[] = [];
 	for (const [section, entries] of Object.entries(data)) {

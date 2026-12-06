@@ -15,6 +15,8 @@ describe('dinner servings', () => {
 		expect(servingsCount(101)).toBeNull();
 		expect(servingsCount(2.5)).toBeNull();
 		expect(servingsCount('')).toBeNull();
+		expect(servingsCount(true)).toBeNull();
+		expect(servingsCount([3])).toBeNull();
 		expect(servingsCount(' ')).toBeNull();
 		expect(servingsCount('three')).toBeNull();
 		expect(servingsCount(null)).toBeNull();

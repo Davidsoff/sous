@@ -100,6 +100,7 @@ describe('parseAmount', () => {
 		['12 1/2', 12.5],
 		['1  1 / 2', 1.5],
 		['1 3/10', 1.3],
+		['1 10/16', 1.625],
 		['10/4', 2.5],
 		['1/10', 0.1]
 	])('%s -> %s', (input, expected) => {
@@ -313,6 +314,14 @@ describe('addQuantities', () => {
 	it('keeps temperatures apart', () => {
 		expect(addQuantities([q(180, '°C'), q(20, '°C')])).toEqual([q(200, '°C')]);
 		expect(addQuantities([q(180, '°C'), q(350, '°F')])).toEqual([q(180, '°C'), q(350, '°F')]);
+	});
+	it('keeps different dimensions apart', () => {
+		expect(addQuantities([q(200, 'g'), q(1, 'l')])).toEqual([q(200, 'g'), q(1, 'l')]);
+	});
+	it('keeps imperial lengths in inches', () => {
+		const [sum] = addQuantities([q(1, 'in'), q(2, 'in')]);
+		expect(sum.unit).toBe('in');
+		expect(firstNumber(sum.value)).toBeCloseTo(3, 6);
 	});
 	it('returns nothing for nothing', () => {
 		expect(addQuantities([null, null])).toEqual([]);

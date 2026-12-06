@@ -9,6 +9,7 @@ describe('normalizeFractions', () => {
 		expect(normalizeFractions('1 ½ cups')).toBe('1 1/2 cups');
 		expect(normalizeFractions('¾ tsp')).toBe('3/4 tsp');
 		expect(normalizeFractions('1⁄2 tsp')).toBe('1/2 tsp');
+		expect(normalizeFractions('1 ⁄ 2 tsp')).toBe('1/2 tsp');
 		expect(normalizeFractions('⅛⅜⅝⅞⅓⅔⅕⅖⅗⅘⅙⅚¼')).toBe('1/83/85/87/81/32/31/52/53/54/51/65/61/4');
 	});
 });
@@ -54,7 +55,18 @@ describe('parseIngredientLine', () => {
 		['A  pinch of salt', { name: 'salt', quantity: num(1, 'pinch'), note: null, optional: false }],
 		['1 / 2 cup milk', { name: 'milk', quantity: num(0.5, 'cup'), note: null, optional: false }],
 		['250 g van de bloem', { name: 'de bloem', quantity: num(250, 'g'), note: null, optional: false }],
-		['2 hours rest', { name: 'hours rest', quantity: num(2), note: null, optional: false }]
+		['2 hours rest', { name: 'hours rest', quantity: num(2), note: null, optional: false }],
+		['2 F peppers', { name: 'F peppers', quantity: num(2), note: null, optional: false }],
+		['2 fl.oz. milk', { name: 'milk', quantity: num(2, 'fl.oz'), note: null, optional: false }],
+		['salt (not optional)', { name: 'salt', quantity: null, note: 'not optional', optional: false }],
+		['salt, not optional', { name: 'salt', quantity: null, note: 'not optional', optional: false }],
+		['salt,', { name: 'salt', quantity: null, note: null, optional: false }],
+		['(large) eggs', { name: 'eggs', quantity: null, note: 'large', optional: false }],
+		['eggs(large)', { name: 'eggs', quantity: null, note: 'large', optional: false }],
+		['saus van de dag', { name: 'saus van de dag', quantity: null, note: null, optional: false }],
+		['  2 eggs', { name: 'eggs', quantity: num(2), note: null, optional: false }],
+		['•2 eggs', { name: 'eggs', quantity: num(2), note: null, optional: false }],
+		['salt, finely \t chopped', { name: 'salt', quantity: null, note: 'finely chopped', optional: false }]
 	])('reads %j', (line, expected) => {
 		expect(parseIngredientLine(line)).toEqual(expected);
 	});
@@ -64,6 +76,11 @@ describe('parseIngredientLine', () => {
 		expect(parseIngredientLine('2 to 3 carrots').quantity).toEqual({ value: { kind: 'range', start: 2, end: 3 }, unit: null, scalable: true });
 		expect(parseIngredientLine('1 /2 - 3/ 4 cup milk').quantity).toEqual({ value: { kind: 'range', start: 0.5, end: 0.75 }, unit: 'cup', scalable: true });
 		expect(parseIngredientLine('1/2 – 3/4 cup milk').quantity).toEqual({ value: { kind: 'range', start: 0.5, end: 0.75 }, unit: 'cup', scalable: true });
+	});
+
+	it('reads an amount or an amount and a unit without a name', () => {
+		expect(parseIngredientLine('2').quantity).toEqual(num(2));
+		expect(parseIngredientLine('2 cups').quantity).toEqual(num(2, 'cups'));
 	});
 
 	it('joins several notes', () => {
@@ -80,6 +97,7 @@ describe('ingredientToken', () => {
 	it('writes Cooklang ingredients', () => {
 		expect(ingredientToken({ name: 'salt', quantity: null })).toBe('@salt');
 		expect(ingredientToken({ name: 'olive oil', quantity: null })).toBe('@olive oil{}');
+		expect(ingredientToken({ name: 'olive \t oil', quantity: null })).toBe('@olive oil{}');
 		expect(ingredientToken({ name: 'flour', quantity: num(2.5, 'cups') as never, note: 'sifted (fine)' })).toBe('@flour{2.5%cups}(sifted fine)');
 		expect(ingredientToken({ name: 'eggs', quantity: num(1 / 3) as never, optional: true })).toBe('@?eggs{0.333}');
 		expect(ingredientToken({ name: 'honey', quantity: { value: { kind: 'range', start: 2, end: 3 }, unit: 'tbsp', scalable: true } })).toBe('@honey{2-3%tbsp}');

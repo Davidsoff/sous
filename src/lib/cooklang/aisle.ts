@@ -22,7 +22,6 @@ export function parseAisle(text: string): AisleCategory[] {
 	let current: AisleCategory | null = null;
 	for (const rawLine of text.split(/\r?\n/)) {
 		const line = stripComment(rawLine);
-		if (!line) continue;
 		const header = /^\[(.+)\]$/.exec(line);
 		if (header) {
 			current = { name: header[1].trim(), items: [] };

@@ -105,6 +105,29 @@ describe('parseRecipe', () => {
 		expect(plain.meta.time).toEqual({ total: null, prep: null, cook: null });
 		expect(plain.meta.servings).toBeNull();
 		expect(plain.warnings).toEqual([]);
+		expect(plain.meta).toMatchObject({
+			description: null,
+			servingsLabel: null,
+			author: null,
+			sourceName: null,
+			sourceUrl: null,
+			course: null,
+			cuisine: null,
+			difficulty: null,
+			diet: [],
+			image: null,
+			locale: null,
+			custom: {}
+		});
+	});
+
+	it('reads text amounts', () => {
+		expect(parseRecipe('Add @salt{a pinch}.').ingredients[0].quantity).toEqual({ value: { kind: 'text', value: 'a pinch' }, unit: null, scalable: false });
+	});
+
+	it('gives no seconds to a timer with a text amount', () => {
+		const [timer] = parseRecipe('Wait ~{1 x%min}.').timers;
+		expect(timer).toMatchObject({ quantity: { value: { kind: 'text', value: '1 x' }, unit: 'min' }, seconds: null });
 	});
 
 	it('keeps inline quantities such as oven temperatures', () => {
@@ -146,6 +169,15 @@ describe('parseRecipe metadata variants', () => {
 		expect(parseRecipe('---\ndiet: vegan, , keto\ncourse: [" ", ""]\n---\nx').meta).toMatchObject({ diet: ['vegan', 'keto'], course: null });
 	});
 
+	it('keeps servings text that the parser does not read, and a cook time on its own', () => {
+		expect(parseRecipe('---\nservings: a few\n---\nx').meta).toMatchObject({ servings: null, servingsLabel: 'a few' });
+		expect(parseRecipe('---\ncook time: 20 min\n---\nx').meta.time).toEqual({ total: 20, prep: null, cook: 20 });
+	});
+
+	it('keeps commas inside list items', () => {
+		expect(parseRecipe('---\ndiet: ["low fat, high fibre", vegan]\n---\nx').meta.diet).toEqual(['low fat, high fibre', 'vegan']);
+	});
+
 	it('reads several modifiers on one ingredient', () => {
 		const [salt, pepper, flour] = parseRecipe('Mix @?-salt{1}, @-?pepper and @flour.').ingredients;
 		expect(salt).toMatchObject({ optional: true, hidden: true });
@@ -168,7 +200,9 @@ describe('parseServings', () => {
 		['2.25', 2.25, null],
 		['6portions', 6, 'portions'],
 		['0 people', null, 'people'],
-		['about 4', null, 'about 4']
+		['about 4', null, 'about 4'],
+		[{ a: 1 }, null, null],
+		['4 big\nportions', null, '4 big\nportions']
 	])('%s', (input, servings, label) => {
 		expect(parseServings(input)).toEqual({ servings, label });
 	});

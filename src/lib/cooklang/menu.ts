@@ -48,7 +48,7 @@ export function joinFrontMatter(meta: Record<string, unknown>, body: string): st
 }
 
 export function stripComments(text: string): string {
-	return text.replace(/\[-[\s\S]*?-\]/g, '').replace(/--.*$/gm, '');
+	return text.replace(/\[-[\s\S]*?-\]/g, '').replace(/--.*/g, '');
 }
 
 const COMPONENT = /@(\?)?(?:([^@#~{}\n]+?)\{([^}]*)\}|([^\s@#~{}]+))/gu;
@@ -58,7 +58,7 @@ export function parseComponents(text: string): MenuEntry[] {
 	for (const match of text.matchAll(COMPONENT)) {
 		const rawName = (match[2] ?? match[4] ?? '').trim().replace(/[.,;:!?)]+$/, '');
 		if (!rawName) continue;
-		const quantity = match[3] === undefined ? null : parseQuantity(match[3]);
+		const quantity = parseQuantity(match[3]);
 		if (rawName.startsWith('./')) {
 			entries.push({ kind: 'recipe', path: rawName.slice(2), quantity });
 		} else {
@@ -85,8 +85,8 @@ export function mealLabelProblem(label: string | null): string | null {
 
 function parseMeal(paragraph: string): MenuMeal | null {
 	const label = LABEL.exec(paragraph);
-	const rest = label ? paragraph.slice(label[0].length) : paragraph;
-	const entries = parseComponents(rest);
+	// A label cannot contain @, so it adds no components.
+	const entries = parseComponents(paragraph);
 	if (entries.length === 0 && !label) return null;
 	return { label: label ? label[1].trim() : null, entries };
 }
@@ -108,7 +108,6 @@ export function parseMenu(text: string): Menu {
 	let paragraph: string[] = [];
 
 	const flush = () => {
-		if (paragraph.length === 0) return;
 		const meal = parseMeal(paragraph.join('\n'));
 		paragraph = [];
 		if (!meal) return;
@@ -207,7 +206,7 @@ export function addToMenu(menu: Menu, date: string, label: string | null, entry:
 	let day = days.find((d) => d.date === date);
 	if (!day) {
 		day = { name: weekdayName(date), date, meals: [] };
-		const after = days.findIndex((d) => d.date !== null && d.date > date);
+		const after = days.findIndex((d) => (d.date ?? '') > date);
 		days.splice(after === -1 ? days.length : after, 0, day);
 	}
 	const meal = day.meals.find((m) => sameLabel(m.label, label));

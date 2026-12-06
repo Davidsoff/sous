@@ -28,7 +28,8 @@ const MAX_DEPTH = 8;
 
 function yields(recipe: ParsedRecipe): Quantity[] {
 	const raw = recipe.meta.custom.yield;
-	const list = Array.isArray(raw) ? raw : raw === undefined || raw === null ? [] : [raw];
+	// A missing yield parses to a quantity without a unit, and such a yield never matches.
+	const list = Array.isArray(raw) ? raw : [raw];
 	return list.map((item) => parseQuantity(String(item))).filter((q): q is Quantity => q !== null);
 }
 
@@ -36,7 +37,8 @@ function sameUnit(a: string | null, b: string | null): boolean {
 	const ua = findUnit(a);
 	const ub = findUnit(b);
 	if (ua && ub) return ua.dimension === ub.dimension;
-	return (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+	const loose = (unit: string | null) => (unit ?? '').trim().toLowerCase();
+	return loose(a) === loose(b);
 }
 
 function inBase(amount: number, unit: string | null): number {
@@ -174,7 +176,10 @@ export interface ShoppingGroup {
 }
 
 interface Building {
-	row: ShoppingRow;
+	key: string;
+	name: string;
+	sources: string[];
+	optionalOnly: boolean;
 	required: Array<Quantity | null>;
 	optional: Array<Quantity | null>;
 	categoryIndex: number;
@@ -199,17 +204,10 @@ export function buildShoppingList(
 		let building = rows.get(key);
 		if (!building) {
 			building = {
-				row: {
-					key,
-					name: match ? match.commonName : need.name.trim(),
-					quantities: [],
-					optionalQuantities: [],
-					sources: [],
-					optionalOnly: true,
-					checked: false,
-					pantry: null,
-					names: []
-				},
+				key,
+				name: match ? match.commonName : need.name.trim(),
+				sources: [],
+				optionalOnly: true,
 				required: [],
 				optional: [],
 				categoryIndex: match ? match.categoryIndex : Number.MAX_SAFE_INTEGER,
@@ -221,21 +219,28 @@ export function buildShoppingList(
 		}
 		building.names.add(normalizeName(need.name));
 		(need.optional ? building.optional : building.required).push(need.quantity);
-		if (!need.optional) building.row.optionalOnly = false;
-		if (!building.row.sources.includes(need.source)) building.row.sources.push(need.source);
+		if (!need.optional) building.optionalOnly = false;
+		if (!building.sources.includes(need.source)) building.sources.push(need.source);
 	}
 
-	const groups = new Map<string, { index: number; rows: Building[] }>();
+	const groups = new Map<string, { index: number; rows: Array<{ itemIndex: number; row: ShoppingRow }> }>();
 	for (const building of rows.values()) {
-		const { row } = building;
-		row.quantities = addQuantities(building.required);
-		row.optionalQuantities = addQuantities(building.optional);
-		row.names = [...new Set([row.key, ...building.names])];
-		row.checked = row.names.some((name) => checked.get(name) === true);
-		const inPantry = [row.name, ...building.names].map((name) => findPantryItem(pantry, name)).find(Boolean);
-		row.pantry = inPantry ? quantityText(inPantry.quantity) || 'in stock' : null;
+		const { key, name, sources, optionalOnly } = building;
+		const names = [...new Set([key, ...building.names])];
+		const inPantry = [name, ...building.names].map((n) => findPantryItem(pantry, n)).find(Boolean);
+		const row: ShoppingRow = {
+			key,
+			name,
+			quantities: addQuantities(building.required),
+			optionalQuantities: addQuantities(building.optional),
+			sources,
+			optionalOnly,
+			checked: names.some((n) => checked.get(n) === true),
+			pantry: inPantry ? quantityText(inPantry.quantity) || 'in stock' : null,
+			names
+		};
 		const group = groups.get(building.category) ?? { index: building.categoryIndex, rows: [] };
-		group.rows.push(building);
+		group.rows.push({ itemIndex: building.itemIndex, row });
 		groups.set(building.category, group);
 	}
 

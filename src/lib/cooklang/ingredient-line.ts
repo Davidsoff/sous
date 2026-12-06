@@ -62,7 +62,7 @@ function ingredientUnit(word: string): string | null {
 
 // Tries two words before one.
 function readUnit(rest: string): { unit: string; length: number } | null {
-	const words = /^(\S+)(?:\s+(\S+))?/.exec(rest);
+	const words = /(\S+)(?:\s+(\S+))?/.exec(rest);
 	if (!words) return null;
 	if (words[2]) {
 		const two = `${words[1]} ${words[2]}`.replace(/\.$/, '');
@@ -106,12 +106,12 @@ export function parseIngredientLine(input: string): IngredientLine {
 		const head = amount ? amount[0] : article![0];
 		let rest = text.slice(head.length).trimStart();
 		const unit = readUnit(rest);
-		const attached = amount !== null && /^\S/.test(text.slice(head.length));
+		const attached = /^\S/.test(text.slice(head.length));
 		if ((amount && (!attached || unit)) || unit) {
 			let value: QuantityValue;
 			if (amount) {
-				const start = parseAmount(amount[1].replace(/\s*\/\s*/, '/'))!;
-				const end = amount[2] ? parseAmount(amount[2].replace(/\s*\/\s*/, '/'))! : null;
+				const start = parseAmount(amount[1])!;
+				const end = amount[2] ? parseAmount(amount[2])! : null;
 				value = end === null ? { kind: 'number', value: start } : { kind: 'range', start, end };
 			} else {
 				value = { kind: 'number', value: 1 };
@@ -159,8 +159,8 @@ export function parseAmountText(input: string): Quantity | null {
 	const text = normalizeFractions(input).replace(/\s+/g, ' ').trim();
 	if (!text) return null;
 	const match = AMOUNT_TEXT_RE.exec(text);
-	const start = match && parseAmount(match[1].replace(/\s*\/\s*/, '/'));
-	const end = match?.[2] ? parseAmount(match[2].replace(/\s*\/\s*/, '/')) : undefined;
+	const start = match && parseAmount(match[1]);
+	const end = match?.[2] ? parseAmount(match[2]) : undefined;
 	if (!match || start === null || end === null) return { value: { kind: 'text', value: text }, unit: null, scalable: false };
 	const value: QuantityValue = end === undefined ? { kind: 'number', value: start } : { kind: 'range', start, end };
 	return { value, unit: match[3].replace(/[{}%@#~]/g, '').trim() || null, scalable: true };

@@ -29,6 +29,18 @@ describe('parseAisle', () => {
 	it('reads Windows line endings and trims headers', () => {
 		expect(parseAisle('[ bakery ]\r\nbread\r\n')).toEqual([{ name: 'bakery', items: [['bread']] }]);
 	});
+
+	it('trims spaces around headers, names and synonyms', () => {
+		expect(parseAisle('  [dairy] // cold\n  milk | whole milk  \n')).toEqual([{ name: 'dairy', items: [['milk', 'whole milk']] }]);
+	});
+
+	it('reads brackets inside a line as an ingredient name', () => {
+		expect(parseAisle('[dairy]\nmilk [organic]\n[cheese] aged')).toEqual([{ name: 'dairy', items: [['milk [organic]'], ['[cheese] aged']] }]);
+	});
+
+	it('skips blank lines and lines without a name', () => {
+		expect(parseAisle('[dairy]\n\n | \nmilk\n\n')).toEqual([{ name: 'dairy', items: [['milk']] }]);
+	});
 });
 
 describe('serializeAisle', () => {
@@ -85,6 +97,11 @@ describe('assignAisle', () => {
 	it('creates a new category when needed', () => {
 		const result = assignAisle(categories, 'saffron', ' spices ');
 		expect(result.at(-1)).toEqual({ name: 'spices', items: [['saffron']] });
+	});
+
+	it('trims a new ingredient name', () => {
+		const result = assignAisle(categories, '  cream ', 'dairy');
+		expect(result[1].items.at(-1)).toEqual(['cream']);
 	});
 
 	it('matches the category name loosely', () => {

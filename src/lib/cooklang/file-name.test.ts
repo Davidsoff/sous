@@ -10,6 +10,7 @@ describe('fileNameFor', () => {
 		expect(fileNameFor('')).toBe('Untitled recipe');
 		expect(fileNameFor('///')).toBe('Untitled recipe');
 		expect(fileNameFor(`${'a'.repeat(119)} b`)).toBe('a'.repeat(119));
+		expect(fileNameFor(`  ${'a'.repeat(120)}`)).toBe('a'.repeat(120));
 		expect(fileNameFor('Café')).toBe('Café');
 		expect(fileNameFor('St. Clement')).toBe('St. Clement');
 		expect(fileNameFor('é')).toBe('é');
