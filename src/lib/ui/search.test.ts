@@ -47,6 +47,8 @@ describe('filterRecipes', () => {
 		expect(titles({ query: 'asian' })).toEqual(['Crème Brûlée Ramen']);
 		expect(titles({ query: 'noodles' })).toEqual(['Crème Brûlée Ramen']);
 		expect(titles({ query: 'Brownies' })).toEqual(['Brownies']);
+		expect(titles({ query: '  eggs   pasta ' })).toEqual(['Pasta']);
+		expect(titles({ query: 'soupa' })).toEqual([]);
 	});
 	it('filters by folder, including subfolders', () => {
 		expect(titles({ folder: 'Mains' })).toEqual(['Crème Brûlée Ramen', 'Pasta']);
@@ -55,6 +57,7 @@ describe('filterRecipes', () => {
 	});
 	it('filters by tag', () => {
 		expect(titles({ tag: 'QUICK' })).toEqual(['Pasta', 'Soup']);
+		expect(titles({ tag: 'Italian' })).toEqual(['Pasta']);
 	});
 	it('sorts by time and by folder', () => {
 		expect(titles({ sort: 'time' })).toEqual(['Brownies', 'Pasta', 'Crème Brûlée Ramen', 'Soup']);

@@ -23,6 +23,7 @@ describe('isWebAddress', () => {
 	it('accepts http and https addresses, trimmed', () => {
 		expect(isWebAddress('https://example.com/soup')).toBe(true);
 		expect(isWebAddress('  http://example.com  ')).toBe(true);
+		expect(isWebAddress('\u00a0https://example.com\u00a0')).toBe(true);
 	});
 
 	it('rejects other schemes and things that are not addresses', () => {
@@ -39,6 +40,8 @@ describe('sharedUrl', () => {
 
 	it('reads the url parameter', () => {
 		expect(sharedUrl(params('url=https%3A%2F%2Fexample.com%2Fa'))).toBe('https://example.com/a');
+		expect(sharedUrl(params('url=%20https%3A%2F%2Fexample.com%2Fa%20'))).toBe('https://example.com/a');
+		expect(sharedUrl(params("url=https%3A%2F%2Fexample.com%2Fmom's-pie"))).toBe("https://example.com/mom's-pie");
 	});
 
 	it('finds an address inside shared text or title', () => {
@@ -55,6 +58,7 @@ describe('sharedUrl', () => {
 
 	it('ignores addresses with other schemes in text', () => {
 		expect(sharedUrl(params('text=see%20ftp%3A%2F%2Fexample.com'))).toBeNull();
+		expect(sharedUrl(params('text=see%20http%3A%2F%2F%5Boops'))).toBeNull();
 	});
 });
 

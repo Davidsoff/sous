@@ -62,6 +62,10 @@ describe('lineDiff', () => {
 		expect(compact('a\nc', 'b\nc')).toEqual(['-a', '+b', ' c']);
 	});
 
+	it('keeps a shared line after several added lines', () => {
+		expect(compact('c', 'a\na\nc')).toEqual(['+a', '+a', ' c']);
+	});
+
 	it('matches repeated lines in order', () => {
 		expect(compact('a\na\nb', 'a\nb\nb')).toEqual([' a', '-a', ' b', '+b']);
 	});

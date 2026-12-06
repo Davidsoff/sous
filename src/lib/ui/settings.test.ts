@@ -5,6 +5,7 @@ describe('aisleProblems', () => {
 	it('finds nothing wrong with a well-formed file, comments and blank lines', () => {
 		expect(aisleProblems('// my aisles\n\n[Produce]\ntomato|tomatoes // fresh\n\r\n[Dairy]\nmilk\n|\n')).toEqual([]);
 		expect(aisleProblems('')).toEqual([]);
+		expect(aisleProblems('  [Produce]  \n  tomato')).toEqual([]);
 	});
 
 	it('reports ingredients above the first aisle', () => {
@@ -22,6 +23,8 @@ describe('aisleProblems', () => {
 			'Line 2: "tomato" is not under an aisle, so it is ignored.'
 		]);
 		expect(aisleProblems('[Produce]\nDairy]')).toEqual(['Line 2: "Dairy]" looks like an aisle but needs both [ and ].']);
+		expect(aisleProblems('[Produce]\nmilk [Dairy]')).toEqual(['Line 2: "milk [Dairy]" looks like an aisle but needs both [ and ].']);
+		expect(aisleProblems('[Produce]\n[Dairy] milk')).toEqual(['Line 2: "[Dairy] milk" looks like an aisle but needs both [ and ].']);
 	});
 
 	it('reports an aisle written twice, whatever its spacing or case', () => {

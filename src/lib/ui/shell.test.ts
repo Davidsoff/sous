@@ -259,6 +259,15 @@ describe('watchSync', () => {
 		expect(watch.load).toHaveBeenCalledTimes(1);
 	});
 
+	it('removes the listeners it added when it stops', () => {
+		const watch = setup();
+		const docRemove = vi.spyOn(watch.doc, 'removeEventListener');
+		const winRemove = vi.spyOn(watch.win, 'removeEventListener');
+		watch.stop();
+		expect(docRemove).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
+		expect(winRemove).toHaveBeenCalledWith('focus', expect.any(Function));
+	});
+
 	it('clears a pending timer on stop', () => {
 		const watch = setup();
 		expect(watch.timers.size).toBe(1);

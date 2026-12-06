@@ -70,7 +70,7 @@ export function entryServings(quantity: Quantity | null, recipeServings: number 
 export function menuHint(quantity: Quantity | null): string {
 	const amount = quantityText(quantity);
 	if (!amount) return 'Week menu';
-	return quantity?.unit?.trim() ? `Week menu · ${amount}` : `Week menu × ${amount}`;
+	return quantity!.unit?.trim() ? `Week menu · ${amount}` : `Week menu × ${amount}`;
 }
 
 export function menuWeek(path: string): string | null {

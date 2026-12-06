@@ -13,9 +13,10 @@ export function unitSystemFrom(value: unknown): UnitSystem {
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 // Storage can be missing or throw (private windows, blocked site data); the choice is only a convenience.
+// A missing storage throws in the call and lands in the catch.
 export function loadUnitSystem(storage: () => Store | undefined): UnitSystem {
 	try {
-		return unitSystemFrom(storage()?.getItem(UNIT_STORAGE_KEY));
+		return unitSystemFrom(storage()!.getItem(UNIT_STORAGE_KEY));
 	} catch {
 		return 'original';
 	}
@@ -23,9 +24,7 @@ export function loadUnitSystem(storage: () => Store | undefined): UnitSystem {
 
 export function saveUnitSystem(storage: () => Store | undefined, system: UnitSystem): boolean {
 	try {
-		const target = storage();
-		if (!target) return false;
-		target.setItem(UNIT_STORAGE_KEY, system);
+		storage()!.setItem(UNIT_STORAGE_KEY, system);
 		return true;
 	} catch {
 		return false;
@@ -33,7 +32,7 @@ export function saveUnitSystem(storage: () => Store | undefined, system: UnitSys
 }
 
 export function parseServings(text: string | null | undefined): number | null {
-	if (!text) return null;
+	// Number() gives 0 or NaN for null, undefined and the empty string.
 	const value = Number(text);
 	if (!Number.isFinite(value) || value <= 0 || value > 1000) return null;
 	return value;
@@ -45,7 +44,7 @@ export function cookUrl(path: string, servings: number | null): string {
 }
 
 export function servingsQuantity(base: number | null, servings: number | null): string | null {
-	if (!base || !servings || servings <= 0) return null;
+	if (!base || !((servings ?? 0) > 0)) return null;
 	return `${servings}%servings`;
 }
 
@@ -103,9 +102,9 @@ export function metaFacts(meta: RecipeMeta, servings: number | null): MetaFact[]
 }
 
 export function isWebUrl(value: string | null): value is string {
-	if (!value) return false;
 	try {
-		const url = new URL(value);
+		// new URL() throws for null and for the empty string.
+		const url = new URL(value as string);
 		return url.protocol === 'http:' || url.protocol === 'https:';
 	} catch {
 		return false;

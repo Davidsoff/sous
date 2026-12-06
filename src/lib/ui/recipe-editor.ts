@@ -13,15 +13,13 @@ export interface ImportDraft {
 }
 
 export function readDraft(storage: Pick<Storage, 'getItem'> | undefined): ImportDraft | null {
-	const raw = storage?.getItem(DRAFT_KEY);
-	if (!raw) return null;
-	let data: unknown;
+	let data: unknown = null;
 	try {
-		data = JSON.parse(raw);
+		data = JSON.parse(storage?.getItem(DRAFT_KEY) as string);
 	} catch {
-		return null;
+		// A missing, empty or broken draft makes JSON.parse throw, and that reads as no draft.
 	}
-	if (!data || typeof data !== 'object') return null;
+	if (!data) return null;
 	const { text, title, imageUrl, warnings } = data as Record<string, unknown>;
 	if (typeof text !== 'string') return null;
 	return {

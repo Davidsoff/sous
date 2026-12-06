@@ -251,6 +251,15 @@ describe('browserAlarmEnv', () => {
 			vi.unstubAllGlobals();
 		}
 	});
+
+	it('works without a navigator', () => {
+		vi.stubGlobal('navigator', undefined);
+		try {
+			expect(browserAlarmEnv().vibrate).toBeUndefined();
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
 });
 
 function wakeLock(fail = 0) {
@@ -273,8 +282,8 @@ function wakeLock(fail = 0) {
 	const listeners = new Set<() => void>();
 	const document = {
 		visibilityState: 'visible' as DocumentVisibilityState,
-		addEventListener: vi.fn((_: string, fn: () => void) => listeners.add(fn)),
-		removeEventListener: vi.fn((_: string, fn: () => void) => listeners.delete(fn))
+		addEventListener: vi.fn((type: string, fn: () => void) => type === 'visibilitychange' && listeners.add(fn)),
+		removeEventListener: vi.fn((type: string, fn: () => void) => type === 'visibilitychange' && listeners.delete(fn))
 	};
 	const env = { wakeLock: { request }, document } as unknown as WakeLockEnv;
 	const fire = () => listeners.forEach((fn) => fn());
@@ -287,6 +296,13 @@ describe('keepScreenOn', () => {
 	it('does nothing where the browser has no wake lock', () => {
 		const release = keepScreenOn({});
 		expect(() => release()).not.toThrow();
+	});
+
+	it('does not watch the page where the browser has no wake lock', () => {
+		const { document } = wakeLock();
+		const release = keepScreenOn({ document } as unknown as WakeLockEnv);
+		release();
+		expect(document.addEventListener).not.toHaveBeenCalled();
 	});
 
 	it('holds the lock and releases it on leave', async () => {

@@ -177,6 +177,7 @@ describe('source', () => {
 		expect(isWebUrl('javascript:alert(1)')).toBe(false);
 		expect(isWebUrl('Grandma')).toBe(false);
 		expect(isWebUrl(null)).toBe(false);
+		expect(isWebUrl('')).toBe(false);
 	});
 
 	it('names the source and links it only when it is a web address', () => {
@@ -186,6 +187,7 @@ describe('source', () => {
 			href: 'https://www.seriouseats.com/x'
 		});
 		expect(sourceInfo(meta({ sourceUrl: 'https://www.seriouseats.com/x' }))).toEqual({ text: 'seriouseats.com', href: 'https://www.seriouseats.com/x' });
+		expect(sourceInfo(meta({ sourceUrl: 'https://mywww.example.com/x' }))).toEqual({ text: 'mywww.example.com', href: 'https://mywww.example.com/x' });
 		expect(sourceInfo(meta({ sourceUrl: 'the blue book' }))).toEqual({ text: 'the blue book', href: null });
 		expect(sourceInfo(meta())).toBeNull();
 	});

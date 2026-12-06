@@ -91,6 +91,15 @@ describe('resizeImage', () => {
 		expect(await resizeImage(jpeg)).toBe(wide.output);
 	});
 
+	it('re-encodes a JPEG strip when only one side shrinks', async () => {
+		const strip = stub({ width: 5000, height: 1 });
+		expect(await resizeImage(jpeg)).toBe(strip.output);
+		expect([strip.canvas.width, strip.canvas.height]).toEqual([2000, 1]);
+		const pole = stub({ width: 1, height: 5000 });
+		expect(await resizeImage(jpeg)).toBe(pole.output);
+		expect([pole.canvas.width, pole.canvas.height]).toEqual([1, 2000]);
+	});
+
 	it('returns a photo the browser can’t decode unchanged', async () => {
 		const { document } = stub({ decode: 'fail' });
 		const heic = new Blob(['heic'], { type: 'image/heic' });

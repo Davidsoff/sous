@@ -127,9 +127,9 @@ export function notify(env: AlarmEnv, title: string, body: string): boolean {
 }
 
 export function beep(env: AlarmEnv): boolean {
-	if (!env.AudioContext) return false;
+	// A missing AudioContext throws in the constructor call and lands in the catch.
 	try {
-		const context = new env.AudioContext();
+		const context = new env.AudioContext!();
 		const oscillator = context.createOscillator();
 		const gain = context.createGain();
 		oscillator.frequency.value = 880;
@@ -146,9 +146,8 @@ export function beep(env: AlarmEnv): boolean {
 }
 
 export function vibrate(env: AlarmEnv): boolean {
-	if (!env.vibrate) return false;
 	try {
-		return env.vibrate([300, 150, 300]);
+		return env.vibrate!([300, 150, 300]);
 	} catch {
 		return false;
 	}
@@ -185,7 +184,7 @@ export function keepScreenOn(env: WakeLockEnv): () => void {
 		}
 	};
 	const onVisibility = () => {
-		if (document?.visibilityState === 'visible') void acquire();
+		if (document!.visibilityState === 'visible') void acquire();
 	};
 
 	void acquire();

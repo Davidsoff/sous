@@ -1,17 +1,15 @@
-import { addQuantities, convertQuantity, formatQuantity, scaleQuantity } from '../cooklang/quantity';
+import { addQuantities, convertQuantity, quantityText, scaleQuantity } from '../cooklang/quantity';
 import type { ParsedRecipe, Quantity, Step, UnitSystem } from '../cooklang/types';
 
 export function servingsFactor(base: number | null, target: number | null): number {
-	if (!base || !target || base <= 0 || target <= 0) return 1;
-	return target / base;
+	const from = base ?? 0;
+	const to = target ?? 0;
+	return from > 0 && to > 0 ? to / from : 1;
 }
 
 export function displayAmount(quantity: Quantity | null, factor: number, system: UnitSystem): string | null {
 	const scaled = scaleQuantity(quantity, factor);
-	if (!scaled) return null;
-	const formatted = formatQuantity(convertQuantity(scaled, system));
-	if (!formatted) return null;
-	return formatted.unit ? `${formatted.amount} ${formatted.unit}` : formatted.amount;
+	return scaled && quantityText(convertQuantity(scaled, system));
 }
 
 export interface IngredientRow {
@@ -40,9 +38,7 @@ export function ingredientRows(recipe: ParsedRecipe, factor: number, system: Uni
 	return [...rows.values()].map(({ row, quantities }) => {
 		// Adding picks the clearest unit, which would turn a single 4 tbsp into ¼ cup.
 		const present = quantities.filter((q): q is Quantity => q !== null);
-		const amounts = (present.length > 1 ? addQuantities(present) : present)
-			.map((q) => displayAmount(q, 1, 'original'))
-			.filter((a): a is string => a !== null);
+		const amounts = (present.length > 1 ? addQuantities(present) : present).map((q) => displayAmount(q, 1, 'original'));
 		return { ...row, amount: amounts.length ? amounts.join(' + ') : null };
 	});
 }
@@ -67,7 +63,7 @@ export function stepPieces(recipe: ParsedRecipe, step: Step, factor: number, sys
 				return { kind: 'cookware', name: recipe.cookware[item.index].name };
 			case 'timer': {
 				const timer = recipe.timers[item.index];
-				const label = displayAmount(timer.quantity, 1, 'original') ?? timer.name ?? 'timer';
+				const label = (timer.quantity && quantityText(timer.quantity)) ?? timer.name ?? 'timer';
 				return { kind: 'timer', index: item.index, label, name: timer.name, seconds: timer.seconds };
 			}
 			// Inline amounts such as oven temperatures don't scale with servings.
@@ -108,7 +104,6 @@ export function stepText(pieces: StepPiece[]): string {
 				case 'quantity':
 					return piece.text;
 				case 'ingredient':
-					return piece.name;
 				case 'cookware':
 					return piece.name;
 				case 'timer':

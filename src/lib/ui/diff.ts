@@ -8,7 +8,6 @@ export interface DiffLine {
 }
 
 export function splitLines(text: string): string[] {
-	if (text === '') return [];
 	const lines = text.replace(/\r\n?/g, '\n').split('\n');
 	if (lines.at(-1) === '') lines.pop();
 	return lines;

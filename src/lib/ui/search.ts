@@ -13,12 +13,14 @@ function fold(text: string): string {
 	return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
+// join() writes null fields as empty strings.
 function haystack(recipe: RecipeSummary): string {
-	return fold([recipe.title, recipe.description ?? '', recipe.folder, recipe.course ?? '', recipe.cuisine ?? '', ...recipe.tags, ...recipe.ingredients].join('\n'));
+	return fold([recipe.title, recipe.description, recipe.folder, recipe.course, recipe.cuisine, ...recipe.tags, ...recipe.ingredients].join('\n'));
 }
 
 export function filterRecipes(recipes: RecipeSummary[], filter: LibraryFilter): RecipeSummary[] {
-	const words = fold(filter.query).split(/\s+/).filter(Boolean);
+	// Empty words from extra spaces match every recipe, so they need no filter.
+	const words = fold(filter.query).split(/\s+/);
 	const tag = filter.tag ? fold(filter.tag) : null;
 	const matches = recipes.filter((recipe) => {
 		if (filter.folder && recipe.folder !== filter.folder && !recipe.folder.startsWith(`${filter.folder}/`)) return false;

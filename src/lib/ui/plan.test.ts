@@ -70,6 +70,7 @@ describe('meal labels', () => {
 	it('offers the common labels and the ones already used', () => {
 		expect(mealLabels([])).toEqual(['Breakfast', 'Lunch', 'Dinner', 'Snack']);
 		expect(mealLabels(['dinner', null, ' Brunch ', 'brunch', '', '  '])).toEqual(['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Brunch']);
+		expect(mealLabels([' snack '])).toEqual(['Breakfast', 'Lunch', 'Dinner', 'Snack']);
 	});
 
 	it('heads meals without a label', () => {
@@ -88,6 +89,8 @@ describe('meal labels', () => {
 		expect(labelChoice('lunch', labels)).toEqual({ choice: 'Lunch', custom: '' });
 		expect(labelChoice('Brunch', labels)).toEqual({ choice: 'Brunch', custom: '' });
 		expect(labelChoice(' Picnic ', labels)).toEqual({ choice: CUSTOM_LABEL, custom: 'Picnic' });
+		expect(labelChoice(' lunch ', labels)).toEqual({ choice: 'Lunch', custom: '' });
+		expect(labelChoice('tea', [' Tea '])).toEqual({ choice: ' Tea ', custom: '' });
 		expect(labelChoice(null, labels)).toEqual({ choice: 'Dinner', custom: '' });
 		expect(labelChoice(' ', labels)).toEqual({ choice: 'Dinner', custom: '' });
 	});

@@ -38,6 +38,7 @@ describe('displayAmount', () => {
 		expect(displayAmount(milk, 2, 'original')).toBe('500 ml');
 		expect(displayAmount(milk, 1, 'imperial')).toMatch(/cup/);
 		expect(displayAmount(null, 2, 'original')).toBeNull();
+		expect(displayAmount(null, 1, 'metric')).toBeNull();
 		expect(displayAmount({ value: { kind: 'number', value: 3 }, unit: null, scalable: true }, 1, 'original')).toBe('3');
 	});
 });
@@ -58,6 +59,16 @@ describe('ingredientRows', () => {
 	it('keeps notes once', () => {
 		const twice = parseRecipe('Add @salt{}(fine) and @salt{1%tsp}(fine).');
 		expect(ingredientRows(twice, 1, 'original')).toMatchObject([{ name: 'salt', amount: '1 tsp', notes: ['fine'] }]);
+	});
+
+	it('keeps the unit of a single amount when a repeat has none', () => {
+		const butter = parseRecipe('Melt @butter{} and add @butter{4%tbsp}.');
+		expect(ingredientRows(butter, 1, 'original')).toMatchObject([{ name: 'butter', amount: '4 tbsp' }]);
+	});
+
+	it('joins amounts that do not add up', () => {
+		const salt = parseRecipe('Add @salt{1%tsp} and @salt{a pinch}.');
+		expect(ingredientRows(salt, 1, 'original')).toMatchObject([{ name: 'salt', amount: '1 tsp + a pinch' }]);
 	});
 });
 

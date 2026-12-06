@@ -24,11 +24,11 @@ function within(pathname: string, base: string): boolean {
 // `page` on the link to the page you're on, `true` on the section the page belongs to.
 export function navCurrent(item: NavItem, pathname: string): 'page' | 'true' | undefined {
 	if (pathname === item.href) return 'page';
-	return [item.href, ...(item.sections ?? [])].some((base) => within(pathname, base)) ? 'true' : undefined;
+	return within(pathname, item.href) || item.sections?.some((base) => within(pathname, base)) ? 'true' : undefined;
 }
 
 export function initials(name: string): string {
-	const words = name.trim().split(/\s+/).filter(Boolean);
+	const words: string[] = name.match(/\S+/g) ?? [];
 	if (words.length === 0) return '?';
 	const first = words[0][0];
 	const last = words.length > 1 ? words[words.length - 1][0] : '';
@@ -96,12 +96,12 @@ export function watchSync(env: SyncWatchEnv, initial: SyncState, onChange: (sync
 	let stopped = false;
 
 	function clear() {
-		if (timer !== null) env.clearTimeout(timer);
+		env.clearTimeout(timer);
 		timer = null;
 	}
 
+	// Every caller runs after clear(), so no timer is pending here.
 	function schedule() {
-		clear();
 		if (stopped || env.document.visibilityState !== 'visible') return;
 		timer = env.setTimeout(check, syncPollDelay(last));
 	}

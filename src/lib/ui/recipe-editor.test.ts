@@ -48,6 +48,7 @@ describe('readDraft', () => {
 		expect(readDraft(storage('{nope'))).toBeNull();
 		expect(readDraft(storage('null'))).toBeNull();
 		expect(readDraft(storage('"text"'))).toBeNull();
+		expect(readDraft(storage('7'))).toBeNull();
 		expect(readDraft(storage(JSON.stringify({ title: 'Tea' })))).toBeNull();
 	});
 });
@@ -60,6 +61,11 @@ describe('front matter title', () => {
 		expect(frontMatterTitle("---\ntitle: 'Mum''s pie'\n---\n")).toBe("Mum's pie");
 		expect(frontMatterTitle('---\ntitle: "\n---\n')).toBe('"');
 		expect(frontMatterTitle("---\ntitle: '\n---\n")).toBe("'");
+		expect(frontMatterTitle('---\ntitle: "Soup\n---\n')).toBe('"Soup');
+		expect(frontMatterTitle('---\ntitle: Soup"\n---\n')).toBe('Soup"');
+		expect(frontMatterTitle("---\ntitle: 'Soup\n---\n")).toBe("'Soup");
+		expect(frontMatterTitle("---\ntitle: Soup'\n---\n")).toBe("Soup'");
+		expect(frontMatterTitle('---\ntitle: " Soup "\n---\n')).toBe('Soup');
 	});
 
 	it('finds no title when it is empty, outside the front matter or missing', () => {
@@ -109,6 +115,8 @@ describe('paths', () => {
 		expect(joinPath(' /Mains/ ', ' Soup ')).toBe('Mains/Soup');
 		expect(joinPath('//', 'Soup')).toBe('Soup');
 		expect(joinPath('', 'Soup')).toBe('Soup');
+		expect(joinPath('', ' Soup ')).toBe('Soup');
+		expect(cleanFolder('//Mains//')).toBe('Mains');
 		expect(joinPath('Mains', '')).toBe('Mains/');
 		expect(cleanFolder(' / Mains / Soups / ')).toBe('Mains / Soups');
 	});

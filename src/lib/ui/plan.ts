@@ -82,7 +82,7 @@ export function recipeOptions(recipes: PlanRecipe[]): Array<{ value: string; lab
 }
 
 export function servingsQuantity(servings: number | null): string | null {
-	return servings !== null && servings > 0 ? `${servings}%servings` : null;
+	return (servings ?? 0) > 0 ? `${servings}%servings` : null;
 }
 
 export function entryServings(quantity: Quantity | null, recipeServings: number | null): number | null {

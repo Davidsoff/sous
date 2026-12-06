@@ -78,6 +78,7 @@ describe('amountText and rowNotes', () => {
 	it('joins amounts with a plus', () => {
 		expect(amountText([q(2, 'kg'), q(3)])).toBe('2 kg + 3');
 		expect(amountText([])).toBe('');
+		expect(amountText([{ value: { kind: 'text', value: '' }, unit: null, scalable: false }, q(3)])).toBe('3');
 	});
 
 	it('lists amounts, optional amounts, recipes and pantry stock', () => {
@@ -105,6 +106,7 @@ describe('menuHint', () => {
 		expect(menuHint(null)).toBe('Week menu');
 		expect(menuHint(q(2))).toBe('Week menu × 2');
 		expect(menuHint(q(6, 'servings'))).toBe('Week menu · 6 servings');
+		expect(menuHint(q(2, ' '))).toMatch(/^Week menu × 2/);
 		expect(menuHint({ value: { kind: 'text', value: 'lots' }, unit: null, scalable: false })).toBe('Week menu × lots');
 	});
 });
@@ -157,6 +159,7 @@ describe('aisleOptions and aisleOf', () => {
 	it("finds an item's aisle, or null in Other or when missing", () => {
 		expect(aisleOf(groups, 'bread')).toBe('Bakery');
 		expect(aisleOf(groups, 'glue')).toBeNull();
+		expect(aisleOf([{ name: 'Produce', rows: [row('Apples'), row('Pears')] }], 'pears')).toBe('Produce');
 		expect(aisleOf(groups, 'nothing')).toBeNull();
 	});
 });

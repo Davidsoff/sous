@@ -21,7 +21,8 @@ export function isWebAddress(value: string): boolean {
 	} catch {
 		return false;
 	}
-	return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname !== '';
+	// The URL parser rejects http and https addresses that have no host.
+	return url.protocol === 'http:' || url.protocol === 'https:';
 }
 
 const URL_IN_TEXT = /https?:\/\/[^\s<>"']+/i;
@@ -29,8 +30,8 @@ const URL_IN_TEXT = /https?:\/\/[^\s<>"']+/i;
 // Share targets put the address in `url`, but some apps send it inside `text` instead.
 export function sharedUrl(params: URLSearchParams): string | null {
 	for (const key of ['url', 'text', 'title']) {
-		const value = params.get(key)?.trim();
-		if (!value) continue;
+		if (!params.has(key)) continue;
+		const value = params.get(key)!.trim();
 		if (isWebAddress(value)) return value;
 		const found = URL_IN_TEXT.exec(value)?.[0];
 		if (found && isWebAddress(found)) return found;
@@ -56,9 +57,9 @@ export function photoForm(photos: Blob[], note: string): FormData {
 }
 
 export function storeDraft(storage: Pick<Storage, 'setItem'> | undefined, draft: Draft): boolean {
-	if (!storage) return false;
+	// Without storage, the call throws and the catch returns false.
 	try {
-		storage.setItem(DRAFT_KEY, JSON.stringify(draft));
+		storage!.setItem(DRAFT_KEY, JSON.stringify(draft));
 		return true;
 	} catch {
 		return false;
