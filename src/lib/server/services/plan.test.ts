@@ -42,6 +42,7 @@ describe('plan helpers', () => {
 		for (const date of ['2026-13-45', '2026-02-31', '2026-02-29', '2026-99-99', '04-12-2026', '2026-12-04x']) {
 			expect(() => checkDate(date)).toThrow(expect.objectContaining({ name: 'InputError', status: 400, message: '"date" must be a real date like 2026-12-04' }));
 		}
+		expect(() => checkDate('2026-12-4', 'toDate')).toThrow('"toDate" must be a real date like 2026-12-04');
 		expect(weekFile('Plans', '2026-W49')).toBe('Plans/2026-W49.menu');
 		expect(() => weekFile('../Plans', '2026-W49')).toThrow();
 	});
@@ -143,7 +144,7 @@ describe('plan service', () => {
 	it('refuses unknown recipes and empty names', async () => {
 		const store = await setup();
 		await expect(addToPlan(store, alice, 'Plans', '2026-12-04', null, { kind: 'recipe', path: 'Nope', quantity: null })).rejects.toMatchObject({ status: 404 });
-		await expect(addToPlan(store, alice, 'Plans', '2026-12-04', null, { kind: 'ingredient', name: ' ', quantity: null })).rejects.toMatchObject({ status: 400 });
+		await expect(addToPlan(store, alice, 'Plans', '2026-12-04', null, { kind: 'ingredient', name: ' ', quantity: null })).rejects.toMatchObject({ name: 'InputError', status: 400 });
 		await expect(addToPlan(store, alice, 'Plans', 'friday', null, { kind: 'ingredient', name: 'x', quantity: null })).rejects.toMatchObject({ status: 400 });
 		await expect(addToPlan(store, alice, 'Plans', '2026-02-31', null, { kind: 'ingredient', name: 'x', quantity: null })).rejects.toThrow('"date" must be a real date like 2026-12-04');
 		await expect(readWeek(store, 'Plans', '2025-W53')).rejects.toThrow('"week" must be a week that exists, like 2026-W49');
@@ -274,7 +275,7 @@ describe('dinner servings', () => {
 
 	it('refuses a day outside the week and bad weeks', async () => {
 		const store = await setup();
-		await expect(setDinnerServings(store, alice, 'Plans', '2026-W50', '2026-12-14', 6)).rejects.toMatchObject({ status: 400, message: '2026-12-14 is not in Week 50, 2026' });
+		await expect(setDinnerServings(store, alice, 'Plans', '2026-W50', '2026-12-14', 6)).rejects.toMatchObject({ name: 'InputError', status: 400, message: '2026-12-14 is not in Week 50, 2026' });
 		await expect(setDinnerServings(store, alice, 'Plans', '2026-W50', '2026-12-6', 6)).rejects.toMatchObject({ status: 400 });
 		await expect(setDinnerServings(store, alice, 'Plans', 'week', null, 6)).rejects.toMatchObject({ status: 400 });
 		expect(store.dataExists('Plans/2026-W50.menu')).toBe(false);

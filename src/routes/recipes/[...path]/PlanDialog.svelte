@@ -10,15 +10,17 @@
 		DatePickerTrigger,
 		type DatePickerValue
 	} from '@ui-sdk/svelte/date-picker';
-	import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@ui-sdk/svelte/dialog';
-	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
-	import { Input } from '@ui-sdk/svelte/input';
-	import { NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup, NumberInputIncrement } from '@ui-sdk/svelte/number-input';
+	import { Dialog, DialogBackdrop, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@ui-sdk/svelte/dialog';
+	import { Field, FieldLabel } from '@ui-sdk/svelte/field';
 	import { toast } from '@ui-sdk/svelte/toast';
+	import DialogActions from '#lib/components/DialogActions.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import { api, errorMessage } from '#lib/ui/api.ts';
+	import MealLabelField from '#lib/components/MealLabelField.svelte';
+	import ServingsInput from '#lib/components/ServingsInput.svelte';
+	import { mealLabelProblem } from '#lib/cooklang/menu.ts';
+	import { api } from '#lib/ui/api.ts';
 	import { refresh } from '#lib/ui/kit.ts';
-	import { addMealBody, localIsoDate } from '#lib/ui/plan.ts';
+	import { addMealBody, chosenLabel, localIsoDate, mealLabels } from '#lib/ui/plan.ts';
 
 	interface Props {
 		path: string;
@@ -29,30 +31,28 @@
 
 	let { path, title, baseServings, servings }: Props = $props();
 
+	const labels = mealLabels([]);
 	let date = $state<DatePickerValue>(null);
-	let label = $state('Dinner');
+	let choice = $state('Dinner');
+	let custom = $state('');
 	let planServings = $state<number | null>(null);
-	let problem = $state('');
+	let error = $state('');
 
 	function reset(open: boolean) {
 		if (!open) return;
 		date = localIsoDate(new Date());
+		choice = 'Dinner';
+		custom = '';
 		planServings = servings;
-		problem = '';
+		error = '';
 	}
 
 	async function add() {
-		problem = '';
-		if (typeof date !== 'string') {
-			problem = 'Choose a date.';
-			throw new Error(problem);
-		}
-		try {
-			await api('/api/plan', { json: addMealBody({ date, label, recipe: path, name: '', servings: planServings, baseServings }) });
-		} catch (error) {
-			problem = errorMessage(error);
-			throw error;
-		}
+		if (typeof date !== 'string') throw new Error('Choose a date.');
+		const label = chosenLabel(choice, custom);
+		const invalid = mealLabelProblem(label);
+		if (invalid) throw new Error(invalid);
+		await api('/api/plan', { json: addMealBody({ date, label, recipe: path, name: '', servings: planServings, baseServings }) });
 		toast.success(`Planned ${title} for ${date}`, { action: { label: 'Open plan', href: '/plan' } });
 		await refresh();
 	}
@@ -81,31 +81,15 @@
 					</DatePickerContent>
 				</DatePicker>
 			</Field>
-			<Field>
-				<FieldLabel>Meal</FieldLabel>
-				<Input bind:value={label} placeholder="Breakfast, Lunch, Dinner…" />
-				<FieldDescription>Leave it empty to add the recipe without a meal.</FieldDescription>
-			</Field>
+			<MealLabelField {labels} bind:choice bind:custom />
 			{#if baseServings}
 				<Field>
 					<FieldLabel>Servings to plan</FieldLabel>
-					<NumberInput bind:value={planServings} min={1} max={100}>
-						<NumberInputGroup>
-							<NumberInputDecrement aria-label="Fewer servings to plan" />
-							<NumberInputControl />
-							<NumberInputIncrement aria-label="More servings to plan" />
-						</NumberInputGroup>
-					</NumberInput>
+					<ServingsInput bind:value={planServings} />
 				</Field>
 			{/if}
 		</div>
-		{#if problem}
-			<p class="problem" role="alert">{problem}</p>
-		{/if}
-		<div class="buttons">
-			<DialogClose>Cancel</DialogClose>
-			<DialogClose data-variant="solid" value="plan" action={add}>Plan meal</DialogClose>
-		</div>
+		<DialogActions bind:error confirmLabel="Plan meal" action={add} />
 	</DialogContent>
 </Dialog>
 
@@ -119,16 +103,5 @@
 	.fields {
 		display: grid;
 		gap: 1rem;
-	}
-
-	.problem {
-		color: var(--ui-destructive);
-		font-weight: 600;
-	}
-
-	.buttons {
-		display: flex;
-		justify-content: flex-end;
-		gap: 0.5rem;
 	}
 </style>

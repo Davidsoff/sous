@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { RecipeStore } from '../store';
 import { alice, git } from '../test-helpers';
-import { addItems, addReferences, clearList, readMenu, removeChecked, removeEntry, removeItems, setChecked, shoppingLoader, shoppingView, updateEntry } from './shopping';
+import { addItems, addReferences, clearList, entryLabel, readMenu, removeChecked, removeEntry, removeItems, setChecked, shoppingLoader, shoppingView, updateEntry } from './shopping';
 import { holdFirstRead, seededStore } from './test-store';
 
 const bob = { name: 'Bob', email: 'bob@test' };
@@ -26,6 +26,15 @@ async function setup(files: Record<string, string> = {}): Promise<RecipeStore> {
 }
 
 const row = (view: Awaited<ReturnType<typeof shoppingView>>, name: string) => view.groups.flatMap((g) => g.rows).find((r) => r.name === name);
+
+describe('entryLabel', () => {
+	it('gives the file name without the folders or a .menu ending', () => {
+		expect(entryLabel('Plans/2026/2026-W49.menu')).toBe('2026-W49');
+		expect(entryLabel('Mains/Pasta')).toBe('Pasta');
+		expect(entryLabel('Pasta.menu.cook')).toBe('Pasta.menu.cook');
+		expect(entryLabel('Week.menu')).toBe('Week');
+	});
+});
 
 describe('shopping service', () => {
 	it('starts empty', async () => {
@@ -71,6 +80,15 @@ describe('shopping service', () => {
 		await store.flush();
 		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Add Soup, 2026-W49 to the shopping list; Add milk, carrots to the shopping list');
 		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Plans/2026-W49.menu\nmilk{2%l}\ncarrots\n');
+	});
+
+	it('adds a menu even when a hand-typed item has the same text as its path', async () => {
+		const store = await setup();
+		await addItems(store, alice, ['Plans/2026-W49.menu']);
+		await addReferences(store, alice, [{ path: 'Plans/2026-W49.menu', quantity: null }]);
+		const view = await shoppingView(store);
+		expect(view.entries.map((e) => e.kind)).toEqual(['item', 'menu']);
+		expect(await store.readData('.shopping-list')).toBe('Plans/2026-W49.menu\n./Plans/2026-W49.menu\n');
 	});
 
 	it('refuses things that do not exist', async () => {

@@ -5,9 +5,6 @@ import { isWebUrl } from './links';
 import { servingsQuantity } from './plan';
 import { allSteps, type NumberedStep } from './recipe-view';
 
-// The recipe page imports cookUrl from here.
-export { cookUrl } from './links';
-
 export const UNIT_SYSTEMS: readonly UnitSystem[] = ['original', 'metric', 'imperial'];
 export const UNIT_STORAGE_KEY = 'sous:units';
 

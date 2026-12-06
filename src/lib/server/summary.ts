@@ -1,13 +1,10 @@
 import type { ParsedRecipe, RecipeSummary } from '../cooklang/types';
+import { isWebUrl } from '../cooklang/url';
 import { parserErrors } from './cooklang/parse';
 import { baseName, folderOf } from './paths';
 
 export function encodePath(path: string): string {
 	return path.split('/').map(encodeURIComponent).join('/');
-}
-
-export function isWebUrl(value: string | null): value is string {
-	return value !== null && /^https?:\/\//i.test(value);
 }
 
 export function summarize(path: string, parsed: ParsedRecipe, image: string | null): RecipeSummary {

@@ -1,6 +1,7 @@
 import { stringify } from 'yaml';
 import { ingredientToken, parseIngredientLine, type IngredientLine } from '../../cooklang/ingredient-line';
 import type { ImportedRecipe } from './jsonld';
+import { escapeRegex } from './text';
 
 export function escapeStep(text: string): string {
 	return text
@@ -46,10 +47,6 @@ interface Found {
 	start: number;
 	end: number;
 	ingredient: number;
-}
-
-export function escapeRegex(text: string): string {
-	return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 // Each ingredient goes into the first step that mentions it; `unused` lists the ones no step mentions.

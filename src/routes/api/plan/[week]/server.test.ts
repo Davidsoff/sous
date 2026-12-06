@@ -1,4 +1,3 @@
-import { isHttpError } from '@sveltejs/kit';
 import { afterEach, describe, expect, it } from 'vitest';
 import { seededStore } from '#lib/server/services/test-store.ts';
 import { GET } from './+server';
@@ -32,7 +31,7 @@ describe('GET /api/plan/[week]', () => {
 		} catch (error) {
 			thrown = error;
 		}
-		expect(isHttpError(thrown, 400)).toBe(true);
-		expect(thrown).toMatchObject({ body: { message: `"${week}" is not a week that exists, like 2026-W49` } });
+		expect(thrown).toMatchObject({ name: 'InputError', status: 400 });
+		expect(thrown).toMatchObject({ message: '"week" must be a week that exists, like 2026-W49' });
 	});
 });

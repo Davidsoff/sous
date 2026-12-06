@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isWebUrl as sharedIsWebUrl } from '../cooklang/url';
 import { cookUrl, isWebUrl, withServings } from './links';
 
 describe('withServings', () => {
@@ -17,13 +18,7 @@ describe('cookUrl', () => {
 });
 
 describe('isWebUrl', () => {
-	it('accepts only http and https addresses', () => {
-		expect(isWebUrl('https://example.com/a')).toBe(true);
-		expect(isWebUrl('http://example.com')).toBe(true);
-		expect(isWebUrl('javascript:alert(1)')).toBe(false);
-		expect(isWebUrl('ftp://example.com')).toBe(false);
-		expect(isWebUrl('Grandma')).toBe(false);
-		expect(isWebUrl(null)).toBe(false);
-		expect(isWebUrl('')).toBe(false);
+	it('is the shared check from cooklang/url', () => {
+		expect(isWebUrl).toBe(sharedIsWebUrl);
 	});
 });

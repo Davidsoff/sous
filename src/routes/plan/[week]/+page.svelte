@@ -2,16 +2,15 @@
 	import { onMount } from 'svelte';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { createDialogController } from '@ui-sdk/svelte/dialog';
-	import { NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup, NumberInputIncrement } from '@ui-sdk/svelte/number-input';
-	import { toast } from '@ui-sdk/svelte/toast';
 	import ConfirmDialog, { createConfirmDialog } from '#lib/components/ConfirmDialog.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import MoveMealDialog, { type MovePayload } from '#lib/components/MoveMealDialog.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import PlanDay from '#lib/components/PlanDay.svelte';
+	import ServingsInput from '#lib/components/ServingsInput.svelte';
 	import { servingsLabel } from '#lib/cooklang/dinner.ts';
-	import { api, errorMessage, recipeUrl } from '#lib/ui/api.ts';
-	import { refresh } from '#lib/ui/kit.ts';
+	import { api, recipeUrl } from '#lib/ui/api.ts';
+	import { mutate } from '#lib/ui/mutate.ts';
 	import {
 		currentWeek,
 		dinnerServingsBody,
@@ -47,26 +46,19 @@
 	const confirmRemove = createConfirmDialog();
 
 	async function addToShopping() {
-		try {
-			await api('/api/shopping', { json: { action: 'add-recipes', recipes: [{ path: view.file }] } });
-		} catch (error) {
-			toast.error(`Couldn't add ${title} to the shopping list: ${errorMessage(error)}`);
-			return;
-		}
-		toast.success(`Added ${title} to the shopping list`, { action: { label: 'Open shopping list', href: '/shopping' } });
-		await refresh();
+		await mutate(() => api('/api/shopping', { json: { action: 'add-recipes', recipes: [{ path: view.file }] } }), {
+			failure: `Couldn’t add ${title} to the shopping list`,
+			success: `Added ${title} to the shopping list`,
+			successToast: { action: { label: 'Open shopping list', href: '/shopping' } }
+		});
 	}
 
 	async function setDinner(servings: number | null) {
 		if (servings === view.dinnerServings) return;
-		try {
-			await api('/api/plan', { json: dinnerServingsBody(view.week, null, servings) });
-		} catch (error) {
-			toast.error(`Couldn't change the dinner servings: ${errorMessage(error)}`);
-			return;
-		}
-		toast.success(servings === null ? `Dinners in ${title} use each recipe's servings` : `Dinners in ${title} are for ${servingsLabel(servings)}`);
-		await refresh();
+		await mutate(() => api('/api/plan', { json: dinnerServingsBody(view.week, null, servings) }), {
+			failure: 'Couldn’t change the dinner servings',
+			success: servings === null ? `Dinners in ${title} use each recipe's servings` : `Dinners in ${title} are for ${servingsLabel(servings)}`
+		});
 	}
 </script>
 
@@ -100,13 +92,7 @@
 <div class="dinner-week">
 	<div class="dinner-control">
 		<span aria-hidden="true">Dinner for</span>
-		<NumberInput value={view.dinnerServings} min={1} max={100} onValueCommit={setDinner}>
-			<NumberInputGroup class="dinner-servings">
-				<NumberInputDecrement aria-label="Fewer servings" data-print-hide />
-				<NumberInputControl aria-label="Dinner servings for this week" placeholder="–" />
-				<NumberInputIncrement aria-label="More servings" data-print-hide />
-			</NumberInputGroup>
-		</NumberInput>
+		<ServingsInput value={view.dinnerServings} label="Dinner servings for this week" placeholder="–" class="dinner-servings" onCommit={setDinner} />
 		<span aria-hidden="true">{view.dinnerServings === 1 ? 'serving' : 'servings'}</span>
 		{#if view.dinnerServings !== null}
 			<Button data-size="sm" data-variant="ghost" data-print-hide onclick={() => setDinner(null)}>Clear the week default</Button>
@@ -121,7 +107,7 @@
 
 <div class="week">
 	{#each view.days as day (day.date)}
-		<PlanDay week={view.week} weekServings={view.dinnerServings} {day} today={day.date === today} recipes={data.recipes} {labels} {mover} {confirmRemove} />
+		<PlanDay week={view.week} weekServings={view.dinnerServings} {day} today={day.date === today} recipes={data.recipes} {servingsOf} {labels} {mover} {confirmRemove} />
 	{/each}
 </div>
 

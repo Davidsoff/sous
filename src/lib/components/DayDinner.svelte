@@ -1,13 +1,12 @@
 <script lang="ts">
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldLabel } from '@ui-sdk/svelte/field';
-	import { NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup, NumberInputIncrement } from '@ui-sdk/svelte/number-input';
 	import { Popover, PopoverClose, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@ui-sdk/svelte/popover';
-	import { toast } from '@ui-sdk/svelte/toast';
+	import ServingsInput from './ServingsInput.svelte';
 	import { servingsLabel } from '../cooklang/dinner';
 	import type { PlanDay } from '../server/services/plan';
-	import { api, errorMessage } from '../ui/api';
-	import { refresh } from '../ui/kit';
+	import { api } from '../ui/api';
+	import { mutate } from '../ui/mutate';
 	import { dinnerServingsBody, dinnerText } from '../ui/plan';
 
 	interface Props {
@@ -21,14 +20,10 @@
 	const fallback = $derived(weekServings === null ? "each recipe's own servings" : `the week's ${servingsLabel(weekServings)}`);
 
 	async function save(servings: number | null) {
-		try {
-			await api('/api/plan', { json: dinnerServingsBody(week, day.date, servings) });
-		} catch (error) {
-			toast.error(`Couldn't change dinner on ${day.name}: ${errorMessage(error)}`);
-			return;
-		}
-		toast.success(servings === null ? `Dinner on ${day.name} uses ${fallback} again` : `Dinner on ${day.name} is for ${servingsLabel(servings)}`);
-		await refresh();
+		await mutate(() => api('/api/plan', { json: dinnerServingsBody(week, day.date, servings) }), {
+			failure: `Couldn’t change dinner on ${day.name}`,
+			success: servings === null ? `Dinner on ${day.name} uses ${fallback} again` : `Dinner on ${day.name} is for ${servingsLabel(servings)}`
+		});
 	}
 
 	function commit(next: number | null) {
@@ -51,13 +46,7 @@
 			</PopoverDescription>
 			<Field>
 				<FieldLabel>Dinner servings for {day.name}</FieldLabel>
-				<NumberInput value={day.dinner.servings} min={1} max={100} onValueCommit={commit}>
-					<NumberInputGroup>
-						<NumberInputDecrement aria-label="Fewer servings" />
-						<NumberInputControl />
-						<NumberInputIncrement aria-label="More servings" />
-					</NumberInputGroup>
-				</NumberInput>
+				<ServingsInput value={day.dinner.servings} onCommit={commit} />
 			</Field>
 			<div class="buttons">
 				{#if day.dinner.changed}

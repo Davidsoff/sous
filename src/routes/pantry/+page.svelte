@@ -11,8 +11,9 @@
 	import PantryItemDialog from '#lib/components/PantryItemDialog.svelte';
 	import type { PantryItem } from '#lib/cooklang/pantry.ts';
 	import { quantityText } from '#lib/cooklang/quantity.ts';
-	import { api, errorMessage } from '#lib/ui/api.ts';
+	import { api } from '#lib/ui/api.ts';
 	import { refresh } from '#lib/ui/kit.ts';
+	import { mutate } from '#lib/ui/mutate.ts';
 	import { actionLabel, groupPantry, itemId, pantryBadges, pantryDetails, sectionNames, type PantryItemBody } from '#lib/ui/pantry.ts';
 	import type { PageProps } from './$types';
 
@@ -49,14 +50,10 @@
 			agentConfirm: `Removes ${item.name} (${item.section}) from the pantry`
 		});
 		if (!yes) return;
-		try {
-			await api('/api/pantry', { json: { action: 'delete', name: item.name, section: item.section } });
-		} catch (error) {
-			toast.error(`Couldn’t remove ${item.name}`, { description: errorMessage(error) });
-			return;
-		}
-		toast.success(`Removed ${item.name} from the pantry`);
-		await refresh();
+		await mutate(() => api('/api/pantry', { json: { action: 'delete', name: item.name, section: item.section } }), {
+			failure: `Couldn’t remove ${item.name}`,
+			success: `Removed ${item.name} from the pantry`
+		});
 	}
 
 	function run(action: string, item: PantryItem) {

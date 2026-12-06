@@ -1,64 +1,50 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
-	import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from '@ui-sdk/svelte/segmented-control';
 	import { Textarea } from '@ui-sdk/svelte/textarea';
 	import { toast } from '@ui-sdk/svelte/toast';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import type { UnitSystem } from '#lib/cooklang/types.ts';
-	import { api, errorMessage } from '#lib/ui/api.ts';
+	import UnitsField from '#lib/components/UnitsField.svelte';
+	import { api } from '#lib/ui/api.ts';
 	import { absoluteTime, relativeTime } from '#lib/ui/history.ts';
 	import { refresh } from '#lib/ui/kit.ts';
-	import { loadUnitSystem, saveUnitSystem, unitSystemFrom } from '#lib/ui/recipe-page.ts';
+	import { mutate } from '#lib/ui/mutate.ts';
 	import { aiModelText, aisleProblems, aislesSavedText, pendingText } from '#lib/ui/settings.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	const storage = () => globalThis.localStorage;
 	let aisleText = $derived(data.aisles.text);
 	let savedText = $derived(data.aisles.text);
 	let sync = $derived(data.sync);
-	let units = $state<UnitSystem>('original');
 	const problems = $derived(aisleProblems(savedText));
-
-	onMount(() => {
-		units = loadUnitSystem(storage);
-	});
-
-	function chooseUnits(value: string | null) {
-		units = unitSystemFrom(value);
-		if (!saveUnitSystem(storage, units)) toast.error('This browser won’t keep preferences, so the choice lasts until you reload.');
-	}
 
 	interface PantryView {
 		aisles: { text: string; categories: unknown[] };
 	}
 
 	async function saveAisles() {
-		try {
-			const view = await api<PantryView>('/api/pantry', { json: { action: 'aisles', text: aisleText } });
-			savedText = view.aisles.text;
-			aisleText = view.aisles.text;
-			toast.success(aislesSavedText(view.aisles.categories.length));
-		} catch (error) {
-			toast.error('Couldn’t save the aisles', { description: errorMessage(error) });
-			return;
-		}
-		await refresh();
+		await mutate(() => api<PantryView>('/api/pantry', { json: { action: 'aisles', text: aisleText } }), {
+			failure: 'Couldn’t save the aisles',
+			success: (view) => aislesSavedText(view.aisles.categories.length),
+			after: (view) => {
+				savedText = view.aisles.text;
+				aisleText = view.aisles.text;
+				return refresh();
+			}
+		});
 	}
 
 	async function syncNow() {
-		try {
-			sync = await api<typeof data.sync>('/api/sync', { method: 'POST' });
-		} catch (error) {
-			toast.error('Couldn’t sync', { description: errorMessage(error) });
-			return;
-		}
-		if (sync.lastError) toast.error('Sync failed', { description: sync.lastError });
-		else toast.success('Synced');
-		await refresh();
+		await mutate(() => api<typeof data.sync>('/api/sync', { method: 'POST' }), {
+			failure: 'Couldn’t sync',
+			after: (status) => {
+				sync = status;
+				if (status.lastError) toast.error('Sync failed', { description: status.lastError });
+				else toast.success('Synced');
+				return refresh();
+			}
+		});
 	}
 </script>
 
@@ -125,16 +111,7 @@
 
 	<section aria-labelledby="preferences-heading">
 		<h2 id="preferences-heading">Preferences</h2>
-		<Field>
-			<FieldLabel>Default units</FieldLabel>
-			<SegmentedControl value={units} onValueChange={chooseUnits}>
-				<SegmentedControlIndicator />
-				<SegmentedControlItem value="original">Original</SegmentedControlItem>
-				<SegmentedControlItem value="metric">Metric</SegmentedControlItem>
-				<SegmentedControlItem value="imperial">Imperial</SegmentedControlItem>
-			</SegmentedControl>
-			<FieldDescription>Recipes open in these units on this browser.</FieldDescription>
-		</Field>
+		<UnitsField label="Default units" description="Recipes open in these units on this browser." />
 	</section>
 
 	<section aria-labelledby="about-heading">

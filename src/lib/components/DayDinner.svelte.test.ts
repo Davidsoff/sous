@@ -100,7 +100,8 @@ test('says when the change fails', async () => {
 	fetch.mockImplementation(async () => Response.json({ message: '2026-12-11 is not in Week 50, 2026' }, { status: 400 }));
 	const { user } = await open(6, true, 3);
 	await user.click(screen.getByRole('button', { name: "Use the week's servings on Friday" }));
-	expect(await screen.findByText("Couldn't change dinner on Friday: 2026-12-11 is not in Week 50, 2026")).toBeTruthy();
+	expect(await screen.findByText('Couldn’t change dinner on Friday')).toBeTruthy();
+	expect(screen.getByText('2026-12-11 is not in Week 50, 2026')).toBeTruthy();
 	expect(kit.refresh).not.toHaveBeenCalled();
 });
 

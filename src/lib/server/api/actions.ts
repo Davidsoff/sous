@@ -3,10 +3,9 @@ import type { Author } from '../git';
 import { asObject, flag, integer, InputError, oneOf, optionalText, quantity, text, textList, type Body } from '../input';
 import { fileNameFor, recipePath } from '../paths';
 import type { RecipeStore } from '../store';
-import { addToPlan, moveInPlan, removeFromPlan, setDinnerServings } from '../services/plan';
+import { addToPlan, checkDate, moveInPlan, removeFromPlan, setDinnerServings } from '../services/plan';
 import { deletePantryItem, saveAisleText, savePantryItem, setAisle } from '../services/pantry';
 import { addItems, addReferences, clearList, removeChecked, removeEntry, removeItems, setChecked, updateEntry } from '../services/shopping';
-import { isCalendarDate } from '../../cooklang/calendar';
 import { MAX_SERVINGS } from '../../cooklang/dinner';
 import { mealLabelProblem } from '../../cooklang/menu';
 import { parsePantryDate, type PantryItem } from '../../cooklang/pantry';
@@ -75,11 +74,6 @@ function optionalServings(body: Body): number | null {
 	return servings;
 }
 
-function planDate(value: string, key: string): string {
-	if (!isCalendarDate(value)) throw new InputError(`"${key}" must be a real date like 2026-12-04`);
-	return value;
-}
-
 function mealLabel(body: Body, key: string): string | null {
 	const label = optionalText(body, key, { max: 1000 });
 	const problem = mealLabelProblem(label);
@@ -90,7 +84,7 @@ function mealLabel(body: Body, key: string): string | null {
 export async function planAction(store: RecipeStore, author: Author, plansDir: string, body: Body): Promise<void> {
 	switch (oneOf(body, 'action', PLAN_ACTIONS)) {
 		case 'add': {
-			const date = planDate(text(body, 'date', { max: 10 }), 'date');
+			const date = checkDate(text(body, 'date', { max: 10 }));
 			const label = mealLabel(body, 'label');
 			const path = optionalText(body, 'path', { max: 1000 });
 			const amount = quantity(body, 'quantity');
@@ -100,17 +94,17 @@ export async function planAction(store: RecipeStore, author: Author, plansDir: s
 			return addToPlan(store, author, plansDir, date, label, entry);
 		}
 		case 'remove':
-			await removeFromPlan(store, author, plansDir, planDate(text(body, 'date', { max: 10 }), 'date'), integer(body, 'meal'), integer(body, 'entry'));
+			await removeFromPlan(store, author, plansDir, checkDate(text(body, 'date', { max: 10 })), integer(body, 'meal'), integer(body, 'entry'));
 			return;
 		case 'move': {
-			const from = { date: planDate(text(body, 'date', { max: 10 }), 'date'), meal: integer(body, 'meal'), entry: integer(body, 'entry') };
-			const to = { date: planDate(text(body, 'toDate', { max: 10 }), 'toDate'), label: mealLabel(body, 'toLabel') };
+			const from = { date: checkDate(text(body, 'date', { max: 10 })), meal: integer(body, 'meal'), entry: integer(body, 'entry') };
+			const to = { date: checkDate(text(body, 'toDate', { max: 10 }), 'toDate'), label: mealLabel(body, 'toLabel') };
 			return moveInPlan(store, author, plansDir, from, to);
 		}
 		case 'set-dinner-servings': {
 			const week = text(body, 'week', { max: 8 });
 			const date = optionalText(body, 'date', { max: 10 });
-			return setDinnerServings(store, author, plansDir, week, date === null ? null : planDate(date, 'date'), optionalServings(body));
+			return setDinnerServings(store, author, plansDir, week, date === null ? null : checkDate(date), optionalServings(body));
 		}
 	}
 }

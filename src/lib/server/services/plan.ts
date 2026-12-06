@@ -6,7 +6,7 @@ import { addToMenu, parseMenu, removeFromMenu, serializeMenu, splitFrontMatter, 
 import type { Quantity } from '../../cooklang/types';
 import type { Author } from '../git';
 import { InputError } from '../input';
-import { cleanPath } from '../paths';
+import { baseName, cleanPath } from '../paths';
 import { StoreError, type RecipeStore } from '../store';
 
 export interface PlanEntry {
@@ -51,8 +51,8 @@ export function checkWeek(week: string): string {
 	return week;
 }
 
-export function checkDate(date: string): string {
-	if (!isCalendarDate(date)) throw new InputError('"date" must be a real date like 2026-12-04');
+export function checkDate(date: string, key = 'date'): string {
+	if (!isCalendarDate(date)) throw new InputError(`"${key}" must be a real date like 2026-12-04`);
 	return date;
 }
 
@@ -128,8 +128,8 @@ export async function readWeek(store: RecipeStore, plansDir: string, week: strin
 			return {
 				kind: 'recipe',
 				path: entry.path,
-				name: entry.path.split('/').pop()!,
-				title: summary?.title ?? entry.path.split('/').pop()!,
+				name: baseName(entry.path),
+				title: summary?.title ?? baseName(entry.path),
 				image: summary?.image ?? null,
 				quantity: entry.quantity,
 				found: summary !== undefined
@@ -155,12 +155,12 @@ function checkEntry(store: RecipeStore, entry: MenuEntry): MenuEntry {
 		if (!store.exists(path)) throw new StoreError(`${path} does not exist`, 404);
 		return { ...entry, path };
 	}
-	if (!entry.name.trim()) throw new StoreError('Name what to add', 400);
+	if (!entry.name.trim()) throw new InputError('Name what to add');
 	return entry;
 }
 
 function entryName(entry: MenuEntry): string {
-	return entry.kind === 'recipe' ? entry.path.split('/').pop()! : entry.name;
+	return entry.kind === 'recipe' ? baseName(entry.path) : entry.name;
 }
 
 function withEntry(store: RecipeStore, menu: Menu, week: string, date: string, label: string | null, entry: MenuEntry): Menu {
@@ -235,7 +235,7 @@ function dinnerMessage(week: string, date: string | null, servings: number | nul
 // Without a date this sets the week's default; with one it overrides that day. Null removes it.
 export async function setDinnerServings(store: RecipeStore, author: Author, plansDir: string, week: string, date: string | null, servings: number | null): Promise<void> {
 	const dates = weekDates(checkWeek(week));
-	if (date !== null && !dates.includes(checkDate(date))) throw new StoreError(`${date} is not in ${weekTitle(week)}`, 400);
+	if (date !== null && !dates.includes(checkDate(date))) throw new InputError(`${date} is not in ${weekTitle(week)}`);
 	await store.update(author, async (tx) => {
 		const { file, menu } = await readWeekMenu(store, plansDir, week);
 		const current = dinnerServings(menu.meta);

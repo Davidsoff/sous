@@ -157,9 +157,8 @@ describe('recipe page', () => {
 		await user.click(screen.getByRole('button', { name: 'Add to plan' }));
 		const dialog = await screen.findByRole('dialog', { name: 'Plan Pancakes' });
 		expect((within(dialog).getByRole('textbox', { name: 'Servings to plan' }) as HTMLInputElement).value).toBe('3');
-		const meal = within(dialog).getByRole('textbox', { name: 'Meal' });
-		await user.clear(meal);
-		await user.type(meal, 'Lunch');
+		await user.click(within(dialog).getByRole('combobox', { name: 'Meal' }));
+		await user.click(await screen.findByRole('option', { name: 'Lunch' }));
 		const date = within(dialog).getByRole('textbox', { name: 'Date' });
 		await user.clear(date);
 		await user.type(date, '2026-12-24{Enter}');
@@ -170,6 +169,20 @@ describe('recipe page', () => {
 		expect(JSON.parse(init.body)).toEqual({ action: 'add', date: '2026-12-24', label: 'Lunch', path: 'Breakfast/Pancakes', quantity: '3%servings' });
 		expect(await screen.findByText('Planned Pancakes for 2026-12-24')).toBeTruthy();
 		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Plan Pancakes' })).toBeNull());
+	});
+
+	it('checks a custom meal name like the planner does', async () => {
+		const user = userEvent.setup();
+		show();
+		await user.click(screen.getByRole('button', { name: 'Add to plan' }));
+		const dialog = await screen.findByRole('dialog', { name: 'Plan Pancakes' });
+		await user.click(within(dialog).getByRole('combobox', { name: 'Meal' }));
+		await user.click(await screen.findByRole('option', { name: 'Something else…' }));
+		await user.type(within(dialog).getByRole('textbox', { name: 'Meal name' }), 'Tea: late');
+		await user.click(within(dialog).getByRole('button', { name: 'Plan meal' }));
+		expect((await within(dialog).findByRole('alert')).textContent).toBe('The meal name cannot contain @ or :.');
+		expect(fetch).not.toHaveBeenCalled();
+		expect(screen.getByRole('dialog', { name: 'Plan Pancakes' })).toBeTruthy();
 	});
 
 	it('keeps the plan dialog open with the server’s message', async () => {

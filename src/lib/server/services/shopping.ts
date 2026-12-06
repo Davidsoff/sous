@@ -6,8 +6,12 @@ import { checkLine, compactChecked, parseChecked, parseShoppingList, serializeSh
 import { buildShoppingList, collectNeeds, type ShoppingGroup, type ShoppingLoader } from '../../cooklang/shopping-list';
 import type { Quantity } from '../../cooklang/types';
 import type { Author } from '../git';
-import { AISLE_FILE, cleanPath, PANTRY_FILE, SHOPPING_CHECKED, SHOPPING_LIST } from '../paths';
+import { AISLE_FILE, baseName, cleanPath, PANTRY_FILE, SHOPPING_CHECKED, SHOPPING_LIST } from '../paths';
 import { StoreError, type DataEdit, type RecipeStore } from '../store';
+
+export function entryLabel(path: string): string {
+	return baseName(path).replace(/\.menu$/, '');
+}
 
 export interface ListEntry {
 	index: number;
@@ -81,10 +85,10 @@ export async function shoppingView(store: RecipeStore): Promise<ShoppingView> {
 			view.push({ index, kind: 'item', path: null, label: entry.name, quantity: entry.quantity, found: true });
 		} else if (isMenuPath(entry.path)) {
 			const found = (await readMenu(store, entry.path)) !== null;
-			view.push({ index, kind: 'menu', path: entry.path, label: entry.path.replace(/\.menu$/, '').split('/').pop()!, quantity: entry.quantity, found });
+			view.push({ index, kind: 'menu', path: entry.path, label: entryLabel(entry.path), quantity: entry.quantity, found });
 		} else {
 			const title = titles.get(entry.path);
-			view.push({ index, kind: 'recipe', path: entry.path, label: title ?? entry.path.split('/').pop()!, quantity: entry.quantity, found: title !== undefined });
+			view.push({ index, kind: 'recipe', path: entry.path, label: title ?? entryLabel(entry.path), quantity: entry.quantity, found: title !== undefined });
 		}
 	}
 	return { entries: view, groups, missing, warnings };
@@ -103,7 +107,7 @@ export async function addReferences(store: RecipeStore, author: Author, refs: Ar
 				throw new StoreError(`${path} does not exist`, 404);
 			}
 			entries.push({ kind: 'ref', path, quantity: ref.quantity, optional: false, selections: [], children: [] });
-			added.push(path.split('/').pop()!.replace(/\.menu$/, ''));
+			added.push(entryLabel(path));
 		}
 		if (added.length) await writeList(tx, entries, `Add ${added.join(', ')} to the shopping list`);
 	});
@@ -138,7 +142,7 @@ export async function removeEntry(store: RecipeStore, author: Author, index: num
 		const entries = await listIn(tx);
 		const [entry] = entries.splice(index, 1);
 		if (!entry) throw new StoreError('That item is no longer on the list', 404);
-		const name = entry.kind === 'item' ? entry.name : entry.path.split('/').pop()!.replace(/\.menu$/, '');
+		const name = entry.kind === 'item' ? entry.name : entryLabel(entry.path);
 		await writeList(tx, entries, `Remove ${name} from the shopping list`);
 	});
 }

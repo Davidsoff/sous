@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList, ComboboxTrigger } from '@ui-sdk/svelte/combobox';
-	import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@ui-sdk/svelte/dialog';
+	import { Dialog, DialogBackdrop, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@ui-sdk/svelte/dialog';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Input } from '@ui-sdk/svelte/input';
-	import { NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup, NumberInputIncrement } from '@ui-sdk/svelte/number-input';
 	import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from '@ui-sdk/svelte/segmented-control';
 	import { toast } from '@ui-sdk/svelte/toast';
+	import DialogActions from './DialogActions.svelte';
 	import Icon from './Icon.svelte';
 	import MealLabelField from './MealLabelField.svelte';
+	import ServingsInput from './ServingsInput.svelte';
 	import { api } from '../ui/api';
 	import { refresh } from '../ui/kit';
 	import { isDinner, servingsLabel } from '../cooklang/dinner';
@@ -59,19 +60,17 @@
 		error = '';
 	}
 
+	function problem(): string | null {
+		if (kind === 'recipe' && !recipe) return 'Choose a recipe to add.';
+		if (kind === 'item' && !name.trim()) return 'Write what to add, like Leftovers.';
+		return mealLabelProblem(chosenLabel(choice, custom));
+	}
+
 	async function add() {
-		error = '';
-		if (kind === 'recipe' && !recipe) error = 'Choose a recipe to add.';
-		else if (kind === 'item' && !name.trim()) error = 'Write what to add, like Leftovers.';
-		else error = mealLabelProblem(chosenLabel(choice, custom)) ?? '';
-		if (error) throw new Error(error);
+		const invalid = problem();
+		if (invalid) throw new Error(invalid);
 		const body = addMealBody({ date, label: chosenLabel(choice, custom), recipe: kind === 'recipe' ? recipe : null, name, servings: chosen?.servings ? (fixed ?? servings) : null });
-		try {
-			await api('/api/plan', { json: body });
-		} catch (failure) {
-			error = failure instanceof Error ? failure.message : String(failure);
-			throw failure;
-		}
+		await api('/api/plan', { json: body });
 		const what = kind === 'recipe' ? (chosen?.title ?? 'The recipe') : name.trim();
 		toast.success(`Planned ${what} on ${dayName}`);
 		await refresh();
@@ -123,13 +122,7 @@
 			</Field>
 			<Field>
 				<FieldLabel>Servings to cook</FieldLabel>
-				<NumberInput bind:value={() => (chosen?.servings ? (fixed ?? servings) : servings), (next) => (servings = next)} min={1} max={100} disabled={!chosen?.servings || fixed !== null}>
-					<NumberInputGroup>
-						<NumberInputDecrement aria-label="Fewer servings" />
-						<NumberInputControl />
-						<NumberInputIncrement aria-label="More servings" />
-					</NumberInputGroup>
-				</NumberInput>
+				<ServingsInput bind:value={() => (chosen?.servings ? (fixed ?? servings) : servings), (next) => (servings = next)} disabled={!chosen?.servings || fixed !== null} />
 				{#if chosen && !chosen.servings}
 					<FieldDescription>This recipe doesn't say how many it serves, so it's planned as written.</FieldDescription>
 				{:else if fixed !== null}
@@ -145,14 +138,7 @@
 
 		<MealLabelField {labels} bind:choice bind:custom />
 
-		{#if error}
-			<p class="error" role="alert">{error}</p>
-		{/if}
-
-		<div class="buttons">
-			<DialogClose>Cancel</DialogClose>
-			<DialogClose data-variant="solid" action={add}>Add to plan</DialogClose>
-		</div>
+		<DialogActions bind:error confirmLabel="Add to plan" action={add} />
 	</DialogContent>
 </Dialog>
 
@@ -181,17 +167,6 @@
 	:global(.recipe-list) {
 		max-height: min(18rem, var(--available-height));
 		overflow: auto;
-	}
-
-	.error {
-		color: var(--ui-destructive);
-		font-weight: 600;
-	}
-
-	.buttons {
-		display: flex;
-		justify-content: flex-end;
-		gap: 0.5rem;
 	}
 
 	:global(.add-meal) {

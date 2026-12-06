@@ -2,7 +2,6 @@
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Input } from '@ui-sdk/svelte/input';
-	import { NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup, NumberInputIncrement } from '@ui-sdk/svelte/number-input';
 	import { Switch, SwitchThumb } from '@ui-sdk/svelte/switch';
 	import { toast } from '@ui-sdk/svelte/toast';
 	import { onMount } from 'svelte';
@@ -11,12 +10,14 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import MoveToAisleDialog from '#lib/components/MoveToAisleDialog.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import ServingsInput from '#lib/components/ServingsInput.svelte';
 	import ShoppingItem from '#lib/components/ShoppingItem.svelte';
 	import type { ShoppingRow } from '#lib/cooklang/shopping-list.ts';
 	import { quantityText } from '#lib/cooklang/quantity.ts';
 	import type { ListEntry, ShoppingView } from '#lib/server/services/shopping.ts';
-	import { api, errorMessage, recipeUrl } from '#lib/ui/api.ts';
+	import { api, recipeUrl } from '#lib/ui/api.ts';
 	import { refresh } from '#lib/ui/kit.ts';
+	import { mutate } from '#lib/ui/mutate.ts';
 	import { planUrl, servingsQuantity, weekTitle } from '#lib/ui/plan.ts';
 	import { aisleOf, aisleOptions, arrangeGroups, countRows, listServings, menuHint, menuWeek, splitItems, startAutoRefresh } from '#lib/ui/shopping.ts';
 	import type { PageProps } from './$types';
@@ -46,29 +47,26 @@
 		})
 	);
 
-	async function send(body: Record<string, unknown>): Promise<boolean> {
+	async function send(body: Record<string, unknown>, failure: string, success?: string, reload = true): Promise<boolean> {
 		saving++;
 		try {
-			view = await api<ShoppingView>('/api/shopping', { json: body });
-			return true;
-		} catch (error) {
-			toast.error(errorMessage(error));
-			return false;
+			return await mutate(() => api<ShoppingView>('/api/shopping', { json: body }), {
+				failure,
+				success,
+				after: async (result) => {
+					view = result;
+					if (reload) await refresh();
+				}
+			});
 		} finally {
 			saving--;
 		}
 	}
 
-	async function change(body: Record<string, unknown>): Promise<boolean> {
-		const ok = await send(body);
-		if (ok) await refresh();
-		return ok;
-	}
-
 	async function check(row: ShoppingRow, checked: boolean) {
 		overrides.set(row.key, checked);
 		// Unchecking sends every synonym, since another client may have checked it under one.
-		await send({ action: 'check', names: checked ? [row.name] : row.names, checked });
+		await send({ action: 'check', names: checked ? [row.name] : row.names, checked }, `Couldn’t ${checked ? 'check off' : 'uncheck'} ${row.name}`, undefined, false);
 		if (overrides.get(row.key) === checked) overrides.delete(row.key);
 		await refresh();
 	}
@@ -77,13 +75,13 @@
 		event.preventDefault();
 		const items = splitItems(newItems);
 		if (!items.length) return;
-		if (await change({ action: 'add-items', items })) newItems = '';
+		if (await send({ action: 'add-items', items }, 'Couldn’t add the items')) newItems = '';
 	}
 
 	async function setServings(entry: ListEntry, servings: number | null) {
 		if (servings === null || servings <= 0) return;
 		if (servings === listServings(entry.quantity, data.servings[entry.path ?? ''] ?? null)) return;
-		await change({ action: 'update', index: entry.index, quantity: servingsQuantity(servings) });
+		await send({ action: 'update', index: entry.index, quantity: servingsQuantity(servings) }, `Couldn’t change the servings of ${entry.label}`);
 	}
 
 	async function clearList() {
@@ -93,7 +91,7 @@
 			confirmLabel: 'Clear everything',
 			agentConfirm: 'Removes every recipe and item from the shopping list'
 		});
-		if (yes) await change({ action: 'clear' });
+		if (yes) await send({ action: 'clear' }, 'Couldn’t clear the list');
 	}
 
 	async function removeChecked() {
@@ -103,7 +101,7 @@
 			confirmLabel: 'Remove checked items',
 			agentConfirm: 'Removes every checked item from the shopping list'
 		});
-		if (yes) await change({ action: 'remove-checked' });
+		if (yes) await send({ action: 'remove-checked' }, 'Couldn’t remove the checked items');
 	}
 
 	async function removeEntry(entry: ListEntry) {
@@ -113,7 +111,7 @@
 			confirmLabel: 'Remove from list',
 			agentConfirm: `Removes ${entry.label} and its ingredients from the shopping list`
 		});
-		if (yes) await change({ action: 'remove', index: entry.index });
+		if (yes) await send({ action: 'remove', index: entry.index }, `Couldn’t remove ${entry.label} from the list`);
 	}
 
 	async function removeItem(row: ShoppingRow) {
@@ -123,7 +121,7 @@
 			agentConfirm: `Removes ${row.name} from the shopping list`
 		});
 		if (!yes) return;
-		if (await change({ action: 'remove-items', names: row.names })) toast.success(`Removed ${row.name} from the list`);
+		await send({ action: 'remove-items', names: row.names }, `Couldn’t remove ${row.name} from the list`, `Removed ${row.name} from the list`);
 	}
 
 	function startMove(row: ShoppingRow) {
@@ -135,6 +133,7 @@
 		const name = moving?.name;
 		if (!name) return;
 		saving++;
+		// No toast on failure: MoveToAisleDialog shows the error.
 		try {
 			await api('/api/pantry', { json: { action: 'set-aisle', ingredient: name, aisle } });
 		} finally {
@@ -234,13 +233,7 @@
 							</div>
 							<div class="entry-actions" data-print-hide>
 								{#if entry.kind === 'recipe' && entry.found}
-									<NumberInput value={servings} min={1} max={100} onValueCommit={(next) => setServings(entry, next)}>
-										<NumberInputGroup class="servings">
-											<NumberInputDecrement aria-label="Fewer servings" />
-											<NumberInputControl aria-label={`Servings for ${entry.label}`} />
-											<NumberInputIncrement aria-label="More servings" />
-										</NumberInputGroup>
-									</NumberInput>
+									<ServingsInput value={servings} label={`Servings for ${entry.label}`} class="servings" onCommit={(next) => setServings(entry, next)} />
 								{:else if week}
 									<Button data-size="sm">
 										{#snippet render({ props })}

@@ -251,7 +251,7 @@ describe('action details', () => {
 		expect(conf).toContain('low = "200%g"');
 		expect(conf).toContain('expire = "2027-01-01"');
 		expect(conf).toContain('bought = "1.12.2026"');
-		for (const expire of ['x2027-01-01', '2027-01-01x', '2026-02-31', '31.02.2026', '29.02.2027', '2026-13-01', '00.01.2026']) {
+		for (const expire of ['x2027-01-01', '2026-12-011.1.2027', '2027-01-01x', '2026-02-31', '31.02.2026', '29.02.2027', '2026-13-01', '00.01.2026']) {
 			await expect(pantryAction(store, alice, { action: 'save', item: { name: 'x', section: 'y', expire } })).rejects.toThrow('"expire" must be a real date like 2026-12-04 or 04.12.2026');
 		}
 	});

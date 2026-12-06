@@ -31,6 +31,10 @@ test('shows a day with scaled recipes, items and their actions', () => {
 			{ path: 'Soup', title: 'Tomato soup', folder: '', image: null, servings: 4, tags: [], ingredients: [] },
 			{ path: 'Bread', title: 'Bread', folder: '', image: null, servings: null, tags: [], ingredients: [] }
 		],
+		servingsOf: new Map([
+			['Soup', 4],
+			['Bread', null]
+		]),
 		labels: ['Lunch'],
 		mover: createDialogController<MovePayload>(),
 		confirmRemove: createConfirmDialog()

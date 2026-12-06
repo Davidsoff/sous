@@ -1,27 +1,27 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/svelte/menu';
-	import { NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup, NumberInputIncrement } from '@ui-sdk/svelte/number-input';
-	import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from '@ui-sdk/svelte/segmented-control';
 	import { toast } from '@ui-sdk/svelte/toast';
 	import ConfirmDialog, { createConfirmDialog } from '#lib/components/ConfirmDialog.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import RecipeBody from '#lib/components/RecipeBody.svelte';
 	import RecipeImage from '#lib/components/RecipeImage.svelte';
 	import RecipeMeta from '#lib/components/RecipeMeta.svelte';
+	import ServingsInput from '#lib/components/ServingsInput.svelte';
+	import UnitsField from '#lib/components/UnitsField.svelte';
 	import type { UnitSystem } from '#lib/cooklang/types.ts';
 	import { api, errorMessage, recipeUrl } from '#lib/ui/api.ts';
-	import { navigate, refresh } from '#lib/ui/kit.ts';
-	import { cookUrl, copyText, loadUnitSystem, saveUnitSystem, shareLink, shoppingBody, unitSystemFrom } from '#lib/ui/recipe-page.ts';
+	import { navigate } from '#lib/ui/kit.ts';
+	import { cookUrl } from '#lib/ui/links.ts';
+	import { mutate } from '#lib/ui/mutate.ts';
+	import { copyText, shareLink, shoppingBody } from '#lib/ui/recipe-page.ts';
 	import { servingsFactor } from '#lib/ui/recipe-view.ts';
 	import PlanDialog from './PlanDialog.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	const storage = () => globalThis.localStorage;
 	const title = $derived(data.summary.title);
 	const base = $derived(data.parsed.meta.servings);
 	let servings = $derived<number | null>(base ? (data.servings ?? base) : null);
@@ -29,24 +29,12 @@
 	const factor = $derived(servingsFactor(base, servings));
 	const confirmDelete = createConfirmDialog();
 
-	onMount(() => {
-		units = loadUnitSystem(storage);
-	});
-
-	function chooseUnits(value: string | null) {
-		units = unitSystemFrom(value);
-		saveUnitSystem(storage, units);
-	}
-
 	async function addToShoppingList() {
-		try {
-			await api('/api/shopping', { json: shoppingBody(data.path, base, servings) });
-		} catch (error) {
-			toast.error(`Couldn’t add ${title} to the shopping list`, { description: errorMessage(error) });
-			return;
-		}
-		toast.success(`Added ${title} to the shopping list`, { action: { label: 'Open shopping list', href: '/shopping' } });
-		await refresh();
+		await mutate(() => api('/api/shopping', { json: shoppingBody(data.path, base, servings) }), {
+			failure: `Couldn’t add ${title} to the shopping list`,
+			success: `Added ${title} to the shopping list`,
+			successToast: { action: { label: 'Open shopping list', href: '/shopping' } }
+		});
 	}
 
 	async function share() {
@@ -76,14 +64,11 @@
 			agentConfirm: `Deletes the recipe ${title}`
 		});
 		if (!yes) return;
-		try {
-			await api(recipeUrl(data.path, '/api/recipes'), { method: 'DELETE' });
-		} catch (error) {
-			toast.error(`Couldn’t delete ${title}`, { description: errorMessage(error) });
-			return;
-		}
-		toast.success(`Deleted ${title}`);
-		await navigate('/');
+		await mutate(() => api(recipeUrl(data.path, '/api/recipes'), { method: 'DELETE' }), {
+			failure: `Couldn’t delete ${title}`,
+			success: `Deleted ${title}`,
+			after: () => navigate('/')
+		});
 	}
 
 	function run(action: string) {
@@ -138,26 +123,12 @@
 		<div class="controls" data-print-hide>
 			<Field disabled={!base}>
 				<FieldLabel>Servings</FieldLabel>
-				<NumberInput bind:value={servings} min={1} max={100} disabled={!base}>
-					<NumberInputGroup>
-						<NumberInputDecrement aria-label="Fewer servings" />
-						<NumberInputControl />
-						<NumberInputIncrement aria-label="More servings" />
-					</NumberInputGroup>
-				</NumberInput>
+				<ServingsInput bind:value={servings} disabled={!base} />
 				{#if !base}
 					<FieldDescription>This recipe doesn’t say how many it serves, so it can’t be scaled.</FieldDescription>
 				{/if}
 			</Field>
-			<Field>
-				<FieldLabel>Units</FieldLabel>
-				<SegmentedControl value={units} onValueChange={chooseUnits}>
-					<SegmentedControlIndicator />
-					<SegmentedControlItem value="original">Original</SegmentedControlItem>
-					<SegmentedControlItem value="metric">Metric</SegmentedControlItem>
-					<SegmentedControlItem value="imperial">Imperial</SegmentedControlItem>
-				</SegmentedControl>
-			</Field>
+			<UnitsField bind:units />
 		</div>
 	</div>
 </div>

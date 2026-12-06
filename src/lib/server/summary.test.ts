@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseRecipe } from './cooklang/parse';
-import { encodePath, isWebUrl, summarize } from './summary';
+import { encodePath, summarize } from './summary';
 
 describe('summarize', () => {
 	it('falls back to the file name and remote images', () => {
@@ -34,15 +34,5 @@ describe('encodePath', () => {
 	it('encodes each part of a path for URLs', () => {
 		expect(encodePath('Soups/Pea & Ham')).toBe('Soups/Pea%20%26%20Ham');
 		expect(encodePath('a?b/c#d')).toBe('a%3Fb/c%23d');
-	});
-});
-
-describe('isWebUrl', () => {
-	it('accepts only http and https links', () => {
-		expect(isWebUrl('https://x/y')).toBe(true);
-		expect(isWebUrl('HTTP://x')).toBe(true);
-		expect(isWebUrl('ftp://x')).toBe(false);
-		expect(isWebUrl('see https://x')).toBe(false);
-		expect(isWebUrl(null)).toBe(false);
 	});
 });

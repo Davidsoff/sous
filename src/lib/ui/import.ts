@@ -1,5 +1,5 @@
 import { ApiError } from './api';
-import { isWebUrl } from './links';
+import { isWebUrl } from '../cooklang/url';
 import { DRAFT_KEY } from './recipe-editor';
 
 export const MAX_IMPORT_PHOTOS = 8;

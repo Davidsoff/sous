@@ -1,16 +1,16 @@
 <script lang="ts">
 	import type { DialogController } from '@ui-sdk/svelte/dialog';
 	import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/svelte/menu';
-	import { toast } from '@ui-sdk/svelte/toast';
 	import AddMealDialog from './AddMealDialog.svelte';
 	import type { ConfirmDialogAsk } from './ConfirmDialog.svelte';
 	import DayDinner from './DayDinner.svelte';
+	import Icon from './Icon.svelte';
 	import type { MovePayload } from './MoveMealDialog.svelte';
 	import RecipeImage from './RecipeImage.svelte';
 	import type { PlanDay, PlanEntry } from '../server/services/plan';
-	import { api, errorMessage, recipeUrl } from '../ui/api';
-	import { refresh } from '../ui/kit';
+	import { api, recipeUrl } from '../ui/api';
 	import { cookUrl } from '../ui/links';
+	import { mutate } from '../ui/mutate';
 	import { entryAmount, entryServings, mealHeading, removeBody, shortDate, type PlanRecipe } from '../ui/plan';
 
 	interface Props {
@@ -19,14 +19,13 @@
 		day: PlanDay;
 		today: boolean;
 		recipes: PlanRecipe[];
+		servingsOf: Map<string, number | null>;
 		labels: string[];
 		mover: DialogController<MovePayload>;
 		confirmRemove: ConfirmDialogAsk;
 	}
 
-	let { week, weekServings, day, today, recipes, labels, mover, confirmRemove }: Props = $props();
-
-	const servingsOf = $derived(new Map(recipes.map((recipe) => [recipe.path, recipe.servings])));
+	let { week, weekServings, day, today, recipes, servingsOf, labels, mover, confirmRemove }: Props = $props();
 
 	function recipeServings(entry: PlanEntry): number | null {
 		return entry.path ? (servingsOf.get(entry.path) ?? null) : null;
@@ -41,14 +40,10 @@
 			agentConfirm: `Removes ${entry.title} from the plan for ${day.name}`
 		});
 		if (!yes) return;
-		try {
-			await api('/api/plan', { json: removeBody({ date: day.date, meal, entry: index }) });
-		} catch (error) {
-			toast.error(`Couldn't remove ${entry.title}: ${errorMessage(error)}`);
-			return;
-		}
-		toast.success(`Removed ${entry.title} from ${day.name}`);
-		await refresh();
+		await mutate(() => api('/api/plan', { json: removeBody({ date: day.date, meal, entry: index }) }), {
+			failure: `Couldn’t remove ${entry.title}`,
+			success: `Removed ${entry.title} from ${day.name}`
+		});
 	}
 </script>
 
@@ -86,9 +81,7 @@
 						</div>
 						<Menu>
 							<MenuTrigger class="entry-actions" aria-label="Actions for {entry.title} on {day.name}" data-print-hide>
-								<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"
-									><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg
-								>
+								<Icon name="more" />
 							</MenuTrigger>
 							<MenuContent align="end">
 								{#if entry.kind === 'recipe' && entry.found && entry.path}
@@ -224,6 +217,11 @@
 
 	:global(.entry-actions) {
 		flex: none;
+	}
+
+	:global(.entry-actions svg) {
+		width: 1.125rem;
+		height: 1.125rem;
 	}
 
 	/* The seven-column week leaves too little room beside a photo and a menu. */

@@ -36,8 +36,8 @@ describe('pantry service', () => {
 		await savePantryItem(store, alice, item('basmati rice', 'dry', '250'), { name: 'rice', section: 'dry' });
 		await expect(savePantryItem(store, alice, item('x', 'dry'), { name: 'rice', section: 'dry' })).rejects.toMatchObject({ status: 404 });
 		await expect(savePantryItem(store, alice, item('olive oil', 'oils'), { name: 'basmati rice', section: 'dry' })).rejects.toMatchObject({ status: 409 });
-		await expect(savePantryItem(store, alice, item(' ', 'dry'), null)).rejects.toMatchObject({ status: 400 });
-		await expect(savePantryItem(store, alice, item('x', ' '), null)).rejects.toMatchObject({ status: 400 });
+		await expect(savePantryItem(store, alice, item(' ', 'dry'), null)).rejects.toMatchObject({ name: 'InputError', status: 400 });
+		await expect(savePantryItem(store, alice, item('x', ' '), null)).rejects.toMatchObject({ name: 'InputError', status: 400 });
 		expect(await store.readData('config/pantry.conf')).toBe('[dry]\nbasmati_rice = "250%g"\n\n[oils]\nolive_oil = {  }\n');
 		await deletePantryItem(store, alice, { name: 'Olive Oil', section: 'oils' });
 		await expect(deletePantryItem(store, alice, { name: 'olive oil', section: 'oils' })).rejects.toMatchObject({ status: 404 });
@@ -111,8 +111,8 @@ describe('aisle service', () => {
 		expect(await store.readData('config/aisle.conf')).toBe('');
 		await setAisle(store, alice, ' pears ', ' produce ');
 		expect((await readAisles(store)).text).toBe('[produce]\npears\n');
-		await expect(setAisle(store, alice, ' ', 'produce')).rejects.toMatchObject({ status: 400 });
-		await expect(setAisle(store, alice, 'x', ' ')).rejects.toMatchObject({ status: 400 });
+		await expect(setAisle(store, alice, ' ', 'produce')).rejects.toMatchObject({ name: 'InputError', status: 400 });
+		await expect(setAisle(store, alice, 'x', ' ')).rejects.toMatchObject({ name: 'InputError', status: 400 });
 		await expect(setAisle(store, alice, 'x', 'a]b')).rejects.toMatchObject({ status: 400 });
 		await store.flush();
 		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Put pears in produce');

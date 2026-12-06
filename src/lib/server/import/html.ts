@@ -1,4 +1,4 @@
-import { escapeRegex } from './to-cooklang';
+import { escapeRegex } from './text';
 
 const NAMED: Record<string, string> = {
 	amp: '&',

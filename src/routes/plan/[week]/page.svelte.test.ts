@@ -136,7 +136,8 @@ describe('week plan page', () => {
 		await user.click(screen.getByRole('button', { name: 'Actions for Bread on Tuesday' }));
 		await user.click(screen.getByRole('menuitem', { name: 'Remove' }));
 		await user.click(await screen.findByRole('button', { name: 'Remove from plan' }));
-		expect(await screen.findByText("Couldn't remove Bread: That meal is no longer planned")).toBeTruthy();
+		expect(await screen.findByText('Couldn’t remove Bread')).toBeTruthy();
+		expect(screen.getByText('That meal is no longer planned')).toBeTruthy();
 		expect(sent().body).toEqual({ action: 'remove', date: '2026-12-01', meal: 1, entry: 0 });
 		expect(kit.refresh).not.toHaveBeenCalled();
 	});
@@ -170,7 +171,8 @@ describe('week plan page', () => {
 		fetch.mockResolvedValueOnce(Response.json({ message: 'Plans/2026-W49.menu does not exist' }, { status: 404 }));
 		const user = show();
 		await user.click(screen.getByRole('button', { name: 'Add this week to shopping list' }));
-		expect(await screen.findByText("Couldn't add Week 49, 2026 to the shopping list: Plans/2026-W49.menu does not exist")).toBeTruthy();
+		expect(await screen.findByText('Couldn’t add Week 49, 2026 to the shopping list')).toBeTruthy();
+		expect(screen.getByText('Plans/2026-W49.menu does not exist')).toBeTruthy();
 		expect(kit.refresh).not.toHaveBeenCalled();
 	});
 
@@ -221,7 +223,8 @@ describe('week plan page', () => {
 		fetch.mockResolvedValueOnce(Response.json({ message: '"servings" must be 100 or less' }, { status: 400 }));
 		await user.type(input, '5');
 		await user.tab();
-		expect(await screen.findByText(`Couldn't change the dinner servings: "servings" must be 100 or less`)).toBeTruthy();
+		expect(await screen.findByText('Couldn’t change the dinner servings')).toBeTruthy();
+		expect(screen.getByText('"servings" must be 100 or less')).toBeTruthy();
 		expect(kit.refresh).not.toHaveBeenCalled();
 	});
 });

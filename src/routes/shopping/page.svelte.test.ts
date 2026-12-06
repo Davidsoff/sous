@@ -96,7 +96,8 @@ describe('shopping list page', () => {
 		show();
 		await user.click(screen.getByRole('checkbox', { name: 'Carrots' }));
 		expect(sent(fetch).body).toEqual({ action: 'check', names: ['carrots', 'carrot'], checked: false });
-		expect(await screen.findByText('The repository is busy')).toBeTruthy();
+		expect(await screen.findByText('Couldn’t uncheck Carrots')).toBeTruthy();
+		expect(screen.getByText('The repository is busy')).toBeTruthy();
 		await waitFor(() => expect(rowNames('Produce')).toEqual(['Potatoes', 'Carrots+']));
 	});
 
@@ -138,7 +139,8 @@ describe('shopping list page', () => {
 		const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Add items' });
 		await user.type(field, 'eggs');
 		await user.click(screen.getByRole('button', { name: 'Add to list' }));
-		expect(await screen.findByText('"items" must be a list of text')).toBeTruthy();
+		expect(await screen.findByText('Couldn’t add the items')).toBeTruthy();
+		expect(screen.getByText('"items" must be a list of text')).toBeTruthy();
 		expect(field.value).toBe('eggs');
 		expect(kit.refresh).not.toHaveBeenCalled();
 	});
@@ -213,7 +215,8 @@ describe('shopping list page', () => {
 		await user.click(screen.getByRole('button', { name: 'Actions for Milk' }));
 		await user.click(await screen.findByRole('menuitem', { name: 'Remove from list' }));
 		await user.click(await screen.findByRole('button', { name: 'Remove item' }));
-		expect(await screen.findByText('That item is no longer on the list')).toBeTruthy();
+		expect(await screen.findByText('Couldn’t remove Milk from the list')).toBeTruthy();
+		expect(screen.getByText('That item is no longer on the list')).toBeTruthy();
 		expect(screen.queryByText('Removed Milk from the list')).toBeNull();
 		expect(kit.refresh).not.toHaveBeenCalled();
 	});
@@ -315,6 +318,18 @@ describe('shopping list page', () => {
 		expect(sent(fetch).body).toEqual({ action: 'clear' });
 		expect(await screen.findByRole('heading', { name: 'Your shopping list is empty' })).toBeTruthy();
 		expect(kit.refresh).toHaveBeenCalled();
+	});
+
+	it('says why clearing the list failed and keeps the list', async () => {
+		const user = userEvent.setup();
+		stubFetch({ status: 503, message: 'The recipe repository is not ready' });
+		show();
+		await user.click(screen.getByRole('button', { name: 'Clear list' }));
+		await user.click(await screen.findByRole('button', { name: 'Clear everything' }));
+		expect(await screen.findByText('Couldn’t clear the list')).toBeTruthy();
+		expect(screen.getByText('The recipe repository is not ready')).toBeTruthy();
+		expect(rowNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
+		expect(kit.refresh).not.toHaveBeenCalled();
 	});
 
 	it('shows an empty state that leads to recipes and the planner', () => {

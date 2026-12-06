@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Listbox, ListboxItem } from '@ui-sdk/svelte/listbox';
-	import { toast } from '@ui-sdk/svelte/toast';
 	import ConfirmDialog, { createConfirmDialog } from '#lib/components/ConfirmDialog.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -12,6 +11,7 @@
 	import { lineDiff } from '#lib/ui/diff.ts';
 	import { absoluteTime, relativeTime, restoreMessage, shortHash } from '#lib/ui/history.ts';
 	import { navigate } from '#lib/ui/kit.ts';
+	import { mutate } from '#lib/ui/mutate.ts';
 	import type { PageProps } from './$types';
 
 	interface Revision {
@@ -55,16 +55,12 @@
 		});
 		if (!yes) return;
 		restoring = true;
-		try {
-			await api(recipeUrl(data.path, '/api/recipes'), { method: 'PUT', json: { text, message: restoreMessage(data.path, hash) } });
-		} catch (error) {
-			toast.error(`Couldn’t restore ${data.title}`, { description: errorMessage(error) });
-			return;
-		} finally {
-			restoring = false;
-		}
-		toast.success(`Restored ${data.title} to version ${shortHash(hash)}`);
-		await navigate(recipeUrl(data.path));
+		const body = { text, message: restoreMessage(data.path, hash) };
+		await mutate(() => api(recipeUrl(data.path, '/api/recipes'), { method: 'PUT', json: body }).finally(() => (restoring = false)), {
+			failure: `Couldn’t restore ${data.title}`,
+			success: `Restored ${data.title} to version ${shortHash(hash)}`,
+			after: () => navigate(recipeUrl(data.path))
+		});
 	}
 </script>
 
