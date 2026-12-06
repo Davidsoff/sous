@@ -4,17 +4,18 @@ Copy this text into a scratch file. Fill in the parts in angle brackets. Give ea
 
 ---
 
-Repository: /home/user (Sous). Read /home/user/CLAUDE.md first and obey it (conventions, ui-sdk rules, test rules, STE style for docs and for full-sentence comments, rare comments).
+Your worktree: <worktree path>. It is a git worktree of /home/user (Sous) for your lane only. Run every command from it, and edit only files under it. Never edit files under /home/user. Read CLAUDE.md in your worktree first and obey it (conventions, ui-sdk rules, test rules, STE style for docs and for full-sentence comments, rare comments).
 
 You do some beads under the epic <epic id>. Read each bead with `bd show <id>`.
 
 ## Rules
 
-- Other agents edit other files in the same working tree at the same time. Edit only the files that your lane owns, the tests next to them and new files that you create. If a change needs a file outside your lane, do not edit it. Keep the old export working, or say it in your report.
+- Other agents work in other worktrees at the same time. The coordinator merges all lanes into one tree, so edit only the files that your lane owns, the tests next to them and new files that you create. If a change needs a file outside your lane, do not edit it. Keep the old export working, or say it in your report.
 - Do not commit, push, stash, check out, reset or run any git command that changes state. Do not run `npm install`.
 - Keep the behaviour the same. Change behaviour only where the bead says so.
 - Claim each bead when you start it: `bd update <id> --claim`. Close it when it is done and verified: `bd close <id> --reason "..."`. If you cannot finish a bead, leave it open and say why in your report.
-- A failure in a file that you do not own is not yours. Other agents edit at the same time. Ignore it and say it in your report.
+- A failure in a file that you do not own is not yours. Ignore it and say it in your report.
+- `bd` works from the worktree. It uses the shared beads database.
 - Verify your own work:
   - `npx vitest run <your folders or files>`
   - `npm run check` (0 errors and 0 warnings in your files)

@@ -35,4 +35,4 @@ vite.config.ts.timestamp-*
 .stryker-tmp*/
 
 # Pinned lint tools (npm run tools:install)
-.tools/
+.tools
