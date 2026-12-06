@@ -53,11 +53,19 @@ describe('importUrl', () => {
 		expect(prompt).toContain('Use https://x/p as the source.');
 	});
 
+	it('sends at most 60000 characters of page text', async () => {
+		const d = deps({ 'https://x/long': { body: Buffer.from(`<p>${'a'.repeat(60_000)}TAIL</p>`) } });
+		await importUrl('https://x/long', d);
+		const prompt = JSON.stringify((d.textModel as ReturnType<typeof fakeModel>).doGenerateCalls[0].prompt);
+		expect(prompt).toContain('a'.repeat(60_000));
+		expect(prompt).not.toContain('TAIL');
+	});
+
 	it('explains what is missing', async () => {
 		await expect(importUrl('https://x/p', deps({ 'https://x/p': { body: Buffer.from(plainPage) } }, null as never, null))).rejects.toThrow('Set LLM_MODEL to import pages like this');
 		const ldWithoutIngredients = `<script type="application/ld+json">{"@type":"Recipe","name":"x"}</script>`;
 		await expect(importUrl('https://x/e', deps({ 'https://x/e': { body: Buffer.from(ldWithoutIngredients) } }, null as never, null))).rejects.toThrow('LLM_MODEL');
-		await expect(importUrl('https://x/i', deps({ 'https://x/i': { contentType: 'image/png' } }))).rejects.toMatchObject({ status: 415 });
+		await expect(importUrl('https://x/i', deps({ 'https://x/i': { contentType: 'image/png' } }))).rejects.toMatchObject({ status: 415, message: 'That address is not a web page' });
 		expect((await importUrl('https://x/n', deps({ 'https://x/n': { contentType: '', body: Buffer.from(recipePage) } }))).method).toBe('structured');
 	});
 });
@@ -66,7 +74,12 @@ describe('importText and importPhotos', () => {
 	it('turns text into a recipe', async () => {
 		const model = fakeModel(good);
 		expect(await importText('Boil water', deps({}, model))).toMatchObject({ title: 'Gran soup', method: 'ai', imageUrl: null });
-		await expect(importText('x', deps({}, null as never, null))).rejects.toMatchObject({ status: 501 });
+		expect(JSON.stringify(model.doGenerateCalls[0].prompt)).toContain('Boil water');
+		await importText(`${'b'.repeat(60_000)}TAIL`, deps({}, model));
+		const prompt = JSON.stringify(model.doGenerateCalls[1].prompt);
+		expect(prompt).toContain('b'.repeat(60_000));
+		expect(prompt).not.toContain('TAIL');
+		await expect(importText('x', deps({}, null as never, null))).rejects.toMatchObject({ status: 501, message: 'Set LLM_MODEL to turn pasted text into a recipe' });
 	});
 
 	it('reads photos with the vision model', async () => {
@@ -78,9 +91,16 @@ describe('importText and importPhotos', () => {
 		const prompt = vision.doGenerateCalls[0].prompt;
 		const user = prompt.find((m) => m.role === 'user');
 		expect(JSON.stringify(user)).toContain('These photos show one recipe, in order. It serves 4.');
-		expect((user?.content as Array<{ type: string }>).filter((p) => p.type === 'file')).toHaveLength(2);
-		await expect(importPhotos([], null, deps({}))).rejects.toMatchObject({ status: 400 });
-		await expect(importPhotos([photo], null, deps({}, null as never, null))).rejects.toMatchObject({ status: 501 });
+		expect(user?.content).toEqual([
+			{ type: 'text', text: 'These photos show one recipe, in order. It serves 4.' },
+			expect.objectContaining({ type: 'file', mediaType: 'image/jpeg' }),
+			expect.objectContaining({ type: 'file', mediaType: 'image/jpeg' })
+		]);
+		await expect(importPhotos([], null, deps({}))).rejects.toMatchObject({ status: 400, message: 'Add at least one photo' });
+		await expect(importPhotos([photo], null, deps({}, null as never, null))).rejects.toMatchObject({
+			status: 501,
+			message: 'Set LLM_MODEL (or LLM_VISION_MODEL) to a model that reads images to import photos'
+		});
 		await importPhotos([photo], null, deps({}, text, vision));
 		expect(JSON.stringify(vision.doGenerateCalls[1].prompt)).toContain('in order."');
 	});
@@ -91,6 +111,6 @@ describe('downloadImage', () => {
 		const d = deps({ 'https://x/a.jpg': { body: Buffer.from([0xff, 0xd8, 0xff, 1]) }, 'https://x/b.gif': { body: Buffer.from('GIF89a') } });
 		expect(await downloadImage('https://x/a.jpg', d, 100)).toEqual({ data: new Uint8Array([0xff, 0xd8, 0xff, 1]), ext: 'jpg' });
 		expect(d.asked[0]).toMatch(/^image\//);
-		await expect(downloadImage('https://x/b.gif', d, 100)).rejects.toMatchObject({ status: 415 });
+		await expect(downloadImage('https://x/b.gif', d, 100)).rejects.toMatchObject({ status: 415, message: 'That image is not a JPEG, PNG, WebP or HEIC photo' });
 	});
 });

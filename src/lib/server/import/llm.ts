@@ -20,9 +20,9 @@ const COMPATIBLE_DEFAULTS: Record<string, string> = {
 export const PROVIDERS = ['anthropic', 'openai', 'google', 'openai-compatible', ...Object.keys(COMPATIBLE_DEFAULTS)];
 
 export function parseModelSpec(spec: string): { provider: string; modelId: string } {
-	const index = spec.indexOf(':');
-	const provider = index === -1 ? '' : spec.slice(0, index).trim().toLowerCase();
-	const modelId = index === -1 ? '' : spec.slice(index + 1).trim();
+	const [head, ...rest] = spec.split(':');
+	const provider = head.trim().toLowerCase();
+	const modelId = rest.join(':').trim();
 	if (!provider || !modelId) throw new ConfigError(`LLM model "${spec}" must look like provider:model, for example anthropic:claude-opus-5-5`);
 	return { provider, modelId };
 }
@@ -94,9 +94,7 @@ export type UserContent = Array<{ type: 'text'; text: string } | { type: 'file';
 
 export async function askForCooklang(model: LanguageModel, content: UserContent, maxOutputTokens: number, signal?: AbortSignal): Promise<{ text: string; warnings: string[] }> {
 	const messages: Parameters<typeof generateText>[0]['messages'] & object = [{ role: 'user', content }];
-	let text = '';
-	let issues: string[] = [];
-	for (let attempt = 0; attempt < 2; attempt++) {
+	for (let attempt = 1; ; attempt++) {
 		let reply: string;
 		try {
 			const result = await generateText({ model, instructions: INSTRUCTIONS, messages, maxOutputTokens, abortSignal: signal ?? AbortSignal.timeout(180_000) });
@@ -105,14 +103,16 @@ export async function askForCooklang(model: LanguageModel, content: UserContent,
 			throw new ImportError(`The AI model could not be reached: ${error instanceof Error ? error.message : error}`, 502);
 		}
 		if (reply.trim() === 'NOT_A_RECIPE') throw new ImportError('No recipe was found in that', 422);
-		text = extractCooklang(reply);
-		issues = problems(text);
+		const text = extractCooklang(reply);
+		const issues = problems(text);
 		if (issues.length === 0) return { text, warnings: [] };
+		if (attempt >= 2) {
+			if (!text) throw new ImportError('The AI model gave an empty answer', 502);
+			return { text, warnings: issues };
+		}
 		messages.push(
 			{ role: 'assistant', content: reply },
 			{ role: 'user', content: `That doesn't parse as a complete Cooklang recipe:\n- ${issues.join('\n- ')}\nReply with the corrected recipe only.` }
 		);
 	}
-	if (!text) throw new ImportError('The AI model gave an empty answer', 502);
-	return { text, warnings: issues };
 }

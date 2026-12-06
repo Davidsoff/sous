@@ -58,7 +58,7 @@ export function pageText(html: string): string {
 
 export function metaContent(html: string, name: string): string | null {
 	const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-	for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+	for (const [tag] of html.matchAll(/<meta\b[^>]*>/gi)) {
 		if (!new RegExp(`\\b(?:property|name)\\s*=\\s*["']${escaped}["']`, 'i').test(tag)) continue;
 		const content = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
 		if (content) return decodeEntities(content[1] ?? content[2]).trim() || null;
@@ -77,7 +77,7 @@ export function jsonLdBlocks(html: string): unknown[] {
 				// Some sites leave raw newlines inside strings.
 				blocks.push(JSON.parse(raw.replace(/[\n\r\t]+/g, ' ')));
 			} catch {
-				continue;
+				// Not JSON at all: skip the block.
 			}
 		}
 	}
@@ -88,12 +88,12 @@ export function decodeHtml(body: Uint8Array, contentType: string): string {
 	const header = /charset\s*=\s*["']?([\w-]+)/i.exec(contentType)?.[1];
 	const head = new TextDecoder('latin1').decode(body.subarray(0, 2048));
 	const meta = /<meta[^>]+charset\s*=\s*["']?([\w-]+)/i.exec(head)?.[1];
-	for (const label of [header, meta, 'utf-8']) {
+	for (const label of [header, meta]) {
 		if (!label) continue;
 		try {
 			return new TextDecoder(label).decode(body);
 		} catch {
-			continue;
+			// Unknown charset: try the next one, then UTF-8.
 		}
 	}
 	return new TextDecoder().decode(body);

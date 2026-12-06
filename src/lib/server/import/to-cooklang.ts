@@ -4,7 +4,6 @@ import type { ImportedRecipe } from './jsonld';
 
 export function escapeStep(text: string): string {
 	return text
-		.replace(/\s+/g, ' ')
 		.replace(/@/g, ' at ')
 		.replace(/#(?=\S)/g, 'no. ')
 		.replace(/~/g, '≈')
@@ -37,10 +36,9 @@ function singular(word: string): string {
 
 // `large red onions` → `large red onions`, `onions`, `onion`.
 export function nameVariants(name: string): string[] {
-	const words = name.toLowerCase().split(/\s+/).filter(Boolean);
-	const last = words[words.length - 1] ?? '';
-	const variants = [words.join(' '), words.map(singular).join(' ')];
-	if (words.length > 1) variants.push(words.slice(-2).join(' '), last, singular(last));
+	const words = name.toLowerCase().match(/\S+/g) ?? [];
+	const last = words.at(-1) ?? '';
+	const variants = [words.join(' '), words.map(singular).join(' '), words.slice(-2).join(' '), last, singular(last)];
 	return [...new Set(variants)].filter((v) => v.length >= 3);
 }
 
@@ -100,14 +98,14 @@ function isHeading(line: string): boolean {
 export function frontMatter(recipe: ImportedRecipe): string {
 	const meta: Record<string, unknown> = {};
 	const put = (key: string, value: unknown) => {
-		if (value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0)) return;
+		if (value === null || value === '' || (Array.isArray(value) && value.length === 0)) return;
 		meta[key] = value;
 	};
 	put('title', recipe.title);
 	put('description', recipe.description);
 	put('author', recipe.author);
 	if (recipe.sourceUrl) put('source', recipe.sourceName ? { name: recipe.sourceName, url: recipe.sourceUrl } : recipe.sourceUrl);
-	const servings = recipe.servings && /^\d+$/.test(recipe.servings.trim()) ? Number(recipe.servings.trim()) : recipe.servings;
+	const servings = recipe.servings && /^\d+$/.test(recipe.servings.trim()) ? Number(recipe.servings) : recipe.servings;
 	put('servings', servings);
 	put('prep time', minutes(recipe.prepMinutes));
 	put('cook time', minutes(recipe.cookMinutes));

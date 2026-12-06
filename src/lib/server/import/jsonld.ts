@@ -44,7 +44,7 @@ export function findRecipeNode(value: unknown, depth = 0): Node | null {
 		return null;
 	}
 	if (!isNode(value)) return null;
-	if (types(value).some((t) => t.replace(/^.*[/:]/, '') === 'Recipe')) return value;
+	if (types(value).some((t) => t.replace(/.*[/:]/, '') === 'Recipe')) return value;
 	for (const key of ['@graph', 'mainEntity', 'mainEntityOfPage', 'itemListElement', 'item']) {
 		const found = findRecipeNode(value[key], depth + 1);
 		if (found) return found;
@@ -104,7 +104,7 @@ function imageUrl(value: unknown): string | null {
 export function isoMinutes(value: unknown): number | null {
 	if (typeof value !== 'string') return null;
 	const match = /^P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i.exec(value.trim());
-	if (!match || value.trim().length < 3) return null;
+	if (!match) return null;
 	const [, days, hours, minutes, seconds] = match.map((m) => Number(m ?? 0));
 	const total = days * 1440 + hours * 60 + minutes + seconds / 60;
 	return total > 0 ? Math.round(total) : null;
@@ -118,7 +118,7 @@ function servings(value: unknown): string | null {
 function stepTexts(value: unknown): string[] {
 	if (typeof value === 'string') {
 		return value
-			.split(/<\/p>|<br\s*\/?>|\n+/i)
+			.split(/<\/p>|<br\s*\/?>|\n/i)
 			.map((line) => plainText(line))
 			.filter(Boolean);
 	}
@@ -137,13 +137,13 @@ function sections(value: unknown): ImportedSection[] {
 	const items = Array.isArray(value) ? value.flat(2) : [value];
 	for (const item of items) {
 		if (isNode(item) && types(item).includes('HowToSection')) {
-			if (loose.length) result.push({ name: null, steps: loose.splice(0) });
+			result.push({ name: null, steps: loose.splice(0) });
 			result.push({ name: text(item.name), steps: stepTexts(item.itemListElement) });
 		} else {
 			loose.push(...stepTexts(item));
 		}
 	}
-	if (loose.length) result.push({ name: null, steps: loose });
+	result.push({ name: null, steps: loose });
 	return result.filter((s) => s.steps.length > 0);
 }
 
@@ -153,7 +153,7 @@ export function findRecipe(html: string, pageUrl: string): ImportedRecipe | null
 	const ingredients = (Array.isArray(node.recipeIngredient) ? node.recipeIngredient : Array.isArray(node.ingredients) ? node.ingredients : [])
 		.map(text)
 		.filter((v): v is string => v !== null);
-	const keywords = [...new Set(list(node.keywords).map((k) => k.trim()).filter((k) => k.length <= 40))].slice(0, 12);
+	const keywords = [...new Set(list(node.keywords).filter((k) => k.length <= 40))].slice(0, 12);
 	const canonical = absolute(text(node.url), pageUrl);
 	return {
 		title: text(node.name) ?? metaContent(html, 'og:title'),
