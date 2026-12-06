@@ -56,7 +56,7 @@ function escapeRegex(text: string): string {
 export function annotateSteps(steps: string[], ingredients: IngredientLine[]): { steps: string[]; unused: number[] } {
 	const used = new Set<number>();
 	const patterns = ingredients.map((ingredient) =>
-		nameVariants(ingredient.name).map((variant) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegex(variant).replace(/ /g, '\\s+')}(?![\\p{L}\\p{N}])`, 'iu'))
+		nameVariants(ingredient.name).map((variant) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegex(variant).replace(/ /g, '\\s+')}(?![\\p{L}\\p{N}])`, 'giu'))
 	);
 	const result = steps.map((step) => {
 		const taken: Array<[number, number]> = [...step.matchAll(/~\{[^}]*\}/g)].map((m) => [m.index, m.index + m[0].length]);
@@ -65,11 +65,11 @@ export function annotateSteps(steps: string[], ingredients: IngredientLine[]): {
 		for (const index of order) {
 			if (used.has(index)) continue;
 			for (const pattern of patterns[index]) {
-				const match = pattern.exec(step);
-				if (!match) continue;
-				const start = match.index;
-				const end = start + match[0].length;
-				if (taken.some(([s, e]) => start < e && end > s)) continue;
+				const free = [...step.matchAll(pattern)]
+					.map((match): [number, number] => [match.index, match.index + match[0].length])
+					.find(([start, end]) => !taken.some(([s, e]) => start < e && end > s));
+				if (!free) continue;
+				const [start, end] = free;
 				taken.push([start, end]);
 				found.push({ start, end, ingredient: index });
 				used.add(index);

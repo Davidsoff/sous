@@ -79,8 +79,20 @@ describe('annotateSteps', () => {
 	it('leaves timers alone', () => {
 		const { steps } = annotateSteps(['Wait ~{10%minutes}.'], [parseIngredientLine('mint')]);
 		expect(steps).toEqual(['Wait ~{10%minutes}.']);
-		const inside = annotateSteps(['Rest ~{10%minutes}, then count the minutes.'], [parseIngredientLine('minutes')]);
-		expect(inside.steps).toEqual(['Rest ~{10%minutes}, then count the minutes.']);
+		const inside = annotateSteps(['Rest ~{10%minutes}.'], [parseIngredientLine('minutes')]);
+		expect(inside).toEqual({ steps: ['Rest ~{10%minutes}.'], unused: [0] });
+	});
+	it('marks a later mention when the first one is inside a timer', () => {
+		const { steps, unused } = annotateSteps(['Rest ~{10%minutes}, then count the minutes.', 'Add the minutes.'], [parseIngredientLine('minutes')]);
+		expect(steps).toEqual(['Rest ~{10%minutes}, then count the @minutes.', 'Add the minutes.']);
+		expect(unused).toEqual([]);
+	});
+	it('marks a shorter name at a later mention outside a longer name', () => {
+		const ingredients = ['1 tbsp oil', '2 tbsp sesame oil'].map(parseIngredientLine);
+		expect(annotateSteps(['Drizzle the sesame oil, then a little oil.'], ingredients)).toEqual({
+			steps: ['Drizzle the @sesame oil{2%tbsp}, then a little @oil{1%tbsp}.'],
+			unused: []
+		});
 	});
 	it('marks words that touch a timer', () => {
 		const ingredients = ['salt', 'pepper'].map(parseIngredientLine);
