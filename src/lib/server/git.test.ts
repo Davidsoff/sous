@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { gitConfigEnv, GitError, GitRepo, parseLog, remoteAuthEnv, sshEnv, tokenAuthEnv } from './git';
@@ -49,6 +49,7 @@ describe('environment helpers', () => {
 			{ hash: 'a', author: 'Alice', email: 'a@x', date: '2026-01-01', message: 'Add' },
 			{ hash: 'b', author: 'Bob', email: 'b@x', date: '2026-01-02', message: '' }
 		]);
+		expect(parseLog('c\x1fCem\x1fc@x\x1f2026-01-03\x1e')).toEqual([{ hash: 'c', author: 'Cem', email: 'c@x', date: '2026-01-03', message: '' }]);
 	});
 });
 
@@ -65,6 +66,8 @@ describe('GitRepo without a remote', () => {
 		expect(await repo.commit('Nothing', alice, ['Soup [v2].cook'])).toBeNull();
 		const [entry] = await repo.log('Soup [v2].cook');
 		expect(entry).toMatchObject({ hash, author: 'Alice', email: 'alice@test', message: 'Add soup' });
+		expect(entry.date).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}([+-]\d{2}:\d{2}|Z)$/);
+		expect(git(dir, 'remote').trim()).toBe('');
 		expect(git(dir, 'log', '-1', '--format=%cn <%ce>').trim()).toBe('Sous <sous@test>');
 		expect(await repo.sync()).toEqual({ pulled: false, pushed: false });
 		expect(await repo.isDirty()).toBe(false);
@@ -78,6 +81,7 @@ describe('GitRepo without a remote', () => {
 		expect(await repo.commit('Only ghosts', alice, ['ghost.cook'])).toBeNull();
 		expect(await repo.isDirty()).toBe(true);
 		expect(await repo.commit('All', alice)).not.toBeNull();
+		expect((await repo.log(null)).map((e) => e.message)).toEqual(['All']);
 		rmSync(join(dir, 'a.cook'));
 		expect(await repo.commit('Delete', alice, ['a.cook', 'ghost.cook'])).not.toBeNull();
 	});
@@ -99,10 +103,65 @@ describe('GitRepo without a remote', () => {
 		await expect(repo.show('HEAD~1', 'new.cook')).rejects.toThrow('Invalid revision');
 	});
 
+	it('commits paths literally, not as patterns', async () => {
+		const dir = join(root.dir, 'local');
+		const repo = repoAt(dir, null);
+		await repo.init();
+		writeFileSync(join(dir, '*.cook'), 'Star');
+		writeFileSync(join(dir, 'b.cook'), 'B');
+		expect(await repo.commit('Star', alice, ['*.cook'])).not.toBeNull();
+		expect(git(dir, 'ls-files').trim()).toBe('*.cook');
+	});
+
+	it('shows a file at a commit that did not change it', async () => {
+		const dir = join(root.dir, 'local');
+		const repo = repoAt(dir, null);
+		await repo.init();
+		writeFileSync(join(dir, 'a.cook'), 'A');
+		await repo.commit('A', alice);
+		writeFileSync(join(dir, 'b.cook'), 'B');
+		const later = (await repo.commit('B', alice))!;
+		expect(await repo.show(later, 'a.cook')).toBe('A');
+	});
+
+	it('refuses revisions that are not commit hashes', async () => {
+		const dir = join(root.dir, 'local');
+		const repo = repoAt(dir, null);
+		await repo.init();
+		writeFileSync(join(dir, 'a.cook'), 'A');
+		const hash = (await repo.commit('A', alice))!;
+		for (const bad of ['HEAD~1', `x${hash}`, `${hash}^`, `--output=/tmp/${hash}`, hash.slice(0, 6)]) {
+			await expect(repo.show(bad, 'a.cook')).rejects.toMatchObject({ message: 'Invalid revision', args: ['show'], stderr: '' });
+		}
+	});
+
 	it('reports git failures', async () => {
 		const repo = repoAt(join(root.dir, 'local'), null);
 		await repo.init();
-		await expect(repo.run(['frobnicate'])).rejects.toBeInstanceOf(GitError);
+		const error = await repo.run(['frobnicate']).catch((e: unknown) => e);
+		expect(error).toBeInstanceOf(GitError);
+		expect(error).toMatchObject({
+			name: 'GitError',
+			message: "git frobnicate failed: git: 'frobnicate' is not a git command. See 'git --help'.",
+			args: ['frobnicate']
+		});
+	});
+
+	it('reports failures without output, and does not hide them in the log', async () => {
+		const repo = repoAt(join(root.dir, 'missing'), null);
+		await expect(repo.run(['status'])).rejects.toMatchObject({ message: expect.stringMatching(/^git status failed: .*ENOENT/), stderr: '' });
+		await expect(repo.log(null)).rejects.toBeInstanceOf(GitError);
+	});
+
+	it('keeps files in a folder that has no repository yet', async () => {
+		const dir = join(root.dir, 'local');
+		const remote = remoteWithRecipes(root.dir, { 'Pasta.cook': 'x\n' });
+		mkdirSync(dir);
+		writeFileSync(join(dir, 'Mine.cook'), 'mine\n');
+		await repoAt(dir, remote).init();
+		expect(readFileSync(join(dir, 'Mine.cook'), 'utf8')).toBe('mine\n');
+		expect(git(dir, 'remote', 'get-url', 'origin').trim()).toBe(remote);
+		expect(git(dir, 'branch', '--show-current').trim()).toBe('main');
 	});
 
 	it('adds a remote to an existing repository', async () => {
@@ -167,6 +226,24 @@ describe('GitRepo with a remote', () => {
 		await repo.init();
 		expect(await repo.sync()).toEqual({ pulled: true, pushed: false });
 		expect(readFileSync(join(dir, 'Pasta.cook'), 'utf8')).toBe('x\n');
+	});
+
+	it('does not push when it only pulls', async () => {
+		const remote = remoteWithRecipes(root.dir, { 'Pasta.cook': 'x\n' });
+		const a = repoAt(join(root.dir, 'a'), remote);
+		const b = repoAt(join(root.dir, 'b'), remote);
+		await a.init();
+		await b.init();
+		git(b.dir, 'config', 'remote.origin.pushurl', join(root.dir, 'read-only.git'));
+		writeFileSync(join(a.dir, 'Soup.cook'), 'Boil @water.\n');
+		await a.commit('Add soup', alice);
+		await a.sync();
+		expect(await b.sync()).toEqual({ pulled: true, pushed: false });
+	});
+
+	it('stops when the clone fails for another reason than a missing branch', async () => {
+		const repo = repoAt(join(root.dir, 'a'), join(root.dir, 'nothing-here.git'));
+		await expect(repo.init()).rejects.toMatchObject({ args: expect.arrayContaining(['--branch']) });
 	});
 
 	it('does nothing for an empty remote and an empty clone', async () => {

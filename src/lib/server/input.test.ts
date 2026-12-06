@@ -55,7 +55,7 @@ describe('input', () => {
 		expect(quantity({ q: 2 }, 'q')).toEqual({ value: { kind: 'number', value: 2 }, unit: null, scalable: true });
 		expect(quantity({ q: '2%kg' }, 'q')).toEqual({ value: { kind: 'number', value: 2 }, unit: 'kg', scalable: true });
 		expect(quantity({ q: 'x'.repeat(100) }, 'q')).not.toBeNull();
-		for (const bad of [0, -1, Infinity, '{', '}', 'a\nb', 'x'.repeat(101), true, {}]) {
+		for (const bad of [0, -1, Infinity, '{', '}', 'a\nb', 'x'.repeat(101), true, {}, { length: 1 }, ['2']]) {
 			expect(() => quantity({ q: bad }, 'q')).toThrow('"q" must be an amount like 2 or 2%kg');
 		}
 	});

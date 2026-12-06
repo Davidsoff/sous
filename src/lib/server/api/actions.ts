@@ -6,7 +6,7 @@ import type { RecipeStore } from '../store';
 import { addToPlan, moveInPlan, removeFromPlan, setDinnerServings } from '../services/plan';
 import { deletePantryItem, saveAisleText, savePantryItem, setAisle } from '../services/pantry';
 import { addItems, addReferences, clearList, removeChecked, removeEntry, removeItems, setChecked, updateEntry } from '../services/shopping';
-import { isCalendarDate, isIsoWeek } from '../../cooklang/calendar';
+import { isCalendarDate } from '../../cooklang/calendar';
 import { MAX_SERVINGS } from '../../cooklang/dinner';
 import { mealLabelProblem } from '../../cooklang/menu';
 import { parsePantryDate, type PantryItem } from '../../cooklang/pantry';
@@ -25,7 +25,7 @@ export function freePath(store: RecipeStore, folder: string | null, title: strin
 export async function createRecipe(store: RecipeStore, author: Author, body: Body) {
 	const content = text(body, 'text', { max: MAX_RECIPE });
 	const explicit = optionalText(body, 'path', { max: 1000 });
-	const title = optionalText(body, 'title', { max: 300 }) ?? parseRecipe(content).meta.title ?? 'Untitled recipe';
+	const title = optionalText(body, 'title', { max: 300 }) ?? parseRecipe(content).meta.title ?? '';
 	const path = explicit ? recipePath(explicit) : freePath(store, optionalText(body, 'folder', { max: 800 }), title);
 	return store.save(path, content, author, { message: optionalText(body, 'message', { max: 500 }) ?? undefined });
 }
@@ -80,14 +80,8 @@ function planDate(value: string, key: string): string {
 	return value;
 }
 
-function planWeek(body: Body): string {
-	const week = text(body, 'week', { max: 8 });
-	if (!isIsoWeek(week)) throw new InputError(`"week" must be a week that exists, like 2026-W49`);
-	return week;
-}
-
 function mealLabel(body: Body, key: string): string | null {
-	const label = optionalText(body, key, { max: 1000 })?.trim() || null;
+	const label = optionalText(body, key, { max: 1000 });
 	const problem = mealLabelProblem(label);
 	if (problem) throw new InputError(`"${key}": ${problem}`);
 	return label;
@@ -114,7 +108,7 @@ export async function planAction(store: RecipeStore, author: Author, plansDir: s
 			return moveInPlan(store, author, plansDir, from, to);
 		}
 		case 'set-dinner-servings': {
-			const week = planWeek(body);
+			const week = text(body, 'week', { max: 8 });
 			const date = optionalText(body, 'date', { max: 10 });
 			return setDinnerServings(store, author, plansDir, week, date === null ? null : planDate(date, 'date'), optionalServings(body));
 		}

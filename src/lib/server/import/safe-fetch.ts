@@ -37,8 +37,10 @@ for (const [network, prefix] of [
 	privateRanges.addSubnet(network, prefix, 'ipv6');
 }
 
+const unbracket = (address: string) => address.replace(/^\[|\]$/g, '');
+
 export function isPublicAddress(address: string): boolean {
-	const plain = address.replace(/^\[|\]$/g, '');
+	const plain = unbracket(address);
 	// BlockList also checks IPv4-mapped IPv6 addresses (::ffff:127.0.0.1) against the IPv4 ranges.
 	const type = isIP(plain);
 	if (type === 0) return false;
@@ -59,15 +61,15 @@ export interface FetchedPage {
 	body: Buffer;
 }
 
-type LookupCallback = (error: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void;
+type LookupCallback = (error: NodeJS.ErrnoException | null, address?: string | LookupAddress[], family?: number) => void;
 
-function guardedLookup(allowPrivate: boolean) {
+export function guardedLookup(allowPrivate: boolean) {
 	return (hostname: string, options: { all?: boolean }, callback: LookupCallback) => {
 		dnsLookup(hostname, { all: true }, (error, addresses) => {
-			if (error) return callback(error, []);
+			if (error) return callback(error);
 			const bad = addresses.find((a) => !isPublicAddress(a.address));
 			if (!allowPrivate && bad) {
-				return callback(Object.assign(new ImportError(`${hostname} is on a private network, so it can't be imported from`, 403), { code: 'EPRIVATE' }), []);
+				return callback(new ImportError(`${hostname} is on a private network, so it can't be imported from`, 403));
 			}
 			if (options.all) callback(null, addresses);
 			else callback(null, addresses[0].address, addresses[0].family);
@@ -76,7 +78,7 @@ function guardedLookup(allowPrivate: boolean) {
 }
 
 function decode(response: IncomingMessage): Readable {
-	switch ((response.headers['content-encoding'] ?? '').toLowerCase()) {
+	switch (response.headers['content-encoding']?.toLowerCase()) {
 		case 'gzip':
 		case 'x-gzip':
 			return response.pipe(createGunzip());
@@ -94,7 +96,6 @@ function once(url: URL, options: FetchOptions, signal: AbortSignal): Promise<{ s
 		const request = (url.protocol === 'https:' ? httpsRequest : httpRequest)(
 			url,
 			{
-				method: 'GET',
 				headers: {
 					accept: options.accept,
 					'accept-encoding': 'gzip, deflate, br',
@@ -110,7 +111,7 @@ function once(url: URL, options: FetchOptions, signal: AbortSignal): Promise<{ s
 					response.resume();
 					return resolve({ status, location: response.headers.location ?? null, page: null });
 				}
-				if (status < 200 || status >= 300) {
+				if (status < 200 || status >= 400) {
 					response.resume();
 					return reject(new ImportError(`The site answered with HTTP ${status}`, 502));
 				}
@@ -146,13 +147,12 @@ function once(url: URL, options: FetchOptions, signal: AbortSignal): Promise<{ s
 export function checkUrl(input: string, allowPrivate: boolean): URL {
 	let url: URL;
 	try {
-		url = new URL(input.trim());
+		url = new URL(input);
 	} catch {
 		throw new ImportError('That is not a web address', 400);
 	}
 	if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new ImportError('Only http and https addresses can be imported', 400);
-	const host = url.hostname.replace(/^\[|\]$/g, '');
-	if (!allowPrivate && isIP(host) !== 0 && !isPublicAddress(host)) {
+	if (!allowPrivate && isIP(unbracket(url.hostname)) !== 0 && !isPublicAddress(url.hostname)) {
 		throw new ImportError(`${url.hostname} is on a private network, so it can't be imported from`, 403);
 	}
 	url.username = '';

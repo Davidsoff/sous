@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { RecipeStore } from '../store';
 import { seededStore } from '../services/test-store';
-import { alice } from '../test-helpers';
+import { alice, git } from '../test-helpers';
 import { parseMenu } from '../../cooklang/menu';
 import { createRecipe, freePath, pantryAction, planAction, shoppingAction, updateRecipe } from './actions';
 
@@ -42,6 +42,7 @@ describe('recipe actions', () => {
 		expect((await updateRecipe(store, alice, 'Soup', { text: 'Boil @water{1%l}.' })).path).toBe('Soup');
 		expect((await updateRecipe(store, alice, 'Soup', { text: 'x', path: 'Soups/Soup', message: 'Move' })).path).toBe('Soups/Soup');
 		expect(store.exists('Soup')).toBe(false);
+		await expect(updateRecipe(store, alice, 'Soups/Soup', { text: 'x'.repeat(500_001) })).rejects.toThrow('"text" is longer than 500000 characters');
 	});
 });
 
@@ -87,6 +88,9 @@ describe('plan actions', () => {
 		await planAction(store, alice, 'Plans', { action: 'remove', date: '2026-12-05', meal: 0, entry: 0 });
 		expect(await store.readData('Plans/2026-W49.menu')).not.toContain('Soup');
 		await expect(planAction(store, alice, 'Plans', { action: 'add', date: '2026-12-04' })).rejects.toThrow('"name" must be text');
+		await planAction(store, alice, 'Plans', { action: 'add', date: '2026-12-04', name: '@milk,' });
+		await store.flush();
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toMatch(/; Plan milk on Friday 2026-12-04$/);
 	});
 
 	it('sets and removes dinner servings for a week and a day', async () => {
@@ -106,6 +110,7 @@ describe('plan actions', () => {
 		await expect(set({ servings: 101 })).rejects.toThrow('"servings" must be 100 or less');
 		await expect(set({ week: '2026-W50x', servings: 3 })).rejects.toThrow('"week" is longer than 8');
 		await expect(set({ week: undefined, servings: 3 })).rejects.toThrow('"week" must be text');
+		await expect(set({ week: '2026-W54', servings: 3 })).rejects.toThrow('"week" must be a week that exists, like 2026-W49');
 		await expect(set({ date: '2026-12-110', servings: 3 })).rejects.toThrow('"date" is longer than 10');
 	});
 });

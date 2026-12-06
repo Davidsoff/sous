@@ -21,6 +21,10 @@ describe('proxyList', () => {
 		expect(isTrusted(list, 'fe80::1')).toBe(false);
 		expect(isTrusted(list, 'not-an-ip')).toBe(false);
 		expect(isTrusted(list, '')).toBe(false);
+		expect(isTrusted(list, 'x::ffff:10.1.2.3')).toBe(false);
+		expect(isTrusted(list, '::ffff:10.1.2.3x')).toBe(false);
+		expect(isTrusted(list, '::ffff:192.168.1.6')).toBe(false);
+		expect(isTrusted(list, '::ffff:0a01:0203')).toBe(true);
 	});
 	it('rejects things that are not addresses', () => {
 		expect(() => proxyList(['ingress.local'])).toThrow('Not an IP address or range: ingress.local');
@@ -45,6 +49,15 @@ describe('authenticate', () => {
 		expect(result).toEqual({ ok: true, user: { id: 'alice', name: 'Alice A', email: 'a@x', groups: ['family', 'admins'] } });
 	});
 
+	it('trims whitespace that the Headers class keeps', () => {
+		const result = authenticate(headers({ 'Remote-User': '\u00a0dana\u00a0', 'Remote-Name': '\u00a0Dana D\u00a0', 'Remote-Email': '\u00a0d@x\u00a0' }), '', forward);
+		expect(result).toEqual({ ok: true, user: { id: 'dana', name: 'Dana D', email: 'd@x', groups: [] } });
+		expect(authenticate(headers({ 'Remote-User': 'dana', 'Remote-Name': '\u00a0', 'Remote-Email': '\u00a0' }), '', forward)).toEqual({
+			ok: true,
+			user: { id: 'dana', name: 'dana', email: 'dana@users.noreply', groups: [] }
+		});
+	});
+
 	it('fills in missing names and emails', () => {
 		const result = authenticate(headers({ 'Remote-User': 'bob', 'Remote-Name': ' ', 'Remote-Email': '' }), '', forward);
 		expect(result).toEqual({ ok: true, user: { id: 'bob', name: 'bob', email: 'bob@users.noreply', groups: [] } });
@@ -53,11 +66,16 @@ describe('authenticate', () => {
 	it('requires the user header', () => {
 		expect(authenticate(headers({}), '', forward)).toMatchObject({ ok: false, status: 401, message: expect.stringContaining('Authelia') });
 		expect(authenticate(headers({ 'Remote-User': '  ' }), '', forward)).toMatchObject({ ok: false, status: 401 });
+		expect(authenticate(headers({ 'Remote-User': '\u00a0' }), '', forward)).toMatchObject({ ok: false, status: 401 });
 	});
 
 	it('checks groups', () => {
 		const config = loadConfig({ AUTH_ALLOWED_GROUPS: 'family,cooks' }).auth;
-		expect(authenticate(headers({ 'Remote-User': 'a', 'Remote-Groups': 'guests' }), '', config)).toMatchObject({ ok: false, status: 403 });
+		expect(authenticate(headers({ 'Remote-User': 'a', 'Remote-Groups': 'guests' }), '', config)).toEqual({
+			ok: false,
+			status: 403,
+			message: 'Your account is not in a group allowed to use this app.'
+		});
 		expect(authenticate(headers({ 'Remote-User': 'a' }), '', config)).toMatchObject({ ok: false, status: 403 });
 		expect(authenticate(headers({ 'Remote-User': 'a', 'Remote-Groups': 'guests,cooks' }), '', config)).toMatchObject({ ok: true });
 	});

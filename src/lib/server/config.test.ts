@@ -105,7 +105,7 @@ describe('loadConfig', () => {
 	it.each(['1', 'true', 'ON', 'yes'])('reads %s as true', (value) => {
 		expect(loadConfig({ IMPORT_ALLOW_PRIVATE_HOSTS: value }).allowPrivateImportHosts).toBe(true);
 	});
-	it.each(['0', 'no', 'truthy', ''])('reads %j as false', (value) => {
+	it.each(['0', 'no', 'truthy', '', 'xon', 'only', '10'])('reads %j as false', (value) => {
 		expect(loadConfig({ IMPORT_ALLOW_PRIVATE_HOSTS: value }).allowPrivateImportHosts).toBe(false);
 	});
 

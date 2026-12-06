@@ -43,8 +43,8 @@ export function optionalText(body: Body, key: string, options: { max?: number } 
 
 export function integer(body: Body, key: string, min = 0): number {
 	const value = body[key];
-	if (typeof value !== 'number' || !Number.isInteger(value) || value < min) throw new InputError(`"${key}" must be a whole number of at least ${min}`);
-	return value;
+	if (!Number.isInteger(value) || (value as number) < min) throw new InputError(`"${key}" must be a whole number of at least ${min}`);
+	return value as number;
 }
 
 export function flag(body: Body, key: string): boolean {
@@ -64,14 +64,14 @@ export function textList(body: Body, key: string, maxItems = 500): string[] {
 export function quantity(body: Body, key: string): Quantity | null {
 	const value = body[key];
 	if (value === undefined || value === null) return null;
-	if (typeof value === 'number' && Number.isFinite(value) && value > 0) return { value: { kind: 'number', value }, unit: null, scalable: true };
+	if (Number.isFinite(value) && (value as number) > 0) return { value: { kind: 'number', value: value as number }, unit: null, scalable: true };
 	if (typeof value === 'string' && value.length <= 100 && !/[{}\n]/.test(value)) return parseQuantity(value);
 	throw new InputError(`"${key}" must be an amount like 2 or 2%kg`);
 }
 
 export function oneOf<T extends string>(body: Body, key: string, options: readonly T[]): T {
 	const value = body[key];
-	if (typeof value !== 'string' || !(options as readonly string[]).includes(value)) {
+	if (!(options as readonly unknown[]).includes(value)) {
 		throw new InputError(`"${key}" must be one of: ${options.join(', ')}`);
 	}
 	return value as T;

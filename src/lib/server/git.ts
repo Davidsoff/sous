@@ -122,11 +122,10 @@ export class GitRepo {
 				});
 			} else {
 				await this.run(['init', '--initial-branch', this.options.branch]);
-				if (this.options.remote) await this.run(['remote', 'add', 'origin', this.options.remote]);
 			}
 		}
 		if (this.options.remote) {
-			const current = (await this.run(['remote'])).split('\n').map((r) => r.trim());
+			const current = (await this.run(['remote'])).split('\n');
 			if (!current.includes('origin')) await this.run(['remote', 'add', 'origin', this.options.remote]);
 			else await this.run(['remote', 'set-url', 'origin', this.options.remote]);
 		}
@@ -141,7 +140,7 @@ export class GitRepo {
 	}
 
 	async isDirty(): Promise<boolean> {
-		return (await this.run(['status', '--porcelain'])).trim() !== '';
+		return (await this.run(['status', '--porcelain'])) !== '';
 	}
 
 	async commit(message: string, author: Author, paths: string[] | null = null): Promise<string | null> {
@@ -149,7 +148,7 @@ export class GitRepo {
 		if (targets.length === 0) return null;
 		await this.run(['add', '--all', '--', ...targets]);
 		const staged = await this.run(['diff', '--cached', '--name-only']);
-		if (!staged.trim()) return null;
+		if (!staged) return null;
 		await this.run(['commit', '--quiet', '--no-verify', '-m', message], {
 			GIT_AUTHOR_NAME: author.name,
 			GIT_AUTHOR_EMAIL: author.email
@@ -160,13 +159,13 @@ export class GitRepo {
 	// `git add` refuses paths that are neither on disk nor in the index, like a never-committed file that was deleted.
 	private async existingOrTracked(paths: string[]): Promise<string[]> {
 		const unique = [...new Set(paths)];
-		const tracked = new Set((await this.run(['ls-files', '-z', '--', ...unique])).split('\0').filter(Boolean));
+		const tracked = new Set((await this.run(['ls-files', '-z', '--', ...unique])).split('\0'));
 		return unique.filter((path) => tracked.has(path) || existsSync(join(this.dir, path)));
 	}
 
 	async remoteBranchExists(): Promise<boolean> {
 		const out = await this.run(['ls-remote', '--heads', 'origin', this.options.branch]);
-		return out.trim() !== '';
+		return out !== '';
 	}
 
 	// On conflicting lines the local change wins; the remote version stays in history.
@@ -192,10 +191,10 @@ export class GitRepo {
 			throw error;
 		}
 		const after = await this.head();
-		const ahead = Number((await this.run(['rev-list', '--count', `${remote}..HEAD`])).trim());
+		const ahead = Number(await this.run(['rev-list', '--count', `${remote}..HEAD`]));
 		if (ahead > 0) await this.run(['push', '--quiet', 'origin', `HEAD:${branch}`]);
-		const merged = (await this.run(['rev-list', '--count', `${before}..${after}`])).trim();
-		return { pulled: Number(merged) > 0, pushed: ahead > 0 };
+		const merged = Number(await this.run(['rev-list', '--count', `${before}..${after}`]));
+		return { pulled: merged > 0, pushed: ahead > 0 };
 	}
 
 	async log(path: string | null, limit = 50): Promise<LogEntry[]> {
@@ -215,9 +214,9 @@ export class GitRepo {
 		if (!/^[0-9a-f]{7,64}$/i.test(hash)) throw new GitError('Invalid revision', ['show'], '');
 		const names = await this.run(['log', '--follow', '--name-only', '--format=%H', '--', path]);
 		let found = path;
-		const lines = names.split('\n').map((l) => l.trim()).filter(Boolean);
+		const lines = names.split('\n').filter(Boolean);
 		for (let i = 0; i < lines.length - 1; i++) {
-			if (lines[i] === hash || lines[i].startsWith(hash)) {
+			if (lines[i].startsWith(hash)) {
 				found = lines[i + 1];
 				break;
 			}

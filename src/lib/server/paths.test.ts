@@ -5,6 +5,7 @@ describe('cleanPath', () => {
 	it('normalises slashes and spaces', () => {
 		expect(cleanPath(' /Mains/ Pasta /')).toBe('Mains/Pasta');
 		expect(cleanPath('Soup')).toBe('Soup');
+		expect(cleanPath('//Mains/Pasta//')).toBe('Mains/Pasta');
 	});
 	it.each([
 		['', 'Path is empty'],

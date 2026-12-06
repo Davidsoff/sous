@@ -1,9 +1,9 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { gzipSync, brotliCompressSync, deflateSync } from 'node:zlib';
+import { createGzip, gzipSync, brotliCompressSync, deflateSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ImportError } from './errors';
-import { checkUrl, isPublicAddress, safeFetch } from './safe-fetch';
+import { checkUrl, guardedLookup, isPublicAddress, safeFetch } from './safe-fetch';
 
 describe('isPublicAddress', () => {
 	it.each([
@@ -26,6 +26,9 @@ describe('isPublicAddress', () => {
 		['::1', false],
 		['::', false],
 		['[::1]', false],
+		['[2606:4700:4700::1111]', true],
+		['8.8[.8.8', false],
+		['8.8].8.8', false],
 		['fd00::1', false],
 		['fe80::1', false],
 		['ff02::1', false],
@@ -56,11 +59,44 @@ describe('checkUrl', () => {
 	});
 });
 
+describe('guardedLookup', () => {
+	const lookup = (allowPrivate: boolean, hostname: string, all: boolean) =>
+		new Promise<unknown[]>((resolve) => guardedLookup(allowPrivate)(hostname, { all }, (...args) => resolve(args)));
+
+	it('refuses names that point at private addresses', async () => {
+		const [error, address] = await lookup(false, 'localhost', true);
+		expect(error).toBeInstanceOf(ImportError);
+		expect(error).toMatchObject({ status: 403, message: "localhost is on a private network, so it can't be imported from" });
+		expect(address).toBeUndefined();
+	});
+
+	it('answers in the form that the caller asked for', async () => {
+		const [error, addresses] = await lookup(true, 'localhost', true);
+		expect(error).toBeNull();
+		expect(addresses).toEqual(expect.arrayContaining([expect.objectContaining({ address: expect.any(String), family: expect.any(Number) })]));
+		const [, address, family] = await lookup(true, 'localhost', false);
+		expect(address).toBe((addresses as Array<{ address: string }>)[0].address);
+		expect([4, 6]).toContain(family);
+	});
+
+	it('passes DNS errors on', async () => {
+		const [error, address] = await lookup(true, 'name.invalid', true);
+		expect(error).toMatchObject({ code: 'ENOTFOUND' });
+		expect(address).toBeUndefined();
+	});
+});
+
 describe('safeFetch', () => {
 	let server: Server;
 	let base: string;
+	const closed = new Map<string, Promise<void>>();
+	const big = Buffer.alloc(32 * 1024 * 1024, 'x');
+	// Resolves when the server is done with the response: it sent everything, or the client hung up.
+	const serverDone = (path: string) =>
+		Promise.race([closed.get(path), new Promise((_, reject) => setTimeout(() => reject(new Error(`${path} is still open`)), 2000))]);
 	beforeAll(async () => {
 		server = createServer((req, res) => {
+			closed.set(req.url ?? '', new Promise((resolve) => res.on('close', resolve)));
 			const send = (status: number, headers: Record<string, string>, body: Buffer | string = '') => {
 				res.writeHead(status, headers);
 				res.end(body);
@@ -70,6 +106,8 @@ describe('safeFetch', () => {
 					return send(200, { 'content-type': 'text/html' }, `<p>${req.headers['user-agent']}</p>`);
 				case '/gzip':
 					return send(200, { 'content-encoding': 'gzip' }, gzipSync('zipped'));
+				case '/x-gzip':
+					return send(200, { 'content-encoding': 'X-Gzip' }, gzipSync('old zipped'));
 				case '/br':
 					return send(200, { 'content-encoding': 'br' }, brotliCompressSync('brotli'));
 				case '/deflate':
@@ -97,6 +135,20 @@ describe('safeFetch', () => {
 					return send(300, { location: '/page' });
 				case '/bad':
 					return send(400, {});
+				case '/headers':
+					return send(200, { 'content-type': 'application/json' }, JSON.stringify(req.headers));
+				case '/redirect-big':
+					return send(302, { location: '/page' }, big);
+				case '/bad-big':
+					return send(500, {}, big);
+				case '/gzip-open': {
+					res.writeHead(200, { 'content-encoding': 'gzip' });
+					const zip = createGzip();
+					zip.pipe(res);
+					return zip.write('x'.repeat(5000), () => zip.flush());
+				}
+				case '/broken-gzip':
+					return send(200, { 'content-encoding': 'gzip' }, 'not gzip at all');
 				case '/slow':
 					return setTimeout(() => send(200, {}, 'late'), 500);
 				default:
@@ -107,6 +159,7 @@ describe('safeFetch', () => {
 		base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 	});
 	afterAll(() => {
+		server.closeAllConnections();
 		server.close();
 	});
 
@@ -116,10 +169,39 @@ describe('safeFetch', () => {
 		const page = await safeFetch(`${base}/page`, options);
 		expect(page).toMatchObject({ url: `${base}/page`, contentType: 'text/html' });
 		expect(page.body.toString()).toBe('<p>Mozilla/5.0 (compatible; SousRecipeImporter/1.0)</p>');
+		expect((await safeFetch(`${base}/big`, { ...options, maxBytes: 2000 })).contentType).toBe('');
+	});
+
+	it('sends a plain GET with the expected headers', async () => {
+		const sent = JSON.parse((await safeFetch(`${base}/headers`, options)).body.toString());
+		expect(sent).toMatchObject({ accept: 'text/html', 'accept-encoding': 'gzip, deflate, br', 'accept-language': 'en, nl;q=0.9, *;q=0.5' });
+	});
+
+	it('uses TLS for https addresses', async () => {
+		await expect(safeFetch(`${base.replace('http:', 'https:')}/page`, options)).rejects.toMatchObject({
+			status: 502,
+			message: expect.stringContaining('Could not load 127.0.0.1')
+		});
+	});
+
+	it('reports a broken compressed answer', async () => {
+		await expect(safeFetch(`${base}/broken-gzip`, options)).rejects.toMatchObject({ code: 'Z_DATA_ERROR' });
+	});
+
+	it('does not leave connections open after redirects, errors and oversized downloads', async () => {
+		expect((await safeFetch(`${base}/redirect-big`, options)).url).toBe(`${base}/page`);
+		await serverDone('/redirect-big');
+		await expect(safeFetch(`${base}/bad-big`, options)).rejects.toThrow('The site answered with HTTP 500');
+		await serverDone('/bad-big');
+		await expect(safeFetch(`${base}/lying`, options)).rejects.toMatchObject({ status: 413 });
+		await serverDone('/lying');
+		await expect(safeFetch(`${base}/gzip-open`, options)).rejects.toMatchObject({ status: 413 });
+		await serverDone('/gzip-open');
 	});
 
 	it('unpacks compressed answers', async () => {
 		expect((await safeFetch(`${base}/gzip`, options)).body.toString()).toBe('zipped');
+		expect((await safeFetch(`${base}/x-gzip`, options)).body.toString()).toBe('old zipped');
 		expect((await safeFetch(`${base}/br`, options)).body.toString()).toBe('brotli');
 		expect((await safeFetch(`${base}/deflate`, options)).body.toString()).toBe('deflated');
 	});
@@ -139,9 +221,9 @@ describe('safeFetch', () => {
 		await expect(safeFetch(`${base}/big-declared`, options)).rejects.toMatchObject({ status: 413 });
 		await expect(safeFetch(`${base}/lying`, { ...options, timeoutMs: 2000 })).rejects.toMatchObject({ message: 'That download is too large', status: 413 });
 		expect((await safeFetch(`${base}/exact`, options)).body.length).toBe(1000);
-		await expect(safeFetch(`${base}/bad`, options)).rejects.toThrow('The site answered with HTTP 400');
+		await expect(safeFetch(`${base}/bad`, options)).rejects.toMatchObject({ message: 'The site answered with HTTP 400', status: 502 });
 		expect((await safeFetch(`${base}/big`, { ...options, maxBytes: 2000 })).body.length).toBe(2000);
-		await expect(safeFetch(`${base}/slow`, { ...options, timeoutMs: 100 })).rejects.toMatchObject({ status: 504 });
+		await expect(safeFetch(`${base}/slow`, { ...options, timeoutMs: 100 })).rejects.toMatchObject({ status: 504, message: '127.0.0.1 took too long to answer' });
 		await expect(safeFetch('http://127.0.0.1:1/', options)).rejects.toMatchObject({ status: 502, message: expect.stringContaining('Could not load 127.0.0.1') });
 	});
 

@@ -24,11 +24,8 @@ export function proxyList(entries: string[]): BlockList {
 }
 
 export function isTrusted(list: BlockList, address: string): boolean {
-	const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
-	const plain = mapped ? mapped[1] : address;
-	const type = isIP(plain);
-	if (type === 0) return false;
-	return list.check(plain, type === 6 ? 'ipv6' : 'ipv4');
+	// BlockList matches IPv4-mapped IPv6 addresses against IPv4 rules and returns false for non-addresses.
+	return list.check(address, isIP(address) === 6 ? 'ipv6' : 'ipv4');
 }
 
 export function trustWarning(config: AuthConfig): string | null {

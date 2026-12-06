@@ -22,6 +22,8 @@ describe('sniffImage', () => {
 		expect(sniffImage(bytes('RIFF', [1, 2, 3, 4], 'WAVE'))).toBeNull();
 		expect(sniffImage(bytes([0, 0, 0, 24], 'ftyp', 'mp42'))).toBeNull();
 		expect(sniffImage(bytes('GIF89a'))).toBeNull();
+		expect(sniffImage(bytes('RIFX', [1, 2, 3, 4], 'WEBPVP8 '))).toBeNull();
+		expect(sniffImage(bytes([0, 0, 0, 24], 'ftyx', 'heic'))).toBeNull();
 		expect(sniffImage(new Uint8Array())).toBeNull();
 	});
 });
