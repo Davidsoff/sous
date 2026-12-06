@@ -1,11 +1,18 @@
 import { mkdirSync, rmSync } from 'node:fs';
+import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RecipeStore } from '../store';
 import { alice, git } from '../test-helpers';
 import { addToPlan, checkDate, checkWeek, dateDays, inheritedDinnerServings, moveInPlan, readWeek, removeFromPlan, setDinnerServings, weekFile } from './plan';
 import { addReferences, shoppingView } from './shopping';
 import { holdFirstRead, seededStore } from './test-store';
+
+// The folder order of readdir() depends on the file system; one test fixes it.
+vi.mock('node:fs/promises', async (original) => {
+	const fs = await original<typeof import('node:fs/promises')>();
+	return { ...fs, readdir: vi.fn(fs.readdir) };
+});
 
 let cleanup: (() => Promise<void>) | null = null;
 afterEach(async () => {
@@ -44,7 +51,7 @@ describe('plan helpers', () => {
 			{
 				meta: {},
 				days: [
-					{ name: 'monday', date: null, meals: [] },
+					{ name: ' monday ', date: null, meals: [] },
 					{ name: 'Feast day', date: null, meals: [] },
 					{ name: null, date: null, meals: [] },
 					{ name: 'Sunday', date: '2026-01-01', meals: [] }
@@ -110,6 +117,27 @@ describe('plan service', () => {
 		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe(
 			'Plan Pasta on Friday 2026-12-04; Plan baguette on Friday 2026-12-04; Plan Soup on Monday 2026-11-30; Move Pasta to Monday 2026-12-07; Unplan baguette on Friday 2026-12-04'
 		);
+	});
+
+	it('shows recipe photos, days of other weeks and trimmed meal names', async () => {
+		const store = await setup({
+			'Soup.jpg': 'jpeg',
+			'Plans/2026-W49.menu': '== Monday (2026-11-30) ==\n@./Soup{}\n\n== Monday (2026-12-07) ==\n@cake{1}\n'
+		});
+		await addToPlan(store, alice, 'Plans', '2026-12-01', ' Lunch ', { kind: 'ingredient', name: 'rice', quantity: null });
+		await addToPlan(store, alice, 'Plans', '2026-12-02', ' ', { kind: 'ingredient', name: 'beans', quantity: null });
+		const week = await readWeek(store, 'Plans', '2026-W49');
+		expect(week.days[0].meals[0].entries[0].image).toMatch(/^\/images\/Soup\.jpg\?v=\d+$/);
+		expect(week.other).toEqual([{ name: 'Monday', date: '2026-12-07', meals: [{ label: null, entries: [expect.objectContaining({ name: 'cake' })] }] }]);
+		const text = await store.readData('Plans/2026-W49.menu');
+		expect(text).toContain('== Tuesday (2026-12-01) ==\n\nLunch: @rice{}\n');
+		expect(text).toContain('== Wednesday (2026-12-02) ==\n\n@beans{}\n');
+	});
+
+	it('says what is missing in plain words', async () => {
+		const store = await setup();
+		await expect(addToPlan(store, alice, 'Plans', '2026-12-04', null, { kind: 'ingredient', name: ' ', quantity: null })).rejects.toThrow('Name what to add');
+		await expect(removeFromPlan(store, alice, 'Plans', '2026-12-04', 0, 0)).rejects.toThrow('That meal is no longer planned');
 	});
 
 	it('refuses unknown recipes and empty names', async () => {
@@ -252,6 +280,13 @@ describe('dinner servings', () => {
 		expect(store.dataExists('Plans/2026-W50.menu')).toBe(false);
 	});
 
+	it('takes the servings of the latest earlier week, whatever order the folder lists', async () => {
+		const names = ['2026-W40.menu', '2026-W41.menu', '2026-W47.menu', '2026-W45.menu'];
+		const store = await setup(Object.fromEntries(names.map((name) => [`Plans/${name}`, `---\ndinner servings: ${name.slice(6, 8)}\n---\n`])));
+		vi.mocked(readdir).mockResolvedValueOnce(names as never);
+		expect(await inheritedDinnerServings(store, 'Plans', '2026-W49')).toBe(47);
+	});
+
 	it('starts a new week with the servings of the most recent earlier week', async () => {
 		const store = await setup({
 			...recipes,
@@ -295,6 +330,14 @@ describe('dinner servings', () => {
 	it('fails when the plans folder is a file', async () => {
 		const store = await setup({ Plans: 'not a folder' });
 		await expect(inheritedDinnerServings(store, 'Plans', '2026-W50')).rejects.toMatchObject({ code: 'ENOTDIR' });
+	});
+});
+
+describe('removing meals', () => {
+	it('keeps the other sections of a date when it removes from the first one', async () => {
+		const store = await setup({ 'Plans/2026-W49.menu': '== Friday (2026-12-04) ==\n@./Gone{}\n\n== Friday (2026-12-04) ==\nLunch: @./Soup{}\n' });
+		await removeFromPlan(store, alice, 'Plans', '2026-12-04', 0, 0);
+		expect(await store.readData('Plans/2026-W49.menu')).toBe('== Friday (2026-12-04) ==\n\nLunch: @./Soup{}\n');
 	});
 });
 

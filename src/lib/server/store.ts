@@ -107,9 +107,9 @@ export class RecipeStore {
 	private readonly index = new Map<string, Entry>();
 	private pending: Pending | null = null;
 	private commitError: string | null = null;
-	private commitTimer: ReturnType<typeof setTimeout> | null = null;
-	private syncTimer: ReturnType<typeof setTimeout> | null = null;
-	private interval: ReturnType<typeof setInterval> | null = null;
+	private commitTimer?: ReturnType<typeof setTimeout>;
+	private syncTimer?: ReturnType<typeof setTimeout>;
+	private interval?: ReturnType<typeof setInterval>;
 	private status: SyncStatus;
 
 	constructor(
@@ -132,15 +132,16 @@ export class RecipeStore {
 		await this.reindex();
 		if (this.options.syncIntervalMs > 0 && this.status.remote) {
 			this.interval = setInterval(() => void this.syncNow(), this.options.syncIntervalMs);
-			this.interval.unref?.();
+			this.interval.unref();
 		}
 	}
 
 	async stop(): Promise<void> {
-		if (this.interval) clearInterval(this.interval);
-		if (this.syncTimer) clearTimeout(this.syncTimer);
+		clearInterval(this.interval);
 		await this.flush();
-		if (this.status.remote) await this.syncNow();
+		// flush() schedules a sync; the sync below replaces it.
+		clearTimeout(this.syncTimer);
+		await this.syncNow();
 	}
 
 	private async ensureAttributes(): Promise<void> {
@@ -220,7 +221,7 @@ export class RecipeStore {
 					const info = await stat(file);
 					return { ext, path: relative, file, mtimeMs: info.mtimeMs };
 				} catch {
-					continue;
+					// Not there: try the next name.
 				}
 			}
 		}
@@ -293,9 +294,7 @@ export class RecipeStore {
 			const verb = previous === null ? 'Add' : previous !== target ? 'Rename' : 'Update';
 			await this.repo.commit(options.message ?? `${verb} ${target}`, author, paths);
 			this.scheduleSync();
-			const entry = await this.indexFile(target);
-			if (!entry) throw new StoreError('Saved recipe could not be read back', 500);
-			return entry.summary;
+			return (await this.indexFile(target))!.summary;
 		});
 	}
 
@@ -320,16 +319,11 @@ export class RecipeStore {
 		const clean = recipePath(path);
 		return this.lock.run(async () => {
 			if (!this.exists(clean)) throw new StoreError(`${clean} does not exist`, 404);
-			const paths: string[] = [];
 			const existing = await this.findImage(clean);
-			if (existing) {
-				await rm(existing.file);
-				paths.push(existing.path);
-			}
+			if (existing) await rm(existing.file);
 			const file = `${clean}.${ext}`;
 			await writeFile(join(this.root, file), data);
-			paths.push(file);
-			await this.repo.commit(`Update photo of ${clean}`, author, paths);
+			await this.repo.commit(`Update photo of ${clean}`, author, existing ? [existing.path, file] : [file]);
 			this.scheduleSync();
 			const entry = await this.indexFile(clean);
 			return entry!.summary;
@@ -358,13 +352,13 @@ export class RecipeStore {
 
 	// Runs a whole read-modify-write under the store lock and puts every touched file back if it fails.
 	// Do not call other store writers inside `edit`: the lock is not reentrant.
-	async update<T>(author: Author, edit: (tx: DataEdit) => Promise<T>, mode: 'now' | 'later' = 'later'): Promise<T> {
-		const { result, changed, committed } = await this.lock.run(async () => {
+	async update<T>(author: Author, edit: (tx: DataEdit) => Promise<T>, mode?: 'now' | 'later'): Promise<T> {
+		const { result, next } = await this.lock.run(async () => {
 			await this.authorBoundary(author);
-			const originals = new Map<string, string | null>();
+			const originals = new Map<string, Buffer | null>();
 			const messages: string[] = [];
 			const touch = async (file: string, message: string) => {
-				if (!originals.has(file)) originals.set(file, this.dataExists(file) ? await readFile(join(this.root, file), 'utf8') : null);
+				if (!originals.has(file)) originals.set(file, this.dataExists(file) ? await readFile(join(this.root, file)) : null);
 				messages.push(message);
 				await mkdir(dirname(join(this.root, file)), { recursive: true });
 			};
@@ -391,25 +385,25 @@ export class RecipeStore {
 				await this.restore(originals);
 				throw error;
 			}
-			if (originals.size === 0) return { result, changed: false, committed: false };
+			if (originals.size === 0) return { result };
 			this.pending ??= { paths: new Set(), messages: new Set(), author };
 			for (const file of originals.keys()) this.pending.paths.add(file);
 			for (const message of messages) this.pending.messages.add(message);
 			// A failed commit stays pending and shows in syncStatus(); the change itself is on disk.
-			const committed = mode === 'now' && (await this.flushLocked().then(() => true, () => false));
-			return { result, changed: true, committed };
+			const next = mode === 'now' ? await this.flushLocked().then(() => 'sync' as const, () => 'commit' as const) : 'commit';
+			return { result, next };
 		});
-		if (committed) this.scheduleSync();
-		else if (changed) this.scheduleCommit();
+		if (next === 'sync') this.scheduleSync();
+		else if (next === 'commit') this.scheduleCommit();
 		return result;
 	}
 
-	private async restore(originals: Map<string, string | null>): Promise<void> {
-		for (const [file, text] of originals) {
+	private async restore(originals: Map<string, Buffer | null>): Promise<void> {
+		for (const [file, content] of originals) {
 			const target = join(this.root, file);
 			try {
-				if (text === null) await rm(target, { force: true });
-				else await writeFile(target, text);
+				if (content === null) await rm(target, { force: true });
+				else await writeFile(target, content);
 			} catch (error) {
 				console.error(`Sous could not restore ${file} after a failed change:`, error);
 			}
@@ -427,7 +421,7 @@ export class RecipeStore {
 		}
 	}
 
-	async writeData(file: string, content: string, author: Author, message: string, mode: 'now' | 'later' = 'later'): Promise<void> {
+	async writeData(file: string, content: string, author: Author, message: string, mode?: 'now' | 'later'): Promise<void> {
 		await this.update(author, (tx) => tx.write(file, content, message), mode);
 	}
 
@@ -440,15 +434,14 @@ export class RecipeStore {
 	}
 
 	private scheduleCommit(): void {
-		if (this.commitTimer) clearTimeout(this.commitTimer);
+		clearTimeout(this.commitTimer);
 		// A failed flush keeps its changes pending, so the timer tries again.
 		this.commitTimer = setTimeout(() => void this.flush().catch(() => this.scheduleCommit()), this.options.commitDelayMs);
-		this.commitTimer.unref?.();
+		this.commitTimer.unref();
 	}
 
 	async flush(): Promise<void> {
-		if (this.commitTimer) clearTimeout(this.commitTimer);
-		this.commitTimer = null;
+		clearTimeout(this.commitTimer);
 		await this.lock.run(() => this.flushLocked());
 		this.scheduleSync();
 	}
@@ -469,10 +462,9 @@ export class RecipeStore {
 	}
 
 	private scheduleSync(): void {
-		if (!this.status.remote) return;
-		if (this.syncTimer) clearTimeout(this.syncTimer);
+		clearTimeout(this.syncTimer);
 		this.syncTimer = setTimeout(() => void this.syncNow(), this.options.syncDelayMs);
-		this.syncTimer.unref?.();
+		this.syncTimer.unref();
 	}
 
 	async syncNow(): Promise<SyncStatus> {

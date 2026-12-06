@@ -57,7 +57,7 @@ export interface WeekView {
 	other: Array<{ name: string | null; date: string | null; meals: PlanMeal[] }>;
 }
 
-const WEEK_FILE_RE = /^(\d{4}-W\d{2})\.menu$/;
+const WEEK_FILE_RE = /^\d{4}-W\d{2}\.menu$/;
 
 export function checkWeek(week: string): string {
 	if (!isIsoWeek(week)) throw new InputError('"week" must be a week that exists, like 2026-W49');
@@ -107,8 +107,9 @@ export async function inheritedDinnerServings(store: RecipeStore, plansDir: stri
 		throw error;
 	}
 	const earlier = names
-		.map((name) => WEEK_FILE_RE.exec(name)?.[1])
-		.filter((other): other is string => other !== undefined && other < week)
+		.filter((name) => WEEK_FILE_RE.test(name))
+		.map((name) => name.slice(0, -'.menu'.length))
+		.filter((other) => other < week)
 		.sort()
 		.reverse();
 	for (const other of earlier) {
@@ -127,7 +128,7 @@ async function readWeekMenu(store: RecipeStore, plansDir: string, week: string):
 }
 
 function servingsKnown(store: RecipeStore): (path: string) => boolean {
-	const known = new Set(store.list().flatMap((summary) => (summary.servings === null ? [] : summary.path)));
+	const known = new Set(store.list().filter((summary) => summary.servings !== null).map((summary) => summary.path));
 	return (path) => known.has(path);
 }
 

@@ -67,10 +67,12 @@ export async function saveAisleText(store: RecipeStore, author: Author, text: st
 }
 
 export async function setAisle(store: RecipeStore, author: Author, ingredient: string, category: string): Promise<void> {
-	if (!ingredient.trim()) throw new StoreError('Name the ingredient', 400);
-	if (!category.trim() || /[[\]\n]/.test(category)) throw new StoreError('Pick an aisle', 400);
+	const name = ingredient.trim();
+	const aisle = category.trim();
+	if (!name) throw new StoreError('Name the ingredient', 400);
+	if (!aisle || /[[\]\n]/.test(aisle)) throw new StoreError('Pick an aisle', 400);
 	await store.update(author, async (tx) => {
-		const updated = assignAisle(parseAisle(await tx.read(AISLE_FILE)), ingredient.trim(), category.trim());
-		await tx.write(AISLE_FILE, serializeAisle(updated), `Put ${ingredient.trim()} in ${category.trim()}`);
+		const updated = assignAisle(parseAisle(await tx.read(AISLE_FILE)), name, aisle);
+		await tx.write(AISLE_FILE, serializeAisle(updated), `Put ${name} in ${aisle}`);
 	});
 }

@@ -200,6 +200,46 @@ describe('shopping service', () => {
 		]);
 	});
 
+	it('says which recipe, menu or item is gone', async () => {
+		const store = await setup({ '.shopping-list': 'milk\n' });
+		await expect(addReferences(store, alice, [{ path: 'Nope', quantity: null }])).rejects.toThrow('Nope does not exist');
+		await expect(addReferences(store, alice, [{ path: 'Plans/Nope.menu', quantity: null }])).rejects.toThrow('Plans/Nope.menu does not exist');
+		await expect(updateEntry(store, alice, 1, null)).rejects.toThrow('That item is no longer on the list');
+		await expect(removeEntry(store, alice, 1)).rejects.toThrow('That item is no longer on the list');
+	});
+
+	it('drops only the final .menu from a menu name', async () => {
+		const store = await setup({ 'Plans/x.menu-2.menu': '== Monday (2026-11-30) ==\n@bread{1}\n', '.shopping-list': './Plans/Gone.menu\n' });
+		await addReferences(store, alice, [{ path: 'Plans/x.menu-2.menu', quantity: null }]);
+		expect(await store.readData('.shopping-list')).toBe('./Plans/Gone.menu\n./Plans/x.menu-2.menu\n');
+		expect((await shoppingView(store)).entries.map((e) => [e.label, e.found])).toEqual([
+			['Gone', false],
+			['x.menu-2', true]
+		]);
+		await removeEntry(store, alice, 1);
+		await store.flush();
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Add x.menu-2 to the shopping list; Remove x.menu-2 from the shopping list');
+	});
+
+	it('shows the list without pantry stock when the pantry file is broken', async () => {
+		const store = await setup({ '.shopping-list': 'salt\n', 'config/pantry.conf': 'not toml [' });
+		const view = await shoppingView(store);
+		expect(row(view, 'salt')).toMatchObject({ pantry: null });
+		expect(view.warnings).toEqual(['config/pantry.conf could not be read, so pantry stock is not shown']);
+	});
+
+	it('commits check-offs with a message for each direction and skips empty ones', async () => {
+		const store = await setup();
+		await setChecked(store, alice, [' ', ''], true);
+		expect(store.syncStatus().pendingChanges).toBe(0);
+		await setChecked(store, alice, ['milk'], true);
+		await store.flush();
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Check off shopping');
+		await setChecked(store, alice, ['milk'], false);
+		await store.flush();
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Uncheck shopping');
+	});
+
 	it('keeps the list as it was when a change fails', async () => {
 		const store = await setup({ '.shopping-list': 'milk\n' });
 		await expect(addReferences(store, alice, [{ path: 'Soup', quantity: null }, { path: 'Nope', quantity: null }])).rejects.toMatchObject({ status: 404 });

@@ -58,6 +58,36 @@ describe('pantry service', () => {
 		expect(await store.readData('config/pantry.conf')).toBe('[dry\nrice = 1');
 	});
 
+	it('says what is wrong in plain words', async () => {
+		const store = await setup({ 'config/pantry.conf': '[dry]\nrice = "1%kg"\n' });
+		await expect(savePantryItem(store, alice, item(' ', 'dry'), null)).rejects.toThrow('Name the item');
+		await expect(savePantryItem(store, alice, item('x', ' '), null)).rejects.toThrow('Pick a section for the item');
+		await expect(savePantryItem(store, alice, item('x', 'dry'), { name: 'Flour', section: 'dry' })).rejects.toThrow('Flour is no longer in the pantry');
+		await expect(savePantryItem(store, alice, item(' Rice ', ' dry '), null)).rejects.toThrow('Rice is already in dry');
+		await expect(deletePantryItem(store, alice, { name: 'Flour', section: 'dry' })).rejects.toThrow('Flour is not in the pantry');
+		await expect(setAisle(store, alice, ' ', 'produce')).rejects.toThrow('Name the ingredient');
+		await expect(setAisle(store, alice, 'x', 'a[b')).rejects.toThrow('Pick an aisle');
+	});
+
+	it('shows only the first line of a TOML error', async () => {
+		const store = await setup({ 'config/pantry.conf': '[dry\nrice = 1' });
+		expect((await readPantry(store)).error).toBe('config/pantry.conf is not valid TOML: Invalid TOML document: illegal character in key');
+	});
+
+	it('tells items apart by section and ignores spaces around section names', async () => {
+		const store = await setup({ 'config/pantry.conf': '["dry "]\nrice = "1%kg"\n' });
+		await savePantryItem(store, alice, item('rice', 'freezer'), null);
+		await savePantryItem(store, alice, item('rice', 'dry', '2'), { name: 'rice', section: ' dry' });
+		expect((await readPantry(store)).items.map((i) => [i.name, i.section])).toEqual([
+			['rice', 'dry'],
+			['rice', 'freezer']
+		]);
+		await deletePantryItem(store, alice, { name: ' rice ', section: ' freezer ' });
+		expect((await readPantry(store)).items.map((i) => [i.name, i.section])).toEqual([['rice', 'dry']]);
+		await store.flush();
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Add rice in the pantry; Update rice in the pantry; Remove rice from the pantry');
+	});
+
 	it('keeps both of two pantry changes made at the same time', async () => {
 		const store = await setup({ 'config/pantry.conf': '[dry]\nrice = "1%kg"\n' });
 		const { reached, release } = holdFirstRead(store, 'config/pantry.conf');
