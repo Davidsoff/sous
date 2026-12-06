@@ -1,7 +1,16 @@
 import { readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { addDays, isCalendarDate, isIsoWeek, isoWeek, weekDates, weekdayName, weekStart } from '../../cooklang/calendar';
-import { applyDinnerServings, dinnerEntry, dinnerServings, isDinner, resolveDinner, servingsLabel, withDinnerServings, type DinnerServings } from '../../cooklang/dinner';
+import {
+	applyDinnerServings,
+	dinnerEntry,
+	dinnerServings,
+	isDinner,
+	resolveDinner,
+	servingsLabel,
+	withDinnerServings,
+	type DinnerServings
+} from '../../cooklang/dinner';
 import { addToMenu, parseMenu, removeFromMenu, serializeMenu, splitFrontMatter, type Menu, type MenuEntry } from '../../cooklang/menu';
 import type { Quantity } from '../../cooklang/types';
 import type { Author } from '../git';
@@ -111,7 +120,12 @@ async function readWeekMenu(store: RecipeStore, plansDir: string, week: string):
 }
 
 function servingsKnown(store: RecipeStore): (path: string) => boolean {
-	const known = new Set(store.list().filter((summary) => summary.servings !== null).map((summary) => summary.path));
+	const known = new Set(
+		store
+			.list()
+			.filter((summary) => summary.servings !== null)
+			.map((summary) => summary.path)
+	);
 	return (path) => known.has(path);
 }
 
@@ -144,9 +158,20 @@ export async function readWeek(store: RecipeStore, plansDir: string, week: strin
 		meals: menu.days.filter((d) => d.date === date).flatMap((d) => d.meals.map(viewMeal)),
 		dinner: { servings: resolveDinner(dinner, date), changed: date in dinner.days }
 	}));
-	const other = menu.days.filter((d) => !d.date || !dates.includes(d.date)).map((d) => ({ name: d.name, date: d.date, meals: d.meals.map(viewMeal) }));
+	const other = menu.days
+		.filter((d) => !d.date || !dates.includes(d.date))
+		.map((d) => ({ name: d.name, date: d.date, meals: d.meals.map(viewMeal) }));
 	const start = weekStart(week);
-	return { week, file, exists, previous: isoWeek(addDays(start, -7)), next: isoWeek(addDays(start, 7)), dinnerServings: dinner.week, days, other };
+	return {
+		week,
+		file,
+		exists,
+		previous: isoWeek(addDays(start, -7)),
+		next: isoWeek(addDays(start, 7)),
+		dinnerServings: dinner.week,
+		days,
+		other
+	};
 }
 
 function checkEntry(store: RecipeStore, entry: MenuEntry): MenuEntry {
@@ -184,7 +209,14 @@ function withoutEntry(menu: Menu, date: string, mealIndex: number, entryIndex: n
 	return { menu: removeFromMenu(merged, date, mealIndex, entryIndex), entry };
 }
 
-export async function addToPlan(store: RecipeStore, author: Author, plansDir: string, date: string, label: string | null, entry: MenuEntry): Promise<void> {
+export async function addToPlan(
+	store: RecipeStore,
+	author: Author,
+	plansDir: string,
+	date: string,
+	label: string | null,
+	entry: MenuEntry
+): Promise<void> {
 	const week = isoWeek(checkDate(date));
 	const clean = checkEntry(store, entry);
 	await store.update(author, async (tx) => {
@@ -194,7 +226,14 @@ export async function addToPlan(store: RecipeStore, author: Author, plansDir: st
 	});
 }
 
-export async function removeFromPlan(store: RecipeStore, author: Author, plansDir: string, date: string, mealIndex: number, entryIndex: number): Promise<MenuEntry> {
+export async function removeFromPlan(
+	store: RecipeStore,
+	author: Author,
+	plansDir: string,
+	date: string,
+	mealIndex: number,
+	entryIndex: number
+): Promise<MenuEntry> {
 	const week = isoWeek(checkDate(date));
 	return store.update(author, async (tx) => {
 		const { file, menu } = await readWeekMenu(store, plansDir, week);
@@ -227,13 +266,23 @@ export async function moveInPlan(
 }
 
 function dinnerMessage(week: string, date: string | null, servings: number | null): string {
-	if (date === null) return servings === null ? `Remove the dinner servings for ${weekTitle(week)}` : `Set dinner to ${servingsLabel(servings)} for ${weekTitle(week)}`;
+	if (date === null)
+		return servings === null
+			? `Remove the dinner servings for ${weekTitle(week)}`
+			: `Set dinner to ${servingsLabel(servings)} for ${weekTitle(week)}`;
 	const day = `${weekdayName(date)} ${date}`;
 	return servings === null ? `Use the week's dinner servings on ${day}` : `Set dinner to ${servingsLabel(servings)} on ${day}`;
 }
 
 // Without a date this sets the week's default; with one it overrides that day. Null removes it.
-export async function setDinnerServings(store: RecipeStore, author: Author, plansDir: string, week: string, date: string | null, servings: number | null): Promise<void> {
+export async function setDinnerServings(
+	store: RecipeStore,
+	author: Author,
+	plansDir: string,
+	week: string,
+	date: string | null,
+	servings: number | null
+): Promise<void> {
 	const dates = weekDates(checkWeek(week));
 	if (date !== null && !dates.includes(checkDate(date))) throw new InputError(`${date} is not in ${weekTitle(week)}`);
 	await store.update(author, async (tx) => {

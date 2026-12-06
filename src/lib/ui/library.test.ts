@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { cardTags, countLabel, folderLabel, folderOptions, isFiltered, libraryHref, parseLibraryParams, parseSort, SORT_OPTIONS, withCurrent } from './library';
+import {
+	cardTags,
+	countLabel,
+	folderLabel,
+	folderOptions,
+	isFiltered,
+	libraryHref,
+	parseLibraryParams,
+	parseSort,
+	SORT_OPTIONS,
+	withCurrent
+} from './library';
 import type { LibraryFilter } from './search';
 
 const none: LibraryFilter = { query: '', folder: null, tag: null, sort: 'title' };

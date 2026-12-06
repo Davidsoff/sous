@@ -71,7 +71,11 @@ function first(value: unknown): string | null {
 }
 
 function list(value: unknown): string[] {
-	if (typeof value === 'string') return value.split(',').map((v) => plainText(v)).filter(Boolean);
+	if (typeof value === 'string')
+		return value
+			.split(',')
+			.map((v) => plainText(v))
+			.filter(Boolean);
 	if (Array.isArray(value)) return value.flatMap(list);
 	const single = first(value);
 	return single ? [single] : [];
@@ -150,7 +154,9 @@ function sections(value: unknown): ImportedSection[] {
 export function findRecipe(html: string, pageUrl: string): ImportedRecipe | null {
 	const node = findRecipeNode(jsonLdBlocks(html));
 	if (!node) return null;
-	const ingredients = (Array.isArray(node.recipeIngredient) ? node.recipeIngredient : Array.isArray(node.ingredients) ? node.ingredients : [])
+	const ingredients = (
+		Array.isArray(node.recipeIngredient) ? node.recipeIngredient : Array.isArray(node.ingredients) ? node.ingredients : []
+	)
 		.map(text)
 		.filter((v): v is string => v !== null);
 	const keywords = [...new Set(list(node.keywords).filter((k) => k.length <= 40))].slice(0, 12);

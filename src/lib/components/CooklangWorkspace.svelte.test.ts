@@ -31,7 +31,23 @@ function parsed(title: string | null, step = 'Mix the '): ParsedRecipe {
 		ingredients: [{ name: 'flour', quantity: null, note: null, optional: false, hidden: false, reference: null, isReference: false }],
 		cookware: [],
 		timers: [],
-		sections: [{ name: null, content: [{ type: 'step', step: { number: 1, items: [{ type: 'text', value: step }, { type: 'ingredient', index: 0 }] } }] }],
+		sections: [
+			{
+				name: null,
+				content: [
+					{
+						type: 'step',
+						step: {
+							number: 1,
+							items: [
+								{ type: 'text', value: step },
+								{ type: 'ingredient', index: 0 }
+							]
+						}
+					}
+				]
+			}
+		],
 		warnings: []
 	};
 }

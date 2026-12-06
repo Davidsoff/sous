@@ -18,7 +18,11 @@ export async function readPantry(store: RecipeStore): Promise<{ items: PantryIte
 }
 
 // Reads, changes and writes the pantry as one locked update. A broken file is never overwritten.
-async function changePantry(store: RecipeStore, author: Author, change: (items: PantryItem[]) => { items: PantryItem[]; message: string }): Promise<void> {
+async function changePantry(
+	store: RecipeStore,
+	author: Author,
+	change: (items: PantryItem[]) => { items: PantryItem[]; message: string }
+): Promise<void> {
 	await store.update(author, async (tx) => {
 		const { items, error } = pantryFrom(await tx.read(PANTRY_FILE));
 		if (error) throw new StoreError(`${error}. Fix the file in git first.`, 409);
@@ -32,7 +36,12 @@ function same(a: { name: string; section: string }, b: { name: string; section: 
 }
 
 // `original` names the item being edited when it is renamed or moved.
-export async function savePantryItem(store: RecipeStore, author: Author, item: PantryItem, original: { name: string; section: string } | null): Promise<void> {
+export async function savePantryItem(
+	store: RecipeStore,
+	author: Author,
+	item: PantryItem,
+	original: { name: string; section: string } | null
+): Promise<void> {
 	const name = item.name.trim();
 	const section = item.section.trim();
 	if (!name) throw new InputError('Name the item');

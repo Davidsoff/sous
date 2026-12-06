@@ -75,7 +75,9 @@ export function applyDinnerServings(menu: Menu, dates: string[], scalable: (path
 			const servings = resolveDinner(settings, day.date);
 			return {
 				...day,
-				meals: day.meals.map((meal) => (isDinner(meal.label) ? { ...meal, entries: meal.entries.map((entry) => dinnerEntry(entry, servings, scalable)) } : meal))
+				meals: day.meals.map((meal) =>
+					isDinner(meal.label) ? { ...meal, entries: meal.entries.map((entry) => dinnerEntry(entry, servings, scalable)) } : meal
+				)
 			};
 		})
 	};

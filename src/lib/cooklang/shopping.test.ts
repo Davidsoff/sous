@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { parseQuantity } from './quantity';
-import { checkLine, compactChecked, parseChecked, parseShoppingList, serializeShoppingList, type ShoppingEntry, type ShoppingRef } from './shopping';
+import {
+	checkLine,
+	compactChecked,
+	parseChecked,
+	parseShoppingList,
+	serializeShoppingList,
+	type ShoppingEntry,
+	type ShoppingRef
+} from './shopping';
 
 const spec = `./Plans/3 Day Plan I
   ./Breakfast/Mexican Style Burrito{2}
@@ -73,10 +81,7 @@ describe('parseShoppingList', () => {
 	});
 
 	it('reads an indented first line as a top-level entry', () => {
-		expect(parseShoppingList('  ./orphan{1}\n  ? lonely')).toEqual([
-			ref('orphan', '1'),
-			{ kind: 'item', name: 'lonely', quantity: null }
-		]);
+		expect(parseShoppingList('  ./orphan{1}\n  ? lonely')).toEqual([ref('orphan', '1'), { kind: 'item', name: 'lonely', quantity: null }]);
 	});
 
 	it('reads names, quantities and question marks strictly', () => {

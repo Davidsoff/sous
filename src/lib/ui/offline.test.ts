@@ -165,7 +165,9 @@ describe('offlinePage', () => {
 		const html = offlinePage('/', []);
 		expect(html).not.toContain('href="/"');
 		expect(html).not.toContain('<ul>');
-		expect(html).toContain('<p>No recipes are saved on this device yet. Open recipes while you’re online to keep them for offline use.</p>\n</body>');
+		expect(html).toContain(
+			'<p>No recipes are saved on this device yet. Open recipes while you’re online to keep them for offline use.</p>\n</body>'
+		);
 	});
 });
 

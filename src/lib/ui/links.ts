@@ -10,4 +10,3 @@ export function withServings(url: string, servings: number | null): string {
 export function cookUrl(path: string, servings: number | null): string {
 	return withServings(recipeUrl(path, '/cook'), servings);
 }
-

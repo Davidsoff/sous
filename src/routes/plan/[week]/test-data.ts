@@ -5,7 +5,15 @@ import type { PageProps } from './$types';
 const servings = (n: number) => ({ value: { kind: 'number' as const, value: n }, unit: 'servings', scalable: true });
 
 export const recipes: PlanRecipe[] = [
-	{ path: 'Mains/Pasta', title: 'Pasta', folder: 'Mains', image: '/images/Mains/Pasta.jpg', servings: 2, tags: ['quick'], ingredients: ['spaghetti'] },
+	{
+		path: 'Mains/Pasta',
+		title: 'Pasta',
+		folder: 'Mains',
+		image: '/images/Mains/Pasta.jpg',
+		servings: 2,
+		tags: ['quick'],
+		ingredients: ['spaghetti']
+	},
 	{ path: 'Soup', title: 'Tomato soup', folder: '', image: null, servings: 4, tags: ['vegetarian'], ingredients: ['tomato'] },
 	{ path: 'Bread', title: 'Bread', folder: '', image: null, servings: null, tags: [], ingredients: ['flour'] }
 ];
@@ -21,24 +29,45 @@ export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 		previous: '2026-W48',
 		next: '2026-W50',
 		dinnerServings: 4,
-		days: days.map((date, i) => ({ date, name: names[i], meals: [], dinner: date === '2026-12-04' ? { servings: 6, changed: true } : { servings: 4, changed: false } })).map((day) =>
-			day.date === '2026-12-01'
-				? {
-						...day,
-						meals: [
-							{
-								label: 'Dinner',
-								entries: [
-									{ kind: 'recipe', path: 'Mains/Pasta', name: 'Pasta', title: 'Pasta', image: null, quantity: servings(4), found: true },
-									{ kind: 'recipe', path: 'Gone', name: 'Gone', title: 'Gone', image: null, quantity: null, found: false }
-								]
-							},
-							{ label: null, entries: [{ kind: 'ingredient', path: null, name: 'Bread', title: 'Bread', image: null, quantity: null, found: true }] }
-						]
+		days: days
+			.map((date, i) => ({
+				date,
+				name: names[i],
+				meals: [],
+				dinner: date === '2026-12-04' ? { servings: 6, changed: true } : { servings: 4, changed: false }
+			}))
+			.map((day) =>
+				day.date === '2026-12-01'
+					? {
+							...day,
+							meals: [
+								{
+									label: 'Dinner',
+									entries: [
+										{ kind: 'recipe', path: 'Mains/Pasta', name: 'Pasta', title: 'Pasta', image: null, quantity: servings(4), found: true },
+										{ kind: 'recipe', path: 'Gone', name: 'Gone', title: 'Gone', image: null, quantity: null, found: false }
+									]
+								},
+								{
+									label: null,
+									entries: [{ kind: 'ingredient', path: null, name: 'Bread', title: 'Bread', image: null, quantity: null, found: true }]
+								}
+							]
+						}
+					: day
+			),
+		other: [
+			{
+				name: 'Feast day',
+				date: null,
+				meals: [
+					{
+						label: 'Brunch',
+						entries: [{ kind: 'recipe', path: 'Soup', name: 'Soup', title: 'Tomato soup', image: null, quantity: null, found: true }]
 					}
-				: day
-		),
-		other: [{ name: 'Feast day', date: null, meals: [{ label: 'Brunch', entries: [{ kind: 'recipe', path: 'Soup', name: 'Soup', title: 'Tomato soup', image: null, quantity: null, found: true }] }] }],
+				]
+			}
+		],
 		...overrides
 	};
 }

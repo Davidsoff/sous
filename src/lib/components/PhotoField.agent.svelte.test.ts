@@ -6,7 +6,12 @@ import PhotoField from './PhotoField.svelte';
 const agent = createAgent({ allow: () => true });
 
 test('an agent can choose a photo in place of the imported one', async () => {
-	const props = $state({ image: null, maxImageBytes: 2 * 1024 * 1024, photos: [] as File[], remotePhoto: 'https://example.com/tea.jpg' as string | null });
+	const props = $state({
+		image: null,
+		maxImageBytes: 2 * 1024 * 1024,
+		photos: [] as File[],
+		remotePhoto: 'https://example.com/tea.jpg' as string | null
+	});
 	render(PhotoField, props);
 
 	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more' && entry.component !== 'closed');

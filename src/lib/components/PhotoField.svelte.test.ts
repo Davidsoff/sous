@@ -4,7 +4,14 @@ import { describe, expect, it } from 'vitest';
 import PhotoField from './PhotoField.svelte';
 
 function setup(overrides: Partial<{ image: string | null; maxImageBytes: number; remotePhoto: string | null; error: string }> = {}) {
-	const props = $state({ image: null as string | null, maxImageBytes: 2 * 1024 * 1024, photos: [] as File[], remotePhoto: null as string | null, error: undefined as string | undefined, ...overrides });
+	const props = $state({
+		image: null as string | null,
+		maxImageBytes: 2 * 1024 * 1024,
+		photos: [] as File[],
+		remotePhoto: null as string | null,
+		error: undefined as string | undefined,
+		...overrides
+	});
 	const view = render(PhotoField, props);
 	const input = view.container.querySelector<HTMLInputElement>('input[type="file"]')!;
 	return { ...view, props, input };

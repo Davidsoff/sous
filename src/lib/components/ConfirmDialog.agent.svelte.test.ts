@@ -9,7 +9,12 @@ const agent = createAgent({ allow: (step) => !step.confirm || approve });
 test('an agent needs a person to press the confirm button, but not to cancel', async () => {
 	const ask = createConfirmDialog();
 	render(ConfirmDialog, { ask });
-	const question = { title: 'Remove Rice?', confirmLabel: 'Remove from pantry', cancelLabel: 'Keep it', agentConfirm: 'Removes Rice from the pantry' };
+	const question = {
+		title: 'Remove Rice?',
+		confirmLabel: 'Remove from pantry',
+		cancelLabel: 'Keep it',
+		agentConfirm: 'Removes Rice from the pantry'
+	};
 
 	const cancelled = ask(question);
 	await screen.findByRole('alertdialog', { name: 'Remove Rice?' });

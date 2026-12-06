@@ -28,14 +28,14 @@ manifests are in the git history.
 
 ## Fill in
 
-| File | What |
-| --- | --- |
-| `kustomization.yaml` | `images`: your registry, image name and tag (or digest), built from the repository's `Dockerfile` |
-| `config.env` | `ORIGIN` (the default is `https://sous.thuis.davidsoff.nl`), `AUTH_TRUSTED_PROXIES`, `GIT_REMOTE_URL`, `GIT_BRANCH`, the committer, optional `AUTH_ALLOWED_GROUPS`, `LLM_MODEL` |
-| `ingress.yaml` | the host (two times, the same as `ORIGIN`); optional `secretName` for the wildcard certificate (see TLS) |
-| `middleware.yaml` | the in-cluster service and namespace of Authelia in the `forwardAuth` `address` |
+| File                 | What                                                                                                                                                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kustomization.yaml` | `images`: your registry, image name and tag (or digest), built from the repository's `Dockerfile`                                                                                                               |
+| `config.env`         | `ORIGIN` (the default is `https://sous.thuis.davidsoff.nl`), `AUTH_TRUSTED_PROXIES`, `GIT_REMOTE_URL`, `GIT_BRANCH`, the committer, optional `AUTH_ALLOWED_GROUPS`, `LLM_MODEL`                                 |
+| `ingress.yaml`       | the host (two times, the same as `ORIGIN`); optional `secretName` for the wildcard certificate (see TLS)                                                                                                        |
+| `middleware.yaml`    | the in-cluster service and namespace of Authelia in the `forwardAuth` `address`                                                                                                                                 |
 | `networkpolicy.yaml` | the namespace and pod labels of Traefik (k3s: `kube-system`, `app.kubernetes.io/name: traefik`); more egress rules for a git server or LLM on your LAN or in the cluster, or on ports other than 22, 80 and 443 |
-| `pvc.yaml` | the size and, if the cluster has no default StorageClass, `storageClassName` |
+| `pvc.yaml`           | the size and, if the cluster has no default StorageClass, `storageClassName`                                                                                                                                    |
 
 `AUTH_TRUSTED_PROXIES` must include the pod addresses of Traefik. Usually this is the full pod CIDR
 (`kubectl get nodes -o jsonpath='{.items[*].spec.podCIDR}'`; k3s uses `10.42.0.0/16`). If Traefik

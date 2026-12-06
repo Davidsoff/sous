@@ -30,7 +30,7 @@ export function isTrusted(list: BlockList, address: string): boolean {
 
 export function trustWarning(config: AuthConfig): string | null {
 	if (config.mode !== 'forward-auth' || config.trustedProxies.length > 0) return null;
-	return 'AUTH_TRUSTED_PROXIES is not set, so sign-in headers are trusted from any address. Set it to the forward-auth proxy\'s addresses unless only that proxy can reach the app.';
+	return "AUTH_TRUSTED_PROXIES is not set, so sign-in headers are trusted from any address. Set it to the forward-auth proxy's addresses unless only that proxy can reach the app.";
 }
 
 // Only trust these headers when the app can't be reached except through the forward-auth proxy.

@@ -70,6 +70,9 @@ it('saves the edited recipe and returns to it', async () => {
 	await user.type(screen.getByRole('textbox', { name: 'Cooklang' }), 'Serve warm.');
 	await user.click(screen.getByRole('button', { name: 'Save recipe' }));
 	await waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/recipes/Breakfast/Pancakes'));
-	expect(fetch).toHaveBeenCalledWith('/api/recipes/Breakfast/Pancakes', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ text: `${text}Serve warm.` }) }));
+	expect(fetch).toHaveBeenCalledWith(
+		'/api/recipes/Breakfast/Pancakes',
+		expect.objectContaining({ method: 'PUT', body: JSON.stringify({ text: `${text}Serve warm.` }) })
+	);
 	expect(await screen.findByText('Saved Pancakes')).toBeTruthy();
 });

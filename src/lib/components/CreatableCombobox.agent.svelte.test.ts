@@ -6,7 +6,14 @@ import CreatableCombobox from './CreatableCombobox.svelte';
 const agent = createAgent({ allow: () => true });
 
 test('an agent can pick a listed folder or type a new one', async () => {
-	const props = $state({ label: 'Folder', placeholder: 'No folder', noun: 'folder', options: ['Desserts', 'Mains'], value: null as string | null, query: '' });
+	const props = $state({
+		label: 'Folder',
+		placeholder: 'No folder',
+		noun: 'folder',
+		options: ['Desserts', 'Mains'],
+		value: null as string | null,
+		query: ''
+	});
 	render(CreatableCombobox, props);
 
 	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more' && entry.component !== 'closed');

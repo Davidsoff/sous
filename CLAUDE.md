@@ -5,6 +5,7 @@ Sous is a self-hosted, web-only recipe manager, similar to crouton.app. Recipes 
 @AGENTS.md
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:1105d646 -->
+
 ## Beads Issue Tracker
 
 This project uses **bd (beads)** for issue tracking. Run `bd prime` to see full workflow context and commands.
@@ -54,11 +55,12 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 5. **Hand off** - Summarize changes, validation, issue status, and any blocked sync/commit/push step
 
 **Critical rules:**
+
 - Explicit user or orchestrator instructions override this Beads block.
 - Do not commit or push without clear authority from the active profile or the current user request.
 - If a required sync or push is blocked, stop and report the exact command and error.
-<!-- END BEADS INTEGRATION -->
 
+<!-- END BEADS INTEGRATION -->
 
 ## Build & Test
 
@@ -98,20 +100,20 @@ npx stryker run                  # mutation testing; break threshold 80%, CI fai
 
 All routes use JSON. An error response is `{ message }` with the correct HTTP status.
 
-| Route | Methods |
-| --- | --- |
-| `/api/recipes` | GET `{recipes: RecipeSummary[], folders}`; POST `{text, path?, title?, folder?, message?}` → 201 summary |
-| `/api/recipes/[...path]` | GET `{text, parsed, summary}`; PUT `{text, path? (rename), message?}`; DELETE → 204 |
-| `/api/preview` | POST `{text}` → `ParsedRecipe` |
-| `/api/history/[...path]` | GET `{history}`; `?rev=<hash>` → `{text, parsed}` |
-| `/api/photos/[...path]` | PUT raw image body (jpg/png/webp/heic); POST `{url}` downloads one |
-| `/images/[...file]` | GET a photo from the recipe repository |
-| `/api/shopping` | GET `ShoppingView`; POST `{action: add-recipes|add-items|update|remove|remove-items|check|clear|remove-checked, ...}` → view |
-| `/api/plan/[week]` | GET `WeekView` (week like `2026-W49`) |
-| `/api/plan` | POST `{action: add|remove|move, ...}`; `{action: 'set-dinner-servings', week, date?, servings: number|null}` sets the dinner servings of the week, or of one day if `date` is given (`null` removes the value) |
-| `/api/pantry` | GET/POST `{pantry, aisles}`; actions save, delete, aisles, set-aisle |
-| `/api/sync` | GET status; POST sync now |
-| `/api/import` | POST `{url, ai?}` or `{text}` or multipart `photos` + `note` → `Draft {text, title, imageUrl, warnings, method}` (not saved) |
+| Route                    | Methods                                                                                                                      |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `/api/recipes`           | GET `{recipes: RecipeSummary[], folders}`; POST `{text, path?, title?, folder?, message?}` → 201 summary                     |
+| `/api/recipes/[...path]` | GET `{text, parsed, summary}`; PUT `{text, path? (rename), message?}`; DELETE → 204                                          |
+| `/api/preview`           | POST `{text}` → `ParsedRecipe`                                                                                               |
+| `/api/history/[...path]` | GET `{history}`; `?rev=<hash>` → `{text, parsed}`                                                                            |
+| `/api/photos/[...path]`  | PUT raw image body (jpg/png/webp/heic); POST `{url}` downloads one                                                           |
+| `/images/[...file]`      | GET a photo from the recipe repository                                                                                       |
+| `/api/shopping`          | GET `ShoppingView`; POST `{action: add-recipes                                                                               | add-items | update                                                                      | remove                                                                                                 | remove-items | check | clear | remove-checked, ...}` → view |
+| `/api/plan/[week]`       | GET `WeekView` (week like `2026-W49`)                                                                                        |
+| `/api/plan`              | POST `{action: add                                                                                                           | remove    | move, ...}`; `{action: 'set-dinner-servings', week, date?, servings: number | null}`sets the dinner servings of the week, or of one day if`date` is given (`null` removes the value) |
+| `/api/pantry`            | GET/POST `{pantry, aisles}`; actions save, delete, aisles, set-aisle                                                         |
+| `/api/sync`              | GET status; POST sync now                                                                                                    |
+| `/api/import`            | POST `{url, ai?}` or `{text}` or multipart `photos` + `note` → `Draft {text, title, imageUrl, warnings, method}` (not saved) |
 
 Before you call an action, read the request validation in `src/lib/server/api/actions.ts`. It gives the exact body shapes.
 
@@ -155,6 +157,7 @@ Write all documentation about 80% of the way to ASD-STE100 Simplified Technical 
 "80% of the way" means: obey the core STE writing rules below. Use the STE approved words where a common word does the job. Technical names and terms (API, commit, container, repository, Cooklang, ingress) are permitted. Do not make a sentence less clear only to use an approved word.
 
 Rules:
+
 - **Short sentences.** Procedures: 20 words or fewer. Descriptions: 25 words or fewer. Paragraphs: 6 sentences or fewer.
 - **One instruction per sentence.** In procedures, write each step as a command (imperative), for example "Set `ORIGIN` to the public URL." Use a numbered list for steps that must occur in sequence.
 - **Active voice.** Write "Sous commits the change", not "the change is committed".
@@ -181,6 +184,7 @@ Rules:
   3. Call `if (!(await ask({ title, description?, confirmLabel, cancelLabel? = 'Cancel', agentConfirm })) return;`.
 
   `agentConfirm` is the sentence that a person approves for an agent ("Deletes the recipe Pasta"). Give the confirm button a text that is different from the text of the trigger ("Delete forever" for "Delete").
+
 - **`CreatableCombobox`** `{ label, placeholder, noun, options, value (bindable), query (bindable), maxlength? }`: a combobox for "pick one or type a new one". It shows "New <noun> “<query>”" when no option matches. Read the result as `query.trim() || value`.
 - **`DialogActions`** `{ error (bindable), confirmLabel, action }`: the footer of a form dialog. It shows `error` as an alert, a Cancel button and the confirm button. If `action` throws, the dialog stays open and the error message shows. Throw an `Error` with a plain message for a validation problem.
 - **`ServingsInput`** `{ value (bindable), label?, disabled?, placeholder?, onCommit?, class? }`: a number input for servings (1 to 100) with the "Fewer servings" and "More servings" buttons. Put it in a `Field` with a `FieldLabel`, or give it a `label`. `onCommit` gets the value when the edit ends. `class` goes on the input group.
@@ -198,6 +202,7 @@ Rules:
   - `--sous-tabbar-height`: keep fixed or sticky UI at the bottom above the phone tab bar
 
   Phones are `(max-width: 40rem)`. `data-print-hide` removes an element from print. `.visually-hidden` hides text but keeps it for screen readers.
+
 - After a mutation, call `refresh()` from `#lib/ui/kit.ts`. Then the page data and the sync indicator in the header update.
   - If the response already holds the new page data, put it in the page and call `refreshSync()` instead. It reruns only the root layout load (`depends('sous:sync')`). The page data stays the same, and the sync indicator updates. The shopping page does this.
   - Keep the response in a writable `$derived` of a `$derived` that holds the plain value (`const serverView = $derived(data.view); let view = $derived(serverView)`). If the page reads `data.view` directly, a layout rerun resets `view`.

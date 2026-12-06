@@ -29,9 +29,9 @@
 		<h2 class="title">
 			<Button>
 				{#snippet render({ props })}
-					<a {...props} class="link" href={recipeUrl(recipe.path)} aria-describedby={recipe.hasErrors ? `${id}-warning` : undefined}
-						>{recipe.title}</a
-					>
+					<a {...props} class="link" href={recipeUrl(recipe.path)} aria-describedby={recipe.hasErrors ? `${id}-warning` : undefined}>
+						{recipe.title}
+					</a>
 				{/snippet}
 			</Button>
 		</h2>

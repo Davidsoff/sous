@@ -106,8 +106,6 @@ export function checkLine(name: string, checked: boolean): string {
 
 export function compactChecked(state: Map<string, boolean>, current: Iterable<string>): string {
 	const keep = new Set([...current].map(normalizeName));
-	const lines = [...state.entries()]
-		.filter(([name, checked]) => checked && keep.has(name))
-		.map(([name]) => checkLine(name, true));
+	const lines = [...state.entries()].filter(([name, checked]) => checked && keep.has(name)).map(([name]) => checkLine(name, true));
 	return lines.join('');
 }

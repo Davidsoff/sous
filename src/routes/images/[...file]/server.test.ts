@@ -12,7 +12,12 @@ let store: RecipeStore;
 
 beforeEach(async () => {
 	root = tempDir();
-	store = new RecipeStore(repoAt(join(root.dir, 'local'), null), { commitDelayMs: 10_000, syncDelayMs: 10_000, syncIntervalMs: 0, appAuthor: committer });
+	store = new RecipeStore(repoAt(join(root.dir, 'local'), null), {
+		commitDelayMs: 10_000,
+		syncDelayMs: 10_000,
+		syncIntervalMs: 0,
+		appAuthor: committer
+	});
 	await store.start();
 });
 afterEach(async () => {

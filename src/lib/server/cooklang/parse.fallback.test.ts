@@ -25,7 +25,10 @@ describe('parser fallbacks', () => {
 		const parsed = parseRecipe('Bake ~{5%min}, then ~rest{}.');
 		expect(parsed.warnings).toEqual(['The recipe parser failed on a timer, so all timers are shown as text.']);
 		expect(parsed.timers).toEqual([]);
-		expect(parsed.sections[0].content[0]).toMatchObject({ type: 'step', step: { items: [{ type: 'text', value: 'Bake ≈{5%min}, then ≈rest{}.' }] } });
+		expect(parsed.sections[0].content[0]).toMatchObject({
+			type: 'step',
+			step: { items: [{ type: 'text', value: 'Bake ≈{5%min}, then ≈rest{}.' }] }
+		});
 	});
 
 	it('shows an empty recipe when the parser fails on the whole file', () => {

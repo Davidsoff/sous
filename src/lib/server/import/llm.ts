@@ -23,7 +23,8 @@ export function parseModelSpec(spec: string): { provider: string; modelId: strin
 	const [head, ...rest] = spec.split(':');
 	const provider = head.trim().toLowerCase();
 	const modelId = rest.join(':').trim();
-	if (!provider || !modelId) throw new ConfigError(`LLM model "${spec}" must look like provider:model, for example anthropic:claude-opus-5-5`);
+	if (!provider || !modelId)
+		throw new ConfigError(`LLM model "${spec}" must look like provider:model, for example anthropic:claude-opus-5-5`);
 	return { provider, modelId };
 }
 
@@ -41,7 +42,9 @@ export function createModel(spec: string, config: LlmConfig): LanguageModel {
 		default: {
 			const url = baseURL ?? COMPATIBLE_DEFAULTS[provider];
 			if (!url) {
-				throw new ConfigError(`Unknown LLM provider "${provider}". Use one of ${PROVIDERS.join(', ')}, or set LLM_BASE_URL for any OpenAI-compatible server.`);
+				throw new ConfigError(
+					`Unknown LLM provider "${provider}". Use one of ${PROVIDERS.join(', ')}, or set LLM_BASE_URL for any OpenAI-compatible server.`
+				);
 			}
 			return createOpenAICompatible({ name: provider, baseURL: url, apiKey }).chatModel(modelId);
 		}
@@ -92,12 +95,23 @@ export function problems(cooklang: string): string[] {
 
 export type UserContent = Array<{ type: 'text'; text: string } | { type: 'file'; data: Uint8Array; mediaType: string }>;
 
-export async function askForCooklang(model: LanguageModel, content: UserContent, maxOutputTokens: number, signal?: AbortSignal): Promise<{ text: string; warnings: string[] }> {
+export async function askForCooklang(
+	model: LanguageModel,
+	content: UserContent,
+	maxOutputTokens: number,
+	signal?: AbortSignal
+): Promise<{ text: string; warnings: string[] }> {
 	const messages: Parameters<typeof generateText>[0]['messages'] & object = [{ role: 'user', content }];
 	for (let attempt = 1; ; attempt++) {
 		let reply: string;
 		try {
-			const result = await generateText({ model, instructions: INSTRUCTIONS, messages, maxOutputTokens, abortSignal: signal ?? AbortSignal.timeout(180_000) });
+			const result = await generateText({
+				model,
+				instructions: INSTRUCTIONS,
+				messages,
+				maxOutputTokens,
+				abortSignal: signal ?? AbortSignal.timeout(180_000)
+			});
 			reply = result.text;
 		} catch (error) {
 			throw new ImportError(`The AI model could not be reached: ${error instanceof Error ? error.message : error}`, 502);
@@ -112,7 +126,10 @@ export async function askForCooklang(model: LanguageModel, content: UserContent,
 		}
 		messages.push(
 			{ role: 'assistant', content: reply },
-			{ role: 'user', content: `That doesn't parse as a complete Cooklang recipe:\n- ${issues.join('\n- ')}\nReply with the corrected recipe only.` }
+			{
+				role: 'user',
+				content: `That doesn't parse as a complete Cooklang recipe:\n- ${issues.join('\n- ')}\nReply with the corrected recipe only.`
+			}
 		);
 	}
 }

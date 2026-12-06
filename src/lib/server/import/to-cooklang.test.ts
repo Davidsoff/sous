@@ -33,7 +33,9 @@ describe('escapeStep', () => {
 
 describe('markTimers', () => {
 	it('marks times', () => {
-		expect(markTimers('Bake for 20-25 minutes, then rest 1 hour and 30 secs.')).toBe('Bake for ~{20-25%minutes}, then rest ~{1%hour} and ~{30%secs}.');
+		expect(markTimers('Bake for 20-25 minutes, then rest 1 hour and 30 secs.')).toBe(
+			'Bake for ~{20-25%minutes}, then rest ~{1%hour} and ~{30%secs}.'
+		);
 		expect(markTimers('Simmer 1,5 uur or 2 to 3 Mins')).toBe('Simmer ~{1.5%uur} or ~{2-3%mins}');
 		expect(markTimers('Use 2 minutemen')).toBe('Use 2 minutemen');
 		expect(markTimers('Bak 1,5-2,5 uur')).toBe('Bak ~{1.5-2.5%uur}');
@@ -68,7 +70,10 @@ describe('nameVariants', () => {
 describe('annotateSteps', () => {
 	it('marks the first mention of each ingredient', () => {
 		const ingredients = ['2 large onions, chopped', '1 tbsp olive oil', '1 tbsp oil', 'salt', 'cumin seeds'].map(parseIngredientLine);
-		const { steps, unused } = annotateSteps(['Heat the olive oil, add the onions.', 'Cook ~{5%minutes} with more onion and Salt.', 'Done.'], ingredients);
+		const { steps, unused } = annotateSteps(
+			['Heat the olive oil, add the onions.', 'Cook ~{5%minutes} with more onion and Salt.', 'Done.'],
+			ingredients
+		);
 		expect(steps).toEqual([
 			'Heat the @olive oil{1%tbsp}, add the @large onions{2}(chopped).',
 			'Cook ~{5%minutes} with more onion and @salt.',
@@ -83,7 +88,10 @@ describe('annotateSteps', () => {
 		expect(inside).toEqual({ steps: ['Rest ~{10%minutes}.'], unused: [0] });
 	});
 	it('marks a later mention when the first one is inside a timer', () => {
-		const { steps, unused } = annotateSteps(['Rest ~{10%minutes}, then count the minutes.', 'Add the minutes.'], [parseIngredientLine('minutes')]);
+		const { steps, unused } = annotateSteps(
+			['Rest ~{10%minutes}, then count the minutes.', 'Add the minutes.'],
+			[parseIngredientLine('minutes')]
+		);
 		expect(steps).toEqual(['Rest ~{10%minutes}, then count the @minutes.', 'Add the minutes.']);
 		expect(unused).toEqual([]);
 	});
@@ -96,11 +104,16 @@ describe('annotateSteps', () => {
 	});
 	it('marks words that touch a timer', () => {
 		const ingredients = ['salt', 'pepper'].map(parseIngredientLine);
-		expect(annotateSteps(['Stir ~{1%minute}salt, then pepper~{2%minutes}.'], ingredients).steps).toEqual(['Stir ~{1%minute}@salt, then @pepper~{2%minutes}.']);
+		expect(annotateSteps(['Stir ~{1%minute}salt, then pepper~{2%minutes}.'], ingredients).steps).toEqual([
+			'Stir ~{1%minute}@salt, then @pepper~{2%minutes}.'
+		]);
 	});
 	it('prefers the longest ingredient name', () => {
 		const ingredients = ['1 tbsp oil', '1 tsp sesame oil', '2 tbsp toasted sesame oil'].map(parseIngredientLine);
-		expect(annotateSteps(['Drizzle the toasted sesame oil.'], ingredients)).toEqual({ steps: ['Drizzle the @toasted sesame oil{2%tbsp}.'], unused: [0, 1] });
+		expect(annotateSteps(['Drizzle the toasted sesame oil.'], ingredients)).toEqual({
+			steps: ['Drizzle the @toasted sesame oil{2%tbsp}.'],
+			unused: [0, 1]
+		});
 	});
 	it('matches names with regex characters', () => {
 		const { steps } = annotateSteps(['Season with Mrs. Dash.'], [parseIngredientLine('1 tsp Mrs. Dash')]);
@@ -114,7 +127,20 @@ describe('frontMatter', () => {
 		expect(frontMatter({ ...empty, title: 'Soup', servings: '4', sourceUrl: 'https://x', totalMinutes: 30, tags: ['a'] })).toBe(
 			'---\ntitle: Soup\nsource: https://x\nservings: 4\ntime: 30 minutes\ntags:\n  - a\n---\n\n'
 		);
-		expect(frontMatter({ ...empty, servings: '2 loaves', sourceUrl: 'https://x', sourceName: 'X', prepMinutes: 5, totalMinutes: 30, author: 'Jo', description: 'Nice', course: 'Main', cuisine: 'Thai' })).toBe(
+		expect(
+			frontMatter({
+				...empty,
+				servings: '2 loaves',
+				sourceUrl: 'https://x',
+				sourceName: 'X',
+				prepMinutes: 5,
+				totalMinutes: 30,
+				author: 'Jo',
+				description: 'Nice',
+				course: 'Main',
+				cuisine: 'Thai'
+			})
+		).toBe(
 			'---\ndescription: Nice\nauthor: Jo\nsource:\n  name: X\n  url: https://x\nservings: 2 loaves\nprep time: 5 minutes\ncourse: Main\ncuisine: Thai\n---\n\n'
 		);
 		expect(frontMatter({ ...empty, cookMinutes: 10, totalMinutes: 30 })).toBe('---\ncook time: 10 minutes\n---\n\n');
@@ -154,10 +180,19 @@ describe('toCooklang', () => {
 	it('drops headings, empty steps and markup from sections', () => {
 		const text = toCooklang({
 			...empty,
-			ingredients: ['For the dressing of the salad:', 'For the  dressing of the salad:', 'Salt: to taste', 'Pepper and more spices to finish the dish:', 'For the sauce: ', '1 lemon'],
+			ingredients: [
+				'For the dressing of the salad:',
+				'For the  dressing of the salad:',
+				'Salt: to taste',
+				'Pepper and more spices to finish the dish:',
+				'For the sauce: ',
+				'1 lemon'
+			],
 			sections: [{ name: 'Dressing=sauce', steps: ['  ', '> ', 'Whisk.'] }]
 		});
-		expect(text).toBe('Get ready: @Salt(to taste), @Pepper and more spices to finish the dish{}, @lemon{1}.\n\n== Dressing sauce ==\n\nWhisk.\n');
+		expect(text).toBe(
+			'Get ready: @Salt(to taste), @Pepper and more spices to finish the dish{}, @lemon{1}.\n\n== Dressing sauce ==\n\nWhisk.\n'
+		);
 	});
 	it('handles a recipe without ingredients or steps', () => {
 		expect(toCooklang(empty)).toBe('\n');

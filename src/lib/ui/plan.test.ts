@@ -107,7 +107,11 @@ describe('recipe options', () => {
 	});
 
 	it('tells recipes with the same title apart by folder', () => {
-		const options = recipeOptions([recipe('Pasta', 'Pasta'), recipe('Italian/Pasta', 'pasta', { folder: 'Italian' }), recipe('Soup', 'Soup')]);
+		const options = recipeOptions([
+			recipe('Pasta', 'Pasta'),
+			recipe('Italian/Pasta', 'pasta', { folder: 'Italian' }),
+			recipe('Soup', 'Soup')
+		]);
 		expect(options.map((o) => o.label)).toEqual(['pasta (Italian)', 'Pasta (top folder)', 'Soup']);
 	});
 });
@@ -160,8 +164,13 @@ describe('request bodies', () => {
 			path: 'Mains/Pasta',
 			quantity: '4%servings'
 		});
-		expect(addMealBody({ date: '2026-12-01', label: '  ', recipe: 'Soup', name: '', servings: 3, baseServings: null })).toMatchObject({ label: null, quantity: null });
-		expect(addMealBody({ date: '2026-12-01', label: 'Lunch', recipe: 'Soup', name: '', servings: 3, baseServings: 2 })).toMatchObject({ quantity: '3%servings' });
+		expect(addMealBody({ date: '2026-12-01', label: '  ', recipe: 'Soup', name: '', servings: 3, baseServings: null })).toMatchObject({
+			label: null,
+			quantity: null
+		});
+		expect(addMealBody({ date: '2026-12-01', label: 'Lunch', recipe: 'Soup', name: '', servings: 3, baseServings: 2 })).toMatchObject({
+			quantity: '3%servings'
+		});
 		expect(addMealBody({ date: '2026-12-01', label: null, recipe: 'Soup', name: '', servings: null })).toEqual({
 			action: 'add',
 			date: '2026-12-01',
@@ -180,7 +189,14 @@ describe('request bodies', () => {
 	it('removes and moves an entry by its place', () => {
 		const ref = { date: '2026-12-01', meal: 1, entry: 0 };
 		expect(removeBody(ref)).toEqual({ action: 'remove', date: '2026-12-01', meal: 1, entry: 0 });
-		expect(moveBody(ref, '2026-12-03', ' Lunch ')).toEqual({ action: 'move', date: '2026-12-01', meal: 1, entry: 0, toDate: '2026-12-03', toLabel: 'Lunch' });
+		expect(moveBody(ref, '2026-12-03', ' Lunch ')).toEqual({
+			action: 'move',
+			date: '2026-12-01',
+			meal: 1,
+			entry: 0,
+			toDate: '2026-12-03',
+			toLabel: 'Lunch'
+		});
 		expect(moveBody(ref, '2026-12-03', null)).toMatchObject({ toLabel: null });
 		expect(moveBody(ref, '2026-12-03', ' ')).toMatchObject({ toLabel: null });
 	});
@@ -200,6 +216,11 @@ describe('dinner servings', () => {
 
 	it('builds the request bodies', () => {
 		expect(dinnerServingsBody('2026-W50', null, 3)).toEqual({ action: 'set-dinner-servings', week: '2026-W50', servings: 3 });
-		expect(dinnerServingsBody('2026-W50', '2026-12-11', null)).toEqual({ action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-11', servings: null });
+		expect(dinnerServingsBody('2026-W50', '2026-12-11', null)).toEqual({
+			action: 'set-dinner-servings',
+			week: '2026-W50',
+			date: '2026-12-11',
+			servings: null
+		});
 	});
 });

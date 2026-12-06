@@ -56,6 +56,9 @@ test('an agent sees only the page in cook mode', () => {
 		sync: { remote: true, lastError: null, pendingChanges: 2, syncing: false },
 		children
 	});
-	const labels = agent.snapshot().filter((entry) => !entry.offPage).map((entry) => entry.label);
+	const labels = agent
+		.snapshot()
+		.filter((entry) => !entry.offPage)
+		.map((entry) => entry.label);
 	for (const label of ['Recipes', 'Plan', 'New recipe', '2 changes pending']) expect(labels).not.toContain(label);
 });

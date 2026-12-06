@@ -42,7 +42,10 @@ describe('SyncIndicator', () => {
 	});
 
 	it('says when the browser is offline, and goes back once it reconnects', async () => {
-		vi.stubGlobal('fetch', vi.fn(async () => Response.json(clean)));
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => Response.json(clean))
+		);
 		const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
 		try {
 			render(SyncIndicator, { sync: { ...clean, remote: false } });

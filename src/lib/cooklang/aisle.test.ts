@@ -1,5 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { aisleHeader, aisleNames, assignAisle, indexAisle, matchAisle, normalizeName, parseAisle, serializeAisle, stripComment, type AisleCategory, type AisleIndex } from './aisle';
+import {
+	aisleHeader,
+	aisleNames,
+	assignAisle,
+	indexAisle,
+	matchAisle,
+	normalizeName,
+	parseAisle,
+	serializeAisle,
+	stripComment,
+	type AisleCategory,
+	type AisleIndex
+} from './aisle';
 
 const conf = `// In the order you walk the store
 [produce]
@@ -35,7 +47,9 @@ describe('parseAisle', () => {
 	});
 
 	it('reads brackets inside a line as an ingredient name', () => {
-		expect(parseAisle('[dairy]\nmilk [organic]\n[cheese] aged')).toEqual([{ name: 'dairy', items: [['milk [organic]'], ['[cheese] aged']] }]);
+		expect(parseAisle('[dairy]\nmilk [organic]\n[cheese] aged')).toEqual([
+			{ name: 'dairy', items: [['milk [organic]'], ['[cheese] aged']] }
+		]);
 	});
 
 	it('skips blank lines and lines without a name', () => {

@@ -4,8 +4,7 @@ import { parseQuantity, quantityToCooklang } from './quantity';
 import type { Quantity } from './types';
 
 export type MenuEntry =
-	| { kind: 'recipe'; path: string; quantity: Quantity | null }
-	| { kind: 'ingredient'; name: string; quantity: Quantity | null };
+	{ kind: 'recipe'; path: string; quantity: Quantity | null } | { kind: 'ingredient'; name: string; quantity: Quantity | null };
 
 export interface MenuMeal {
 	label: string | null;

@@ -34,7 +34,10 @@ function posted(call = 0) {
 	return { url, method: init.method, body: JSON.parse(init.body) };
 }
 
-const rowText = (region: HTMLElement) => within(region).getAllByRole('listitem').map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
+const rowText = (region: HTMLElement) =>
+	within(region)
+		.getAllByRole('listitem')
+		.map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
 
 describe('pantry page', () => {
 	it('groups items by section with quantities, dates and badges', () => {
@@ -88,7 +91,11 @@ describe('pantry page', () => {
 		expect(posted()).toEqual({
 			url: '/api/pantry',
 			method: 'POST',
-			body: { action: 'save', item: { name: 'Oats', section: 'shelf', quantity: '1%kg', low: null, expire: null, bought: null }, original: null }
+			body: {
+				action: 'save',
+				item: { name: 'Oats', section: 'shelf', quantity: '1%kg', low: null, expire: null, bought: null },
+				original: null
+			}
 		});
 		expect(kit.refresh).toHaveBeenCalled();
 		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

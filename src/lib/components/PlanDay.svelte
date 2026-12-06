@@ -96,7 +96,10 @@
 										{/snippet}
 									</MenuItem>
 								{/if}
-								<MenuItem onSelect={() => void mover.open({ payload: { ref: { date: day.date, meal: m, entry: e }, title: entry.title, label: meal.label } })}>
+								<MenuItem
+									onSelect={() =>
+										void mover.open({ payload: { ref: { date: day.date, meal: m, entry: e }, title: entry.title, label: meal.label } })}
+								>
 									Move to another day…
 								</MenuItem>
 								<MenuSeparator />

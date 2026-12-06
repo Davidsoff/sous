@@ -69,7 +69,13 @@ describe('new recipe page', () => {
 		const user = userEvent.setup();
 		sessionStorage.setItem(
 			'sous:import-draft',
-			JSON.stringify({ text: 'Brew @tea{1%bag}.', title: 'Tea', imageUrl: 'https://example.com/tea.jpg', warnings: ['No servings found'], method: 'structured' })
+			JSON.stringify({
+				text: 'Brew @tea{1%bag}.',
+				title: 'Tea',
+				imageUrl: 'https://example.com/tea.jpg',
+				warnings: ['No servings found'],
+				method: 'structured'
+			})
 		);
 		show({ draft: true });
 		await waitFor(() => expect(source().value).toBe('---\ntitle: Tea\n---\n\nBrew @tea{1%bag}.'));
@@ -78,7 +84,10 @@ describe('new recipe page', () => {
 		await user.type(screen.getByRole('combobox', { name: 'Folder' }), 'Drinks');
 		await user.click(screen.getByRole('button', { name: 'Save recipe' }));
 		await waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/recipes/Drinks/Tea'));
-		expect(fetch).toHaveBeenCalledWith('/api/photos/Drinks/Tea', expect.objectContaining({ method: 'POST', body: JSON.stringify({ url: 'https://example.com/tea.jpg' }) }));
+		expect(fetch).toHaveBeenCalledWith(
+			'/api/photos/Drinks/Tea',
+			expect.objectContaining({ method: 'POST', body: JSON.stringify({ url: 'https://example.com/tea.jpg' }) })
+		);
 		expect(sessionStorage.getItem('sous:import-draft')).toBeNull();
 	});
 

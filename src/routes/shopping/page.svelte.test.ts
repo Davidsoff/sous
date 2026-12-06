@@ -49,7 +49,10 @@ async function cancel(user: ReturnType<typeof userEvent.setup>) {
 const rowNames = (group: string) =>
 	within(screen.getByRole('region', { name: group }))
 		.getAllByRole('checkbox')
-		.map((box) => `${box.closest('li')?.querySelector('[data-slot="field-label"]')?.textContent?.trim()}${box.getAttribute('aria-checked') === 'true' ? '+' : ''}`);
+		.map(
+			(box) =>
+				`${box.closest('li')?.querySelector('[data-slot="field-label"]')?.textContent?.trim()}${box.getAttribute('aria-checked') === 'true' ? '+' : ''}`
+		);
 
 describe('shopping list page', () => {
 	it('groups items by aisle with checked ones last, and lists recipes and menus', () => {
@@ -179,7 +182,11 @@ describe('shopping list page', () => {
 		show();
 		const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Add items' });
 		await user.type(field, '2 kg potatoes, 1,5 l milk{Enter}');
-		expect(sent(fetch)).toEqual({ url: '/api/shopping', method: 'POST', body: { action: 'add-items', items: ['2 kg potatoes', '1,5 l milk'] } });
+		expect(sent(fetch)).toEqual({
+			url: '/api/shopping',
+			method: 'POST',
+			body: { action: 'add-items', items: ['2 kg potatoes', '1,5 l milk'] }
+		});
 		await waitFor(() => expect(field.value).toBe(''));
 		expect(kit.refreshSync).toHaveBeenCalled();
 		expect(kit.refresh).not.toHaveBeenCalled();
@@ -217,7 +224,14 @@ describe('shopping list page', () => {
 		const view = shoppingView();
 		view.entries = [
 			{ ...view.entries[0], quantity: null },
-			{ index: 1, kind: 'recipe', path: 'Bread', label: 'Bread', quantity: { value: { kind: 'number', value: 2 }, unit: 'loaves', scalable: true }, found: true }
+			{
+				index: 1,
+				kind: 'recipe',
+				path: 'Bread',
+				label: 'Bread',
+				quantity: { value: { kind: 'number', value: 2 }, unit: 'loaves', scalable: true },
+				found: true
+			}
 		];
 		show(view);
 		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings for Beef stew' }).value).toBe('4');
@@ -329,7 +343,11 @@ describe('shopping list page', () => {
 		const aisle = within(dialog).getByRole<HTMLInputElement>('combobox', { name: 'Aisle' });
 		expect(aisle.value).toBe('');
 		await user.click(aisle);
-		expect(within(dialog).getAllByRole('option').map((option) => option.textContent?.trim())).toEqual(['Produce', 'Dairy', 'Bakery']);
+		expect(
+			within(dialog)
+				.getAllByRole('option')
+				.map((option) => option.textContent?.trim())
+		).toEqual(['Produce', 'Dairy', 'Bakery']);
 	});
 
 	it('removes checked items only after confirming', async () => {

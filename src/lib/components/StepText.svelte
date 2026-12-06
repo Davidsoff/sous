@@ -13,19 +13,20 @@
 	let { pieces, timer }: Props = $props();
 </script>
 
-<span class="step-text"
-	>{#each pieces as piece, i (i)}{#if piece.kind === 'text'}{piece.text}{:else if piece.kind === 'ingredient'}<span
+<span class="step-text">
+	{#each pieces as piece, i (i)}{#if piece.kind === 'text'}{piece.text}{:else if piece.kind === 'ingredient'}<span
 				class="ingredient"
 				data-ingredient
-				>{piece.name}{#if piece.amount}<span class="amount">{` (${piece.amount})`}</span>{/if}</span
-			>{:else if piece.kind === 'cookware'}<span class="cookware">{piece.name}</span>{:else if piece.kind === 'quantity'}<span
-				class="quantity">{piece.text}</span
-			>{:else if timer}{@render timer(
-				piece
-			)}{:else}<span class="timer" data-timer
-				><Icon name="timer" class="timer-icon" />{piece.label}</span
-			>{/if}{/each}</span
->
+			>
+				{piece.name}{#if piece.amount}<span class="amount">{` (${piece.amount})`}</span>{/if}
+			</span>{:else if piece.kind === 'cookware'}<span class="cookware">{piece.name}</span>{:else if piece.kind === 'quantity'}<span
+				class="quantity"
+			>
+				{piece.text}
+			</span>{:else if timer}{@render timer(piece)}{:else}<span class="timer" data-timer>
+				<Icon name="timer" class="timer-icon" />{piece.label}
+			</span>{/if}{/each}
+</span>
 
 <style>
 	.ingredient {

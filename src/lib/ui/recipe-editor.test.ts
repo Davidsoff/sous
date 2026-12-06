@@ -18,7 +18,9 @@ import {
 	splitPath
 } from './recipe-editor';
 
-const resize = vi.hoisted(() => ({ resizeImage: vi.fn(async (file: Blob) => new Blob([file], { type: file.type === 'image/heic' ? '' : 'image/jpeg' })) }));
+const resize = vi.hoisted(() => ({
+	resizeImage: vi.fn(async (file: Blob) => new Blob([file], { type: file.type === 'image/heic' ? '' : 'image/jpeg' }))
+}));
 vi.mock('./resize', () => resize);
 afterEach(() => vi.unstubAllGlobals());
 
@@ -27,7 +29,13 @@ const storage = (value: string | null) => ({ getItem: (key: string) => (key === 
 describe('readDraft', () => {
 	it('reads the draft the import page left in session storage', () => {
 		expect(DRAFT_KEY).toBe('sous:import-draft');
-		const draft = { text: 'Boil @water{}.', title: '  Tea ', imageUrl: 'https://example.com/tea.jpg', warnings: ['No servings', 3], method: 'ai' };
+		const draft = {
+			text: 'Boil @water{}.',
+			title: '  Tea ',
+			imageUrl: 'https://example.com/tea.jpg',
+			warnings: ['No servings', 3],
+			method: 'ai'
+		};
 		expect(readDraft(storage(JSON.stringify(draft)))).toEqual({
 			text: 'Boil @water{}.',
 			title: 'Tea',
@@ -43,7 +51,12 @@ describe('readDraft', () => {
 			imageUrl: null,
 			warnings: []
 		});
-		expect(readDraft(storage(JSON.stringify({ text: '', title: 5, imageUrl: 7 })))).toEqual({ text: '', title: null, imageUrl: null, warnings: [] });
+		expect(readDraft(storage(JSON.stringify({ text: '', title: 5, imageUrl: 7 })))).toEqual({
+			text: '',
+			title: null,
+			imageUrl: null,
+			warnings: []
+		});
 	});
 
 	it('returns null without storage, a draft or readable JSON with text', () => {
@@ -95,7 +108,27 @@ describe('front matter title', () => {
 	});
 
 	it('quotes titles YAML would misread', () => {
-		for (const title of ['Pasta: quick', '#1 soup', 'Soup #1', '- dash', '"quoted"', "'single'", '[list]', '{map}', '*star', '&anchor', '!tag', '|pipe', '>fold', '%pct', '@at', '`tick`', ',comma', '?what', 'ends:'])
+		for (const title of [
+			'Pasta: quick',
+			'#1 soup',
+			'Soup #1',
+			'- dash',
+			'"quoted"',
+			"'single'",
+			'[list]',
+			'{map}',
+			'*star',
+			'&anchor',
+			'!tag',
+			'|pipe',
+			'>fold',
+			'%pct',
+			'@at',
+			'`tick`',
+			',comma',
+			'?what',
+			'ends:'
+		])
 			expect(frontMatterTitle(setFrontMatterTitle('Mix.', title)), title).toBe(title);
 		expect(setFrontMatterTitle('Mix.', 'Pasta: quick')).toContain('title: "Pasta: quick"');
 		expect(setFrontMatterTitle('Mix.', 'Mac & cheese, 3:1')).toContain('title: Mac & cheese, 3:1\n');
@@ -160,8 +193,12 @@ describe('saveRequest', () => {
 describe('renamedNotice', () => {
 	it('explains a numbered name given because the title was taken', () => {
 		expect(renamedNotice('Soup 2', 'Soup')).toBe('A recipe called “Soup” already exists, so this one is saved as “Soup 2”.');
-		expect(renamedNotice('Mains/Pie apple 12', ' Pie: apple ')).toBe('A recipe called “Pie apple” already exists, so this one is saved as “Pie apple 12”.');
-		expect(renamedNotice('Untitled recipe 3', '')).toBe('A recipe called “Untitled recipe” already exists, so this one is saved as “Untitled recipe 3”.');
+		expect(renamedNotice('Mains/Pie apple 12', ' Pie: apple ')).toBe(
+			'A recipe called “Pie apple” already exists, so this one is saved as “Pie apple 12”.'
+		);
+		expect(renamedNotice('Untitled recipe 3', '')).toBe(
+			'A recipe called “Untitled recipe” already exists, so this one is saved as “Untitled recipe 3”.'
+		);
 		expect(renamedNotice('Soup 2 2', 'Soup 2')).toBe('A recipe called “Soup 2” already exists, so this one is saved as “Soup 2 2”.');
 	});
 

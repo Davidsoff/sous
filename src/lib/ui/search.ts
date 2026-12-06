@@ -23,7 +23,9 @@ export interface SearchEntry {
 export function searchIndex(recipes: RecipeSummary[]): SearchEntry[] {
 	return recipes.map((recipe) => ({
 		recipe,
-		text: fold([recipe.title, recipe.description, recipe.folder, recipe.course, recipe.cuisine, ...recipe.tags, ...recipe.ingredients].join('\n')),
+		text: fold(
+			[recipe.title, recipe.description, recipe.folder, recipe.course, recipe.cuisine, ...recipe.tags, ...recipe.ingredients].join('\n')
+		),
 		tags: recipe.tags.map(fold)
 	}));
 }

@@ -417,7 +417,10 @@ describe('RecipeStore details', () => {
 
 		const spaced = join(root.dir, 'spaced');
 		mkdirSync(spaced);
-		const other = new RecipeStore(repoAt(join(spaced, 'clone'), remoteWithRecipes(spaced, { '.gitattributes': `  ${SHOPPING_CHECKED} merge=union \n` })), options);
+		const other = new RecipeStore(
+			repoAt(join(spaced, 'clone'), remoteWithRecipes(spaced, { '.gitattributes': `  ${SHOPPING_CHECKED} merge=union \n` })),
+			options
+		);
 		stores.push(other);
 		await other.start();
 		expect(readFileSync(join(other.root, '.gitattributes'), 'utf8')).toBe(`  ${SHOPPING_CHECKED} merge=union \n`);
@@ -566,7 +569,10 @@ describe('RecipeStore data commits', () => {
 		await writeData(store, 'config/aisle.conf', '[dairy]\nmilk\n', bob, 'Put milk in dairy');
 		await appendData(store, '.shopping-list', 'bread\n', bob, 'Add bread');
 		await store.flush();
-		expect(git(store.root, 'log', '-2', '--format=%an|%s').trim().split('\n')).toEqual(['Bob|Put milk in dairy; Add bread', 'Alice|Add milk; Add eggs']);
+		expect(git(store.root, 'log', '-2', '--format=%an|%s').trim().split('\n')).toEqual([
+			'Bob|Put milk in dairy; Add bread',
+			'Alice|Add milk; Add eggs'
+		]);
 		expect(git(store.root, 'show', 'HEAD~1:.shopping-list')).toBe('milk\neggs\n');
 		expect(git(store.root, 'show', '--name-only', '--format=', 'HEAD~1').trim()).toBe('.shopping-list');
 		expect(git(store.root, 'show', 'HEAD:.shopping-list')).toBe('milk\neggs\nbread\n');
@@ -580,7 +586,10 @@ describe('RecipeStore data commits', () => {
 		vi.spyOn(store.repo, 'commit').mockRejectedValueOnce(new Error('disk full'));
 		const error = await writeData(store, '.shopping-list', 'bread\n', bob, 'Add bread').catch((e: unknown) => e);
 		expect(error).toBeInstanceOf(StoreError);
-		expect(error).toMatchObject({ status: 503, message: 'Sous could not commit the earlier changes by Alice, so it did not make this change. disk full' });
+		expect(error).toMatchObject({
+			status: 503,
+			message: 'Sous could not commit the earlier changes by Alice, so it did not make this change. disk full'
+		});
 		expect(await store.readData('.shopping-list')).toBe('milk\n');
 		expect(store.syncStatus().pendingChanges).toBe(1);
 		await writeData(store, '.shopping-list', 'bread\n', bob, 'Add bread');
@@ -623,7 +632,10 @@ describe('RecipeStore data commits', () => {
 			throw new Error('boom');
 		});
 		await expect(failed).rejects.toThrow('boom');
-		expect(errors).toHaveBeenCalledWith('Sous could not restore .shopping-list after a failed change:', expect.objectContaining({ code: 'EISDIR' }));
+		expect(errors).toHaveBeenCalledWith(
+			'Sous could not restore .shopping-list after a failed change:',
+			expect.objectContaining({ code: 'EISDIR' })
+		);
 		rmSync(join(store.root, '.shopping-list'), { recursive: true });
 	});
 

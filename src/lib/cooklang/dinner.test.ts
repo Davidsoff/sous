@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { applyDinnerServings, dinnerEntry, dinnerServings, isDinner, isServingsUnit, resolveDinner, servingsAmount, servingsCount, servingsLabel, withDinnerServings } from './dinner';
+import {
+	applyDinnerServings,
+	dinnerEntry,
+	dinnerServings,
+	isDinner,
+	isServingsUnit,
+	resolveDinner,
+	servingsAmount,
+	servingsCount,
+	servingsLabel,
+	withDinnerServings
+} from './dinner';
 import { parseMenu, serializeMenu, type MenuEntry } from './menu';
 
 const all = () => true;
@@ -48,7 +59,9 @@ describe('dinner servings', () => {
 
 	it('reads the week default and the day overrides from the front matter', () => {
 		expect(dinnerServings({})).toEqual({ week: null, days: {} });
-		expect(dinnerServings({ 'dinner servings': 3, 'dinner servings by day': { '2026-12-11': 6, '2026-12-09': '2', friday: 4, '2026-12-10': 0 } })).toEqual({
+		expect(
+			dinnerServings({ 'dinner servings': 3, 'dinner servings by day': { '2026-12-11': 6, '2026-12-09': '2', friday: 4, '2026-12-10': 0 } })
+		).toEqual({
 			week: 3,
 			days: { '2026-12-11': 6, '2026-12-09': 2 }
 		});
@@ -74,12 +87,18 @@ describe('dinner servings', () => {
 		expect(cleared['dinner servings']).toBeUndefined();
 		expect(cleared['dinner servings by day']).toBeUndefined();
 		expect(serializeMenu({ meta: cleared, days: [] })).toBe('---\ntitle: Week 50, 2026\n---\n\n');
-		expect(serializeMenu({ meta, days: [] })).toBe('---\ntitle: Week 50, 2026\ndinner servings: 3\ndinner servings by day:\n  2026-12-09: 2\n  2026-12-11: 6\n---\n\n');
+		expect(serializeMenu({ meta, days: [] })).toBe(
+			'---\ntitle: Week 50, 2026\ndinner servings: 3\ndinner servings by day:\n  2026-12-09: 2\n  2026-12-11: 6\n---\n\n'
+		);
 	});
 
 	it('sets the servings of a dinner recipe', () => {
 		const pasta: MenuEntry = { kind: 'recipe', path: 'Pasta', quantity: servingsAmount(2) };
-		const twice: MenuEntry = { kind: 'recipe', path: 'Pasta', quantity: { value: { kind: 'number', value: 2 }, unit: null, scalable: true } };
+		const twice: MenuEntry = {
+			kind: 'recipe',
+			path: 'Pasta',
+			quantity: { value: { kind: 'number', value: 2 }, unit: null, scalable: true }
+		};
 		const bread: MenuEntry = { kind: 'ingredient', name: 'bread', quantity: null };
 		expect(servingsAmount(6)).toEqual({ value: { kind: 'number', value: 6 }, unit: 'servings', scalable: true });
 		expect(dinnerEntry(pasta, 6, all)).toEqual({ kind: 'recipe', path: 'Pasta', quantity: servingsAmount(6) });
@@ -88,7 +107,11 @@ describe('dinner servings', () => {
 		expect(dinnerEntry(pasta, null, all)).toEqual({ kind: 'recipe', path: 'Pasta', quantity: null });
 		expect(dinnerEntry({ ...pasta, quantity: { ...servingsAmount(1), unit: ' Serving ' } }, null, all).quantity).toBeNull();
 		expect(dinnerEntry(twice, null, all)).toBe(twice);
-		expect(dinnerEntry({ kind: 'recipe', path: 'Pasta', quantity: null }, null, all)).toEqual({ kind: 'recipe', path: 'Pasta', quantity: null });
+		expect(dinnerEntry({ kind: 'recipe', path: 'Pasta', quantity: null }, null, all)).toEqual({
+			kind: 'recipe',
+			path: 'Pasta',
+			quantity: null
+		});
 		const checked: string[] = [];
 		dinnerEntry(pasta, 6, (path) => (checked.push(path), true));
 		expect(checked).toEqual(['Pasta']);

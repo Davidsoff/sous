@@ -10,10 +10,10 @@ spec:
     # An empty value removes the header. forwardAuth also replaces the headers it lists; this is
     # a second guard so a client's own Remote-* headers never reach the app.
     customRequestHeaders:
-      Remote-User: ""
-      Remote-Name: ""
-      Remote-Email: ""
-      Remote-Groups: ""
+      Remote-User: ''
+      Remote-Name: ''
+      Remote-Email: ''
+      Remote-Groups: ''
 ---
 apiVersion: traefik.io/v1alpha1
 kind: Middleware

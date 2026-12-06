@@ -32,7 +32,14 @@ test('keeps a custom meal label and shows why a move failed', async () => {
 
 	await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toBe('That meal is no longer planned'));
 	const [, init] = fetch.mock.calls[0] as [string, RequestInit];
-	expect(JSON.parse(String(init.body))).toEqual({ action: 'move', date: '2026-12-03', meal: 2, entry: 1, toDate: '2026-12-03', toLabel: 'Picnic' });
+	expect(JSON.parse(String(init.body))).toEqual({
+		action: 'move',
+		date: '2026-12-03',
+		meal: 2,
+		entry: 1,
+		toDate: '2026-12-03',
+		toLabel: 'Picnic'
+	});
 	expect(kit.refresh).not.toHaveBeenCalled();
 	expect(screen.getByRole('dialog', { name: 'Move Leftovers' })).toBeTruthy();
 });

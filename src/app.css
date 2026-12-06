@@ -1,4 +1,4 @@
-@import "@ui-sdk/core/layer.css";
+@import '@ui-sdk/core/layer.css';
 
 /* Warm kitchen palette. Pairs checked: text 4.5:1 and control edges, focus and fills 3:1, in both themes. */
 :root {
@@ -25,7 +25,7 @@
 	--sous-accent-soft: #f8e3d6;
 	--sous-success: #3d6b29;
 	--sous-warning: #8a5200;
-	--sous-font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, ui-serif, serif;
+	--sous-font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, ui-serif, serif;
 	--sous-page-width: 72rem;
 	--sous-gutter: 1rem;
 	--sous-tabbar-height: 0px;
@@ -75,7 +75,7 @@
 		--sous-tabbar-height: calc(4rem + env(safe-area-inset-bottom));
 	}
 
-	[data-slot="toast-region"][data-side="bottom"] {
+	[data-slot='toast-region'][data-side='bottom'] {
 		bottom: var(--sous-tabbar-height);
 	}
 }
@@ -151,22 +151,22 @@ a:not([data-slot]):hover {
 	text-decoration-color: currentColor;
 }
 
-a[data-slot="button"] {
+a[data-slot='button'] {
 	text-decoration: none;
 }
 
 /* Date and time segments show focus with web.css's primary fill; a ring and selection color would cover it. */
-:focus-visible:not([data-slot$="input-segment"]) {
+:focus-visible:not([data-slot$='input-segment']) {
 	outline: 3px solid var(--ui-ring);
 	outline-offset: 2px;
 }
 
-:not([data-slot$="input-segment"])::selection {
+:not([data-slot$='input-segment'])::selection {
 	background: var(--sous-accent-soft);
 	color: var(--ui-foreground);
 }
 
-[data-slot="visually-hidden"],
+[data-slot='visually-hidden'],
 .visually-hidden {
 	position: absolute;
 	width: 1px;
@@ -199,7 +199,7 @@ a[data-slot="button"] {
 	}
 
 	[data-print-hide],
-	[data-slot="toast-region"] {
+	[data-slot='toast-region'] {
 		display: none !important;
 	}
 

@@ -17,7 +17,12 @@ function setApp(env: Record<string, string>) {
 }
 
 async function request(path: string, headers: Record<string, string> = {}) {
-	const event = { url: new URL(path, 'http://sous.test'), request: new Request(new URL(path, 'http://sous.test'), { headers }), getClientAddress: () => '10.0.0.1', locals: {} as Record<string, unknown> };
+	const event = {
+		url: new URL(path, 'http://sous.test'),
+		request: new Request(new URL(path, 'http://sous.test'), { headers }),
+		getClientAddress: () => '10.0.0.1',
+		locals: {} as Record<string, unknown>
+	};
 	const resolve = vi.fn(async () => new Response('page'));
 	const response = await handle({ event, resolve } as unknown as HandleInput);
 	return { response, resolve, locals: event.locals };
@@ -59,7 +64,11 @@ describe('handle', () => {
 
 	it('puts the user and the app on locals when the sign-in is valid', async () => {
 		const app = setApp({});
-		const { response, locals } = await request('/api/recipes', { 'remote-user': 'ann', 'remote-name': 'Ann', 'remote-email': 'ann@example.test' });
+		const { response, locals } = await request('/api/recipes', {
+			'remote-user': 'ann',
+			'remote-name': 'Ann',
+			'remote-email': 'ann@example.test'
+		});
 		expect(await response.text()).toBe('page');
 		expect(locals.app).toBe(app);
 		expect(locals.user).toMatchObject({ id: 'ann' });
@@ -68,7 +77,10 @@ describe('handle', () => {
 
 describe('handleError', () => {
 	it('maps app errors to their status and message', () => {
-		expect(handleError({ kind: 'unknown', error: new StoreError('No such recipe', 404) } as unknown as ErrorInput)).toEqual({ status: 404, message: 'No such recipe' });
+		expect(handleError({ kind: 'unknown', error: new StoreError('No such recipe', 404) } as unknown as ErrorInput)).toEqual({
+			status: 404,
+			message: 'No such recipe'
+		});
 	});
 
 	it('logs bugs and leaves other kinds to SvelteKit', () => {

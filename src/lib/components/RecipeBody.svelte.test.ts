@@ -27,7 +27,9 @@ describe('RecipeBody', () => {
 	it('lists ingredients, cookware and numbered steps with sections and notes', () => {
 		render(RecipeBody, { recipe });
 		const ingredients = screen.getByRole('region', { name: 'Ingredients' });
-		const rows = within(ingredients).getAllByRole('listitem').map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
+		const rows = within(ingredients)
+			.getAllByRole('listitem')
+			.map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
 		expect(rows).toEqual(['2 eggs', '250 ml milk', 'salt optional a pinch', '2 tbsp Pesto', 'bowl']);
 		expect(within(ingredients).getByRole('heading', { level: 3, name: 'Cookware' })).toBeTruthy();
 

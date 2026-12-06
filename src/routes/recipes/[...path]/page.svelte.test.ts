@@ -186,7 +186,13 @@ describe('recipe page', () => {
 		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
 		const [url, init] = fetch.mock.calls[0];
 		expect(url).toBe('/api/plan');
-		expect(JSON.parse(init.body)).toEqual({ action: 'add', date: '2026-12-24', label: 'Lunch', path: 'Breakfast/Pancakes', quantity: '3%servings' });
+		expect(JSON.parse(init.body)).toEqual({
+			action: 'add',
+			date: '2026-12-24',
+			label: 'Lunch',
+			path: 'Breakfast/Pancakes',
+			quantity: '3%servings'
+		});
 		expect(await screen.findByText('Planned Pancakes for 2026-12-24')).toBeTruthy();
 		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Plan Pancakes' })).toBeNull());
 	});

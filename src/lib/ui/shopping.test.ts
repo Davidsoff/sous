@@ -19,7 +19,18 @@ import {
 const q = (value: number, unit: string | null = null): Quantity => ({ value: { kind: 'number', value }, unit, scalable: true });
 
 function row(name: string, extra: Partial<ShoppingRow> = {}): ShoppingRow {
-	return { key: name.toLowerCase(), name, quantities: [], optionalQuantities: [], sources: [], optionalOnly: false, checked: false, pantry: null, names: [name.toLowerCase()], ...extra };
+	return {
+		key: name.toLowerCase(),
+		name,
+		quantities: [],
+		optionalQuantities: [],
+		sources: [],
+		optionalOnly: false,
+		checked: false,
+		pantry: null,
+		names: [name.toLowerCase()],
+		...extra
+	};
 }
 
 describe('splitItems', () => {
@@ -48,7 +59,14 @@ describe('arrangeGroups', () => {
 	});
 
 	it('applies pending check-offs over the server state', () => {
-		const result = arrangeGroups(groups, new Map([['basil', true], ['apples', false]]), false);
+		const result = arrangeGroups(
+			groups,
+			new Map([
+				['basil', true],
+				['apples', false]
+			]),
+			false
+		);
 		expect(result[0].rows.map((r) => `${r.name}${r.checked ? '+' : ''}`)).toEqual(['Apples', 'Carrots', 'Basil+']);
 		expect(groups[0].rows[1].checked).toBe(false);
 	});
@@ -66,7 +84,16 @@ describe('countRows and isChecked', () => {
 			{ name: 'B', rows: [row('Three')] }
 		];
 		expect(countRows(groups, new Map())).toEqual({ total: 3, checked: 1 });
-		expect(countRows(groups, new Map([['one', false], ['three', true], ['two', true]]))).toEqual({ total: 3, checked: 2 });
+		expect(
+			countRows(
+				groups,
+				new Map([
+					['one', false],
+					['three', true],
+					['two', true]
+				])
+			)
+		).toEqual({ total: 3, checked: 2 });
 		expect(countRows([], new Map())).toEqual({ total: 0, checked: 0 });
 		expect(isChecked(row('One', { checked: true }), new Map())).toBe(true);
 		expect(isChecked(row('One', { checked: true }), new Map([['one', false]]))).toBe(false);
@@ -81,12 +108,9 @@ describe('quantitiesText and rowNotes', () => {
 	});
 
 	it('lists amounts, optional amounts, recipes and pantry stock', () => {
-		expect(rowNotes(row('Flour', { quantities: [q(500, 'g')], optionalQuantities: [q(1, 'tbsp')], sources: ['Bread', 'Pizza'], pantry: '1 kg' }))).toEqual([
-			'500 g',
-			'1 tbsp optional',
-			'For Bread, Pizza',
-			'In pantry: 1 kg'
-		]);
+		expect(
+			rowNotes(row('Flour', { quantities: [q(500, 'g')], optionalQuantities: [q(1, 'tbsp')], sources: ['Bread', 'Pizza'], pantry: '1 kg' }))
+		).toEqual(['500 g', '1 tbsp optional', 'For Bread, Pizza', 'In pantry: 1 kg']);
 	});
 
 	it('says an item was added by hand instead of listing it as a recipe', () => {

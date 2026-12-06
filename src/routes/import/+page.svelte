@@ -2,7 +2,14 @@
 	import { onMount, untrack } from 'svelte';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldDescription, FieldError, FieldLabel } from '@ui-sdk/svelte/field';
-	import { FileInput, FileInputDropzone, FileInputItem, FileInputItemRemove, FileInputList, FileInputTrigger } from '@ui-sdk/svelte/file-input';
+	import {
+		FileInput,
+		FileInputDropzone,
+		FileInputItem,
+		FileInputItemRemove,
+		FileInputList,
+		FileInputTrigger
+	} from '@ui-sdk/svelte/file-input';
 	import type { FileRejection } from '@ui-sdk/svelte/file-input';
 	import { Input } from '@ui-sdk/svelte/input';
 	import { Progress, ProgressIndicator, ProgressLabel, ProgressTrack } from '@ui-sdk/svelte/progress';
@@ -62,7 +69,10 @@
 			const draft = await request(current.signal);
 			if (current.signal.aborted) return;
 			if (!storeDraft(globalThis.sessionStorage, draft)) {
-				failure = { title: 'Couldn’t open the draft', message: 'This browser won’t keep the imported recipe. Allow site storage and try again.' };
+				failure = {
+					title: 'Couldn’t open the draft',
+					message: 'This browser won’t keep the imported recipe. Allow site storage and try again.'
+				};
 				return;
 			}
 			await navigate('/new?draft=1', { replaceState: fromShare });
@@ -128,11 +138,16 @@
 	function rejectPhotos(rejected: FileRejection[]) {
 		const tooMany = rejected.some((entry) => entry.reasons.includes('too-many-files'));
 		const names = rejected.map((entry) => entry.file.name).join(', ');
-		photoProblem = tooMany ? `Add at most ${MAX_IMPORT_PHOTOS} photos. Left out: ${names}` : `Only JPEG, PNG, WebP or HEIC photos can be imported. Left out: ${names}`;
+		photoProblem = tooMany
+			? `Add at most ${MAX_IMPORT_PHOTOS} photos. Left out: ${names}`
+			: `Only JPEG, PNG, WebP or HEIC photos can be imported. Left out: ${names}`;
 	}
 </script>
 
-<PageHeader title="Import a recipe" description="Bring in a recipe from a web page, pasted text or photos. You can check it in the editor before it’s saved." />
+<PageHeader
+	title="Import a recipe"
+	description="Bring in a recipe from a web page, pasted text or photos. You can check it in the editor before it’s saved."
+/>
 
 <div class="import">
 	<Tabs bind:value={() => tab, (next) => (tab = (next ?? 'web') as ImportSource)}>
@@ -155,7 +170,9 @@
 					<Field class="switch-field" disabled={busy}>
 						<div>
 							<FieldLabel>Use AI</FieldLabel>
-							<FieldDescription>Without it, the page’s structured recipe data is used, and AI only reads pages that have none.</FieldDescription>
+							<FieldDescription>
+								Without it, the page’s structured recipe data is used, and AI only reads pages that have none.
+							</FieldDescription>
 						</div>
 						<Switch bind:checked={useAi}>
 							<SwitchThumb />
@@ -186,7 +203,10 @@
 					</div>
 				</form>
 			{:else}
-				<p class="help">Turning pasted text into a recipe needs AI, which isn’t set up here. Set LLM_MODEL on the server to use it, or write the recipe in the editor.</p>
+				<p class="help">
+					Turning pasted text into a recipe needs AI, which isn’t set up here. Set LLM_MODEL on the server to use it, or write the recipe in
+					the editor.
+				</p>
 			{/if}
 		</TabsPanel>
 
@@ -232,7 +252,10 @@
 					</div>
 				</form>
 			{:else}
-				<p class="help">Reading photos needs an AI model that understands images, which isn’t set up here. Set LLM_MODEL (or LLM_VISION_MODEL) on the server to use it.</p>
+				<p class="help">
+					Reading photos needs an AI model that understands images, which isn’t set up here. Set LLM_MODEL (or LLM_VISION_MODEL) on the
+					server to use it.
+				</p>
 			{/if}
 		</TabsPanel>
 	</Tabs>
@@ -307,7 +330,7 @@
 		list-style: none;
 	}
 
-	:global(.photo-list [data-slot="file-input-item"]) {
+	:global(.photo-list [data-slot='file-input-item']) {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;

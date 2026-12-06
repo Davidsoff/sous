@@ -48,7 +48,14 @@ export function repoAt(dir: string, remote: string | null, branch = 'main'): Git
 	return new GitRepo({ dir, remote, branch, committer });
 }
 
-export function writeData(store: RecipeStore, file: string, content: string, author: Author, message: string, mode?: 'now' | 'later'): Promise<void> {
+export function writeData(
+	store: RecipeStore,
+	file: string,
+	content: string,
+	author: Author,
+	message: string,
+	mode?: 'now' | 'later'
+): Promise<void> {
 	return store.update(author, (tx) => tx.write(file, content, message), mode);
 }
 

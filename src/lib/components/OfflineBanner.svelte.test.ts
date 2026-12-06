@@ -14,7 +14,9 @@ describe('OfflineBanner', () => {
 		const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
 		render(OfflineBanner);
 		const status = screen.getByRole('status');
-		expect(status.textContent).toContain('You’re offline. Recipes you opened recently still work; changes can’t be saved until you reconnect.');
+		expect(status.textContent).toContain(
+			'You’re offline. Recipes you opened recently still work; changes can’t be saved until you reconnect.'
+		);
 		expect(status.hasAttribute('data-print-hide')).toBe(true);
 
 		onLine.mockReturnValue(true);

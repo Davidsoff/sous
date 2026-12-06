@@ -128,8 +128,20 @@ describe('steps', () => {
 	});
 
 	it('names timers without a quantity', () => {
-		const step = { number: 1, items: [{ type: 'timer' as const, index: 0 }, { type: 'timer' as const, index: 1 }] };
-		const timers = { ...recipe, timers: [{ name: 'rest', quantity: null, seconds: null }, { name: null, quantity: null, seconds: null }] };
+		const step = {
+			number: 1,
+			items: [
+				{ type: 'timer' as const, index: 0 },
+				{ type: 'timer' as const, index: 1 }
+			]
+		};
+		const timers = {
+			...recipe,
+			timers: [
+				{ name: 'rest', quantity: null, seconds: null },
+				{ name: null, quantity: null, seconds: null }
+			]
+		};
 		expect(stepPieces(timers, step, 1, 'original').map((p) => p.kind === 'timer' && p.label)).toEqual(['rest', 'timer']);
 	});
 

@@ -21,7 +21,9 @@ async function run(files: Record<string, string>) {
 describe('pantry page load', () => {
 	it('loads the pantry items and today’s date', async () => {
 		vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-05T10:00:00Z') });
-		const data = await run({ 'config/pantry.conf': '[fridge]\nmilk = { quantity = "1%l", expire = "07.12.2026" }\n\n[cupboard]\nrice = "2%kg"\n' });
+		const data = await run({
+			'config/pantry.conf': '[fridge]\nmilk = { quantity = "1%l", expire = "07.12.2026" }\n\n[cupboard]\nrice = "2%kg"\n'
+		});
 		expect(data.today).toBe('2026-12-05');
 		expect(data.pantry.error).toBeNull();
 		expect(data.pantry.items.map((item: PantryItem) => `${item.section}/${item.name}`)).toEqual(['fridge/milk', 'cupboard/rice']);

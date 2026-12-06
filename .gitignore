@@ -33,3 +33,6 @@ vite.config.ts.timestamp-*
 
 # Stryker sandbox
 .stryker-tmp*/
+
+# Pinned lint tools (npm run tools:install)
+.tools/

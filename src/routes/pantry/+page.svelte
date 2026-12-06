@@ -85,7 +85,11 @@
 		</div>
 	</div>
 {:else if items.length === 0}
-	<EmptyState icon="pantry" title="Your pantry is empty" description="Add what you have at home to see what’s running low or about to expire.">
+	<EmptyState
+		icon="pantry"
+		title="Your pantry is empty"
+		description="Add what you have at home to see what’s running low or about to expire."
+	>
 		<Button onclick={() => openEditor(null)}>Add your first item</Button>
 	</EmptyState>
 {:else}

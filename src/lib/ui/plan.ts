@@ -115,7 +115,8 @@ export interface AddMeal {
 
 export function addMealBody(meal: AddMeal): Record<string, unknown> {
 	const label = meal.label?.trim() || null;
-	if (meal.recipe) return { action: 'add', date: meal.date, label, path: meal.recipe, quantity: servingsQuantity(meal.servings, meal.baseServings) };
+	if (meal.recipe)
+		return { action: 'add', date: meal.date, label, path: meal.recipe, quantity: servingsQuantity(meal.servings, meal.baseServings) };
 	return { action: 'add', date: meal.date, label, name: meal.name.trim() };
 }
 

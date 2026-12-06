@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { findRecipe, findRecipeNode, isoMinutes } from './jsonld';
 
-const page = (data: unknown, head = '') => `<html><head>${head}<script type="application/ld+json">${JSON.stringify(data)}</script></head></html>`;
+const page = (data: unknown, head = '') =>
+	`<html><head>${head}<script type="application/ld+json">${JSON.stringify(data)}</script></head></html>`;
 
 describe('isoMinutes', () => {
 	it.each([
@@ -131,43 +132,74 @@ describe('findRecipe', () => {
 			ingredients: ['salt'],
 			sections: [{ name: null, steps: ['Step one.', 'Step two.', 'Step three.'] }]
 		});
-		expect(findRecipe(page({ '@type': 'Recipe', image: { contentUrl: 'https://x/y.png' }, recipeYield: ['x', 'serves 2'], recipeInstructions: [{ itemListElement: [{ name: 'Only a name' }] }, { description: 'desc' }, {}, 5] }), 'https://x/')).toMatchObject({
+		expect(
+			findRecipe(
+				page({
+					'@type': 'Recipe',
+					image: { contentUrl: 'https://x/y.png' },
+					recipeYield: ['x', 'serves 2'],
+					recipeInstructions: [{ itemListElement: [{ name: 'Only a name' }] }, { description: 'desc' }, {}, 5]
+				}),
+				'https://x/'
+			)
+		).toMatchObject({
 			image: 'https://x/y.png',
 			servings: 'serves 2',
 			ingredients: [],
 			sections: [{ name: null, steps: ['Only a name', 'desc'] }]
 		});
-		expect(findRecipe(page({ '@type': 'Recipe', image: ['', { url: 'https://x/a.jpg' }], recipeYield: 'Some', url: 'http://[bad' }), 'https://x/')).toMatchObject({ image: 'https://x/a.jpg', servings: 'Some', sourceUrl: 'https://x/' });
-		expect(findRecipe(page({ '@type': 'Recipe', image: 5, url: 'javascript:alert(1)', author: [null, { url: 'https://x/me' }] }), 'https://x/')).toMatchObject({ image: null, sourceUrl: 'https://x/', author: 'https://x/me', servings: null, title: null });
-		expect(findRecipe(page({ '@type': 'Recipe', image: 'http://[bad', url: 'http://[bad' }), 'https://x/')).toMatchObject({ image: null, sourceUrl: 'https://x/' });
+		expect(
+			findRecipe(
+				page({ '@type': 'Recipe', image: ['', { url: 'https://x/a.jpg' }], recipeYield: 'Some', url: 'http://[bad' }),
+				'https://x/'
+			)
+		).toMatchObject({ image: 'https://x/a.jpg', servings: 'Some', sourceUrl: 'https://x/' });
+		expect(
+			findRecipe(page({ '@type': 'Recipe', image: 5, url: 'javascript:alert(1)', author: [null, { url: 'https://x/me' }] }), 'https://x/')
+		).toMatchObject({ image: null, sourceUrl: 'https://x/', author: 'https://x/me', servings: null, title: null });
+		expect(findRecipe(page({ '@type': 'Recipe', image: 'http://[bad', url: 'http://[bad' }), 'https://x/')).toMatchObject({
+			image: null,
+			sourceUrl: 'https://x/'
+		});
 		expect(findRecipe(page({ '@type': 'Article' }), 'https://x/')).toBeNull();
 		expect(findRecipe('<html></html>', 'https://x/')).toBeNull();
 	});
 
 	it('reads the shapes that real sites publish', () => {
 		// Based on WordPress recipe plugins and Yoast graphs: ids, empty values, http images, extra whitespace.
-		const html = page(
-			{
-				'@context': 'https://schema.org',
-				'@graph': [
-					{ '@type': 'Person', '@id': 'https://blog.example/#/schema/person/1', name: 'Ann' },
-					{
-						'@type': 'Recipe',
-						name: 'Lentil soup',
-						author: { '@id': 'https://blog.example/#/schema/person/1' },
-						image: ['   ', { '@id': 'http://blog.example/wp-content/soup.jpg' }],
-						recipeYield: ['', 'Some', '6'],
-						keywords: ['vegan, , quick,', { '@type': 'DefinedTerm', name: 'soup' }, 'x'.repeat(40), 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9'],
-						recipeIngredient: ['1 cup lentils', null, '', { text: 'not a string' }, '2 carrots'],
-						recipeInstructions: [
-							{ '@type': 'HowToSection', name: 'Prepare', itemListElement: [] },
-							'Rinse the lentils.<br>Dice the carrots.<br/>Heat a pot.<br />Add everything.\n\nSimmer.',
-							{ '@type': 'HowToSection', name: 'Serve' }
-						]
-					}
-				]
-			}
-		);
+		const html = page({
+			'@context': 'https://schema.org',
+			'@graph': [
+				{ '@type': 'Person', '@id': 'https://blog.example/#/schema/person/1', name: 'Ann' },
+				{
+					'@type': 'Recipe',
+					name: 'Lentil soup',
+					author: { '@id': 'https://blog.example/#/schema/person/1' },
+					image: ['   ', { '@id': 'http://blog.example/wp-content/soup.jpg' }],
+					recipeYield: ['', 'Some', '6'],
+					keywords: [
+						'vegan, , quick,',
+						{ '@type': 'DefinedTerm', name: 'soup' },
+						'x'.repeat(40),
+						'a1',
+						'a2',
+						'a3',
+						'a4',
+						'a5',
+						'a6',
+						'a7',
+						'a8',
+						'a9'
+					],
+					recipeIngredient: ['1 cup lentils', null, '', { text: 'not a string' }, '2 carrots'],
+					recipeInstructions: [
+						{ '@type': 'HowToSection', name: 'Prepare', itemListElement: [] },
+						'Rinse the lentils.<br>Dice the carrots.<br/>Heat a pot.<br />Add everything.\n\nSimmer.',
+						{ '@type': 'HowToSection', name: 'Serve' }
+					]
+				}
+			]
+		});
 		expect(findRecipe(html, 'https://blog.example/soup')).toMatchObject({
 			author: 'https://blog.example/#/schema/person/1',
 			image: 'http://blog.example/wp-content/soup.jpg',
@@ -176,7 +208,13 @@ describe('findRecipe', () => {
 			ingredients: ['1 cup lentils', '2 carrots'],
 			sections: [{ name: null, steps: ['Rinse the lentils.', 'Dice the carrots.', 'Heat a pot.', 'Add everything.', 'Simmer.'] }]
 		});
-		const ogOnly = page({ '@type': 'Recipe', name: 'Bread', recipeYield: [null, 'One loaf'] }, '<meta property="og:image" content="https://blog.example/bread.jpg">');
-		expect(findRecipe(ogOnly, 'https://blog.example/bread')).toMatchObject({ image: 'https://blog.example/bread.jpg', servings: 'One loaf' });
+		const ogOnly = page(
+			{ '@type': 'Recipe', name: 'Bread', recipeYield: [null, 'One loaf'] },
+			'<meta property="og:image" content="https://blog.example/bread.jpg">'
+		);
+		expect(findRecipe(ogOnly, 'https://blog.example/bread')).toMatchObject({
+			image: 'https://blog.example/bread.jpg',
+			servings: 'One loaf'
+		});
 	});
 });

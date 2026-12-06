@@ -50,7 +50,23 @@ function parsed(title: string | null, warnings: string[] = []): ParsedRecipe {
 		ingredients: [{ name: 'flour', quantity: null, note: null, optional: false, hidden: false, reference: null, isReference: false }],
 		cookware: [],
 		timers: [],
-		sections: [{ name: null, content: [{ type: 'step', step: { number: 1, items: [{ type: 'text', value: 'Mix the ' }, { type: 'ingredient', index: 0 }] } }] }],
+		sections: [
+			{
+				name: null,
+				content: [
+					{
+						type: 'step',
+						step: {
+							number: 1,
+							items: [
+								{ type: 'text', value: 'Mix the ' },
+								{ type: 'ingredient', index: 0 }
+							]
+						}
+					}
+				]
+			}
+		],
 		warnings
 	};
 }
@@ -196,7 +212,12 @@ describe('RecipeEditor for a new recipe', () => {
 		await user.click(save());
 		await waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/recipes/Drinks/Tea'));
 		const [request] = calls('POST /api/recipes');
-		expect(body(request)).toEqual({ text: NEW_RECIPE.replace('title: ', 'title: Tea'), title: 'Tea', folder: 'Drinks', message: 'First tea' });
+		expect(body(request)).toEqual({
+			text: NEW_RECIPE.replace('title: ', 'title: Tea'),
+			title: 'Tea',
+			folder: 'Drinks',
+			message: 'First tea'
+		});
 		expect(onSaved).toHaveBeenCalledWith(summary('Drinks/Tea', 'Tea'));
 		expect(await screen.findByText('Saved Tea')).toBeTruthy();
 		expect(calls('PUT /api/photos/Drinks/Tea')).toHaveLength(0);
@@ -222,7 +243,9 @@ describe('RecipeEditor for a new recipe', () => {
 		editNew({ text: '---\ntitle: Tea\n---\n\nBrew.', imageUrl: 'https://example.com/tea.jpg' });
 		await user.click(save());
 		expect(await screen.findByText('Saved Tea, but not its photo')).toBeTruthy();
-		expect(screen.getByText('A recipe called “Tea” already exists, so this one is saved as “Tea 2”. The page refused the download')).toBeTruthy();
+		expect(
+			screen.getByText('A recipe called “Tea” already exists, so this one is saved as “Tea 2”. The page refused the download')
+		).toBeTruthy();
 	});
 
 	it('picks an existing folder from the list', async () => {
@@ -261,7 +284,10 @@ describe('RecipeEditor for a new recipe', () => {
 
 	it('shows a taken title next to the title and a bad folder next to the folder', async () => {
 		let status = 409;
-		server({ 'POST /api/recipes': () => Response.json({ message: status === 409 ? 'A recipe called Tea already exists' : 'Hidden folders are not allowed' }, { status }) });
+		server({
+			'POST /api/recipes': () =>
+				Response.json({ message: status === 409 ? 'A recipe called Tea already exists' : 'Hidden folders are not allowed' }, { status })
+		});
 		const user = userEvent.setup();
 		editNew();
 		await user.click(save());
@@ -365,7 +391,9 @@ describe('RecipeEditor for an existing recipe', () => {
 	});
 
 	it('shows a taken name next to the name', async () => {
-		server({ 'PUT /api/recipes/Mains/Pasta': () => Response.json({ message: 'A recipe called Mains/Soup already exists' }, { status: 409 }) });
+		server({
+			'PUT /api/recipes/Mains/Pasta': () => Response.json({ message: 'A recipe called Mains/Soup already exists' }, { status: 409 })
+		});
 		const user = userEvent.setup();
 		editPasta();
 		const name = screen.getByRole('textbox', { name: 'Name' });
@@ -414,7 +442,11 @@ describe('RecipeEditor for an existing recipe', () => {
 });
 
 describe('unsaved changes', () => {
-	const navigation = (type = 'link', to: string | null = '/plan') => ({ type, to: to ? { url: new URL(to, 'http://x') } : null, cancel: vi.fn() });
+	const navigation = (type = 'link', to: string | null = '/plan') => ({
+		type,
+		to: to ? { url: new URL(to, 'http://x') } : null,
+		cancel: vi.fn()
+	});
 
 	it('lets navigation through while nothing changed', () => {
 		server();

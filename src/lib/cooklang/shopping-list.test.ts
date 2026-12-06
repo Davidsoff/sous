@@ -8,10 +8,24 @@ import { buildShoppingList, collectNeeds, menuScale, OTHER, referenceFactor, typ
 import type { ParsedRecipe, RecipeIngredient } from './types';
 
 function ingredient(name: string, quantity: string | null, extra: Partial<RecipeIngredient> = {}): RecipeIngredient {
-	return { name, quantity: parseQuantity(quantity), note: null, optional: false, hidden: false, reference: null, isReference: false, ...extra };
+	return {
+		name,
+		quantity: parseQuantity(quantity),
+		note: null,
+		optional: false,
+		hidden: false,
+		reference: null,
+		isReference: false,
+		...extra
+	};
 }
 
-function recipe(title: string | null, servings: number | null, ingredients: RecipeIngredient[], custom: Record<string, unknown> = {}): ParsedRecipe {
+function recipe(
+	title: string | null,
+	servings: number | null,
+	ingredients: RecipeIngredient[],
+	custom: Record<string, unknown> = {}
+): ParsedRecipe {
 	return {
 		meta: {
 			title,
@@ -137,7 +151,12 @@ describe('collectNeeds', () => {
 	it('expands menus with their default servings', async () => {
 		const result = await collectNeeds(parseShoppingList('./Plans/Week\n'), loader);
 		expect(result.needs.find((n) => n.name === 'spaghetti')?.quantity).toEqual(parseQuantity('400%g'));
-		expect(result.needs.find((n) => n.name === 'bread')).toEqual({ name: 'bread', quantity: parseQuantity('1'), optional: false, source: 'Plans/Week' });
+		expect(result.needs.find((n) => n.name === 'bread')).toEqual({
+			name: 'bread',
+			quantity: parseQuantity('1'),
+			optional: false,
+			source: 'Plans/Week'
+		});
 		expect(result.needs.find((n) => n.name === 'lettuce')?.quantity).toEqual(parseQuantity('2'));
 	});
 
@@ -234,13 +253,21 @@ describe('menuScale', () => {
 
 	it('multiplies by a number and overrides servings', () => {
 		expect(menuScale(menu, parseQuantity('3'), 'W')).toEqual({ scale: 3, servings: 4, warning: null });
-		expect(menuScale(menu, { value: { kind: 'number', value: 2 }, unit: ' ', scalable: true }, 'W')).toEqual({ scale: 2, servings: 4, warning: null });
+		expect(menuScale(menu, { value: { kind: 'number', value: 2 }, unit: ' ', scalable: true }, 'W')).toEqual({
+			scale: 2,
+			servings: 4,
+			warning: null
+		});
 		expect(menuScale(plain, parseQuantity('2%Servings'), 'W')).toEqual({ scale: 1, servings: 2, warning: null });
 		expect(menuScale(menu, parseQuantity('1%serving'), 'W')).toEqual({ scale: 1, servings: 1, warning: null });
 	});
 
 	it('warns about other units', () => {
-		expect(menuScale(menu, parseQuantity('2%kg'), 'W')).toEqual({ scale: 1, servings: 4, warning: "Can't scale W by kg, only by a number or servings" });
+		expect(menuScale(menu, parseQuantity('2%kg'), 'W')).toEqual({
+			scale: 1,
+			servings: 4,
+			warning: "Can't scale W by kg, only by a number or servings"
+		});
 	});
 });
 
@@ -259,7 +286,16 @@ describe('buildShoppingList', () => {
 		{ name: 'milk', quantity: parseQuantity('1%l'), optional: false, source: 'A' }
 	];
 	// Built inside each test so Stryker's active mutant applies to it.
-	const build = () => buildShoppingList(needs, aisle, pantry, new Map([['garlic', true], ['tomato', false]]));
+	const build = () =>
+		buildShoppingList(
+			needs,
+			aisle,
+			pantry,
+			new Map([
+				['garlic', true],
+				['tomato', false]
+			])
+		);
 
 	it('groups by aisle in file order, with Other last', () => {
 		const groups = build();

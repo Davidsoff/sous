@@ -90,10 +90,26 @@ describe('parseIngredientLine', () => {
 	});
 
 	it('reads ranges', () => {
-		expect(parseIngredientLine('2-3 tbsp honey').quantity).toEqual({ value: { kind: 'range', start: 2, end: 3 }, unit: 'tbsp', scalable: true });
-		expect(parseIngredientLine('2 to 3 carrots').quantity).toEqual({ value: { kind: 'range', start: 2, end: 3 }, unit: null, scalable: true });
-		expect(parseIngredientLine('1 /2 - 3/ 4 cup milk').quantity).toEqual({ value: { kind: 'range', start: 0.5, end: 0.75 }, unit: 'cup', scalable: true });
-		expect(parseIngredientLine('1/2 – 3/4 cup milk').quantity).toEqual({ value: { kind: 'range', start: 0.5, end: 0.75 }, unit: 'cup', scalable: true });
+		expect(parseIngredientLine('2-3 tbsp honey').quantity).toEqual({
+			value: { kind: 'range', start: 2, end: 3 },
+			unit: 'tbsp',
+			scalable: true
+		});
+		expect(parseIngredientLine('2 to 3 carrots').quantity).toEqual({
+			value: { kind: 'range', start: 2, end: 3 },
+			unit: null,
+			scalable: true
+		});
+		expect(parseIngredientLine('1 /2 - 3/ 4 cup milk').quantity).toEqual({
+			value: { kind: 'range', start: 0.5, end: 0.75 },
+			unit: 'cup',
+			scalable: true
+		});
+		expect(parseIngredientLine('1/2 – 3/4 cup milk').quantity).toEqual({
+			value: { kind: 'range', start: 0.5, end: 0.75 },
+			unit: 'cup',
+			scalable: true
+		});
 	});
 
 	it('reads an amount or an amount and a unit without a name', () => {
@@ -116,10 +132,16 @@ describe('ingredientToken', () => {
 		expect(ingredientToken({ name: 'salt', quantity: null })).toBe('@salt');
 		expect(ingredientToken({ name: 'olive oil', quantity: null })).toBe('@olive oil{}');
 		expect(ingredientToken({ name: 'olive \t oil', quantity: null })).toBe('@olive oil{}');
-		expect(ingredientToken({ name: 'flour', quantity: num(2.5, 'cups') as never, note: 'sifted (fine)' })).toBe('@flour{2.5%cups}(sifted fine)');
+		expect(ingredientToken({ name: 'flour', quantity: num(2.5, 'cups') as never, note: 'sifted (fine)' })).toBe(
+			'@flour{2.5%cups}(sifted fine)'
+		);
 		expect(ingredientToken({ name: 'eggs', quantity: num(1 / 3) as never, optional: true })).toBe('@?eggs{0.333}');
-		expect(ingredientToken({ name: 'honey', quantity: { value: { kind: 'range', start: 2, end: 3 }, unit: 'tbsp', scalable: true } })).toBe('@honey{2-3%tbsp}');
-		expect(ingredientToken({ name: 'herbs', quantity: { value: { kind: 'text', value: 'some' }, unit: null, scalable: false } })).toBe('@herbs{some}');
+		expect(ingredientToken({ name: 'honey', quantity: { value: { kind: 'range', start: 2, end: 3 }, unit: 'tbsp', scalable: true } })).toBe(
+			'@honey{2-3%tbsp}'
+		);
+		expect(ingredientToken({ name: 'herbs', quantity: { value: { kind: 'text', value: 'some' }, unit: null, scalable: false } })).toBe(
+			'@herbs{some}'
+		);
 		expect(ingredientToken({ name: '{}', quantity: null })).toBe('@ingredient');
 		expect(ingredientToken({ name: 'crème-fraîche', quantity: null })).toBe('@crème-fraîche');
 	});

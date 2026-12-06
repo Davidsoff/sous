@@ -57,7 +57,9 @@ describe('stepKey', () => {
 			expect(stepKey({ key: 'ArrowRight', target: { tagName } as unknown as EventTarget }), tagName).toBeNull();
 		}
 		expect(stepKey({ key: 'ArrowLeft', target: { tagName: 'DIV', isContentEditable: true } as unknown as EventTarget })).toBeNull();
-		expect(stepKey({ key: 'ArrowLeft', target: { tagName: 'BUTTON', isContentEditable: false } as unknown as EventTarget })).toBe('previous');
+		expect(stepKey({ key: 'ArrowLeft', target: { tagName: 'BUTTON', isContentEditable: false } as unknown as EventTarget })).toBe(
+			'previous'
+		);
 		expect(stepKey({ key: 'ArrowLeft', target: {} as EventTarget })).toBe('previous');
 	});
 });

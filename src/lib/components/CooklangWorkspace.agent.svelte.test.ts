@@ -35,7 +35,9 @@ test('an agent can write Cooklang, insert an ingredient and see the preview', as
 	});
 	expect(result.ok, result.error?.message).toBe(true);
 	expect(props.text).toMatch(/^Brew the tea\. @/);
-	await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/preview', expect.objectContaining({ body: JSON.stringify({ text: props.text }) })));
+	await waitFor(() =>
+		expect(fetch).toHaveBeenCalledWith('/api/preview', expect.objectContaining({ body: JSON.stringify({ text: props.text }) }))
+	);
 	expect(screen.getByRole('tab', { name: 'Preview' }).getAttribute('aria-selected')).toBe('true');
 	expect(screen.getByRole('region', { name: 'Preview' }).textContent).toContain('Tea');
 });

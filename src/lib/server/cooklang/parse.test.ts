@@ -122,7 +122,11 @@ describe('parseRecipe', () => {
 	});
 
 	it('reads text amounts', () => {
-		expect(parseRecipe('Add @salt{a pinch}.').ingredients[0].quantity).toEqual({ value: { kind: 'text', value: 'a pinch' }, unit: null, scalable: false });
+		expect(parseRecipe('Add @salt{a pinch}.').ingredients[0].quantity).toEqual({
+			value: { kind: 'text', value: 'a pinch' },
+			unit: null,
+			scalable: false
+		});
 	});
 
 	it('gives no seconds to a timer with a text amount', () => {
@@ -166,7 +170,10 @@ describe('parseRecipe metadata variants', () => {
 			locale: 'en',
 			time: { total: 10, prep: 10, cook: null }
 		});
-		expect(parseRecipe('---\ndiet: vegan, , keto\ncourse: [" ", ""]\n---\nx').meta).toMatchObject({ diet: ['vegan', 'keto'], course: null });
+		expect(parseRecipe('---\ndiet: vegan, , keto\ncourse: [" ", ""]\n---\nx').meta).toMatchObject({
+			diet: ['vegan', 'keto'],
+			course: null
+		});
 	});
 
 	it('keeps servings text that the parser does not read, and a cook time on its own', () => {
@@ -218,9 +225,7 @@ describe('referencePath', () => {
 
 describe('cleanReport', () => {
 	it('strips markup and decodes entities', () => {
-		expect(cleanReport("<span style='x'>Warning:</span> key &#39;a&#39; &amp; &lt;b&gt;")).toEqual([
-			"Warning: key 'a' & <b>"
-		]);
+		expect(cleanReport("<span style='x'>Warning:</span> key &#39;a&#39; &amp; &lt;b&gt;")).toEqual(["Warning: key 'a' & <b>"]);
 		expect(cleanReport('  ')).toEqual([]);
 	});
 });

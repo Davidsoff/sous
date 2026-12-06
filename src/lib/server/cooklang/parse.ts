@@ -180,7 +180,10 @@ const TIMER_WITHOUT_AMOUNT = /~(?![^\n{}~@#]*\{[^}\n]*\d)/g;
 function parseSafely(text: string): { raw: RawParseResult; warnings: string[] } {
 	const attempts: Array<[string, string[]]> = [
 		[text, []],
-		[text.replace(TIMER_WITHOUT_AMOUNT, '≈'), ['Some timers have no amount, so they are shown as text. Write them like ~rest{10%minutes}.']],
+		[
+			text.replace(TIMER_WITHOUT_AMOUNT, '≈'),
+			['Some timers have no amount, so they are shown as text. Write them like ~rest{10%minutes}.']
+		],
 		[text.replace(/~/g, '≈'), ['The recipe parser failed on a timer, so all timers are shown as text.']],
 		['', ['The recipe parser failed on this file. Check its syntax in the editor.']]
 	];
@@ -204,7 +207,10 @@ export function parseRecipe(text: string): ParsedRecipe {
 		name: section.name,
 		content: section.content.map((content) =>
 			content.type === 'step'
-				? { type: 'step' as const, step: { number: content.value.number, items: content.value.items.map((item) => toItem(item, raw.recipe.inline_quantities)) } }
+				? {
+						type: 'step' as const,
+						step: { number: content.value.number, items: content.value.items.map((item) => toItem(item, raw.recipe.inline_quantities)) }
+					}
 				: { type: 'note' as const, text: content.value }
 		)
 	}));

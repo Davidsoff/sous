@@ -36,7 +36,11 @@ function yields(recipe: ParsedRecipe): Quantity[] {
 
 // A plain number multiplies the recipe, `%servings` targets a number of servings,
 // any other unit is matched against the recipe's `yield`.
-export function referenceFactor(recipe: ParsedRecipe, quantity: Quantity | null, defaultServings: number | null = null): { factor: number; warning: string | null } {
+export function referenceFactor(
+	recipe: ParsedRecipe,
+	quantity: Quantity | null,
+	defaultServings: number | null = null
+): { factor: number; warning: string | null } {
 	if (!quantity) {
 		if (defaultServings === null) return { factor: 1, warning: null };
 		return { factor: defaultServings / (recipe.meta.servings ?? 1), warning: null };
@@ -55,7 +59,11 @@ export function referenceFactor(recipe: ParsedRecipe, quantity: Quantity | null,
 
 // A plain number multiplies the whole menu; `%servings` replaces the menu's default
 // servings, used by recipes in it that have no amount of their own.
-export function menuScale(menu: Menu, quantity: Quantity | null, label: string): { scale: number; servings: number | null; warning: string | null } {
+export function menuScale(
+	menu: Menu,
+	quantity: Quantity | null,
+	label: string
+): { scale: number; servings: number | null; warning: string | null } {
 	const servings = typeof menu.meta.servings === 'number' ? menu.meta.servings : null;
 	const amount = quantity ? firstNumber(quantity.value) : null;
 	if (!quantity || amount === null) return { scale: 1, servings, warning: null };
@@ -84,7 +92,14 @@ export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoa
 		}
 	};
 
-	const expandPath = async (path: string, quantity: Quantity | null, optional: boolean, trail: string[], defaultServings: number | null, scale = 1) => {
+	const expandPath = async (
+		path: string,
+		quantity: Quantity | null,
+		optional: boolean,
+		trail: string[],
+		defaultServings: number | null,
+		scale = 1
+	) => {
 		if (trail.includes(path) || trail.length >= MAX_DEPTH) {
 			result.warnings.push(`Skipped ${path}: it refers back to itself`);
 			return;
@@ -175,12 +190,7 @@ interface Building {
 export const ADDED_BY_HAND = 'Added by hand';
 export const OTHER = 'Other';
 
-export function buildShoppingList(
-	needs: Need[],
-	aisle: AisleIndex,
-	pantry: PantryItem[],
-	checked: Map<string, boolean>
-): ShoppingGroup[] {
+export function buildShoppingList(needs: Need[], aisle: AisleIndex, pantry: PantryItem[], checked: Map<string, boolean>): ShoppingGroup[] {
 	const rows = new Map<string, Building>();
 	for (const need of needs) {
 		const match = matchAisle(aisle, need.name);
@@ -232,8 +242,6 @@ export function buildShoppingList(
 		.sort(([a, ga], [b, gb]) => ga.index - gb.index || a.localeCompare(b))
 		.map(([name, group]) => ({
 			name,
-			rows: group.rows
-				.sort((a, b) => a.itemIndex - b.itemIndex || a.row.name.localeCompare(b.row.name))
-				.map((b) => b.row)
+			rows: group.rows.sort((a, b) => a.itemIndex - b.itemIndex || a.row.name.localeCompare(b.row.name)).map((b) => b.row)
 		}));
 }

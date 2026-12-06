@@ -50,7 +50,11 @@ describe('authenticate', () => {
 	});
 
 	it('trims whitespace that the Headers class keeps', () => {
-		const result = authenticate(headers({ 'Remote-User': '\u00a0dana\u00a0', 'Remote-Name': '\u00a0Dana D\u00a0', 'Remote-Email': '\u00a0d@x\u00a0' }), '', forward);
+		const result = authenticate(
+			headers({ 'Remote-User': '\u00a0dana\u00a0', 'Remote-Name': '\u00a0Dana D\u00a0', 'Remote-Email': '\u00a0d@x\u00a0' }),
+			'',
+			forward
+		);
 		expect(result).toEqual({ ok: true, user: { id: 'dana', name: 'Dana D', email: 'd@x', groups: [] } });
 		expect(authenticate(headers({ 'Remote-User': 'dana', 'Remote-Name': '\u00a0', 'Remote-Email': '\u00a0' }), '', forward)).toEqual({
 			ok: true,

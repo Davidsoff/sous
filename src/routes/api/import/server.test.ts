@@ -16,8 +16,16 @@ function importPhotos(files: Array<[Uint8Array<ArrayBuffer>, string]>) {
 }
 
 it('names the photo that is too large or not a photo', async () => {
-	await expect(importPhotos([[jpeg, 'a.jpg'], [new Uint8Array(5), 'big.jpg']])).rejects.toMatchObject({ status: 413, message: 'big.jpg is larger than 0.000003814697265625 MB' });
-	await expect(importPhotos([[new Uint8Array([1, 2]), 'notes.txt']])).rejects.toMatchObject({ status: 415, message: 'notes.txt is not a JPEG, PNG, WebP or HEIC image' });
+	await expect(
+		importPhotos([
+			[jpeg, 'a.jpg'],
+			[new Uint8Array(5), 'big.jpg']
+		])
+	).rejects.toMatchObject({ status: 413, message: 'big.jpg is larger than 0.000003814697265625 MB' });
+	await expect(importPhotos([[new Uint8Array([1, 2]), 'notes.txt']])).rejects.toMatchObject({
+		status: 415,
+		message: 'notes.txt is not a JPEG, PNG, WebP or HEIC image'
+	});
 });
 
 it('passes checked photos on to the importer', async () => {

@@ -17,7 +17,14 @@
 </script>
 
 <script lang="ts">
-	import { AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from '@ui-sdk/svelte/alert-dialog';
+	import {
+		AlertDialog,
+		AlertDialogBackdrop,
+		AlertDialogClose,
+		AlertDialogContent,
+		AlertDialogDescription,
+		AlertDialogTitle
+	} from '@ui-sdk/svelte/alert-dialog';
 	import type { DialogContentState } from '@ui-sdk/svelte/dialog';
 
 	interface Props {

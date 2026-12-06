@@ -57,6 +57,10 @@ export async function networkFirst(request: Request, env: WorkerEnv): Promise<Re
 	throw failure;
 }
 
-export async function cacheFirst(request: Request, cache: Pick<RuntimeCache, 'match'>, fetch: (request: Request) => Promise<Response>): Promise<Response> {
+export async function cacheFirst(
+	request: Request,
+	cache: Pick<RuntimeCache, 'match'>,
+	fetch: (request: Request) => Promise<Response>
+): Promise<Response> {
 	return (await cache.match(request)) ?? fetch(request);
 }

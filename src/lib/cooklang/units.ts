@@ -14,31 +14,106 @@ export interface UnitDef {
 }
 
 const defs: Array<[UnitDef, string[]]> = [
-	[{ id: 'mg', dimension: 'mass', toBase: 0.001, system: 'metric', singular: 'mg', plural: 'mg', fractions: false }, ['mg', 'milligram', 'milligrams', 'milligramme', 'milligrammes']],
-	[{ id: 'g', dimension: 'mass', toBase: 1, system: 'metric', singular: 'g', plural: 'g', fractions: false }, ['g', 'gr', 'gram', 'grams', 'gramme', 'grammes', 'grammen']],
-	[{ id: 'kg', dimension: 'mass', toBase: 1000, system: 'metric', singular: 'kg', plural: 'kg', fractions: false }, ['kg', 'kgs', 'kilo', 'kilos', 'kilogram', 'kilograms', 'kilogramme', 'kilogrammes']],
-	[{ id: 'oz', dimension: 'mass', toBase: 28.349523125, system: 'imperial', singular: 'oz', plural: 'oz', fractions: true }, ['oz', 'ounce', 'ounces']],
-	[{ id: 'lb', dimension: 'mass', toBase: 453.59237, system: 'imperial', singular: 'lb', plural: 'lb', fractions: true }, ['lb', 'lbs', 'pound', 'pounds']],
-	[{ id: 'ml', dimension: 'volume', toBase: 1, system: 'metric', singular: 'ml', plural: 'ml', fractions: false }, ['ml', 'millilitre', 'millilitres', 'milliliter', 'milliliters', 'milliliter']],
-	[{ id: 'cl', dimension: 'volume', toBase: 10, system: 'metric', singular: 'cl', plural: 'cl', fractions: false }, ['cl', 'centilitre', 'centilitres', 'centiliter', 'centiliters']],
-	[{ id: 'dl', dimension: 'volume', toBase: 100, system: 'metric', singular: 'dl', plural: 'dl', fractions: false }, ['dl', 'decilitre', 'decilitres', 'deciliter', 'deciliters']],
-	[{ id: 'l', dimension: 'volume', toBase: 1000, system: 'metric', singular: 'l', plural: 'l', fractions: false }, ['l', 'ltr', 'litre', 'litres', 'liter', 'liters']],
-	[{ id: 'tsp', dimension: 'volume', toBase: 4.92892159375, system: 'both', singular: 'tsp', plural: 'tsp', fractions: true }, ['tsp', 'tsps', 'teaspoon', 'teaspoons', 'tl', 'theelepel', 'theelepels', 'teelöffel']],
-	[{ id: 'tbsp', dimension: 'volume', toBase: 14.78676478125, system: 'both', singular: 'tbsp', plural: 'tbsp', fractions: true }, ['tbsp', 'tbsps', 'tbs', 'tbl', 'tablespoon', 'tablespoons', 'el', 'eetlepel', 'eetlepels', 'esslöffel']],
-	[{ id: 'fl oz', dimension: 'volume', toBase: 29.5735295625, system: 'imperial', singular: 'fl oz', plural: 'fl oz', fractions: true }, ['fl oz', 'fl. oz.', 'fl. oz', 'fl.oz', 'floz', 'fluid ounce', 'fluid ounces']],
-	[{ id: 'cup', dimension: 'volume', toBase: 236.5882365, system: 'imperial', singular: 'cup', plural: 'cups', fractions: true }, ['cup', 'cups', 'c']],
-	[{ id: 'pint', dimension: 'volume', toBase: 473.176473, system: 'imperial', singular: 'pint', plural: 'pints', fractions: true }, ['pint', 'pints', 'pt']],
-	[{ id: 'quart', dimension: 'volume', toBase: 946.352946, system: 'imperial', singular: 'quart', plural: 'quarts', fractions: true }, ['quart', 'quarts', 'qt']],
-	[{ id: 'gallon', dimension: 'volume', toBase: 3785.411784, system: 'imperial', singular: 'gallon', plural: 'gallons', fractions: true }, ['gallon', 'gallons', 'gal']],
-	[{ id: 's', dimension: 'time', toBase: 1, system: 'both', singular: 'sec', plural: 'sec', fractions: false }, ['s', 'sec', 'secs', 'second', 'seconds', 'seconde', 'seconden']],
-	[{ id: 'min', dimension: 'time', toBase: 60, system: 'both', singular: 'min', plural: 'min', fractions: false }, ['min', 'mins', 'minute', 'minutes', 'minuut', 'minuten']],
-	[{ id: 'h', dimension: 'time', toBase: 3600, system: 'both', singular: 'hour', plural: 'hours', fractions: true }, ['h', 'hr', 'hrs', 'hour', 'hours', 'uur', 'uren']],
-	[{ id: 'd', dimension: 'time', toBase: 86400, system: 'both', singular: 'day', plural: 'days', fractions: true }, ['d', 'day', 'days', 'dag', 'dagen']],
-	[{ id: '°C', dimension: 'temperature', toBase: 1, system: 'metric', singular: '°C', plural: '°C', fractions: false }, ['°c', 'ºc', 'celsius', 'degrees celsius']],
-	[{ id: '°F', dimension: 'temperature', toBase: 1, system: 'imperial', singular: '°F', plural: '°F', fractions: false }, ['°f', 'ºf', 'f', 'fahrenheit', 'degrees fahrenheit']],
-	[{ id: 'mm', dimension: 'length', toBase: 1, system: 'metric', singular: 'mm', plural: 'mm', fractions: false }, ['mm', 'millimetre', 'millimetres', 'millimeter', 'millimeters']],
-	[{ id: 'cm', dimension: 'length', toBase: 10, system: 'metric', singular: 'cm', plural: 'cm', fractions: false }, ['cm', 'centimetre', 'centimetres', 'centimeter', 'centimeters']],
-	[{ id: 'in', dimension: 'length', toBase: 25.4, system: 'imperial', singular: 'inch', plural: 'inches', fractions: true }, ['in', 'inch', 'inches', '"']]
+	[
+		{ id: 'mg', dimension: 'mass', toBase: 0.001, system: 'metric', singular: 'mg', plural: 'mg', fractions: false },
+		['mg', 'milligram', 'milligrams', 'milligramme', 'milligrammes']
+	],
+	[
+		{ id: 'g', dimension: 'mass', toBase: 1, system: 'metric', singular: 'g', plural: 'g', fractions: false },
+		['g', 'gr', 'gram', 'grams', 'gramme', 'grammes', 'grammen']
+	],
+	[
+		{ id: 'kg', dimension: 'mass', toBase: 1000, system: 'metric', singular: 'kg', plural: 'kg', fractions: false },
+		['kg', 'kgs', 'kilo', 'kilos', 'kilogram', 'kilograms', 'kilogramme', 'kilogrammes']
+	],
+	[
+		{ id: 'oz', dimension: 'mass', toBase: 28.349523125, system: 'imperial', singular: 'oz', plural: 'oz', fractions: true },
+		['oz', 'ounce', 'ounces']
+	],
+	[
+		{ id: 'lb', dimension: 'mass', toBase: 453.59237, system: 'imperial', singular: 'lb', plural: 'lb', fractions: true },
+		['lb', 'lbs', 'pound', 'pounds']
+	],
+	[
+		{ id: 'ml', dimension: 'volume', toBase: 1, system: 'metric', singular: 'ml', plural: 'ml', fractions: false },
+		['ml', 'millilitre', 'millilitres', 'milliliter', 'milliliters', 'milliliter']
+	],
+	[
+		{ id: 'cl', dimension: 'volume', toBase: 10, system: 'metric', singular: 'cl', plural: 'cl', fractions: false },
+		['cl', 'centilitre', 'centilitres', 'centiliter', 'centiliters']
+	],
+	[
+		{ id: 'dl', dimension: 'volume', toBase: 100, system: 'metric', singular: 'dl', plural: 'dl', fractions: false },
+		['dl', 'decilitre', 'decilitres', 'deciliter', 'deciliters']
+	],
+	[
+		{ id: 'l', dimension: 'volume', toBase: 1000, system: 'metric', singular: 'l', plural: 'l', fractions: false },
+		['l', 'ltr', 'litre', 'litres', 'liter', 'liters']
+	],
+	[
+		{ id: 'tsp', dimension: 'volume', toBase: 4.92892159375, system: 'both', singular: 'tsp', plural: 'tsp', fractions: true },
+		['tsp', 'tsps', 'teaspoon', 'teaspoons', 'tl', 'theelepel', 'theelepels', 'teelöffel']
+	],
+	[
+		{ id: 'tbsp', dimension: 'volume', toBase: 14.78676478125, system: 'both', singular: 'tbsp', plural: 'tbsp', fractions: true },
+		['tbsp', 'tbsps', 'tbs', 'tbl', 'tablespoon', 'tablespoons', 'el', 'eetlepel', 'eetlepels', 'esslöffel']
+	],
+	[
+		{ id: 'fl oz', dimension: 'volume', toBase: 29.5735295625, system: 'imperial', singular: 'fl oz', plural: 'fl oz', fractions: true },
+		['fl oz', 'fl. oz.', 'fl. oz', 'fl.oz', 'floz', 'fluid ounce', 'fluid ounces']
+	],
+	[
+		{ id: 'cup', dimension: 'volume', toBase: 236.5882365, system: 'imperial', singular: 'cup', plural: 'cups', fractions: true },
+		['cup', 'cups', 'c']
+	],
+	[
+		{ id: 'pint', dimension: 'volume', toBase: 473.176473, system: 'imperial', singular: 'pint', plural: 'pints', fractions: true },
+		['pint', 'pints', 'pt']
+	],
+	[
+		{ id: 'quart', dimension: 'volume', toBase: 946.352946, system: 'imperial', singular: 'quart', plural: 'quarts', fractions: true },
+		['quart', 'quarts', 'qt']
+	],
+	[
+		{ id: 'gallon', dimension: 'volume', toBase: 3785.411784, system: 'imperial', singular: 'gallon', plural: 'gallons', fractions: true },
+		['gallon', 'gallons', 'gal']
+	],
+	[
+		{ id: 's', dimension: 'time', toBase: 1, system: 'both', singular: 'sec', plural: 'sec', fractions: false },
+		['s', 'sec', 'secs', 'second', 'seconds', 'seconde', 'seconden']
+	],
+	[
+		{ id: 'min', dimension: 'time', toBase: 60, system: 'both', singular: 'min', plural: 'min', fractions: false },
+		['min', 'mins', 'minute', 'minutes', 'minuut', 'minuten']
+	],
+	[
+		{ id: 'h', dimension: 'time', toBase: 3600, system: 'both', singular: 'hour', plural: 'hours', fractions: true },
+		['h', 'hr', 'hrs', 'hour', 'hours', 'uur', 'uren']
+	],
+	[
+		{ id: 'd', dimension: 'time', toBase: 86400, system: 'both', singular: 'day', plural: 'days', fractions: true },
+		['d', 'day', 'days', 'dag', 'dagen']
+	],
+	[
+		{ id: '°C', dimension: 'temperature', toBase: 1, system: 'metric', singular: '°C', plural: '°C', fractions: false },
+		['°c', 'ºc', 'celsius', 'degrees celsius']
+	],
+	[
+		{ id: '°F', dimension: 'temperature', toBase: 1, system: 'imperial', singular: '°F', plural: '°F', fractions: false },
+		['°f', 'ºf', 'f', 'fahrenheit', 'degrees fahrenheit']
+	],
+	[
+		{ id: 'mm', dimension: 'length', toBase: 1, system: 'metric', singular: 'mm', plural: 'mm', fractions: false },
+		['mm', 'millimetre', 'millimetres', 'millimeter', 'millimeters']
+	],
+	[
+		{ id: 'cm', dimension: 'length', toBase: 10, system: 'metric', singular: 'cm', plural: 'cm', fractions: false },
+		['cm', 'centimetre', 'centimetres', 'centimeter', 'centimeters']
+	],
+	[
+		{ id: 'in', dimension: 'length', toBase: 25.4, system: 'imperial', singular: 'inch', plural: 'inches', fractions: true },
+		['in', 'inch', 'inches', '"']
+	]
 ];
 
 const byAlias = new Map<string, UnitDef>();

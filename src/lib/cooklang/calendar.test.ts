@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, calendarDate, DAY_MS, isCalendarDate, isIsoWeek, isoWeek, isoWeekday, parseIsoDate, toIsoDate, weekDates, weekdayName, weekStart, WEEKDAYS } from './calendar';
+import {
+	addDays,
+	calendarDate,
+	DAY_MS,
+	isCalendarDate,
+	isIsoWeek,
+	isoWeek,
+	isoWeekday,
+	parseIsoDate,
+	toIsoDate,
+	weekDates,
+	weekdayName,
+	weekStart,
+	WEEKDAYS
+} from './calendar';
 
 describe('calendarDate', () => {
 	it('gives the date at midnight UTC', () => {
@@ -24,7 +38,20 @@ describe('isCalendarDate', () => {
 	});
 
 	it('refuses impossible dates and other shapes', () => {
-		for (const date of ['2026-02-30', '2026-02-31', '2027-02-29', '1900-02-29', '2026-00-10', '2026-13-01', '2026-99-99', '2026-12-4', '2026-12-04x', 'x2026-12-04', '04.12.2026', '']) {
+		for (const date of [
+			'2026-02-30',
+			'2026-02-31',
+			'2027-02-29',
+			'1900-02-29',
+			'2026-00-10',
+			'2026-13-01',
+			'2026-99-99',
+			'2026-12-4',
+			'2026-12-04x',
+			'x2026-12-04',
+			'04.12.2026',
+			''
+		]) {
 			expect(isCalendarDate(date), date).toBe(false);
 		}
 	});
@@ -52,7 +79,15 @@ describe('dates and weeks', () => {
 	it('finds week starts and dates', () => {
 		expect(weekStart('2026-W49')).toBe('2026-11-30');
 		expect(weekStart('2020-W53')).toBe('2020-12-28');
-		expect(weekDates('2026-W49')).toEqual(['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
+		expect(weekDates('2026-W49')).toEqual([
+			'2026-11-30',
+			'2026-12-01',
+			'2026-12-02',
+			'2026-12-03',
+			'2026-12-04',
+			'2026-12-05',
+			'2026-12-06'
+		]);
 		expect(() => weekStart('2026-49')).toThrow('Invalid week');
 		expect(() => weekStart('x2026-W49')).toThrow('Invalid week');
 		expect(() => weekStart('2026-W490')).toThrow('Invalid week');

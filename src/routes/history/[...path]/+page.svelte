@@ -75,7 +75,11 @@
 </PageHeader>
 
 {#if data.history.length === 0}
-	<EmptyState title="No saved versions yet" description="Versions appear here once the recipe has been saved to the repository." icon="pot" />
+	<EmptyState
+		title="No saved versions yet"
+		description="Versions appear here once the recipe has been saved to the repository."
+		icon="pot"
+	/>
 {:else}
 	<div class="layout">
 		<Listbox aria-label="Versions" value={selected} onValueChange={(value) => void choose(value)}>

@@ -1,15 +1,5 @@
 import type { Quantity, QuantityValue, UnitSystem } from './types';
-import {
-	bestUnit,
-	convertTemperature,
-	findUnit,
-	fromBase,
-	toBase,
-	unitById,
-	unitKey,
-	unitLabel,
-	type UnitDef
-} from './units';
+import { bestUnit, convertTemperature, findUnit, fromBase, toBase, unitById, unitKey, unitLabel, type UnitDef } from './units';
 
 const FRACTIONS: Array<[number, string]> = [
 	[1 / 8, '⅛'],

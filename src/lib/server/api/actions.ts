@@ -49,7 +49,11 @@ export async function shoppingAction(store: RecipeStore, author: Author, body: B
 			return addReferences(store, author, refs);
 		}
 		case 'add-items':
-			return addItems(store, author, textList(body, 'items', 200).map((item) => item.slice(0, 300)));
+			return addItems(
+				store,
+				author,
+				textList(body, 'items', 200).map((item) => item.slice(0, 300))
+			);
 		case 'update':
 			return updateEntry(store, author, integer(body, 'index'), quantity(body, 'quantity'));
 		case 'remove':
@@ -90,11 +94,24 @@ export async function planAction(store: RecipeStore, author: Author, plansDir: s
 			const amount = quantity(body, 'quantity');
 			const entry = path
 				? { kind: 'recipe' as const, path, quantity: amount }
-				: { kind: 'ingredient' as const, name: text(body, 'name', { max: 200 }).replace(/[@{}\n,]/g, ' ').trim(), quantity: amount };
+				: {
+						kind: 'ingredient' as const,
+						name: text(body, 'name', { max: 200 })
+							.replace(/[@{}\n,]/g, ' ')
+							.trim(),
+						quantity: amount
+					};
 			return addToPlan(store, author, plansDir, date, label, entry);
 		}
 		case 'remove':
-			await removeFromPlan(store, author, plansDir, checkDate(text(body, 'date', { max: 10 })), integer(body, 'meal'), integer(body, 'entry'));
+			await removeFromPlan(
+				store,
+				author,
+				plansDir,
+				checkDate(text(body, 'date', { max: 10 })),
+				integer(body, 'meal'),
+				integer(body, 'entry')
+			);
 			return;
 		case 'move': {
 			const from = { date: checkDate(text(body, 'date', { max: 10 })), meal: integer(body, 'meal'), entry: integer(body, 'entry') };

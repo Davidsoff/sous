@@ -70,6 +70,9 @@ test('an agent can rename a recipe, move it to a folder and save it', async () =
 	await vi.waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/recipes/Breakfast/Fluffy%20pancakes'));
 	expect(fetch).toHaveBeenCalledWith(
 		'/api/recipes/Pancakes',
-		expect.objectContaining({ method: 'PUT', body: JSON.stringify({ text, path: 'Breakfast/Fluffy pancakes', message: 'Rename pancakes' }) })
+		expect.objectContaining({
+			method: 'PUT',
+			body: JSON.stringify({ text, path: 'Breakfast/Fluffy pancakes', message: 'Rename pancakes' })
+		})
 	);
 });

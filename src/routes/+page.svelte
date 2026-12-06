@@ -97,13 +97,18 @@
 		{#if folders.length > 0}
 			<Field>
 				<FieldLabel>Folder</FieldLabel>
-				<Select items={folderItems} presentation="auto" bind:value={folder} onValueChange={(value) => show({ ...filter, folder: value || null }, false)}>
+				<Select
+					items={folderItems}
+					presentation="auto"
+					bind:value={folder}
+					onValueChange={(value) => show({ ...filter, folder: value || null }, false)}
+				>
 					<SelectTrigger><SelectValue /></SelectTrigger>
 					<SelectContent>
 						<SelectItem value="">All folders<SelectItemIndicator /></SelectItem>
 						{#each folders as option (option.value)}
 							<SelectItem value={option.value}>
-								{#if option.parent}<span class="parent">{option.parent} /</span>{" "}{/if}{option.name}<SelectItemIndicator />
+								{#if option.parent}<span class="parent">{option.parent} /</span>{' '}{/if}{option.name}<SelectItemIndicator />
 							</SelectItem>
 						{/each}
 					</SelectContent>
@@ -114,7 +119,12 @@
 		{#if tags.length > 0}
 			<Field>
 				<FieldLabel>Tag</FieldLabel>
-				<Select items={tagItems} presentation="auto" bind:value={tag} onValueChange={(value) => show({ ...filter, tag: value || null }, false)}>
+				<Select
+					items={tagItems}
+					presentation="auto"
+					bind:value={tag}
+					onValueChange={(value) => show({ ...filter, tag: value || null }, false)}
+				>
 					<SelectTrigger><SelectValue /></SelectTrigger>
 					<SelectContent>
 						{#each tagItems as item (item.value)}
@@ -127,7 +137,12 @@
 
 		<Field>
 			<FieldLabel>Sort by</FieldLabel>
-			<Select items={SORT_OPTIONS} presentation="auto" bind:value={sort} onValueChange={(value) => show({ ...filter, sort: value ?? 'title' }, false)}>
+			<Select
+				items={SORT_OPTIONS}
+				presentation="auto"
+				bind:value={sort}
+				onValueChange={(value) => show({ ...filter, sort: value ?? 'title' }, false)}
+			>
 				<SelectTrigger><SelectValue /></SelectTrigger>
 				<SelectContent>
 					{#each SORT_OPTIONS as option (option.value)}

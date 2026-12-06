@@ -8,15 +8,7 @@
 </script>
 
 <span class="logo" style:--logo-size={size}>
-	<svg
-		class="mark"
-		viewBox="6 4 52 52"
-		width="52"
-		height="52"
-		aria-hidden="true"
-		focusable="false"
-		data-logo-mark
-	>
+	<svg class="mark" viewBox="6 4 52 52" width="52" height="52" aria-hidden="true" focusable="false" data-logo-mark>
 		<path
 			d="M24 19c-2.5-3 2.5-5 0-9M32 19c-2.5-3 2.5-5 0-9M40 19c-2.5-3 2.5-5 0-9"
 			fill="none"

@@ -35,7 +35,9 @@ describe('pantry service', () => {
 		await savePantryItem(store, alice, item('rice', 'dry', '250'), { name: 'rice', section: 'dry' });
 		await savePantryItem(store, alice, item('basmati rice', 'dry', '250'), { name: 'rice', section: 'dry' });
 		await expect(savePantryItem(store, alice, item('x', 'dry'), { name: 'rice', section: 'dry' })).rejects.toMatchObject({ status: 404 });
-		await expect(savePantryItem(store, alice, item('olive oil', 'oils'), { name: 'basmati rice', section: 'dry' })).rejects.toMatchObject({ status: 409 });
+		await expect(savePantryItem(store, alice, item('olive oil', 'oils'), { name: 'basmati rice', section: 'dry' })).rejects.toMatchObject({
+			status: 409
+		});
 		await expect(savePantryItem(store, alice, item(' ', 'dry'), null)).rejects.toMatchObject({ name: 'InputError', status: 400 });
 		await expect(savePantryItem(store, alice, item('x', ' '), null)).rejects.toMatchObject({ name: 'InputError', status: 400 });
 		expect(await store.readData('config/pantry.conf')).toBe('[dry]\nbasmati_rice = "250%g"\n\n[oils]\nolive_oil = {  }\n');
@@ -62,7 +64,9 @@ describe('pantry service', () => {
 		const store = await setup({ 'config/pantry.conf': '[dry]\nrice = "1%kg"\n' });
 		await expect(savePantryItem(store, alice, item(' ', 'dry'), null)).rejects.toThrow('Name the item');
 		await expect(savePantryItem(store, alice, item('x', ' '), null)).rejects.toThrow('Pick a section for the item');
-		await expect(savePantryItem(store, alice, item('x', 'dry'), { name: 'Flour', section: 'dry' })).rejects.toThrow('Flour is no longer in the pantry');
+		await expect(savePantryItem(store, alice, item('x', 'dry'), { name: 'Flour', section: 'dry' })).rejects.toThrow(
+			'Flour is no longer in the pantry'
+		);
 		await expect(savePantryItem(store, alice, item(' Rice ', ' dry '), null)).rejects.toThrow('Rice is already in dry');
 		await expect(deletePantryItem(store, alice, { name: 'Flour', section: 'dry' })).rejects.toThrow('Flour is not in the pantry');
 		await expect(setAisle(store, alice, ' ', 'produce')).rejects.toThrow('Name the ingredient');
@@ -85,7 +89,9 @@ describe('pantry service', () => {
 		await deletePantryItem(store, alice, { name: ' rice ', section: ' freezer ' });
 		expect((await readPantry(store)).items.map((i) => [i.name, i.section])).toEqual([['rice', 'dry']]);
 		await store.flush();
-		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Add rice in the pantry; Update rice in the pantry; Remove rice from the pantry');
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe(
+			'Add rice in the pantry; Update rice in the pantry; Remove rice from the pantry'
+		);
 	});
 
 	it('keeps both of two pantry changes made at the same time', async () => {

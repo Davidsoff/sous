@@ -80,7 +80,10 @@ export function splitPath(path: string): { folder: string; name: string } {
 }
 
 export function cleanFolder(folder: string): string {
-	return folder.trim().replace(/^\/+|\/+$/g, '').trim();
+	return folder
+		.trim()
+		.replace(/^\/+|\/+$/g, '')
+		.trim();
 }
 
 export function joinPath(folder: string, name: string): string {

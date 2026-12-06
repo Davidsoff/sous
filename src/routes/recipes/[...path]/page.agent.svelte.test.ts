@@ -88,7 +88,12 @@ test('an agent needs a person to delete the recipe', async () => {
 	vi.stubGlobal('fetch', fetch);
 	show();
 
-	const remove = { steps: [{ ref: 'More actions', action: 'press', args: ['Delete'] }, { ref: 'Delete Pancakes?', action: 'press', args: ['Delete forever'] }] };
+	const remove = {
+		steps: [
+			{ ref: 'More actions', action: 'press', args: ['Delete'] },
+			{ ref: 'Delete Pancakes?', action: 'press', args: ['Delete forever'] }
+		]
+	};
 	approve = false;
 	expect((await agent.act(remove)).ok).toBe(false);
 	expect(fetch).not.toHaveBeenCalled();

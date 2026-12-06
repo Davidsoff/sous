@@ -1,0 +1,12 @@
+# Generated or vendored files
+build/
+reports/
+.svelte-kit/
+.stryker-tmp*
+.tools/
+.beads/
+.claude/skills/ui-sdk/
+package-lock.json
+skills-lock.json
+static/
+.claude/settings*.json

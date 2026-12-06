@@ -65,7 +65,12 @@ describe('unit system choice', () => {
 				throw new Error('blocked');
 			})
 		).toBe('original');
-		const broken = { getItem: () => { throw new Error('denied'); }, setItem: () => {} };
+		const broken = {
+			getItem: () => {
+				throw new Error('denied');
+			},
+			setItem: () => {}
+		};
 		expect(loadUnitSystem(() => broken)).toBe('original');
 	});
 
@@ -74,7 +79,12 @@ describe('unit system choice', () => {
 		expect(saveUnitSystem(() => store, 'metric')).toBe(true);
 		expect(store.values.get(UNIT_STORAGE_KEY)).toBe('metric');
 		expect(saveUnitSystem(() => undefined, 'metric')).toBe(false);
-		const full = { getItem: () => null, setItem: () => { throw new Error('quota'); } };
+		const full = {
+			getItem: () => null,
+			setItem: () => {
+				throw new Error('quota');
+			}
+		};
 		expect(saveUnitSystem(() => full, 'metric')).toBe(false);
 	});
 });
@@ -147,8 +157,14 @@ describe('source', () => {
 			text: 'Serious Eats',
 			href: 'https://www.seriouseats.com/x'
 		});
-		expect(sourceInfo(meta({ sourceUrl: 'https://www.seriouseats.com/x' }))).toEqual({ text: 'seriouseats.com', href: 'https://www.seriouseats.com/x' });
-		expect(sourceInfo(meta({ sourceUrl: 'https://mywww.example.com/x' }))).toEqual({ text: 'mywww.example.com', href: 'https://mywww.example.com/x' });
+		expect(sourceInfo(meta({ sourceUrl: 'https://www.seriouseats.com/x' }))).toEqual({
+			text: 'seriouseats.com',
+			href: 'https://www.seriouseats.com/x'
+		});
+		expect(sourceInfo(meta({ sourceUrl: 'https://mywww.example.com/x' }))).toEqual({
+			text: 'mywww.example.com',
+			href: 'https://mywww.example.com/x'
+		});
 		expect(sourceInfo(meta({ sourceUrl: 'the blue book' }))).toEqual({ text: 'the blue book', href: null });
 		expect(sourceInfo(meta())).toBeNull();
 	});

@@ -42,7 +42,9 @@ describe('recipe actions', () => {
 		expect((await updateRecipe(store, alice, 'Soup', { text: 'Boil @water{1%l}.' })).path).toBe('Soup');
 		expect((await updateRecipe(store, alice, 'Soup', { text: 'x', path: 'Soups/Soup', message: 'Move' })).path).toBe('Soups/Soup');
 		expect(store.exists('Soup')).toBe(false);
-		await expect(updateRecipe(store, alice, 'Soups/Soup', { text: 'x'.repeat(500_001) })).rejects.toThrow('"text" is longer than 500000 characters');
+		await expect(updateRecipe(store, alice, 'Soups/Soup', { text: 'x'.repeat(500_001) })).rejects.toThrow(
+			'"text" is longer than 500000 characters'
+		);
 	});
 });
 
@@ -68,13 +70,21 @@ describe('shopping actions', () => {
 	it('rejects bad requests', async () => {
 		const store = await setup();
 		await expect(shoppingAction(store, alice, { action: 'nope' })).rejects.toThrow('"action" must be one of');
-		await expect(shoppingAction(store, alice, { action: 'add-recipes', recipes: [] })).rejects.toThrow('"recipes" must list 1 to 100 recipes');
+		await expect(shoppingAction(store, alice, { action: 'add-recipes', recipes: [] })).rejects.toThrow(
+			'"recipes" must list 1 to 100 recipes'
+		);
 		await expect(shoppingAction(store, alice, { action: 'add-recipes', recipes: 'Soup' })).rejects.toThrow('1 to 100');
-		await expect(shoppingAction(store, alice, { action: 'add-recipes', recipes: Array(101).fill({ path: 'Soup' }) })).rejects.toThrow('1 to 100');
-		await expect(shoppingAction(store, alice, { action: 'add-recipes', recipes: ['Soup'] })).rejects.toThrow('Each recipe must be a JSON object');
+		await expect(shoppingAction(store, alice, { action: 'add-recipes', recipes: Array(101).fill({ path: 'Soup' }) })).rejects.toThrow(
+			'1 to 100'
+		);
+		await expect(shoppingAction(store, alice, { action: 'add-recipes', recipes: ['Soup'] })).rejects.toThrow(
+			'Each recipe must be a JSON object'
+		);
 		await expect(shoppingAction(store, alice, { action: 'remove', index: -1 })).rejects.toThrow('"index"');
 		await expect(shoppingAction(store, alice, { action: 'remove-items', names: 'milk' })).rejects.toThrow('"names" must be a list of text');
-		await expect(shoppingAction(store, alice, { action: 'remove-items', names: Array(501).fill('milk') })).rejects.toThrow('"names" has more than 500');
+		await expect(shoppingAction(store, alice, { action: 'remove-items', names: Array(501).fill('milk') })).rejects.toThrow(
+			'"names" has more than 500'
+		);
 	});
 });
 
@@ -83,8 +93,17 @@ describe('plan actions', () => {
 		const store = await setup();
 		await planAction(store, alice, 'Plans', { action: 'add', date: '2026-12-04', label: 'Dinner', path: 'Soup', quantity: '4%servings' });
 		await planAction(store, alice, 'Plans', { action: 'add', date: '2026-12-04', name: 'take-out @{pizza},\n' });
-		await planAction(store, alice, 'Plans', { action: 'move', date: '2026-12-04', meal: 0, entry: 0, toDate: '2026-12-05', toLabel: 'Lunch' });
-		expect(await store.readData('Plans/2026-W49.menu')).toContain('== Friday (2026-12-04) ==\n\n@take-out   pizza{}\n\n== Saturday (2026-12-05) ==\n\nLunch: @./Soup{4%servings}\n');
+		await planAction(store, alice, 'Plans', {
+			action: 'move',
+			date: '2026-12-04',
+			meal: 0,
+			entry: 0,
+			toDate: '2026-12-05',
+			toLabel: 'Lunch'
+		});
+		expect(await store.readData('Plans/2026-W49.menu')).toContain(
+			'== Friday (2026-12-04) ==\n\n@take-out   pizza{}\n\n== Saturday (2026-12-05) ==\n\nLunch: @./Soup{4%servings}\n'
+		);
 		await planAction(store, alice, 'Plans', { action: 'remove', date: '2026-12-05', meal: 0, entry: 0 });
 		expect(await store.readData('Plans/2026-W49.menu')).not.toContain('Soup');
 		await expect(planAction(store, alice, 'Plans', { action: 'add', date: '2026-12-04' })).rejects.toThrow('"name" must be text');
@@ -98,12 +117,15 @@ describe('plan actions', () => {
 		await planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', servings: 3 });
 		await planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-11', servings: 100 });
 		await planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-09', servings: 1 });
-		expect(await store.readData('Plans/2026-W50.menu')).toContain('dinner servings: 3\ndinner servings by day:\n  2026-12-09: 1\n  2026-12-11: 100\n');
+		expect(await store.readData('Plans/2026-W50.menu')).toContain(
+			'dinner servings: 3\ndinner servings by day:\n  2026-12-09: 1\n  2026-12-11: 100\n'
+		);
 		await planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-11', servings: null });
 		await planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-09' });
 		await planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', date: '', servings: 5 });
 		expect(await store.readData('Plans/2026-W50.menu')).toBe('---\ntitle: Week 50, 2026\ndinner servings: 5\n---\n\n');
-		const set = (body: Record<string, unknown>) => planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', ...body });
+		const set = (body: Record<string, unknown>) =>
+			planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', ...body });
 		await expect(set({ servings: 0 })).rejects.toThrow('"servings" must be a whole number of at least 1');
 		await expect(set({ servings: 2.5 })).rejects.toThrow('"servings" must be a whole number of at least 1');
 		await expect(set({ servings: '3' })).rejects.toThrow('"servings" must be a whole number of at least 1');
@@ -116,7 +138,8 @@ describe('plan actions', () => {
 });
 
 describe('plan input checks', () => {
-	const add = (store: RecipeStore, body: Record<string, unknown>) => planAction(store, alice, 'Plans', { action: 'add', date: '2026-12-04', name: 'Rice', ...body });
+	const add = (store: RecipeStore, body: Record<string, unknown>) =>
+		planAction(store, alice, 'Plans', { action: 'add', date: '2026-12-04', name: 'Rice', ...body });
 
 	it('keeps every accepted meal name through save and reload', async () => {
 		const store = await setup();
@@ -137,7 +160,14 @@ describe('plan input checks', () => {
 		];
 		for (const [label, message] of cases) {
 			await expect(add(store, { label })).rejects.toThrow(`"label": ${message}`);
-			const move = planAction(store, alice, 'Plans', { action: 'move', date: '2026-12-04', meal: 0, entry: 0, toDate: '2026-12-05', toLabel: label });
+			const move = planAction(store, alice, 'Plans', {
+				action: 'move',
+				date: '2026-12-04',
+				meal: 0,
+				entry: 0,
+				toDate: '2026-12-05',
+				toLabel: label
+			});
 			await expect(move).rejects.toThrow(`"toLabel": ${message}`);
 		}
 		await expect(add(store, { label: 'D'.repeat(1001) })).rejects.toThrow('"label" is longer than 1000 characters');
@@ -151,11 +181,18 @@ describe('plan input checks', () => {
 			await expect(add(store, { date })).rejects.toMatchObject({ status: 400, message: '"date" must be a real date like 2026-12-04' });
 			await expect(call({ action: 'remove', date, meal: 0, entry: 0 })).rejects.toThrow('"date" must be a real date');
 			await expect(call({ action: 'move', date, meal: 0, entry: 0, toDate: '2026-12-05' })).rejects.toThrow('"date" must be a real date');
-			await expect(call({ action: 'move', date: '2026-12-04', meal: 0, entry: 0, toDate: date })).rejects.toThrow('"toDate" must be a real date');
-			await expect(call({ action: 'set-dinner-servings', week: '2026-W49', date, servings: 2 })).rejects.toThrow('"date" must be a real date');
+			await expect(call({ action: 'move', date: '2026-12-04', meal: 0, entry: 0, toDate: date })).rejects.toThrow(
+				'"toDate" must be a real date'
+			);
+			await expect(call({ action: 'set-dinner-servings', week: '2026-W49', date, servings: 2 })).rejects.toThrow(
+				'"date" must be a real date'
+			);
 		}
 		for (const week of ['2026-W00', '2026-W54', '2026-W99', '2025-W53', '2026-49']) {
-			await expect(call({ action: 'set-dinner-servings', week, servings: 2 })).rejects.toMatchObject({ status: 400, message: '"week" must be a week that exists, like 2026-W49' });
+			await expect(call({ action: 'set-dinner-servings', week, servings: 2 })).rejects.toMatchObject({
+				status: 400,
+				message: '"week" must be a week that exists, like 2026-W49'
+			});
 		}
 		expect(await store.readData('Plans/2026-W49.menu')).toBe('');
 		await add(store, { date: '2028-02-29' });
@@ -168,7 +205,10 @@ describe('plan input checks', () => {
 describe('pantry actions', () => {
 	it('saves, deletes and sorts into aisles', async () => {
 		const store = await setup();
-		await pantryAction(store, alice, { action: 'save', item: { name: 'rice', section: 'dry', quantity: '1%kg', low: '200%g', expire: '2027-01-01', bought: '01.12.2026' } });
+		await pantryAction(store, alice, {
+			action: 'save',
+			item: { name: 'rice', section: 'dry', quantity: '1%kg', low: '200%g', expire: '2027-01-01', bought: '01.12.2026' }
+		});
 		await pantryAction(store, alice, {
 			action: 'save',
 			item: { name: 'basmati', section: 'dry', quantity: '1%kg' },
@@ -180,9 +220,13 @@ describe('pantry actions', () => {
 		await pantryAction(store, alice, { action: 'aisles', text: '' });
 		await pantryAction(store, alice, { action: 'set-aisle', ingredient: 'milk', aisle: 'dairy' });
 		expect(await store.readData('config/aisle.conf')).toBe('[dairy]\nmilk\n');
-		await expect(pantryAction(store, alice, { action: 'save', item: { name: 'x', section: 'y', expire: 'soon' } })).rejects.toThrow('"expire" must be a real date like 2026-12-04 or 04.12.2026');
+		await expect(pantryAction(store, alice, { action: 'save', item: { name: 'x', section: 'y', expire: 'soon' } })).rejects.toThrow(
+			'"expire" must be a real date like 2026-12-04 or 04.12.2026'
+		);
 		await expect(pantryAction(store, alice, { action: 'save' })).rejects.toThrow('"name" must be text');
-		await expect(pantryAction(store, alice, { action: 'save', item: { name: 'x', section: 'y' }, original: 'x' })).rejects.toThrow('"original" must be a JSON object');
+		await expect(pantryAction(store, alice, { action: 'save', item: { name: 'x', section: 'y' }, original: 'x' })).rejects.toThrow(
+			'"original" must be a JSON object'
+		);
 		await expect(pantryAction(store, alice, { action: 'save', item: 'x' })).rejects.toThrow('"item" must be a JSON object');
 	});
 });
@@ -196,27 +240,84 @@ describe('field limits', () => {
 		['create message', (s) => createRecipe(s, alice, { text: 'x', message: long(500) }), '"message" is longer than 500'],
 		['update path', (s) => updateRecipe(s, alice, 'Soup', { text: 'x', path: long(1000) }), '"path" is longer than 1000'],
 		['update message', (s) => updateRecipe(s, alice, 'Soup', { text: 'x', message: long(500) }), '"message" is longer than 500'],
-		['shopping recipe path', (s) => shoppingAction(s, alice, { action: 'add-recipes', recipes: [{ path: long(1000) }] }), '"path" is longer than 1000'],
+		[
+			'shopping recipe path',
+			(s) => shoppingAction(s, alice, { action: 'add-recipes', recipes: [{ path: long(1000) }] }),
+			'"path" is longer than 1000'
+		],
 		['plan date', (s) => planAction(s, alice, 'Plans', { action: 'add', date: long(10), name: 'x' }), '"date" is longer than 10'],
-		['plan label', (s) => planAction(s, alice, 'Plans', { action: 'add', date: '2026-12-04', label: long(100), name: 'x' }), '"label": The meal name is longer than 100 characters.'],
-		['plan path', (s) => planAction(s, alice, 'Plans', { action: 'add', date: '2026-12-04', path: long(1000) }), '"path" is longer than 1000'],
-		['plan name', (s) => planAction(s, alice, 'Plans', { action: 'add', date: '2026-12-04', name: long(200) }), '"name" is longer than 200'],
-		['plan remove date', (s) => planAction(s, alice, 'Plans', { action: 'remove', date: long(10), meal: 0, entry: 0 }), '"date" is longer than 10'],
-		['plan move date', (s) => planAction(s, alice, 'Plans', { action: 'move', date: long(10), meal: 0, entry: 0, toDate: '2026-12-05' }), '"date" is longer than 10'],
-		['plan move toDate', (s) => planAction(s, alice, 'Plans', { action: 'move', date: '2026-12-04', meal: 0, entry: 0, toDate: long(10) }), '"toDate" is longer than 10'],
+		[
+			'plan label',
+			(s) => planAction(s, alice, 'Plans', { action: 'add', date: '2026-12-04', label: long(100), name: 'x' }),
+			'"label": The meal name is longer than 100 characters.'
+		],
+		[
+			'plan path',
+			(s) => planAction(s, alice, 'Plans', { action: 'add', date: '2026-12-04', path: long(1000) }),
+			'"path" is longer than 1000'
+		],
+		[
+			'plan name',
+			(s) => planAction(s, alice, 'Plans', { action: 'add', date: '2026-12-04', name: long(200) }),
+			'"name" is longer than 200'
+		],
+		[
+			'plan remove date',
+			(s) => planAction(s, alice, 'Plans', { action: 'remove', date: long(10), meal: 0, entry: 0 }),
+			'"date" is longer than 10'
+		],
+		[
+			'plan move date',
+			(s) => planAction(s, alice, 'Plans', { action: 'move', date: long(10), meal: 0, entry: 0, toDate: '2026-12-05' }),
+			'"date" is longer than 10'
+		],
+		[
+			'plan move toDate',
+			(s) => planAction(s, alice, 'Plans', { action: 'move', date: '2026-12-04', meal: 0, entry: 0, toDate: long(10) }),
+			'"toDate" is longer than 10'
+		],
 		[
 			'plan move toLabel',
-			(s) => planAction(s, alice, 'Plans', { action: 'move', date: '2026-12-04', meal: 0, entry: 0, toDate: '2026-12-05', toLabel: long(100) }),
+			(s) =>
+				planAction(s, alice, 'Plans', { action: 'move', date: '2026-12-04', meal: 0, entry: 0, toDate: '2026-12-05', toLabel: long(100) }),
 			'"toLabel": The meal name is longer than 100 characters.'
 		],
-		['pantry name', (s) => pantryAction(s, alice, { action: 'save', item: { name: long(200), section: 'y' } }), '"name" is longer than 200'],
-		['pantry section', (s) => pantryAction(s, alice, { action: 'save', item: { name: 'x', section: long(100) } }), '"section" is longer than 100'],
-		['pantry expire', (s) => pantryAction(s, alice, { action: 'save', item: { name: 'x', section: 'y', expire: long(20) } }), '"expire" is longer than 20'],
-		['pantry original name', (s) => pantryAction(s, alice, { action: 'save', item: { name: 'x', section: 'y' }, original: { name: long(200), section: 'y' } }), '"name" is longer than 200'],
-		['pantry original section', (s) => pantryAction(s, alice, { action: 'save', item: { name: 'x', section: 'y' }, original: { name: 'x', section: long(100) } }), '"section" is longer than 100'],
+		[
+			'pantry name',
+			(s) => pantryAction(s, alice, { action: 'save', item: { name: long(200), section: 'y' } }),
+			'"name" is longer than 200'
+		],
+		[
+			'pantry section',
+			(s) => pantryAction(s, alice, { action: 'save', item: { name: 'x', section: long(100) } }),
+			'"section" is longer than 100'
+		],
+		[
+			'pantry expire',
+			(s) => pantryAction(s, alice, { action: 'save', item: { name: 'x', section: 'y', expire: long(20) } }),
+			'"expire" is longer than 20'
+		],
+		[
+			'pantry original name',
+			(s) => pantryAction(s, alice, { action: 'save', item: { name: 'x', section: 'y' }, original: { name: long(200), section: 'y' } }),
+			'"name" is longer than 200'
+		],
+		[
+			'pantry original section',
+			(s) => pantryAction(s, alice, { action: 'save', item: { name: 'x', section: 'y' }, original: { name: 'x', section: long(100) } }),
+			'"section" is longer than 100'
+		],
 		['pantry delete name', (s) => pantryAction(s, alice, { action: 'delete', name: long(200), section: 'y' }), '"name" is longer than 200'],
-		['pantry delete section', (s) => pantryAction(s, alice, { action: 'delete', name: 'x', section: long(100) }), '"section" is longer than 100'],
-		['aisle ingredient', (s) => pantryAction(s, alice, { action: 'set-aisle', ingredient: long(200), aisle: 'y' }), '"ingredient" is longer than 200'],
+		[
+			'pantry delete section',
+			(s) => pantryAction(s, alice, { action: 'delete', name: 'x', section: long(100) }),
+			'"section" is longer than 100'
+		],
+		[
+			'aisle ingredient',
+			(s) => pantryAction(s, alice, { action: 'set-aisle', ingredient: long(200), aisle: 'y' }),
+			'"ingredient" is longer than 200'
+		],
 		['aisle name', (s) => pantryAction(s, alice, { action: 'set-aisle', ingredient: 'x', aisle: long(100) }), '"aisle" is longer than 100']
 	];
 
@@ -251,8 +352,19 @@ describe('action details', () => {
 		expect(conf).toContain('low = "200%g"');
 		expect(conf).toContain('expire = "2027-01-01"');
 		expect(conf).toContain('bought = "1.12.2026"');
-		for (const expire of ['x2027-01-01', '2026-12-011.1.2027', '2027-01-01x', '2026-02-31', '31.02.2026', '29.02.2027', '2026-13-01', '00.01.2026']) {
-			await expect(pantryAction(store, alice, { action: 'save', item: { name: 'x', section: 'y', expire } })).rejects.toThrow('"expire" must be a real date like 2026-12-04 or 04.12.2026');
+		for (const expire of [
+			'x2027-01-01',
+			'2026-12-011.1.2027',
+			'2027-01-01x',
+			'2026-02-31',
+			'31.02.2026',
+			'29.02.2027',
+			'2026-13-01',
+			'00.01.2026'
+		]) {
+			await expect(pantryAction(store, alice, { action: 'save', item: { name: 'x', section: 'y', expire } })).rejects.toThrow(
+				'"expire" must be a real date like 2026-12-04 or 04.12.2026'
+			);
 		}
 	});
 

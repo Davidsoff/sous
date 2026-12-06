@@ -118,7 +118,8 @@
 		leaving = true;
 		onSaved?.(summary);
 		const renamed = isNew ? renamedNotice(summary.path, title) : null;
-		if (photoProblem) toast.warning(`Saved ${summary.title}, but not its photo`, { description: renamed ? `${renamed} ${photoProblem}` : photoProblem });
+		if (photoProblem)
+			toast.warning(`Saved ${summary.title}, but not its photo`, { description: renamed ? `${renamed} ${photoProblem}` : photoProblem });
 		else if (renamed) toast.info(`Saved ${summary.title}`, { description: renamed });
 		else toast.success(`Saved ${summary.title}`);
 		await navigate(recipeUrl(summary.path));
@@ -208,7 +209,14 @@
 	{/if}
 
 	<div class="field">
-		<CreatableCombobox label="Folder" placeholder="No folder" noun="folder" options={folders} bind:value={folder} bind:query={folderQuery} />
+		<CreatableCombobox
+			label="Folder"
+			placeholder="No folder"
+			noun="folder"
+			options={folders}
+			bind:value={folder}
+			bind:query={folderQuery}
+		/>
 		<p class="hint">Pick a folder or type a new one. Leave it empty for the top level.</p>
 		{#if errors.folder}<p class="field-error" role="alert">{errors.folder}</p>{/if}
 	</div>

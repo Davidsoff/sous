@@ -97,7 +97,11 @@ function decode(response: IncomingMessage): Readable {
 	return unpack ? pipeline(response, unpack, () => undefined) : response;
 }
 
-function once(url: URL, options: FetchOptions, signal: AbortSignal): Promise<{ status: number; location: string | null; page: FetchedPage | null }> {
+function once(
+	url: URL,
+	options: FetchOptions,
+	signal: AbortSignal
+): Promise<{ status: number; location: string | null; page: FetchedPage | null }> {
 	return new Promise((resolve, reject) => {
 		const request = (url.protocol === 'https:' ? httpsRequest : httpRequest)(
 			url,
@@ -141,11 +145,17 @@ function once(url: URL, options: FetchOptions, signal: AbortSignal): Promise<{ s
 				});
 				body.on('error', (error) => reject(new ImportError(`Could not load ${url.hostname}: ${error.message}`, 502)));
 				body.on('end', () =>
-					resolve({ status, location: null, page: { url: url.href, contentType: response.headers['content-type'] ?? '', body: Buffer.concat(chunks) } })
+					resolve({
+						status,
+						location: null,
+						page: { url: url.href, contentType: response.headers['content-type'] ?? '', body: Buffer.concat(chunks) }
+					})
 				);
 			}
 		);
-		request.on('error', (error) => reject(error instanceof ImportError ? error : new ImportError(`Could not load ${url.hostname}: ${error.message}`, 502)));
+		request.on('error', (error) =>
+			reject(error instanceof ImportError ? error : new ImportError(`Could not load ${url.hostname}: ${error.message}`, 502))
+		);
 		request.end();
 	});
 }

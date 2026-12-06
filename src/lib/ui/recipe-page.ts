@@ -122,7 +122,12 @@ export function stepGroups(recipe: ParsedRecipe): StepGroup[] {
 	recipe.sections.forEach((section, index) => {
 		const steps = allSteps({ ...recipe, sections: [section] });
 		if (steps.length === 0) return;
-		groups.push({ key: `section-${index}`, name: section.name, start: next, steps: steps.map((step, i) => ({ ...step, number: next + i })) });
+		groups.push({
+			key: `section-${index}`,
+			name: section.name,
+			start: next,
+			steps: steps.map((step, i) => ({ ...step, number: next + i }))
+		});
 		next += steps.length;
 	});
 	return groups;

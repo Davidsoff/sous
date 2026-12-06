@@ -120,7 +120,9 @@ describe('networkFirst', () => {
 
 	it('repeats other requests that were redirected the way the browser would send them', async () => {
 		const followed = respond('sign in', { status: 200, type: 'cors', redirected: true });
-		const { cache, env } = setup(async (request) => (request.redirect === 'manual' ? respond('', { status: 0, type: 'opaqueredirect' }) : followed));
+		const { cache, env } = setup(async (request) =>
+			request.redirect === 'manual' ? respond('', { status: 0, type: 'opaqueredirect' }) : followed
+		);
 		cache.entries.set(url, new Response('saved'));
 		const request = new Request(url);
 		expect(await networkFirst(request, env)).toBe(followed);

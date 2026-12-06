@@ -90,8 +90,12 @@ describe('pantryBadges', () => {
 	});
 
 	it('flags an item at its low threshold', () => {
-		expect(pantryBadges(item('Rice', 'cupboard', { quantity: q(500, 'g'), low: q(0.5, 'kg') }), today)).toEqual([{ tone: 'warning', text: 'Running low' }]);
-		expect(pantryBadges(item('Rice', 'cupboard', { expire: '2026-12-08' }), today)).toEqual([{ tone: 'warning', text: 'Expires in 3 days' }]);
+		expect(pantryBadges(item('Rice', 'cupboard', { quantity: q(500, 'g'), low: q(0.5, 'kg') }), today)).toEqual([
+			{ tone: 'warning', text: 'Running low' }
+		]);
+		expect(pantryBadges(item('Rice', 'cupboard', { expire: '2026-12-08' }), today)).toEqual([
+			{ tone: 'warning', text: 'Expires in 3 days' }
+		]);
 	});
 });
 
@@ -133,12 +137,20 @@ describe('pantryForm', () => {
 
 	it('fills in an existing item the way someone would type it', () => {
 		const rice = item('Rice', 'cupboard', { quantity: q(2, 'kg'), low: q(500, 'g'), expire: '05.01.2027', bought: '2026-12-01' });
-		expect(pantryForm(rice, 'fridge')).toEqual({ name: 'Rice', section: 'cupboard', quantity: '2 kg', low: '500 g', expire: '2027-01-05', bought: '2026-12-01' });
+		expect(pantryForm(rice, 'fridge')).toEqual({
+			name: 'Rice',
+			section: 'cupboard',
+			quantity: '2 kg',
+			low: '500 g',
+			expire: '2027-01-05',
+			bought: '2026-12-01'
+		});
 	});
 });
 
 describe('typed amounts', () => {
-	const amount = (text: string) => pantryBody({ name: 'Rice', section: 'cupboard', quantity: text, low: '', expire: null, bought: null }).quantity;
+	const amount = (text: string) =>
+		pantryBody({ name: 'Rice', section: 'cupboard', quantity: text, low: '', expire: null, bought: null }).quantity;
 
 	it('reads amounts the way people type them', () => {
 		expect(amount('')).toBeNull();
@@ -161,7 +173,9 @@ describe('typed amounts', () => {
 
 describe('pantryBody', () => {
 	it('turns typed amounts into Cooklang and dates into the CookCLI format', () => {
-		expect(pantryBody({ name: ' Rice ', section: ' cupboard ', quantity: '2 kg', low: ' 1/2 kg', expire: '2027-01-05', bought: null })).toEqual({
+		expect(
+			pantryBody({ name: ' Rice ', section: ' cupboard ', quantity: '2 kg', low: ' 1/2 kg', expire: '2027-01-05', bought: null })
+		).toEqual({
 			name: 'Rice',
 			section: 'cupboard',
 			quantity: '2%kg',
@@ -180,7 +194,9 @@ describe('pantryBody', () => {
 			expire: null,
 			bought: '01.12.2026'
 		});
-		expect(pantryBody({ name: 'Salt', section: 'spices', quantity: 'a little', low: '', expire: null, bought: null }).quantity).toBe('a little');
+		expect(pantryBody({ name: 'Salt', section: 'spices', quantity: 'a little', low: '', expire: null, bought: null }).quantity).toBe(
+			'a little'
+		);
 	});
 });
 

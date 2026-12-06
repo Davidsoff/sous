@@ -8,7 +8,10 @@ const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
 function upload(body: Uint8Array<ArrayBuffer>, headers: Record<string, string> = {}) {
 	const saveImage = vi.fn(async () => ({ image: '/images/Pasta.jpg' }));
 	const event = {
-		locals: { app: { config: { maxImageBytes: 4 }, store: { saveImage } }, user: { id: 'ann', name: 'Ann', email: 'ann@example.test', groups: [] } },
+		locals: {
+			app: { config: { maxImageBytes: 4 }, store: { saveImage } },
+			user: { id: 'ann', name: 'Ann', email: 'ann@example.test', groups: [] }
+		},
 		params: { path: 'Pasta' },
 		request: new Request('http://sous.test/api/photos/Pasta', { method: 'PUT', body, headers })
 	};
@@ -29,5 +32,8 @@ it('refuses a declared size above the limit before it reads the body', async () 
 
 it('refuses bodies that are too large or not photos', async () => {
 	await expect(upload(new Uint8Array(5)).result).rejects.toMatchObject({ status: 413 });
-	await expect(upload(new Uint8Array([1, 2, 3])).result).rejects.toMatchObject({ status: 415, message: 'The photo is not a JPEG, PNG, WebP or HEIC image' });
+	await expect(upload(new Uint8Array([1, 2, 3])).result).rejects.toMatchObject({
+		status: 415,
+		message: 'The photo is not a JPEG, PNG, WebP or HEIC image'
+	});
 });

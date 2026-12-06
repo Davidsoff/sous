@@ -24,4 +24,4 @@ configMapGenerator:
 images:
   - name: sous
     newName: registry.example.com/sous
-    newTag: "0.1.0"
+    newTag: '0.1.0'

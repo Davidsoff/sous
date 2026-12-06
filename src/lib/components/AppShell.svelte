@@ -92,8 +92,7 @@
 		align-items: center;
 		gap: 1rem;
 		min-height: 3.5rem;
-		padding: 0.5rem max(var(--sous-gutter), env(safe-area-inset-right)) 0.5rem
-			max(var(--sous-gutter), env(safe-area-inset-left));
+		padding: 0.5rem max(var(--sous-gutter), env(safe-area-inset-right)) 0.5rem max(var(--sous-gutter), env(safe-area-inset-left));
 		border-bottom: 1px solid var(--ui-border);
 		background: var(--ui-background);
 	}
@@ -162,8 +161,8 @@
 		width: 100%;
 		max-width: var(--sous-page-width);
 		margin-inline: auto;
-		padding: 1.5rem max(var(--sous-gutter), env(safe-area-inset-right))
-			calc(2rem + var(--sous-tabbar-height)) max(var(--sous-gutter), env(safe-area-inset-left));
+		padding: 1.5rem max(var(--sous-gutter), env(safe-area-inset-right)) calc(2rem + var(--sous-tabbar-height))
+			max(var(--sous-gutter), env(safe-area-inset-left));
 	}
 
 	.main[data-bare] {

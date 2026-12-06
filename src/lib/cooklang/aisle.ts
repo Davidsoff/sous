@@ -56,7 +56,10 @@ export function serializeAisle(categories: AisleCategory[]): string {
 }
 
 export function normalizeName(name: string): string {
-	return name.trim().toLowerCase().replace(/[_\s]+/g, ' ');
+	return name
+		.trim()
+		.toLowerCase()
+		.replace(/[_\s]+/g, ' ');
 }
 
 export type AisleIndex = Map<string, AisleMatch>;

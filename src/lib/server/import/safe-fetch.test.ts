@@ -73,7 +73,9 @@ describe('guardedLookup', () => {
 	it('answers in the form that the caller asked for', async () => {
 		const [error, addresses] = await lookup(true, 'localhost', true);
 		expect(error).toBeNull();
-		expect(addresses).toEqual(expect.arrayContaining([expect.objectContaining({ address: expect.any(String), family: expect.any(Number) })]));
+		expect(addresses).toEqual(
+			expect.arrayContaining([expect.objectContaining({ address: expect.any(String), family: expect.any(Number) })])
+		);
 		const [, address, family] = await lookup(true, 'localhost', false);
 		expect(address).toBe((addresses as Array<{ address: string }>)[0].address);
 		expect([4, 6]).toContain(family);
@@ -242,12 +244,21 @@ describe('safeFetch', () => {
 		await expect(safeFetch(`${base}/missing`, options)).rejects.toMatchObject({ message: 'The site answered with HTTP 404', status: 502 });
 		await expect(safeFetch(`${base}/big`, options)).rejects.toMatchObject({ message: 'That download is too large', status: 413 });
 		await expect(safeFetch(`${base}/big-declared`, options)).rejects.toMatchObject({ status: 413 });
-		await expect(safeFetch(`${base}/lying`, { ...options, timeoutMs: 2000 })).rejects.toMatchObject({ message: 'That download is too large', status: 413 });
+		await expect(safeFetch(`${base}/lying`, { ...options, timeoutMs: 2000 })).rejects.toMatchObject({
+			message: 'That download is too large',
+			status: 413
+		});
 		expect((await safeFetch(`${base}/exact`, options)).body.length).toBe(1000);
 		await expect(safeFetch(`${base}/bad`, options)).rejects.toMatchObject({ message: 'The site answered with HTTP 400', status: 502 });
 		expect((await safeFetch(`${base}/big`, { ...options, maxBytes: 2000 })).body.length).toBe(2000);
-		await expect(safeFetch(`${base}/slow`, { ...options, timeoutMs: 100 })).rejects.toMatchObject({ status: 504, message: '127.0.0.1 took too long to answer' });
-		await expect(safeFetch('http://127.0.0.1:1/', options)).rejects.toMatchObject({ status: 502, message: expect.stringContaining('Could not load 127.0.0.1') });
+		await expect(safeFetch(`${base}/slow`, { ...options, timeoutMs: 100 })).rejects.toMatchObject({
+			status: 504,
+			message: '127.0.0.1 took too long to answer'
+		});
+		await expect(safeFetch('http://127.0.0.1:1/', options)).rejects.toMatchObject({
+			status: 502,
+			message: expect.stringContaining('Could not load 127.0.0.1')
+		});
 	});
 
 	it('refuses private addresses, also behind DNS names', async () => {

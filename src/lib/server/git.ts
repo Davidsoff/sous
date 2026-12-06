@@ -239,7 +239,12 @@ export class GitRepo {
 }
 
 // An SSH key wins over a token.
-export function remoteAuthEnv(config: { token: string | null; tokenUser: string; sshKeyFile: string | null; knownHostsFile: string | null }): Record<string, string> {
+export function remoteAuthEnv(config: {
+	token: string | null;
+	tokenUser: string;
+	sshKeyFile: string | null;
+	knownHostsFile: string | null;
+}): Record<string, string> {
 	if (config.sshKeyFile) return sshEnv(config.sshKeyFile, config.knownHostsFile);
 	if (config.token) return tokenAuthEnv(config.tokenUser, config.token);
 	return {};

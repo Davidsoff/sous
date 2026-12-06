@@ -111,7 +111,10 @@ function stubBrowser(permission: NotificationPermission | null = 'default') {
 let browser: ReturnType<typeof stubBrowser>;
 beforeEach(() => {
 	localStorage.clear();
-	vi.stubGlobal('fetch', vi.fn(async () => Response.json({})));
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(async () => Response.json({}))
+	);
 	browser = stubBrowser();
 });
 afterEach(() => {
@@ -176,7 +179,11 @@ describe('cook page', () => {
 		await user.click(screen.getByRole('button', { name: 'All steps' }));
 		const dialog = await screen.findByRole('dialog', { name: 'All steps' });
 		expect(within(dialog).getByRole('heading', { name: 'Pasta' })).toBeTruthy();
-		expect(within(dialog).getByRole('button', { name: /^Step 1 Fry onion/ }).getAttribute('aria-current')).toBe('step');
+		expect(
+			within(dialog)
+				.getByRole('button', { name: /^Step 1 Fry onion/ })
+				.getAttribute('aria-current')
+		).toBe('step');
 		await user.click(within(dialog).getByRole('button', { name: /^Step 3 Boil pasta/ }));
 		expect(stepLabel()).toBe('Step 3 of 4');
 	});

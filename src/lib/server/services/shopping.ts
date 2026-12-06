@@ -2,7 +2,15 @@ import { indexAisle, matchAisle, type AisleIndex, normalizeName, parseAisle } fr
 import { parseIngredientLine } from '../../cooklang/ingredient-line';
 import { parseMenu, type Menu } from '../../cooklang/menu';
 import { parsePantry } from '../../cooklang/pantry';
-import { checkLine, compactChecked, parseChecked, parseShoppingList, serializeShoppingList, type ShoppingEntry, type ShoppingFree } from '../../cooklang/shopping';
+import {
+	checkLine,
+	compactChecked,
+	parseChecked,
+	parseShoppingList,
+	serializeShoppingList,
+	type ShoppingEntry,
+	type ShoppingFree
+} from '../../cooklang/shopping';
 import { buildShoppingList, collectNeeds, type ShoppingGroup, type ShoppingLoader } from '../../cooklang/shopping-list';
 import type { Quantity } from '../../cooklang/types';
 import type { Author } from '../git';
@@ -88,13 +96,24 @@ export async function shoppingView(store: RecipeStore): Promise<ShoppingView> {
 			view.push({ index, kind: 'menu', path: entry.path, label: entryLabel(entry.path), quantity: entry.quantity, found });
 		} else {
 			const title = titles.get(entry.path);
-			view.push({ index, kind: 'recipe', path: entry.path, label: title ?? entryLabel(entry.path), quantity: entry.quantity, found: title !== undefined });
+			view.push({
+				index,
+				kind: 'recipe',
+				path: entry.path,
+				label: title ?? entryLabel(entry.path),
+				quantity: entry.quantity,
+				found: title !== undefined
+			});
 		}
 	}
 	return { entries: view, groups, missing, warnings };
 }
 
-export async function addReferences(store: RecipeStore, author: Author, refs: Array<{ path: string; quantity: Quantity | null }>): Promise<void> {
+export async function addReferences(
+	store: RecipeStore,
+	author: Author,
+	refs: Array<{ path: string; quantity: Quantity | null }>
+): Promise<void> {
 	await store.update(author, async (tx) => {
 		const entries = await listIn(tx);
 		const added: string[] = [];
@@ -157,7 +176,9 @@ export async function removeItems(store: RecipeStore, author: Author, names: str
 	await store.update(author, async (tx) => {
 		const aisle = indexAisle(parseAisle(await tx.read(AISLE_FILE)));
 		const entries = await listIn(tx);
-		const removed = entries.filter((entry): entry is ShoppingFree => entry.kind === 'item' && aliases(aisle, entry.name).some((n) => wanted.has(n)));
+		const removed = entries.filter(
+			(entry): entry is ShoppingFree => entry.kind === 'item' && aliases(aisle, entry.name).some((n) => wanted.has(n))
+		);
 		if (!removed.length) throw new StoreError('That item is no longer on the list', 404);
 		const gone = new Set<ShoppingEntry>(removed);
 		const kept = entries.filter((entry) => !gone.has(entry));

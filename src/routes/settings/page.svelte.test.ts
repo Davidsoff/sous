@@ -73,11 +73,16 @@ describe('aisles', () => {
 
 	it('lists problems in the saved text after the refresh', async () => {
 		const saved = pantryView('salt\n[Produce]\ntomato\n[produce]\n', 2);
-		vi.stubGlobal('fetch', vi.fn(async () => Response.json(saved)));
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => Response.json(saved))
+		);
 		refreshTo(show(), { aisles: saved.aisles });
 		await userEvent.setup().click(screen.getByRole('button', { name: 'Save aisles' }));
 		const notice = await screen.findByRole('status', { name: 'Problems in the aisle list' });
-		const items = within(notice).getAllByRole('listitem').map((li) => li.textContent);
+		const items = within(notice)
+			.getAllByRole('listitem')
+			.map((li) => li.textContent);
 		expect(items).toEqual(['Line 1: "salt" is not under an aisle, so it is ignored.', 'Line 4: [produce] is already on line 2.']);
 	});
 
@@ -87,7 +92,10 @@ describe('aisles', () => {
 	});
 
 	it('says why saving failed and keeps the edit', async () => {
-		vi.stubGlobal('fetch', vi.fn(async () => Response.json({ message: 'The repository is busy' }, { status: 409 })));
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => Response.json({ message: 'The repository is busy' }, { status: 409 }))
+		);
 		show();
 		const user = userEvent.setup();
 		const field = screen.getByLabelText<HTMLTextAreaElement>('Aisle list');
@@ -135,7 +143,10 @@ describe('sync', () => {
 
 	it('reports a sync that ran but failed', async () => {
 		const status = { remote: true, lastSync: null, lastError: 'Push rejected', pendingChanges: 1, syncing: false };
-		vi.stubGlobal('fetch', vi.fn(async () => Response.json(status)));
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => Response.json(status))
+		);
 		refreshTo(show(), { sync: status });
 		await userEvent.setup().click(screen.getByRole('button', { name: 'Sync now' }));
 		await screen.findByText('Sync failed');
@@ -145,7 +156,10 @@ describe('sync', () => {
 	});
 
 	it('reports a request that failed', async () => {
-		vi.stubGlobal('fetch', vi.fn(async () => Response.json({ message: 'Sign in again' }, { status: 401 })));
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => Response.json({ message: 'Sign in again' }, { status: 401 }))
+		);
 		show();
 		await userEvent.setup().click(screen.getByRole('button', { name: 'Sync now' }));
 		await screen.findByText('Couldn’t sync');

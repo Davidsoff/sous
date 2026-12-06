@@ -77,8 +77,12 @@ test('an agent can step through the recipe and start a timer', async () => {
 	expect(screen.getByRole('checkbox', { name: '200 g rice' }).getAttribute('aria-checked')).toBe('true');
 	expect(screen.getByText('12 min (step 2)')).toBeTruthy();
 
-	const tray = agent.snapshot().filter((entry) => !entry.offPage).map((entry) => entry.label);
-	for (const label of ['Pause 12 min (step 2)', 'Add 1 minute to 12 min (step 2)', 'Dismiss 12 min (step 2)']) expect(tray).toContain(label);
+	const tray = agent
+		.snapshot()
+		.filter((entry) => !entry.offPage)
+		.map((entry) => entry.label);
+	for (const label of ['Pause 12 min (step 2)', 'Add 1 minute to 12 min (step 2)', 'Dismiss 12 min (step 2)'])
+		expect(tray).toContain(label);
 	const dismiss = await agent.act({ steps: [{ ref: 'Dismiss 12 min (step 2)', action: 'press' }] });
 	expect(dismiss.ok, dismiss.error?.message).toBe(true);
 	expect(screen.queryByText('12 min (step 2)')).toBeNull();

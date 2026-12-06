@@ -1,5 +1,13 @@
 <script lang="ts">
-	import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList, ComboboxTrigger } from '@ui-sdk/svelte/combobox';
+	import {
+		Combobox,
+		ComboboxContent,
+		ComboboxEmpty,
+		ComboboxInput,
+		ComboboxItem,
+		ComboboxList,
+		ComboboxTrigger
+	} from '@ui-sdk/svelte/combobox';
 	import { Dialog, DialogBackdrop, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@ui-sdk/svelte/dialog';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Input } from '@ui-sdk/svelte/input';
@@ -69,7 +77,13 @@
 	async function add() {
 		const invalid = problem();
 		if (invalid) throw new Error(invalid);
-		const body = addMealBody({ date, label: chosenLabel(choice, custom), recipe: kind === 'recipe' ? recipe : null, name, servings: chosen?.servings ? (fixed ?? servings) : null });
+		const body = addMealBody({
+			date,
+			label: chosenLabel(choice, custom),
+			recipe: kind === 'recipe' ? recipe : null,
+			name,
+			servings: chosen?.servings ? (fixed ?? servings) : null
+		});
 		await api('/api/plan', { json: body });
 		const what = kind === 'recipe' ? (chosen?.title ?? 'The recipe') : name.trim();
 		toast.success(`Planned ${what} on ${dayName}`);
@@ -122,7 +136,10 @@
 			</Field>
 			<Field>
 				<FieldLabel>Servings to cook</FieldLabel>
-				<ServingsInput bind:value={() => (chosen?.servings ? (fixed ?? servings) : servings), (next) => (servings = next)} disabled={!chosen?.servings || fixed !== null} />
+				<ServingsInput
+					bind:value={() => (chosen?.servings ? (fixed ?? servings) : servings), (next) => (servings = next)}
+					disabled={!chosen?.servings || fixed !== null}
+				/>
 				{#if chosen && !chosen.servings}
 					<FieldDescription>This recipe doesn't say how many it serves, so it's planned as written.</FieldDescription>
 				{:else if fixed !== null}

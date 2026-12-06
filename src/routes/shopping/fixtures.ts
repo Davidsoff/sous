@@ -2,22 +2,51 @@ import type { ShoppingRow } from '#lib/cooklang/shopping-list.ts';
 import type { ShoppingView } from '#lib/server/services/shopping.ts';
 
 function row(name: string, extra: Partial<ShoppingRow> = {}): ShoppingRow {
-	return { key: name.toLowerCase(), name, quantities: [], optionalQuantities: [], sources: [], optionalOnly: false, checked: false, pantry: null, names: [name.toLowerCase()], ...extra };
+	return {
+		key: name.toLowerCase(),
+		name,
+		quantities: [],
+		optionalQuantities: [],
+		sources: [],
+		optionalOnly: false,
+		checked: false,
+		pantry: null,
+		names: [name.toLowerCase()],
+		...extra
+	};
 }
 
 export function shoppingView(extra: Partial<ShoppingView> = {}): ShoppingView {
 	return {
 		entries: [
-			{ index: 0, kind: 'recipe', path: 'Mains/Stew', label: 'Beef stew', quantity: { value: { kind: 'number', value: 6 }, unit: 'servings', scalable: true }, found: true },
+			{
+				index: 0,
+				kind: 'recipe',
+				path: 'Mains/Stew',
+				label: 'Beef stew',
+				quantity: { value: { kind: 'number', value: 6 }, unit: 'servings', scalable: true },
+				found: true
+			},
 			{ index: 1, kind: 'menu', path: 'Plans/2026-W49.menu', label: '2026-W49', quantity: null, found: true },
-			{ index: 2, kind: 'item', path: null, label: 'milk', quantity: { value: { kind: 'number', value: 1 }, unit: 'l', scalable: true }, found: true }
+			{
+				index: 2,
+				kind: 'item',
+				path: null,
+				label: 'milk',
+				quantity: { value: { kind: 'number', value: 1 }, unit: 'l', scalable: true },
+				found: true
+			}
 		],
 		groups: [
 			{
 				name: 'Produce',
 				rows: [
 					row('Carrots', { checked: true, sources: ['Beef stew'], names: ['carrots', 'carrot'] }),
-					row('Potatoes', { quantities: [{ value: { kind: 'number', value: 2 }, unit: 'kg', scalable: true }], sources: ['Beef stew'], pantry: '500 g' })
+					row('Potatoes', {
+						quantities: [{ value: { kind: 'number', value: 2 }, unit: 'kg', scalable: true }],
+						sources: ['Beef stew'],
+						pantry: '500 g'
+					})
 				]
 			},
 			{ name: 'Dairy', rows: [row('Milk', { sources: ['Added by hand'] })] }

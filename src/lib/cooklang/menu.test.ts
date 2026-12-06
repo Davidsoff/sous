@@ -122,7 +122,12 @@ describe('parseMenu', () => {
 
 	it('keeps the lines of a meal apart and removes a backslash only at the end of a line', () => {
 		const [meal] = parseMenu('@salt\\\n@pepper\\  \nand @basil\n@a\\b').days[0].meals;
-		expect(meal.entries.map((entry) => (entry.kind === 'ingredient' ? entry.name : entry.path))).toEqual(['salt', 'pepper', 'basil', 'a\\b']);
+		expect(meal.entries.map((entry) => (entry.kind === 'ingredient' ? entry.name : entry.path))).toEqual([
+			'salt',
+			'pepper',
+			'basil',
+			'a\\b'
+		]);
 	});
 
 	it('keeps labelled meals without entries', () => {
@@ -207,7 +212,8 @@ describe('serializeMenu', () => {
 		expect(mealLabelProblem('Tea @ home')).toBe('The meal name cannot contain @ or :.');
 		expect(mealLabelProblem('= Tea')).toBe('The meal name cannot start with = or -.');
 		expect(mealLabelProblem('- Tea')).toBe('The meal name cannot start with = or -.');
-		for (const label of ['Tea -- late', 'Tea [- late', 'Tea -] late']) expect(mealLabelProblem(label)).toBe('The meal name cannot contain --, [- or -].');
+		for (const label of ['Tea -- late', 'Tea [- late', 'Tea -] late'])
+			expect(mealLabelProblem(label)).toBe('The meal name cannot contain --, [- or -].');
 	});
 
 	it('writes days, labels and entries', () => {
@@ -218,7 +224,13 @@ describe('serializeMenu', () => {
 					name: 'Monday',
 					date: '2026-12-07',
 					meals: [
-						{ label: 'Dinner', entries: [{ kind: 'recipe', path: 'Mains/Pasta', quantity: parseQuantity('4%servings') }, { kind: 'ingredient', name: 'bread', quantity: null }] },
+						{
+							label: 'Dinner',
+							entries: [
+								{ kind: 'recipe', path: 'Mains/Pasta', quantity: parseQuantity('4%servings') },
+								{ kind: 'ingredient', name: 'bread', quantity: null }
+							]
+						},
 						{ label: null, entries: [{ kind: 'recipe', path: 'Soup', quantity: null }] }
 					]
 				}

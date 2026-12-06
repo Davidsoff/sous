@@ -35,7 +35,22 @@ afterEach(() => document.removeEventListener('click', follow));
 
 function recipe(path: string, title: string, extra: Partial<RecipeSummary> = {}): RecipeSummary {
 	const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
-	return { path, name: title, folder, title, description: null, tags: [], image: null, servings: null, totalTime: null, course: null, cuisine: null, ingredients: [], hasErrors: false, ...extra };
+	return {
+		path,
+		name: title,
+		folder,
+		title,
+		description: null,
+		tags: [],
+		image: null,
+		servings: null,
+		totalTime: null,
+		course: null,
+		cuisine: null,
+		ingredients: [],
+		hasErrors: false,
+		...extra
+	};
 }
 
 function pageData(recipes: RecipeSummary[], folders: string[]): PageProps['data'] {

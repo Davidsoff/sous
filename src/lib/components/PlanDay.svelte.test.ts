@@ -21,7 +21,15 @@ test('shows a day with scaled recipes, items and their actions', () => {
 					entries: [
 						{ kind: 'recipe', path: 'Soup', name: 'Soup', title: 'Tomato soup', image: null, quantity: factor, found: true },
 						{ kind: 'recipe', path: 'Bread', name: 'Bread', title: 'Bread', image: null, quantity: factor, found: true },
-						{ kind: 'ingredient', path: null, name: 'Cheese', title: 'Cheese', image: null, quantity: { value: { kind: 'number', value: 200 }, unit: 'g', scalable: true }, found: true }
+						{
+							kind: 'ingredient',
+							path: null,
+							name: 'Cheese',
+							title: 'Cheese',
+							image: null,
+							quantity: { value: { kind: 'number', value: 200 }, unit: 'g', scalable: true },
+							found: true
+						}
 					]
 				}
 			]

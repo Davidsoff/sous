@@ -64,7 +64,8 @@ export function textList(body: Body, key: string, maxItems = 500): string[] {
 export function quantity(body: Body, key: string): Quantity | null {
 	const value = body[key];
 	if (value === undefined || value === null) return null;
-	if (Number.isFinite(value) && (value as number) > 0) return { value: { kind: 'number', value: value as number }, unit: null, scalable: true };
+	if (Number.isFinite(value) && (value as number) > 0)
+		return { value: { kind: 'number', value: value as number }, unit: null, scalable: true };
 	if (typeof value === 'string' && value.length <= 100 && !/[{}\n]/.test(value)) return parseQuantity(value);
 	throw new InputError(`"${key}" must be an amount like 2 or 2%kg`);
 }

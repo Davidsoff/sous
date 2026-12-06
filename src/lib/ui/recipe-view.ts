@@ -34,7 +34,10 @@ export function ingredientRows(recipe: ParsedRecipe, factor: number, system: Uni
 		const key = ingredientKey(ingredient);
 		let entry = rows.get(key);
 		if (!entry) {
-			entry = { row: { key, name: ingredient.name, amount: null, notes: [], optional: ingredient.optional, reference: ingredient.reference }, quantities: [] };
+			entry = {
+				row: { key, name: ingredient.name, amount: null, notes: [], optional: ingredient.optional, reference: ingredient.reference },
+				quantities: []
+			};
 			rows.set(key, entry);
 		}
 		entry.quantities.push(ingredient.quantity ? convertQuantity(scaleQuantity(ingredient.quantity, factor)!, system) : null);
@@ -62,7 +65,13 @@ export function stepPieces(recipe: ParsedRecipe, step: Step, factor: number, sys
 				return { kind: 'text', text: item.value };
 			case 'ingredient': {
 				const ingredient = recipe.ingredients[item.index];
-				return { kind: 'ingredient', index: item.index, name: ingredient.name, amount: displayAmount(ingredient.quantity, factor, system), note: ingredient.note };
+				return {
+					kind: 'ingredient',
+					index: item.index,
+					name: ingredient.name,
+					amount: displayAmount(ingredient.quantity, factor, system),
+					note: ingredient.note
+				};
 			}
 			case 'cookware':
 				return { kind: 'cookware', name: recipe.cookware[item.index].name };

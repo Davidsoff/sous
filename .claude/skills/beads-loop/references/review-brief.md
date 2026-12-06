@@ -22,6 +22,7 @@ Find what is still worth a change for readability, maintainability or performanc
 A finding must pay for itself. It must give less code, fewer places to change, a real bug risk removed, or a performance gain that you can measure on a household-sized data set (a few hundred recipes, a few years of week menus).
 
 Do not report:
+
 - cosmetic renames, formatting, comment text or import order
 - a new abstraction for short code that occurs only two times
 - performance work for code that is not on a hot path

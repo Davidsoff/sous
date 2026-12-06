@@ -41,7 +41,9 @@ describe('models', () => {
 		expect(ids('ollama:llama3.2')).toEqual(['ollama.chat', 'llama3.2']);
 		expect(ids('openrouter:meta/llama')).toEqual(['openrouter.chat', 'meta/llama']);
 		expect(ids('vllm:qwen', { baseUrl: 'http://vllm:8000/v1' })).toEqual(['vllm.chat', 'qwen']);
-		expect(() => createModel('vllm:qwen', config)).toThrow('Unknown LLM provider "vllm". Use one of anthropic, openai, google, openai-compatible, ollama,');
+		expect(() => createModel('vllm:qwen', config)).toThrow(
+			'Unknown LLM provider "vllm". Use one of anthropic, openai, google, openai-compatible, ollama,'
+		);
 	});
 
 	it('sends the API key to the configured address', async () => {
@@ -98,7 +100,10 @@ describe('problems', () => {
 describe('askForCooklang', () => {
 	it('returns a good first answer', async () => {
 		const model = fakeModel(good);
-		expect(await askForCooklang(model, [{ type: 'text', text: 'soup recipe' }], 500)).toEqual({ text: '---\ntitle: Soup\n---\nBoil @water{1%l}.\n', warnings: [] });
+		expect(await askForCooklang(model, [{ type: 'text', text: 'soup recipe' }], 500)).toEqual({
+			text: '---\ntitle: Soup\n---\nBoil @water{1%l}.\n',
+			warnings: []
+		});
 		expect(model.doGenerateCalls).toHaveLength(1);
 		const call = model.doGenerateCalls[0];
 		expect(call.maxOutputTokens).toBe(500);
@@ -121,7 +126,7 @@ describe('askForCooklang', () => {
 		const model = new MockLanguageModelV4({
 			doGenerate: async (options) => {
 				signals.push(options.abortSignal);
-				return (await fakeModel(good).doGenerate(options));
+				return await fakeModel(good).doGenerate(options);
 			}
 		});
 		const controller = new AbortController();
@@ -134,13 +139,19 @@ describe('askForCooklang', () => {
 
 	it('gives up after two tries with warnings', async () => {
 		const model = fakeModel('Boil water.');
-		expect(await askForCooklang(model, [{ type: 'text', text: 'x' }], 500)).toEqual({ text: 'Boil water.\n', warnings: ['No ingredients are marked with @.'] });
+		expect(await askForCooklang(model, [{ type: 'text', text: 'x' }], 500)).toEqual({
+			text: 'Boil water.\n',
+			warnings: ['No ingredients are marked with @.']
+		});
 		expect(model.doGenerateCalls).toHaveLength(2);
 		await expect(askForCooklang(fakeModel(' '), [{ type: 'text', text: 'x' }], 500)).rejects.toThrow('The AI model gave an empty answer');
 	});
 
 	it('explains refusals and failures', async () => {
-		await expect(askForCooklang(fakeModel('NOT_A_RECIPE\n'), [{ type: 'text', text: 'x' }], 500)).rejects.toMatchObject({ status: 422, message: 'No recipe was found in that' });
+		await expect(askForCooklang(fakeModel('NOT_A_RECIPE\n'), [{ type: 'text', text: 'x' }], 500)).rejects.toMatchObject({
+			status: 422,
+			message: 'No recipe was found in that'
+		});
 		await expect(askForCooklang(fakeModel(new Error('quota')), [{ type: 'text', text: 'x' }], 500)).rejects.toMatchObject({
 			status: 502,
 			message: expect.stringContaining('The AI model could not be reached')

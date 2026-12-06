@@ -45,7 +45,9 @@ export function photoName(file: Blob, index: number): string {
 
 export function photoForm(photos: Blob[], note: string): FormData {
 	const form = new FormData();
-	photos.forEach((photo, index) => form.append('photos', photo, photo instanceof File && photo.name ? photo.name : photoName(photo, index)));
+	photos.forEach((photo, index) =>
+		form.append('photos', photo, photo instanceof File && photo.name ? photo.name : photoName(photo, index))
+	);
 	const trimmed = note.trim();
 	if (trimmed) form.append('note', trimmed.slice(0, MAX_NOTE_LENGTH));
 	return form;

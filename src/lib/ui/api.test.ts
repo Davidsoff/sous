@@ -48,7 +48,9 @@ describe('api', () => {
 			expect(error).toBeInstanceOf(ApiError);
 			expect(error).toMatchObject({ message: 'You’re offline. Reconnect and try again.', status: 0 });
 			vi.stubGlobal('navigator', { onLine: true });
-			await expect(api('/a', { fetch: down })).rejects.toThrow('Couldn’t reach Sous. Check your connection, or reload the page to sign in again.');
+			await expect(api('/a', { fetch: down })).rejects.toThrow(
+				'Couldn’t reach Sous. Check your connection, or reload the page to sign in again.'
+			);
 			vi.stubGlobal('navigator', undefined);
 			await expect(api('/a', { fetch: down })).rejects.toThrow('Couldn’t reach Sous');
 		} finally {

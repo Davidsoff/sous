@@ -36,11 +36,19 @@ describe('checkImage', () => {
 		expect(() => checkImageSize(4, 4)).not.toThrow();
 	});
 	it('refuses photos that are too large with 413', () => {
-		expect(() => checkImage(new Uint8Array(1024 * 1024 + 1), 1024 * 1024)).toThrow(expect.objectContaining({ status: 413, message: 'The photo is larger than 1 MB' }));
-		expect(() => checkImageSize(3 * 1024 * 1024, 2 * 1024 * 1024, 'soup.jpg')).toThrow(expect.objectContaining({ status: 413, message: 'soup.jpg is larger than 2 MB' }));
+		expect(() => checkImage(new Uint8Array(1024 * 1024 + 1), 1024 * 1024)).toThrow(
+			expect.objectContaining({ status: 413, message: 'The photo is larger than 1 MB' })
+		);
+		expect(() => checkImageSize(3 * 1024 * 1024, 2 * 1024 * 1024, 'soup.jpg')).toThrow(
+			expect.objectContaining({ status: 413, message: 'soup.jpg is larger than 2 MB' })
+		);
 	});
 	it('refuses files that are not photos with 415', () => {
-		expect(() => checkImage(bytes('GIF89a'), 100)).toThrow(expect.objectContaining({ status: 415, message: 'The photo is not a JPEG, PNG, WebP or HEIC image' }));
-		expect(() => checkImage(bytes('GIF89a'), 100, 'cat.gif')).toThrow(expect.objectContaining({ status: 415, message: 'cat.gif is not a JPEG, PNG, WebP or HEIC image' }));
+		expect(() => checkImage(bytes('GIF89a'), 100)).toThrow(
+			expect.objectContaining({ status: 415, message: 'The photo is not a JPEG, PNG, WebP or HEIC image' })
+		);
+		expect(() => checkImage(bytes('GIF89a'), 100, 'cat.gif')).toThrow(
+			expect.objectContaining({ status: 415, message: 'cat.gif is not a JPEG, PNG, WebP or HEIC image' })
+		);
 	});
 });

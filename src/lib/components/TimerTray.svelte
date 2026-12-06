@@ -32,9 +32,13 @@
 							{/if}
 						{/if}
 						<Button aria-label={`Add 1 minute to ${timer.label}`} onclick={() => timers.addMinute(timer.id)}>+1 min</Button>
-						<Button aria-label={`Dismiss ${timer.label}`} data-variant={timer.done ? 'solid' : undefined} onclick={() => timers.dismiss(timer.id)}
-							>Dismiss</Button
+						<Button
+							aria-label={`Dismiss ${timer.label}`}
+							data-variant={timer.done ? 'solid' : undefined}
+							onclick={() => timers.dismiss(timer.id)}
 						>
+							Dismiss
+						</Button>
 					</div>
 				</li>
 			{/each}

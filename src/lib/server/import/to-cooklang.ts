@@ -17,7 +17,8 @@ export function escapeStep(text: string): string {
 		.trim();
 }
 
-const TIMER_RE = /\b(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|to)\s*(\d+(?:[.,]\d+)?))?\s*(minutes?|mins?|hours?|hrs?|seconds?|secs?|minuten|minuut|uur|seconden)\b/gi;
+const TIMER_RE =
+	/\b(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|to)\s*(\d+(?:[.,]\d+)?))?\s*(minutes?|mins?|hours?|hrs?|seconds?|secs?|minuten|minuut|uur|seconden)\b/gi;
 
 export function markTimers(step: string): string {
 	return step.replace(TIMER_RE, (_, start: string, end: string | undefined, unit: string) => {
@@ -53,7 +54,9 @@ interface Found {
 export function annotateSteps(steps: string[], ingredients: IngredientLine[]): { steps: string[]; unused: number[] } {
 	const used = new Set<number>();
 	const patterns = ingredients.map((ingredient) =>
-		nameVariants(ingredient.name).map((variant) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegex(variant).replace(/ /g, '\\s+')}(?![\\p{L}\\p{N}])`, 'giu'))
+		nameVariants(ingredient.name).map(
+			(variant) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegex(variant).replace(/ /g, '\\s+')}(?![\\p{L}\\p{N}])`, 'giu')
+		)
 	);
 	const result = steps.map((step) => {
 		const taken: Array<[number, number]> = [...step.matchAll(/~\{[^}]*\}/g)].map((m) => [m.index, m.index + m[0].length]);
@@ -115,7 +118,10 @@ export function frontMatter(recipe: ImportedRecipe): string {
 
 export function toCooklang(recipe: ImportedRecipe): string {
 	const ingredients = recipe.ingredients.filter((line) => !isHeading(line)).map(parseIngredientLine);
-	const sections = recipe.sections.map((section) => ({ name: section.name, steps: section.steps.map((s) => markTimers(escapeStep(s))).filter(Boolean) }));
+	const sections = recipe.sections.map((section) => ({
+		name: section.name,
+		steps: section.steps.map((s) => markTimers(escapeStep(s))).filter(Boolean)
+	}));
 	const flat = sections.flatMap((s) => s.steps);
 	const { steps, unused } = annotateSteps(flat, ingredients);
 	const blocks: string[] = [];

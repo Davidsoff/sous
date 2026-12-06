@@ -85,11 +85,20 @@ function audit(scope) {
 	const visible = (el) => {
 		const r = el.getBoundingClientRect();
 		const s = getComputedStyle(el);
-		return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && !el.closest('[aria-hidden="true"], .visually-hidden, [data-slot="visually-hidden"]') && opacity(el) > 0.05;
+		return (
+			r.width > 0 &&
+			r.height > 0 &&
+			s.visibility !== 'hidden' &&
+			!el.closest('[aria-hidden="true"], .visually-hidden, [data-slot="visually-hidden"]') &&
+			opacity(el) > 0.05
+		);
 	};
 	const describe = (el) => {
 		const slot = el.getAttribute('data-slot');
-		const text = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('placeholder') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+		const text = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('placeholder') || '')
+			.trim()
+			.replace(/\s+/g, ' ')
+			.slice(0, 40);
 		return `${el.tagName.toLowerCase()}${slot ? `[${slot}]` : ''}${el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : ''} "${text}"`;
 	};
 	const root = scope ? document.querySelector(scope) : document.body;
@@ -103,7 +112,10 @@ function audit(scope) {
 		if (own || (inputLike && (el.value || el.placeholder))) {
 			const { bg, image } = backdrop(el);
 			if (!image) {
-				const fg = over(rgba(s.color).map((v, i) => (i === 3 ? v * opacity(el) : v)), bg);
+				const fg = over(
+					rgba(s.color).map((v, i) => (i === 3 ? v * opacity(el) : v)),
+					bg
+				);
 				const size = parseFloat(s.fontSize);
 				const large = size >= 24 || (size >= 18.66 && Number(s.fontWeight) >= 700);
 				const need = large ? 3 : 4.5;
@@ -139,7 +151,12 @@ function overflow() {
 	if (document.documentElement.scrollWidth > w + 1) {
 		for (const el of document.querySelectorAll('body *')) {
 			const r = el.getBoundingClientRect();
-			if (r.right > w + 1 && r.width > 0 && getComputedStyle(el).position !== 'fixed' && !el.closest('[data-slot=visually-hidden], .visually-hidden')) {
+			if (
+				r.right > w + 1 &&
+				r.width > 0 &&
+				getComputedStyle(el).position !== 'fixed' &&
+				!el.closest('[data-slot=visually-hidden], .visually-hidden')
+			) {
 				wide.push(`${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} right=${Math.round(r.right)}`);
 			}
 		}
@@ -153,7 +170,12 @@ function focusInfo() {
 	const s = getComputedStyle(el);
 	const name =
 		el.getAttribute('aria-label') ||
-		(el.getAttribute('aria-labelledby') && el.getAttribute('aria-labelledby').split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' ')) ||
+		(el.getAttribute('aria-labelledby') &&
+			el
+				.getAttribute('aria-labelledby')
+				.split(' ')
+				.map((id) => document.getElementById(id)?.textContent ?? '')
+				.join(' ')) ||
 		(el.labels && el.labels[0]?.textContent) ||
 		el.textContent ||
 		el.getAttribute('title') ||
@@ -265,7 +287,9 @@ async function dialogFlow(page, prefix, flow) {
 				await page.waitForTimeout(100);
 				const cb = await calendar.boundingBox();
 				result.calendarInViewport = cb.x >= 0 && cb.y >= 0 && cb.x + cb.width <= vp.width + 1 && cb.y + cb.height <= vp.height + 1;
-				result.calendarFocus = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent);
+				result.calendarFocus = await page.evaluate(
+					() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent
+				);
 				result.issues.push(...(await inScope(page, calendar)).map((x) => ({ state: 'calendar', ...x })));
 				await page.screenshot({ path: `${out}/${prefix}-${flow.name}-calendar.png` });
 				await page.keyboard.press('Escape');
@@ -293,7 +317,14 @@ const flows = [
 	{ name: 'pantry-add', path: '/pantry', open: [{ role: 'button', name: 'Add item' }] },
 	{ name: 'plan-add', path: '/plan/2026-W49', open: [{ role: 'button', name: 'Add meal on Monday' }] },
 	{ name: 'recipe-plan', path: `/recipes/${recipe}`, open: [{ role: 'button', name: 'Add to plan' }] },
-	{ name: 'shopping-aisle', path: '/shopping', open: [{ role: 'button', name: 'Actions for garlic' }, { role: 'menuitem', name: 'Move to aisle…' }] },
+	{
+		name: 'shopping-aisle',
+		path: '/shopping',
+		open: [
+			{ role: 'button', name: 'Actions for garlic' },
+			{ role: 'menuitem', name: 'Move to aisle…' }
+		]
+	},
 	{ name: 'cook-steps', path: `/cook/${recipe}`, open: [{ role: 'button', name: 'All steps' }] }
 ];
 
@@ -355,7 +386,9 @@ async function popups(page, name, prefix) {
 
 async function hoverStates(page) {
 	const issues = [];
-	const buttons = await page.locator('[data-slot=button]:visible, [data-slot=menu-trigger]:visible, [data-slot=select-trigger]:visible, [data-slot=toggle]:visible').all();
+	const buttons = await page
+		.locator('[data-slot=button]:visible, [data-slot=menu-trigger]:visible, [data-slot=select-trigger]:visible, [data-slot=toggle]:visible')
+		.all();
 	for (const button of buttons.slice(0, 40)) {
 		try {
 			await button.hover({ timeout: 500 });
@@ -398,7 +431,14 @@ const browser = await chromium.launch();
 const report = {};
 for (const [vpName, viewport, mobile] of viewports) {
 	for (const scheme of schemes) {
-		const context = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: scheme, hasTouch: mobile, isMobile: mobile, reducedMotion: 'reduce' });
+		const context = await browser.newContext({
+			viewport,
+			deviceScaleFactor: 1,
+			colorScheme: scheme,
+			hasTouch: mobile,
+			isMobile: mobile,
+			reducedMotion: 'reduce'
+		});
 		const page = await context.newPage();
 		const errors = [];
 		page.on('pageerror', (e) => errors.push(String(e)));
@@ -426,7 +466,13 @@ for (const [vpName, viewport, mobile] of viewports) {
 				entry.flows = [];
 				for (const flow of flows) entry.flows.push(await dialogFlow(page, `${vpName}-${scheme}`, flow));
 			}
-			const n = (entry.flows ?? []).reduce((sum, f) => sum + f.issues.length + (f.error ? 1 : 0), 0) + entry.contrast.length + entry.hover.length + entry.unnamed.length + entry.noIndicator.length + (entry.overflow.wide.length ? 1 : 0);
+			const n =
+				(entry.flows ?? []).reduce((sum, f) => sum + f.issues.length + (f.error ? 1 : 0), 0) +
+				entry.contrast.length +
+				entry.hover.length +
+				entry.unnamed.length +
+				entry.noIndicator.length +
+				(entry.overflow.wide.length ? 1 : 0);
 			console.log(`${prefix}: ${n} issue(s), ${entry.tab.length} tab stops, ${entry.popups.length} popups`);
 		}
 		await context.close();

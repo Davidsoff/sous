@@ -57,7 +57,8 @@
 		if (servings === view.dinnerServings) return;
 		await mutate(() => api('/api/plan', { json: dinnerServingsBody(view.week, null, servings) }), {
 			failure: 'Couldn’t change the dinner servings',
-			success: servings === null ? `Dinners in ${title} use each recipe's servings` : `Dinners in ${title} are for ${servingsLabel(servings)}`
+			success:
+				servings === null ? `Dinners in ${title} use each recipe's servings` : `Dinners in ${title} are for ${servingsLabel(servings)}`
 		});
 	}
 </script>
@@ -92,7 +93,13 @@
 <div class="dinner-week">
 	<div class="dinner-control">
 		<span aria-hidden="true">Dinner for</span>
-		<ServingsInput value={view.dinnerServings} label="Dinner servings for this week" placeholder="–" class="dinner-servings" onCommit={setDinner} />
+		<ServingsInput
+			value={view.dinnerServings}
+			label="Dinner servings for this week"
+			placeholder="–"
+			class="dinner-servings"
+			onCommit={setDinner}
+		/>
 		<span aria-hidden="true">{view.dinnerServings === 1 ? 'serving' : 'servings'}</span>
 		{#if view.dinnerServings !== null}
 			<Button data-size="sm" data-variant="ghost" data-print-hide onclick={() => setDinner(null)}>Clear the week default</Button>
@@ -107,7 +114,17 @@
 
 <div class="week">
 	{#each view.days as day (day.date)}
-		<PlanDay week={view.week} weekServings={view.dinnerServings} {day} today={day.date === today} recipes={data.recipes} {servingsOf} {labels} {mover} {confirmRemove} />
+		<PlanDay
+			week={view.week}
+			weekServings={view.dinnerServings}
+			{day}
+			today={day.date === today}
+			recipes={data.recipes}
+			{servingsOf}
+			{labels}
+			{mover}
+			{confirmRemove}
+		/>
 	{/each}
 </div>
 

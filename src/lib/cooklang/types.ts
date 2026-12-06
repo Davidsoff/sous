@@ -1,7 +1,5 @@
 export type QuantityValue =
-	| { kind: 'number'; value: number }
-	| { kind: 'range'; start: number; end: number }
-	| { kind: 'text'; value: string };
+	{ kind: 'number'; value: number } | { kind: 'range'; start: number; end: number } | { kind: 'text'; value: string };
 
 export interface Quantity {
 	value: QuantityValue;

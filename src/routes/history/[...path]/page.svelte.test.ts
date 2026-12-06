@@ -55,14 +55,16 @@ describe('history page', () => {
 		const user = userEvent.setup();
 		show();
 		await user.click(option(/Add Pancakes/));
-		expect(fetch).toHaveBeenCalledWith(`/api/history/Breakfast/Pancakes?rev=${history[1].hash}`, expect.objectContaining({ method: 'GET' }));
+		expect(fetch).toHaveBeenCalledWith(
+			`/api/history/Breakfast/Pancakes?rev=${history[1].hash}`,
+			expect.objectContaining({ method: 'GET' })
+		);
 		expect(await screen.findByRole('heading', { level: 2, name: 'Add Pancakes' })).toBeTruthy();
 		expect(screen.getByText(/Version bbbbbbb by Bob/)).toBeTruthy();
 		const changes = within(screen.getByRole('list', { name: 'Changes since version bbbbbbb' })).getAllByRole('listitem');
-		expect(changes.filter((li) => li.dataset.kind !== 'same').map((li) => li.dataset.kind + ' ' + li.querySelector('code')?.textContent)).toEqual([
-			'removed Whisk @flour{200%g} with @milk{250%ml}.',
-			'added Whisk @flour{200%g} with @milk{300%ml}.'
-		]);
+		expect(
+			changes.filter((li) => li.dataset.kind !== 'same').map((li) => li.dataset.kind + ' ' + li.querySelector('code')?.textContent)
+		).toEqual(['removed Whisk @flour{200%g} with @milk{250%ml}.', 'added Whisk @flour{200%g} with @milk{300%ml}.']);
 		const ingredients = within(screen.getByRole('region', { name: 'Ingredients' })).getAllByRole('listitem');
 		expect(ingredients.map((li) => li.textContent?.replace(/\s+/g, ' ').trim())).toContain('250 ml milk');
 		expect(screen.getByRole('button', { name: 'Restore this version' })).toBeTruthy();

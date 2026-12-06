@@ -19,7 +19,17 @@
 	import { refresh, refreshSync } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
 	import { planUrl, servingsQuantity, weekTitle } from '#lib/ui/plan.ts';
-	import { aisleOf, aisleOptions, arrangeGroups, countRows, listServings, menuHint, menuWeek, splitItems, startAutoRefresh } from '#lib/ui/shopping.ts';
+	import {
+		aisleOf,
+		aisleOptions,
+		arrangeGroups,
+		countRows,
+		listServings,
+		menuHint,
+		menuWeek,
+		splitItems,
+		startAutoRefresh
+	} from '#lib/ui/shopping.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -73,7 +83,10 @@
 	async function check(row: ShoppingRow, checked: boolean) {
 		overrides.set(row.key, checked);
 		// Unchecking sends every synonym, since another client may have checked it under one.
-		const sent = await send({ action: 'check', names: checked ? [row.name] : row.names, checked }, `Couldn’t ${checked ? 'check off' : 'uncheck'} ${row.name}`);
+		const sent = await send(
+			{ action: 'check', names: checked ? [row.name] : row.names, checked },
+			`Couldn’t ${checked ? 'check off' : 'uncheck'} ${row.name}`
+		);
 		if (overrides.get(row.key) === checked) overrides.delete(row.key);
 		if (!sent) await refresh();
 	}
@@ -88,7 +101,10 @@
 	async function setServings(entry: ListEntry, servings: number | null) {
 		if (servings === null || servings <= 0) return;
 		if (servings === listServings(entry.quantity, data.servings[entry.path ?? ''] ?? null)) return;
-		await send({ action: 'update', index: entry.index, quantity: servingsQuantity(servings) }, `Couldn’t change the servings of ${entry.label}`);
+		await send(
+			{ action: 'update', index: entry.index, quantity: servingsQuantity(servings) },
+			`Couldn’t change the servings of ${entry.label}`
+		);
 	}
 
 	async function clearList() {
@@ -128,7 +144,11 @@
 			agentConfirm: `Removes ${row.name} from the shopping list`
 		});
 		if (!yes) return;
-		await send({ action: 'remove-items', names: row.names }, `Couldn’t remove ${row.name} from the list`, `Removed ${row.name} from the list`);
+		await send(
+			{ action: 'remove-items', names: row.names },
+			`Couldn’t remove ${row.name} from the list`,
+			`Removed ${row.name} from the list`
+		);
 	}
 
 	function startMove(row: ShoppingRow) {
@@ -184,7 +204,11 @@
 {/if}
 
 {#if empty}
-	<EmptyState icon="shopping" title="Your shopping list is empty" description="Add a recipe from its page, add this week’s plan, or type items above.">
+	<EmptyState
+		icon="shopping"
+		title="Your shopping list is empty"
+		description="Add a recipe from its page, add this week’s plan, or type items above."
+	>
 		<Button>
 			{#snippet render({ props })}<a {...props} href="/">Browse recipes</a>{/snippet}
 		</Button>
@@ -241,7 +265,12 @@
 							</div>
 							<div class="entry-actions" data-print-hide>
 								{#if entry.kind === 'recipe' && entry.found}
-									<ServingsInput value={servings} label={`Servings for ${entry.label}`} class="servings" onCommit={(next) => setServings(entry, next)} />
+									<ServingsInput
+										value={servings}
+										label={`Servings for ${entry.label}`}
+										class="servings"
+										onCommit={(next) => setServings(entry, next)}
+									/>
 								{:else if week}
 									<Button data-size="sm">
 										{#snippet render({ props })}

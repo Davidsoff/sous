@@ -12,13 +12,17 @@ describe('html helpers', () => {
 
 	it('strips tags', () => {
 		expect(plainText('<p>Mix <b>well</b>\n now</p>')).toBe('Mix well now');
-		expect(pageText('<html><head><title>x</title></head><body><nav>menu</nav><h1>Soup</h1><p>Boil&nbsp;water.<br>Add salt.</p><script>var x</script><!-- c --><ul><li>a</li><li>b</li></ul><footer>f</footer></body></html>')).toBe(
-			'Soup\nBoil water.\nAdd salt.\na\nb'
-		);
+		expect(
+			pageText(
+				'<html><head><title>x</title></head><body><nav>menu</nav><h1>Soup</h1><p>Boil&nbsp;water.<br>Add salt.</p><script>var x</script><!-- c --><ul><li>a</li><li>b</li></ul><footer>f</footer></body></html>'
+			)
+		).toBe('Soup\nBoil water.\nAdd salt.\na\nb');
 		expect(plainText('<p>One</p><p>Two</p>')).toBe('One Two');
-		expect(pageText('<p>Keep<!-- if x > 1 -->going<script>x</script>on<span>and</span>on<hr>to  the end<li class="last">Done</li></p><h2>Notes</h2>')).toBe(
-			'Keepgoing on and on to the end\nDone\nNotes'
-		);
+		expect(
+			pageText(
+				'<p>Keep<!-- if x > 1 -->going<script>x</script>on<span>and</span>on<hr>to  the end<li class="last">Done</li></p><h2>Notes</h2>'
+			)
+		).toBe('Keepgoing on and on to the end\nDone\nNotes');
 	});
 
 	it('reads meta tags', () => {
@@ -58,7 +62,10 @@ break"}</script>
 		expect(decodeHtml(new TextEncoder().encode('crème'), 'text/html; charset=nonsense')).toBe('crème');
 		expect(decodeHtml(new TextEncoder().encode('crème'), '')).toBe('crème');
 		expect(decodeHtml(latin1, 'text/html; charset = ISO-8859-1')).toBe('crème');
-		const httpEquiv = new Uint8Array([...new TextEncoder().encode('<meta http-equiv="Content-Type" content="text/html; charset = windows-1252">'), 0xe9]);
+		const httpEquiv = new Uint8Array([
+			...new TextEncoder().encode('<meta http-equiv="Content-Type" content="text/html; charset = windows-1252">'),
+			0xe9
+		]);
 		expect(decodeHtml(httpEquiv, 'text/html')).toContain('>é');
 		const unquoted = new Uint8Array([...new TextEncoder().encode('<meta charset=windows-1252>'), 0xe9]);
 		expect(decodeHtml(unquoted, 'text/html')).toBe('<meta charset=windows-1252>é');

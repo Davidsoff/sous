@@ -1,5 +1,11 @@
 <script lang="ts">
-	import { NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup, NumberInputIncrement } from '@ui-sdk/svelte/number-input';
+	import {
+		NumberInput,
+		NumberInputControl,
+		NumberInputDecrement,
+		NumberInputGroup,
+		NumberInputIncrement
+	} from '@ui-sdk/svelte/number-input';
 
 	interface Props {
 		value: number | null;

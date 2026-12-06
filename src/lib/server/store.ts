@@ -181,7 +181,10 @@ export class RecipeStore {
 	}
 
 	// path is the photo as named on disk; ext is only for format decisions.
-	async findImage(path: string, siblings?: Set<string>): Promise<{ ext: ImageExtension; path: string; file: string; mtimeMs: number } | null> {
+	async findImage(
+		path: string,
+		siblings?: Set<string>
+	): Promise<{ ext: ImageExtension; path: string; file: string; mtimeMs: number } | null> {
 		const name = baseName(path);
 		for (const ext of IMAGE_EXTENSIONS) {
 			for (const candidate of [`${name}.${ext}`, `${name}.${ext.toUpperCase()}`]) {
@@ -236,7 +239,12 @@ export class RecipeStore {
 		return existsSync(join(this.root, recipeFile(path)));
 	}
 
-	async save(path: string, text: string, author: Author, options: { previousPath?: string | null; message?: string } = {}): Promise<RecipeSummary> {
+	async save(
+		path: string,
+		text: string,
+		author: Author,
+		options: { previousPath?: string | null; message?: string } = {}
+	): Promise<RecipeSummary> {
 		const target = recipePath(path);
 		const previous = options.previousPath ? recipePath(options.previousPath) : null;
 		return this.lock.run(async () => {
@@ -361,7 +369,13 @@ export class RecipeStore {
 			for (const file of originals.keys()) this.pending.paths.add(file);
 			for (const message of messages) this.pending.messages.add(message);
 			// A failed commit stays pending and shows in syncStatus(); the change itself is on disk.
-			const next = mode === 'now' ? await this.flushLocked().then(() => 'sync' as const, () => 'commit' as const) : 'commit';
+			const next =
+				mode === 'now'
+					? await this.flushLocked().then(
+							() => 'sync' as const,
+							() => 'commit' as const
+						)
+					: 'commit';
 			return { result, next };
 		});
 		if (next === 'sync') this.scheduleSync();
@@ -388,7 +402,10 @@ export class RecipeStore {
 		try {
 			await this.flushLocked();
 		} catch (error) {
-			throw new StoreError(`Sous could not commit the earlier changes by ${earlier.name}, so it did not make this change. ${messageFor(error)}`, 503);
+			throw new StoreError(
+				`Sous could not commit the earlier changes by ${earlier.name}, so it did not make this change. ${messageFor(error)}`,
+				503
+			);
 		}
 	}
 

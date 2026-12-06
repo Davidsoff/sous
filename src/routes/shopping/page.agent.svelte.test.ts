@@ -69,8 +69,18 @@ test('an agent can check off an item, add one and change servings', async () => 
 });
 
 const removals = [
-	{ open: { ref: 'Remove checked', action: 'press' }, dialog: 'Remove the checked items?', confirm: 'Remove checked items', body: { action: 'remove-checked' } },
-	{ open: { ref: 'Remove Beef stew', action: 'press' }, dialog: 'Remove Beef stew from the list?', confirm: 'Remove from list', body: { action: 'remove', index: 0 } },
+	{
+		open: { ref: 'Remove checked', action: 'press' },
+		dialog: 'Remove the checked items?',
+		confirm: 'Remove checked items',
+		body: { action: 'remove-checked' }
+	},
+	{
+		open: { ref: 'Remove Beef stew', action: 'press' },
+		dialog: 'Remove Beef stew from the list?',
+		confirm: 'Remove from list',
+		body: { action: 'remove', index: 0 }
+	},
 	{
 		open: { ref: 'Actions for Milk', action: 'press', args: ['Remove from list'] },
 		dialog: 'Remove Milk from the list?',

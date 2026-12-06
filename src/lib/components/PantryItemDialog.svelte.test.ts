@@ -39,7 +39,10 @@ describe('PantryItemDialog', () => {
 		await user.type(field('Quantity'), '1 1/2 kg');
 		await user.type(field('Running low at'), '250 g');
 		await user.click(save());
-		expect(onSave).toHaveBeenCalledWith({ name: 'Oats', section: 'Shelf', quantity: '1.5%kg', low: '250%g', expire: null, bought: null }, null);
+		expect(onSave).toHaveBeenCalledWith(
+			{ name: 'Oats', section: 'Shelf', quantity: '1.5%kg', low: '250%g', expire: null, bought: null },
+			null
+		);
 		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 	});
 
@@ -78,7 +81,10 @@ describe('PantryItemDialog', () => {
 		await user.click(await screen.findByRole('option', { name: 'fridge' }));
 		await user.clear(field('Running low at'));
 		await user.click(save());
-		expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: 'Basmati rice', section: 'fridge', low: null }), { name: 'Rice', section: 'cupboard' });
+		expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: 'Basmati rice', section: 'fridge', low: null }), {
+			name: 'Rice',
+			section: 'cupboard'
+		});
 	});
 
 	it('asks for a name and a section before saving', async () => {

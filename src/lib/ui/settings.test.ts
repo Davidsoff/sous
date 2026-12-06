@@ -14,7 +14,10 @@ describe('aisleProblems', () => {
 
 	it('reports an aisle without a name and keeps the previous aisle', () => {
 		expect(aisleProblems('[Produce]\n[  ]\ntomato\n')).toEqual(['Line 2: the aisle has no name between [ and ].']);
-		expect(aisleProblems('[]\nsalt')).toEqual(['Line 1: the aisle has no name between [ and ].', 'Line 2: "salt" is not under an aisle, so it is ignored.']);
+		expect(aisleProblems('[]\nsalt')).toEqual([
+			'Line 1: the aisle has no name between [ and ].',
+			'Line 2: "salt" is not under an aisle, so it is ignored.'
+		]);
 	});
 
 	it('reports half-written aisle headers on either side', () => {
@@ -39,7 +42,10 @@ describe('aisleProblems', () => {
 	});
 
 	it('names the first aisle that held the ingredient, not the latest', () => {
-		expect(aisleProblems('[A]\nx\n[B]\nx\n[C]\nx')).toEqual(['Line 4: x is already in A; the first one wins.', 'Line 6: x is already in A; the first one wins.']);
+		expect(aisleProblems('[A]\nx\n[B]\nx\n[C]\nx')).toEqual([
+			'Line 4: x is already in A; the first one wins.',
+			'Line 6: x is already in A; the first one wins.'
+		]);
 	});
 });
 

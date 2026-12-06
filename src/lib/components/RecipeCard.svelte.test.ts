@@ -44,7 +44,11 @@ describe('RecipeCard', () => {
 		expect(container.querySelector('.meta')).toBeNull();
 		expect(container.querySelector('.description')).toBeNull();
 		expect(container.querySelector('[data-placeholder]')).not.toBeNull();
-		expect(within(screen.getByRole('list', { name: 'Tags' })).getAllByRole('listitem').map((tag) => tag.textContent)).toEqual(['one']);
+		expect(
+			within(screen.getByRole('list', { name: 'Tags' }))
+				.getAllByRole('listitem')
+				.map((tag) => tag.textContent)
+		).toEqual(['one']);
 	});
 
 	it('shows the time alone, and no tag list without tags', () => {

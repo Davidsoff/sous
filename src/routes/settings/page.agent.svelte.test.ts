@@ -21,7 +21,9 @@ const agent = createAgent({ allow: () => true });
 test('an agent can edit and save the aisles, choose default units and sync', async () => {
 	const text = '[Produce]\ntomato\n[Dairy]\nmilk\n';
 	const fetch = vi.fn(async (url: string) =>
-		url === '/api/sync' ? Response.json({ remote: true, lastSync: null, lastError: null, pendingChanges: 0, syncing: false }) : Response.json(pantryView(text, 2))
+		url === '/api/sync'
+			? Response.json({ remote: true, lastSync: null, lastError: null, pendingChanges: 0, syncing: false })
+			: Response.json(pantryView(text, 2))
 	);
 	vi.stubGlobal('fetch', fetch);
 	render(OverlayHost);
@@ -42,7 +44,10 @@ test('an agent can edit and save the aisles, choose default units and sync', asy
 	});
 	expect(result.ok, result.error?.message).toBe(true);
 	await screen.findByText('Saved 2 aisles');
-	expect(fetch).toHaveBeenCalledWith('/api/pantry', expect.objectContaining({ method: 'POST', body: JSON.stringify({ action: 'aisles', text }) }));
+	expect(fetch).toHaveBeenCalledWith(
+		'/api/pantry',
+		expect.objectContaining({ method: 'POST', body: JSON.stringify({ action: 'aisles', text }) })
+	);
 	expect(fetch).toHaveBeenCalledWith('/api/sync', expect.objectContaining({ method: 'POST' }));
 	expect(localStorage.getItem(UNIT_STORAGE_KEY)).toBe('metric');
 	expect(kit.refresh).toHaveBeenCalled();

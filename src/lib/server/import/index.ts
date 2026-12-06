@@ -41,22 +41,36 @@ export async function importUrl(url: string, deps: ImportDeps, preferAi = false)
 		return { text, title: recipe.title, imageUrl: recipe.image, warnings: [], method: 'structured' };
 	}
 	if (!deps.textModel) {
-		throw new ImportError('This page has no recipe data that can be read without AI. Set LLM_MODEL to import pages like this, or paste the recipe as text.');
+		throw new ImportError(
+			'This page has no recipe data that can be read without AI. Set LLM_MODEL to import pages like this, or paste the recipe as text.'
+		);
 	}
 	const source = recipe
 		? `Structured recipe data from ${page.url}:\n${JSON.stringify(recipe, null, 1)}`
 		: `Web page ${page.url}:\n${pageText(html).slice(0, MAX_PAGE_TEXT)}`;
-	const { text, warnings } = await askForCooklang(deps.textModel, [{ type: 'text', text: `${source}\n\nUse ${page.url} as the source.` }], deps.maxOutputTokens);
+	const { text, warnings } = await askForCooklang(
+		deps.textModel,
+		[{ type: 'text', text: `${source}\n\nUse ${page.url} as the source.` }],
+		deps.maxOutputTokens
+	);
 	return { text, title: titleOf(text), imageUrl: recipe?.image ?? metaContent(html, 'og:image'), warnings, method: 'ai' };
 }
 
 export async function importText(input: string, deps: ImportDeps): Promise<Draft> {
 	if (!deps.textModel) throw new ImportError('Set LLM_MODEL to turn pasted text into a recipe', 501);
-	const { text, warnings } = await askForCooklang(deps.textModel, [{ type: 'text', text: input.slice(0, MAX_PAGE_TEXT) }], deps.maxOutputTokens);
+	const { text, warnings } = await askForCooklang(
+		deps.textModel,
+		[{ type: 'text', text: input.slice(0, MAX_PAGE_TEXT) }],
+		deps.maxOutputTokens
+	);
 	return { text, title: titleOf(text), imageUrl: null, warnings, method: 'ai' };
 }
 
-export async function importPhotos(photos: Array<{ data: Uint8Array; mediaType: string }>, note: string | null, deps: ImportDeps): Promise<Draft> {
+export async function importPhotos(
+	photos: Array<{ data: Uint8Array; mediaType: string }>,
+	note: string | null,
+	deps: ImportDeps
+): Promise<Draft> {
 	if (!deps.visionModel) throw new ImportError('Set LLM_MODEL (or LLM_VISION_MODEL) to a model that reads images to import photos', 501);
 	if (photos.length === 0) throw new ImportError('Add at least one photo', 400);
 	const content: UserContent = [{ type: 'text', text: `These photos show one recipe, in order.${note ? ` ${note}` : ''}` }];

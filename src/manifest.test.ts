@@ -12,7 +12,9 @@ test('the manifest makes Sous installable', () => {
 
 test('the manifest colours match the light theme', () => {
 	expect(read('./app.css')).toContain(`--ui-background: ${manifest.background_color};`);
-	expect(read('./app.html')).toContain(`<meta name="theme-color" content="${manifest.theme_color}" media="(prefers-color-scheme: light)" />`);
+	expect(read('./app.html')).toContain(
+		`<meta name="theme-color" content="${manifest.theme_color}" media="(prefers-color-scheme: light)" />`
+	);
 });
 
 test('every manifest icon exists, with plain and maskable icons at 192 and 512 pixels', () => {
@@ -34,5 +36,7 @@ test('sharing a page to Sous opens the import page with its address', () => {
 });
 
 test('the app links the manifest with credentials, so forward auth lets it through', () => {
-	expect(read('./app.html')).toContain('<link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" crossorigin="use-credentials" />');
+	expect(read('./app.html')).toContain(
+		'<link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" crossorigin="use-credentials" />'
+	);
 });

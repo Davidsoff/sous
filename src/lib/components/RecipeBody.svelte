@@ -17,7 +17,9 @@
 
 	const rows = $derived(ingredientRows(recipe, factor, units));
 	const cookware = $derived(
-		recipe.cookware.filter((item, index) => recipe.cookware.findIndex((other) => other.name.toLowerCase() === item.name.toLowerCase()) === index)
+		recipe.cookware.filter(
+			(item, index) => recipe.cookware.findIndex((other) => other.name.toLowerCase() === item.name.toLowerCase()) === index
+		)
 	);
 	const groups = $derived(stepGroups(recipe));
 </script>

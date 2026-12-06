@@ -14,8 +14,20 @@ Whisk @flour{200%g} with @milk{250%ml}.
 `;
 
 export const history = [
-	{ hash: 'aaaaaaa1111111111111111111111111111111111', author: 'Ada', email: 'ada@example.com', date: '2026-12-04T09:00:00Z', message: 'More milk' },
-	{ hash: 'bbbbbbb2222222222222222222222222222222222', author: 'Bob', email: 'bob@example.com', date: '2026-11-20T18:30:00Z', message: 'Add Pancakes' }
+	{
+		hash: 'aaaaaaa1111111111111111111111111111111111',
+		author: 'Ada',
+		email: 'ada@example.com',
+		date: '2026-12-04T09:00:00Z',
+		message: 'More milk'
+	},
+	{
+		hash: 'bbbbbbb2222222222222222222222222222222222',
+		author: 'Bob',
+		email: 'bob@example.com',
+		date: '2026-11-20T18:30:00Z',
+		message: 'Add Pancakes'
+	}
 ];
 
 export function pageData(versions = history): PageProps['data'] {

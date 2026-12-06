@@ -72,16 +72,16 @@ browser ──> Traefik ──forward auth──> Authelia
 
 ### What Sous writes in the recipe repository
 
-| Path | What | Committed |
-| --- | --- | --- |
-| `<folder>/<name>.cook` | a recipe | immediately, as "Add …", "Update …", "Rename …" or "Delete …" (or your own message) |
-| `<folder>/<name>.jpg` / `.png` / `.webp` | the photo of the recipe, next to the `.cook` file | immediately |
-| `.shopping-list` | the shopping list (Cooklang shopping-list format) | grouped (see below) |
-| `.shopping-checked` | checked items, append-only | grouped |
-| `config/aisle.conf` | aisles, to sort the shopping list | grouped |
-| `config/pantry.conf` | pantry stock | grouped |
-| `Plans/<YYYY-Www>.menu` | the meal plan for one week (`PLANS_DIR` changes the folder) | grouped |
-| `.gitattributes` | the line `.shopping-checked merge=union`, so that check-offs from different devices merge | at start, if the line is not there |
+| Path                                     | What                                                                                      | Committed                                                                           |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `<folder>/<name>.cook`                   | a recipe                                                                                  | immediately, as "Add …", "Update …", "Rename …" or "Delete …" (or your own message) |
+| `<folder>/<name>.jpg` / `.png` / `.webp` | the photo of the recipe, next to the `.cook` file                                         | immediately                                                                         |
+| `.shopping-list`                         | the shopping list (Cooklang shopping-list format)                                         | grouped (see below)                                                                 |
+| `.shopping-checked`                      | checked items, append-only                                                                | grouped                                                                             |
+| `config/aisle.conf`                      | aisles, to sort the shopping list                                                         | grouped                                                                             |
+| `config/pantry.conf`                     | pantry stock                                                                              | grouped                                                                             |
+| `Plans/<YYYY-Www>.menu`                  | the meal plan for one week (`PLANS_DIR` changes the folder)                               | grouped                                                                             |
+| `.gitattributes`                         | the line `.shopping-checked merge=union`, so that check-offs from different devices merge | at start, if the line is not there                                                  |
 
 Sous commits recipe and photo changes immediately. Sous groups most edits to the other data files:
 
@@ -136,56 +136,56 @@ Numbers must be 0 or more.
 
 ### Recipe repository and git
 
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `RECIPES_DIR` | `./data/recipes` (image: `/data/recipes`) | The location of the working copy. Must be empty or a git repository. |
-| `GIT_REMOTE_URL` | unset | The recipe repository (`https://…`, `ssh://…` or `git@host:path`). Unset: local only. |
-| `GIT_BRANCH` | `main` | The branch to clone, commit to and push. |
-| `GIT_TOKEN` | unset | The token for an HTTPS remote. Secret. |
-| `GIT_TOKEN_USER` | `x-access-token` | The username that Sous sends with `GIT_TOKEN`. The default is correct for GitHub. |
-| `GIT_SSH_KEY_FILE` | unset | The private key file for an SSH remote. If set, Sous uses it instead of `GIT_TOKEN`. |
-| `GIT_KNOWN_HOSTS_FILE` | unset | A pinned `known_hosts` file. If set, git does strict host key checking. |
-| `GIT_COMMITTER_NAME` | `Sous` | The committer name (the author is the signed-in user). |
-| `GIT_COMMITTER_EMAIL` | `sous@localhost` | The committer email. |
-| `PLANS_DIR` | `Plans` | The folder for the weekly `.menu` files. |
-| `COMMIT_DELAY_SECONDS` | `20` | The time without edits before Sous commits the grouped data-file edits. |
-| `SYNC_DELAY_SECONDS` | `3` | The time between a commit and the sync that pushes it. |
-| `SYNC_INTERVAL_SECONDS` | `60` | The time between two periodic syncs (pull and push). `0` stops the periodic sync. |
+| Variable                | Default                                   | Meaning                                                                               |
+| ----------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------- |
+| `RECIPES_DIR`           | `./data/recipes` (image: `/data/recipes`) | The location of the working copy. Must be empty or a git repository.                  |
+| `GIT_REMOTE_URL`        | unset                                     | The recipe repository (`https://…`, `ssh://…` or `git@host:path`). Unset: local only. |
+| `GIT_BRANCH`            | `main`                                    | The branch to clone, commit to and push.                                              |
+| `GIT_TOKEN`             | unset                                     | The token for an HTTPS remote. Secret.                                                |
+| `GIT_TOKEN_USER`        | `x-access-token`                          | The username that Sous sends with `GIT_TOKEN`. The default is correct for GitHub.     |
+| `GIT_SSH_KEY_FILE`      | unset                                     | The private key file for an SSH remote. If set, Sous uses it instead of `GIT_TOKEN`.  |
+| `GIT_KNOWN_HOSTS_FILE`  | unset                                     | A pinned `known_hosts` file. If set, git does strict host key checking.               |
+| `GIT_COMMITTER_NAME`    | `Sous`                                    | The committer name (the author is the signed-in user).                                |
+| `GIT_COMMITTER_EMAIL`   | `sous@localhost`                          | The committer email.                                                                  |
+| `PLANS_DIR`             | `Plans`                                   | The folder for the weekly `.menu` files.                                              |
+| `COMMIT_DELAY_SECONDS`  | `20`                                      | The time without edits before Sous commits the grouped data-file edits.               |
+| `SYNC_DELAY_SECONDS`    | `3`                                       | The time between a commit and the sync that pushes it.                                |
+| `SYNC_INTERVAL_SECONDS` | `60`                                      | The time between two periodic syncs (pull and push). `0` stops the periodic sync.     |
 
 ### Sign-in
 
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `AUTH_MODE` | `forward-auth` | `forward-auth` reads the user from the proxy headers. `none` signs in all requests as the dev user (only for local development). |
-| `AUTH_TRUSTED_PROXIES` | unset | Comma-separated IP addresses or CIDR ranges that can send the user headers. Requests from all other addresses get 403. **If unset, Sous trusts the headers from all addresses** and logs a warning at start. Always set it in production. |
-| `AUTH_ALLOWED_GROUPS` | unset | Comma-separated groups. If set, only members of one or more of these groups can use the app (others get 403). |
-| `AUTH_USER_HEADER` | `Remote-User` | The header with the user id. If it is missing: 401. |
-| `AUTH_NAME_HEADER` | `Remote-Name` | The display name. If it is missing, Sous uses the user id. |
-| `AUTH_EMAIL_HEADER` | `Remote-Email` | The email. If it is missing, Sous uses `<id>@users.noreply`. |
-| `AUTH_GROUPS_HEADER` | `Remote-Groups` | Comma-separated groups. |
-| `DEV_USER` | `cook` | The user id if `AUTH_MODE=none`. |
-| `DEV_USER_NAME` | the value of `DEV_USER` | The name if `AUTH_MODE=none`. |
-| `DEV_USER_EMAIL` | `<DEV_USER>@localhost` | The email if `AUTH_MODE=none`. |
+| Variable               | Default                 | Meaning                                                                                                                                                                                                                                   |
+| ---------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AUTH_MODE`            | `forward-auth`          | `forward-auth` reads the user from the proxy headers. `none` signs in all requests as the dev user (only for local development).                                                                                                          |
+| `AUTH_TRUSTED_PROXIES` | unset                   | Comma-separated IP addresses or CIDR ranges that can send the user headers. Requests from all other addresses get 403. **If unset, Sous trusts the headers from all addresses** and logs a warning at start. Always set it in production. |
+| `AUTH_ALLOWED_GROUPS`  | unset                   | Comma-separated groups. If set, only members of one or more of these groups can use the app (others get 403).                                                                                                                             |
+| `AUTH_USER_HEADER`     | `Remote-User`           | The header with the user id. If it is missing: 401.                                                                                                                                                                                       |
+| `AUTH_NAME_HEADER`     | `Remote-Name`           | The display name. If it is missing, Sous uses the user id.                                                                                                                                                                                |
+| `AUTH_EMAIL_HEADER`    | `Remote-Email`          | The email. If it is missing, Sous uses `<id>@users.noreply`.                                                                                                                                                                              |
+| `AUTH_GROUPS_HEADER`   | `Remote-Groups`         | Comma-separated groups.                                                                                                                                                                                                                   |
+| `DEV_USER`             | `cook`                  | The user id if `AUTH_MODE=none`.                                                                                                                                                                                                          |
+| `DEV_USER_NAME`        | the value of `DEV_USER` | The name if `AUTH_MODE=none`.                                                                                                                                                                                                             |
+| `DEV_USER_EMAIL`       | `<DEV_USER>@localhost`  | The email if `AUTH_MODE=none`.                                                                                                                                                                                                            |
 
 ### Import and AI
 
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `LLM_MODEL` | unset | `provider:model` for AI import, for example `anthropic:claude-opus-5-5`. If this and `LLM_VISION_MODEL` are unset, only structured URL import works. |
-| `LLM_VISION_MODEL` | `LLM_MODEL` | The model for photo import, if the text model cannot read images. If only this variable is set, this model also does text import. |
-| `LLM_BASE_URL` | per provider | Replaces the API address of the provider. Required for `openai-compatible`. |
-| `LLM_API_KEY` | unset | The API key for the provider. Secret. |
-| `LLM_MAX_OUTPUT_TOKENS` | `16000` | The output limit for each model call. |
-| `MAX_IMAGE_MB` | `15` | The maximum size of a recipe photo (upload or download). |
-| `IMPORT_ALLOW_PRIVATE_HOSTS` | off | `1`, `true`, `yes` or `on` lets URL import get pages from loopback and private addresses. Keep it off in a cluster: if on, each signed-in user can make the server get internal URLs. |
+| Variable                     | Default      | Meaning                                                                                                                                                                               |
+| ---------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LLM_MODEL`                  | unset        | `provider:model` for AI import, for example `anthropic:claude-opus-5-5`. If this and `LLM_VISION_MODEL` are unset, only structured URL import works.                                  |
+| `LLM_VISION_MODEL`           | `LLM_MODEL`  | The model for photo import, if the text model cannot read images. If only this variable is set, this model also does text import.                                                     |
+| `LLM_BASE_URL`               | per provider | Replaces the API address of the provider. Required for `openai-compatible`.                                                                                                           |
+| `LLM_API_KEY`                | unset        | The API key for the provider. Secret.                                                                                                                                                 |
+| `LLM_MAX_OUTPUT_TOKENS`      | `16000`      | The output limit for each model call.                                                                                                                                                 |
+| `MAX_IMAGE_MB`               | `15`         | The maximum size of a recipe photo (upload or download).                                                                                                                              |
+| `IMPORT_ALLOW_PRIVATE_HOSTS` | off          | `1`, `true`, `yes` or `on` lets URL import get pages from loopback and private addresses. Keep it off in a cluster: if on, each signed-in user can make the server get internal URLs. |
 
 ### SvelteKit and Node (adapter-node)
 
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `ORIGIN` | unset | The public URL, for example `https://sous.example.com`. Required behind a proxy: if it is not set, SvelteKit rejects form posts (photo import) with 403. |
-| `HOST` / `PORT` | `0.0.0.0` / `3000` | The listen address. |
-| `BODY_SIZE_LIMIT` | `512K` (image: `128M`) | The maximum request body. A photo import sends up to 8 photos of `MAX_IMAGE_MB` each. |
+| Variable          | Default                | Meaning                                                                                                                                                  |
+| ----------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ORIGIN`          | unset                  | The public URL, for example `https://sous.example.com`. Required behind a proxy: if it is not set, SvelteKit rejects form posts (photo import) with 403. |
+| `HOST` / `PORT`   | `0.0.0.0` / `3000`     | The listen address.                                                                                                                                      |
+| `BODY_SIZE_LIMIT` | `512K` (image: `128M`) | The maximum request body. A photo import sends up to 8 photos of `MAX_IMAGE_MB` each.                                                                    |
 
 Do not set `ADDRESS_HEADER` or `XFF_DEPTH`. Sous must compare `AUTH_TRUSTED_PROXIES` with the
 proxy's own address, not with an address that a client can put in a header.
@@ -196,18 +196,18 @@ AI import is optional. It uses the [Vercel AI SDK](https://ai-sdk.dev). Set `LLM
 `provider:model`. Sous knows these provider names
 ([`src/lib/server/import/llm.ts`](src/lib/server/import/llm.ts)):
 
-| Provider | Example `LLM_MODEL` | Address | Key |
-| --- | --- | --- | --- |
-| `anthropic` | `anthropic:claude-opus-5-5` | Anthropic's API | `LLM_API_KEY`, or `ANTHROPIC_API_KEY` |
-| `openai` | `openai:<model id>` | OpenAI's API | `LLM_API_KEY`, or `OPENAI_API_KEY` |
-| `google` | `google:<Gemini model id>` | Gemini API | `LLM_API_KEY`, or `GOOGLE_GENERATIVE_AI_API_KEY` |
-| `ollama` | `ollama:llama3.2` | `http://localhost:11434/v1` | none |
-| `lmstudio` | `lmstudio:<model id>` | `http://localhost:1234/v1` | none |
-| `openrouter` | `openrouter:<vendor/model>` | `https://openrouter.ai/api/v1` | `LLM_API_KEY` |
-| `mistral` | `mistral:<model id>` | `https://api.mistral.ai/v1` | `LLM_API_KEY` |
-| `groq` | `groq:<model id>` | `https://api.groq.com/openai/v1` | `LLM_API_KEY` |
-| `deepseek` | `deepseek:<model id>` | `https://api.deepseek.com/v1` | `LLM_API_KEY` |
-| `openai-compatible` (or a different name) | `openai-compatible:<model id>` | `LLM_BASE_URL` (required) | `LLM_API_KEY` if the server needs one |
+| Provider                                  | Example `LLM_MODEL`            | Address                          | Key                                              |
+| ----------------------------------------- | ------------------------------ | -------------------------------- | ------------------------------------------------ |
+| `anthropic`                               | `anthropic:claude-opus-5-5`    | Anthropic's API                  | `LLM_API_KEY`, or `ANTHROPIC_API_KEY`            |
+| `openai`                                  | `openai:<model id>`            | OpenAI's API                     | `LLM_API_KEY`, or `OPENAI_API_KEY`               |
+| `google`                                  | `google:<Gemini model id>`     | Gemini API                       | `LLM_API_KEY`, or `GOOGLE_GENERATIVE_AI_API_KEY` |
+| `ollama`                                  | `ollama:llama3.2`              | `http://localhost:11434/v1`      | none                                             |
+| `lmstudio`                                | `lmstudio:<model id>`          | `http://localhost:1234/v1`       | none                                             |
+| `openrouter`                              | `openrouter:<vendor/model>`    | `https://openrouter.ai/api/v1`   | `LLM_API_KEY`                                    |
+| `mistral`                                 | `mistral:<model id>`           | `https://api.mistral.ai/v1`      | `LLM_API_KEY`                                    |
+| `groq`                                    | `groq:<model id>`              | `https://api.groq.com/openai/v1` | `LLM_API_KEY`                                    |
+| `deepseek`                                | `deepseek:<model id>`          | `https://api.deepseek.com/v1`    | `LLM_API_KEY`                                    |
+| `openai-compatible` (or a different name) | `openai-compatible:<model id>` | `LLM_BASE_URL` (required)        | `LLM_API_KEY` if the server needs one            |
 
 - Sous sends the text after the first `:` to the provider as the model id, with no change.
 - `LLM_BASE_URL` replaces the address for all providers, also `anthropic`, `openai` and `google`.
@@ -357,9 +357,9 @@ score is less than 80%. The run is incremental: Stryker keeps the results in
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pushes to `main` and on pull
 requests. It has two jobs:
 
-| Job | Steps |
-| --- | --- |
-| `test` | `npm run check`, the tests with coverage, and `npm run build` |
+| Job        | Steps                                                                                                                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test`     | `npm run check`, the tests with coverage, and `npm run build`                                                                                                                               |
 | `mutation` | mutation testing. The job caches the incremental file for each branch (if a branch has no cache, it uses the cache of `main`). It uploads the report as an artifact, also if the job fails. |
 
 If one of the two jobs fails, CI fails. The jobs build and test with Node 22. The GitHub actions

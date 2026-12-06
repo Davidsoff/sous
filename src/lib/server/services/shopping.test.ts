@@ -1,7 +1,20 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { RecipeStore } from '../store';
 import { alice, git } from '../test-helpers';
-import { addItems, addReferences, clearList, entryLabel, readMenu, removeChecked, removeEntry, removeItems, setChecked, shoppingLoader, shoppingView, updateEntry } from './shopping';
+import {
+	addItems,
+	addReferences,
+	clearList,
+	entryLabel,
+	readMenu,
+	removeChecked,
+	removeEntry,
+	removeItems,
+	setChecked,
+	shoppingLoader,
+	shoppingView,
+	updateEntry
+} from './shopping';
 import { holdFirstRead, seededStore } from './test-store';
 
 const bob = { name: 'Bob', email: 'bob@test' };
@@ -25,7 +38,8 @@ async function setup(files: Record<string, string> = {}): Promise<RecipeStore> {
 	return seeded.store;
 }
 
-const row = (view: Awaited<ReturnType<typeof shoppingView>>, name: string) => view.groups.flatMap((g) => g.rows).find((r) => r.name === name);
+const row = (view: Awaited<ReturnType<typeof shoppingView>>, name: string) =>
+	view.groups.flatMap((g) => g.rows).find((r) => r.name === name);
 
 describe('entryLabel', () => {
 	it('gives the file name without the folders or a .menu ending', () => {
@@ -62,9 +76,23 @@ describe('shopping service', () => {
 		await addItems(store, alice, ['2 l milk', '  ', 'carrots']);
 		const view = await shoppingView(store);
 		expect(view.entries).toEqual([
-			{ index: 0, kind: 'recipe', path: 'Soup', label: 'Soup', quantity: { value: { kind: 'number', value: 2 }, unit: null, scalable: true }, found: true },
+			{
+				index: 0,
+				kind: 'recipe',
+				path: 'Soup',
+				label: 'Soup',
+				quantity: { value: { kind: 'number', value: 2 }, unit: null, scalable: true },
+				found: true
+			},
 			{ index: 1, kind: 'menu', path: 'Plans/2026-W49.menu', label: '2026-W49', quantity: null, found: true },
-			{ index: 2, kind: 'item', path: null, label: 'milk', quantity: { value: { kind: 'number', value: 2 }, unit: 'l', scalable: true }, found: true },
+			{
+				index: 2,
+				kind: 'item',
+				path: null,
+				label: 'milk',
+				quantity: { value: { kind: 'number', value: 2 }, unit: 'l', scalable: true },
+				found: true
+			},
 			{ index: 3, kind: 'item', path: null, label: 'carrots', quantity: null, found: true }
 		]);
 		expect(view.groups.map((g) => [g.name, g.rows.map((r) => r.name)])).toEqual([
@@ -78,7 +106,9 @@ describe('shopping service', () => {
 		const log = git(store.root, 'log', '--format=%s').split('\n');
 		expect(log[0]).toBe('Merge shopping check-offs from every device');
 		await store.flush();
-		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Add Soup, 2026-W49 to the shopping list; Add milk, carrots to the shopping list');
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe(
+			'Add Soup, 2026-W49 to the shopping list; Add milk, carrots to the shopping list'
+		);
 		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Plans/2026-W49.menu\nmilk{2%l}\ncarrots\n');
 	});
 
@@ -117,7 +147,9 @@ describe('shopping service', () => {
 		await removeEntry(store, alice, 1);
 		expect(await store.readData('.shopping-list')).toBe('./Soup{3}\n');
 		await store.flush();
-		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Update shopping list; Remove milk from the shopping list; Remove 2026-W49 from the shopping list');
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe(
+			'Update shopping list; Remove milk from the shopping list; Remove 2026-W49 from the shopping list'
+		);
 	});
 
 	it('checks items off and clears the list', async () => {
@@ -181,7 +213,11 @@ describe('shopping service', () => {
 	});
 
 	it('removes checked items typed by hand through their aisle names', async () => {
-		const store = await setup({ 'config/aisle.conf': '[Dairy]\nMilk|whole milk\n', '.shopping-list': 'whole milk{1%l}\n', '.shopping-checked': '+ milk\n' });
+		const store = await setup({
+			'config/aisle.conf': '[Dairy]\nMilk|whole milk\n',
+			'.shopping-list': 'whole milk{1%l}\n',
+			'.shopping-checked': '+ milk\n'
+		});
 		expect(row(await shoppingView(store), 'Milk')?.checked).toBe(true);
 		await removeChecked(store, alice);
 		expect(await store.readData('.shopping-list')).toBe('');
@@ -221,7 +257,9 @@ describe('shopping service', () => {
 	it('says which recipe, menu or item is gone', async () => {
 		const store = await setup({ '.shopping-list': 'milk\n' });
 		await expect(addReferences(store, alice, [{ path: 'Nope', quantity: null }])).rejects.toThrow('Nope does not exist');
-		await expect(addReferences(store, alice, [{ path: 'Plans/Nope.menu', quantity: null }])).rejects.toThrow('Plans/Nope.menu does not exist');
+		await expect(addReferences(store, alice, [{ path: 'Plans/Nope.menu', quantity: null }])).rejects.toThrow(
+			'Plans/Nope.menu does not exist'
+		);
 		await expect(updateEntry(store, alice, 1, null)).rejects.toThrow('That item is no longer on the list');
 		await expect(removeEntry(store, alice, 1)).rejects.toThrow('That item is no longer on the list');
 	});
@@ -236,7 +274,9 @@ describe('shopping service', () => {
 		]);
 		await removeEntry(store, alice, 1);
 		await store.flush();
-		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Add x.menu-2 to the shopping list; Remove x.menu-2 from the shopping list');
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe(
+			'Add x.menu-2 to the shopping list; Remove x.menu-2 from the shopping list'
+		);
 	});
 
 	it('shows the list without pantry stock when the pantry file is broken', async () => {
@@ -260,7 +300,12 @@ describe('shopping service', () => {
 
 	it('keeps the list as it was when a change fails', async () => {
 		const store = await setup({ '.shopping-list': 'milk\n' });
-		await expect(addReferences(store, alice, [{ path: 'Soup', quantity: null }, { path: 'Nope', quantity: null }])).rejects.toMatchObject({ status: 404 });
+		await expect(
+			addReferences(store, alice, [
+				{ path: 'Soup', quantity: null },
+				{ path: 'Nope', quantity: null }
+			])
+		).rejects.toMatchObject({ status: 404 });
 		await expect(updateEntry(store, alice, 3, null)).rejects.toMatchObject({ status: 404 });
 		expect(await store.readData('.shopping-list')).toBe('milk\n');
 		expect(store.syncStatus().pendingChanges).toBe(0);

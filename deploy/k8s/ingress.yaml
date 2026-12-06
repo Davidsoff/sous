@@ -9,7 +9,7 @@ metadata:
   annotations:
     # HTTPS only. Plain HTTP is not routed; a redirect belongs on Traefik's web entrypoint.
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
-    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.tls: 'true'
     # <namespace>-<name>@kubernetescrd: strip client-sent Remote-* headers, then Authelia.
     # Kustomize doesn't rewrite these, so change the "sous-" prefix if you rename the namespace.
     traefik.ingress.kubernetes.io/router.middlewares: sous-strip-remote-headers@kubernetescrd,sous-authelia@kubernetescrd

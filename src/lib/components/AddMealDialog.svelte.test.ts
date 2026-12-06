@@ -25,7 +25,13 @@ afterEach(() => {
 
 async function open(list = recipes, dinnerServings: number | null = null) {
 	const user = userEvent.setup();
-	render(AddMealDialog, { date: '2026-12-01', dayName: 'Tuesday', dinnerServings, recipes: list, labels: ['Breakfast', 'Lunch', 'Dinner'] });
+	render(AddMealDialog, {
+		date: '2026-12-01',
+		dayName: 'Tuesday',
+		dinnerServings,
+		recipes: list,
+		labels: ['Breakfast', 'Lunch', 'Dinner']
+	});
 	await user.click(screen.getByRole('button', { name: 'Add meal on Tuesday' }));
 	return { user, dialog: await screen.findByRole('dialog', { name: 'Add a meal on Tuesday' }) };
 }
@@ -44,10 +50,16 @@ test('finds a recipe by ingredient and starts from its servings', async () => {
 	await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
 	const [url, init] = fetch.mock.calls[0] as [string, RequestInit];
 	expect(url).toBe('/api/plan');
-	expect(JSON.parse(String(init.body))).toEqual({ action: 'add', date: '2026-12-01', label: 'Dinner', path: 'Soup', quantity: '4%servings' });
+	expect(JSON.parse(String(init.body))).toEqual({
+		action: 'add',
+		date: '2026-12-01',
+		label: 'Dinner',
+		path: 'Soup',
+		quantity: '4%servings'
+	});
 });
 
-test("plans a recipe without servings as written", async () => {
+test('plans a recipe without servings as written', async () => {
 	const { user, dialog } = await open();
 	await user.type(within(dialog).getByRole('combobox', { name: 'Recipe' }), 'Bread');
 	await user.click(await screen.findByRole('option', { name: 'Bread' }));
@@ -88,7 +100,13 @@ test("uses the day's dinner servings for a dinner, and the recipe's for other me
 	await user.click(within(dialog).getByRole('button', { name: 'Add to plan' }));
 	await waitFor(() => expect(fetch).toHaveBeenCalled());
 	const [, init] = fetch.mock.calls[0] as [string, RequestInit];
-	expect(JSON.parse(String(init.body))).toEqual({ action: 'add', date: '2026-12-01', label: 'Dinner', path: 'Soup', quantity: '6%servings' });
+	expect(JSON.parse(String(init.body))).toEqual({
+		action: 'add',
+		date: '2026-12-01',
+		label: 'Dinner',
+		path: 'Soup',
+		quantity: '6%servings'
+	});
 });
 
 test('refuses a meal name the menu file cannot keep, before it calls the server', async () => {

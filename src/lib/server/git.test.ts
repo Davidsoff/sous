@@ -13,7 +13,12 @@ afterEach(() => root.cleanup());
 
 describe('environment helpers', () => {
 	it('passes config through the environment', () => {
-		expect(gitConfigEnv([['a.b', '1'], ['c.d', '2']])).toEqual({
+		expect(
+			gitConfigEnv([
+				['a.b', '1'],
+				['c.d', '2']
+			])
+		).toEqual({
 			GIT_CONFIG_COUNT: '2',
 			GIT_CONFIG_KEY_0: 'a.b',
 			GIT_CONFIG_VALUE_0: '1',
@@ -49,7 +54,9 @@ describe('environment helpers', () => {
 			{ hash: 'a', author: 'Alice', email: 'a@x', date: '2026-01-01', message: 'Add' },
 			{ hash: 'b', author: 'Bob', email: 'b@x', date: '2026-01-02', message: '' }
 		]);
-		expect(parseLog('c\x1fCem\x1fc@x\x1f2026-01-03\x1e')).toEqual([{ hash: 'c', author: 'Cem', email: 'c@x', date: '2026-01-03', message: '' }]);
+		expect(parseLog('c\x1fCem\x1fc@x\x1f2026-01-03\x1e')).toEqual([
+			{ hash: 'c', author: 'Cem', email: 'c@x', date: '2026-01-03', message: '' }
+		]);
 	});
 });
 
@@ -131,7 +138,11 @@ describe('GitRepo without a remote', () => {
 		writeFileSync(join(dir, 'a.cook'), 'A');
 		const hash = (await repo.commit('A', alice))!;
 		for (const bad of ['HEAD~1', `x${hash}`, `${hash}^`, `--output=/tmp/${hash}`, hash.slice(0, 6)]) {
-			await expect(repo.show(bad, 'a.cook')).rejects.toMatchObject({ name: 'InputError', message: 'That is not a version hash', status: 400 });
+			await expect(repo.show(bad, 'a.cook')).rejects.toMatchObject({
+				name: 'InputError',
+				message: 'That is not a version hash',
+				status: 400
+			});
 		}
 	});
 
@@ -173,7 +184,10 @@ describe('GitRepo without a remote', () => {
 
 	it('reports failures without output, and does not hide them in the log', async () => {
 		const repo = repoAt(join(root.dir, 'missing'), null);
-		await expect(repo.run(['status'])).rejects.toMatchObject({ message: expect.stringMatching(/^git status failed: .*ENOENT/), stderr: '' });
+		await expect(repo.run(['status'])).rejects.toMatchObject({
+			message: expect.stringMatching(/^git status failed: .*ENOENT/),
+			stderr: ''
+		});
 		await expect(repo.log(null)).rejects.toBeInstanceOf(GitError);
 	});
 
@@ -328,7 +342,10 @@ describe('GitRepo time limits', () => {
 		writeFileSync(join(dir, 'Mine.cook'), 'mine\n');
 		const repo = slowRepo(dir);
 		await repo.init();
-		await expect(repo.sync()).rejects.toMatchObject({ message: 'git fetch took longer than 0.5 s', args: expect.arrayContaining(['fetch']) });
+		await expect(repo.sync()).rejects.toMatchObject({
+			message: 'git fetch took longer than 0.5 s',
+			args: expect.arrayContaining(['fetch'])
+		});
 	});
 
 	it('stops a push that takes too long', async () => {

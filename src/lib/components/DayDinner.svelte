@@ -22,7 +22,8 @@
 	async function save(servings: number | null) {
 		await mutate(() => api('/api/plan', { json: dinnerServingsBody(week, day.date, servings) }), {
 			failure: `Couldn’t change dinner on ${day.name}`,
-			success: servings === null ? `Dinner on ${day.name} uses ${fallback} again` : `Dinner on ${day.name} is for ${servingsLabel(servings)}`
+			success:
+				servings === null ? `Dinner on ${day.name} uses ${fallback} again` : `Dinner on ${day.name} is for ${servingsLabel(servings)}`
 		});
 	}
 
