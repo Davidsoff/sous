@@ -3,7 +3,7 @@ import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { BlockList, isIP } from 'node:net';
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
-import type { Readable } from 'node:stream';
+import { pipeline, type Readable } from 'node:stream';
 import { ImportError } from './errors';
 
 const privateRanges = new BlockList();
@@ -77,18 +77,24 @@ export function guardedLookup(allowPrivate: boolean) {
 	};
 }
 
-function decode(response: IncomingMessage): Readable {
-	switch (response.headers['content-encoding']?.toLowerCase()) {
+function decoder(encoding: string | undefined) {
+	switch (encoding?.toLowerCase()) {
 		case 'gzip':
 		case 'x-gzip':
-			return response.pipe(createGunzip());
+			return createGunzip();
 		case 'deflate':
-			return response.pipe(createInflate());
+			return createInflate();
 		case 'br':
-			return response.pipe(createBrotliDecompress());
+			return createBrotliDecompress();
 		default:
-			return response;
+			return null;
 	}
+}
+
+// pipeline() passes a dropped connection on to the decoder; pipe() would leave it waiting.
+function decode(response: IncomingMessage): Readable {
+	const unpack = decoder(response.headers['content-encoding']);
+	return unpack ? pipeline(response, unpack, () => undefined) : response;
 }
 
 function once(url: URL, options: FetchOptions, signal: AbortSignal): Promise<{ status: number; location: string | null; page: FetchedPage | null }> {
@@ -133,7 +139,7 @@ function once(url: URL, options: FetchOptions, signal: AbortSignal): Promise<{ s
 					}
 					chunks.push(chunk);
 				});
-				body.on('error', (error) => reject(error));
+				body.on('error', (error) => reject(new ImportError(`Could not load ${url.hostname}: ${error.message}`, 502)));
 				body.on('end', () =>
 					resolve({ status, location: null, page: { url: url.href, contentType: response.headers['content-type'] ?? '', body: Buffer.concat(chunks) } })
 				);

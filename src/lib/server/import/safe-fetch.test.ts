@@ -147,6 +147,15 @@ describe('safeFetch', () => {
 					zip.pipe(res);
 					return zip.write('x'.repeat(5000), () => zip.flush());
 				}
+				case '/gzip-cut':
+				case '/deflate-cut':
+				case '/plain-cut': {
+					const kind = req.url.slice(1, -4);
+					const text = Buffer.from('x'.repeat(200) + 'y'.repeat(200));
+					const full = kind === 'gzip' ? gzipSync(text) : kind === 'deflate' ? deflateSync(text) : text;
+					res.writeHead(200, kind === 'plain' ? {} : { 'content-encoding': kind });
+					return res.write(full.subarray(0, full.length >> 1), () => res.destroy());
+				}
 				case '/broken-gzip':
 					return send(200, { 'content-encoding': 'gzip' }, 'not gzip at all');
 				case '/slow':
@@ -185,7 +194,21 @@ describe('safeFetch', () => {
 	});
 
 	it('reports a broken compressed answer', async () => {
-		await expect(safeFetch(`${base}/broken-gzip`, options)).rejects.toMatchObject({ code: 'Z_DATA_ERROR' });
+		await expect(safeFetch(`${base}/broken-gzip`, options)).rejects.toMatchObject({
+			name: 'ImportError',
+			status: 502,
+			message: expect.stringMatching(/^Could not load 127\.0\.0\.1: ./)
+		});
+	});
+
+	it.each(['/gzip-cut', '/deflate-cut', '/plain-cut'])('fails at once with 502 when the connection drops during %s', async (path) => {
+		const started = Date.now();
+		await expect(safeFetch(`${base}${path}`, { ...options, timeoutMs: 5000 })).rejects.toMatchObject({
+			name: 'ImportError',
+			status: 502,
+			message: expect.stringMatching(/^Could not load 127\.0\.0\.1: ./)
+		});
+		expect(Date.now() - started).toBeLessThan(2000);
 	});
 
 	it('does not leave connections open after redirects, errors and oversized downloads', async () => {

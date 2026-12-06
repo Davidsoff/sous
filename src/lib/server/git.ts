@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { InputError } from './input';
 
 export interface Author {
 	name: string;
@@ -211,7 +212,7 @@ export class GitRepo {
 
 	// Follows renames by asking for the path at that commit.
 	async show(hash: string, path: string): Promise<string> {
-		if (!/^[0-9a-f]{7,64}$/i.test(hash)) throw new GitError('Invalid revision', ['show'], '');
+		if (!/^[0-9a-f]{7,64}$/i.test(hash)) throw new InputError('That is not a version hash');
 		const names = await this.run(['log', '--follow', '--name-only', '--format=%H', '--', path]);
 		let found = path;
 		const lines = names.split('\n').filter(Boolean);
@@ -221,7 +222,12 @@ export class GitRepo {
 				break;
 			}
 		}
-		return this.run(['show', `${hash}:${found}`]);
+		const object = `${hash}^{commit}:${found}`;
+		// A hash git does not know, or a version without this recipe, is the client's mistake: 400, not 502.
+		await this.run(['rev-parse', '--verify', '--quiet', object]).catch(() => {
+			throw new InputError('This version of the recipe does not exist');
+		});
+		return this.run(['show', object]);
 	}
 }
 

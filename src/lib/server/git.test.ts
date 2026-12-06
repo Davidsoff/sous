@@ -100,7 +100,7 @@ describe('GitRepo without a remote', () => {
 		expect(await repo.show(first, 'new.cook')).toBe(`${body}v1\n`);
 		expect(await repo.show(first.slice(0, 8), 'new.cook')).toBe(`${body}v1\n`);
 		expect((await repo.log('new.cook')).map((e) => e.message)).toEqual(['v2', 'v1']);
-		await expect(repo.show('HEAD~1', 'new.cook')).rejects.toThrow('Invalid revision');
+		await expect(repo.show('HEAD~1', 'new.cook')).rejects.toThrow('That is not a version hash');
 	});
 
 	it('commits paths literally, not as patterns', async () => {
@@ -131,8 +131,25 @@ describe('GitRepo without a remote', () => {
 		writeFileSync(join(dir, 'a.cook'), 'A');
 		const hash = (await repo.commit('A', alice))!;
 		for (const bad of ['HEAD~1', `x${hash}`, `${hash}^`, `--output=/tmp/${hash}`, hash.slice(0, 6)]) {
-			await expect(repo.show(bad, 'a.cook')).rejects.toMatchObject({ message: 'Invalid revision', args: ['show'], stderr: '' });
+			await expect(repo.show(bad, 'a.cook')).rejects.toMatchObject({ name: 'InputError', message: 'That is not a version hash', status: 400 });
 		}
+	});
+
+	it('refuses with status 400 a hash git does not know, or a version without the recipe', async () => {
+		const dir = join(root.dir, 'local');
+		const repo = repoAt(dir, null);
+		await repo.init();
+		writeFileSync(join(dir, 'a.cook'), 'A');
+		const first = (await repo.commit('A', alice))!;
+		writeFileSync(join(dir, 'b.cook'), 'B');
+		const second = (await repo.commit('B', alice))!;
+		const tree = git(dir, 'rev-parse', `${second}^{tree}`).trim();
+		const missing = { name: 'InputError', message: 'This version of the recipe does not exist', status: 400 };
+		await expect(repo.show('0'.repeat(40), 'a.cook')).rejects.toMatchObject(missing);
+		await expect(repo.show('deadbeef', 'a.cook')).rejects.toMatchObject(missing);
+		await expect(repo.show(first, 'b.cook')).rejects.toMatchObject(missing);
+		await expect(repo.show(tree, 'a.cook')).rejects.toMatchObject(missing);
+		expect(await repo.show(second.slice(0, 7), 'b.cook')).toBe('B');
 	});
 
 	it('reports git failures', async () => {
