@@ -8,7 +8,7 @@ import Page from './+page.svelte';
 import type { PageProps } from './$types';
 import { pageData, shoppingView } from './fixtures';
 
-const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
+const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}), refreshSync: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);
 
 afterEach(() => {
@@ -85,9 +85,26 @@ describe('shopping list page', () => {
 		const saved = shoppingView();
 		saved.groups[0].rows[1].checked = true;
 		respond(Response.json(saved));
-		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+		await waitFor(() => expect(kit.refreshSync).toHaveBeenCalled());
+		expect(kit.refresh).not.toHaveBeenCalled();
 		expect(rowNames('Produce')).toEqual(['Carrots+', 'Potatoes+']);
 		expect(screen.getByText('1 of 3 left to buy')).toBeTruthy();
+	});
+
+	it('keeps the saved view when only the sync status refreshes, and takes a full refresh', async () => {
+		const user = userEvent.setup();
+		const saved = shoppingView();
+		saved.groups[0].rows[1].checked = true;
+		stubFetch(saved);
+		const view = shoppingView();
+		const page = show(view);
+		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
+		await waitFor(() => expect(kit.refreshSync).toHaveBeenCalled());
+		const layoutOnly = { ...pageData(view), sync: { remote: true, lastSync: null, lastError: null, pendingChanges: 1, syncing: false } };
+		await page.rerender({ data: layoutOnly });
+		expect(screen.getByText('1 of 3 left to buy')).toBeTruthy();
+		await page.rerender({ data: pageData(shoppingView()) });
+		expect(screen.getByText('2 of 3 left to buy')).toBeTruthy();
 	});
 
 	it('unchecks an item, and puts it back when saving fails', async () => {
@@ -99,6 +116,8 @@ describe('shopping list page', () => {
 		expect(await screen.findByText('Couldn’t uncheck Carrots')).toBeTruthy();
 		expect(screen.getByText('The repository is busy')).toBeTruthy();
 		await waitFor(() => expect(rowNames('Produce')).toEqual(['Potatoes', 'Carrots+']));
+		await waitFor(() => expect(kit.refresh).toHaveBeenCalledOnce());
+		expect(kit.refreshSync).not.toHaveBeenCalled();
 	});
 
 	it('hides checked items', async () => {
@@ -127,7 +146,8 @@ describe('shopping list page', () => {
 		await user.type(field, '2 kg potatoes, 1,5 l milk{Enter}');
 		expect(sent(fetch)).toEqual({ url: '/api/shopping', method: 'POST', body: { action: 'add-items', items: ['2 kg potatoes', '1,5 l milk'] } });
 		await waitFor(() => expect(field.value).toBe(''));
-		expect(kit.refresh).toHaveBeenCalled();
+		expect(kit.refreshSync).toHaveBeenCalled();
+		expect(kit.refresh).not.toHaveBeenCalled();
 	});
 
 	it('ignores an empty add and keeps the text when adding fails', async () => {
@@ -143,6 +163,7 @@ describe('shopping list page', () => {
 		expect(screen.getByText('"items" must be a list of text')).toBeTruthy();
 		expect(field.value).toBe('eggs');
 		expect(kit.refresh).not.toHaveBeenCalled();
+		expect(kit.refreshSync).not.toHaveBeenCalled();
 	});
 
 	it('changes the servings of a recipe', async () => {
@@ -154,7 +175,7 @@ describe('shopping list page', () => {
 		await user.type(servings, '8{Enter}');
 		await waitFor(() => expect(fetch).toHaveBeenCalled());
 		expect(sent(fetch).body).toEqual({ action: 'update', index: 0, quantity: '8%servings' });
-		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+		await waitFor(() => expect(kit.refreshSync).toHaveBeenCalled());
 	});
 
 	it('shows the recipe servings when the list gives none, and other amounts as text', async () => {
@@ -184,7 +205,7 @@ describe('shopping list page', () => {
 		await user.click(confirm);
 		await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
 		expect(sent(fetch).body).toEqual({ action: 'remove', index: 0 });
-		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+		await waitFor(() => expect(kit.refreshSync).toHaveBeenCalled());
 	});
 
 	it('removes an item typed by hand from its row menu only after confirming', async () => {
@@ -205,7 +226,7 @@ describe('shopping list page', () => {
 		await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
 		expect(sent(fetch).body).toEqual({ action: 'remove-items', names: ['milk'] });
 		expect(await screen.findByText('Removed Milk from the list')).toBeTruthy();
-		expect(kit.refresh).toHaveBeenCalled();
+		expect(kit.refreshSync).toHaveBeenCalled();
 	});
 
 	it('keeps quiet when removing an item fails', async () => {
@@ -219,6 +240,7 @@ describe('shopping list page', () => {
 		expect(screen.getByText('That item is no longer on the list')).toBeTruthy();
 		expect(screen.queryByText('Removed Milk from the list')).toBeNull();
 		expect(kit.refresh).not.toHaveBeenCalled();
+		expect(kit.refreshSync).not.toHaveBeenCalled();
 	});
 
 	it('shows how a menu on the list is scaled', () => {
@@ -257,6 +279,7 @@ describe('shopping list page', () => {
 		expect(JSON.parse(String(init.body))).toEqual({ action: 'set-aisle', ingredient: 'Milk', aisle: 'Fridge' });
 		expect(await screen.findByText('Moved Milk to Fridge')).toBeTruthy();
 		expect(kit.refresh).toHaveBeenCalled();
+		expect(kit.refreshSync).not.toHaveBeenCalled();
 		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 	});
 
@@ -290,7 +313,7 @@ describe('shopping list page', () => {
 		await user.click(confirm);
 		await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
 		expect(sent(fetch).body).toEqual({ action: 'remove-checked' });
-		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+		await waitFor(() => expect(kit.refreshSync).toHaveBeenCalled());
 	});
 
 	it('turns off Remove checked while nothing is checked', () => {
@@ -317,7 +340,7 @@ describe('shopping list page', () => {
 		await waitFor(() => expect(fetch).toHaveBeenCalled());
 		expect(sent(fetch).body).toEqual({ action: 'clear' });
 		expect(await screen.findByRole('heading', { name: 'Your shopping list is empty' })).toBeTruthy();
-		expect(kit.refresh).toHaveBeenCalled();
+		expect(kit.refreshSync).toHaveBeenCalled();
 	});
 
 	it('says why clearing the list failed and keeps the list', async () => {
@@ -330,6 +353,7 @@ describe('shopping list page', () => {
 		expect(screen.getByText('The recipe repository is not ready')).toBeTruthy();
 		expect(rowNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
 		expect(kit.refresh).not.toHaveBeenCalled();
+		expect(kit.refreshSync).not.toHaveBeenCalled();
 	});
 
 	it('shows an empty state that leads to recipes and the planner', () => {
@@ -369,6 +393,7 @@ describe('shopping list page', () => {
 		window.dispatchEvent(new Event('focus'));
 		expect(kit.refresh).not.toHaveBeenCalled();
 		respond(Response.json(shoppingView()));
-		await waitFor(() => expect(kit.refresh).toHaveBeenCalledTimes(1));
+		await waitFor(() => expect(kit.refreshSync).toHaveBeenCalledTimes(1));
+		expect(kit.refresh).not.toHaveBeenCalled();
 	});
 });

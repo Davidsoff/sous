@@ -125,7 +125,12 @@ export class RecipeStore {
 	}
 
 	// Cheap enough to run after every pull.
-	async reindex(): Promise<void> {
+	reindex(): Promise<void> {
+		return this.lock.run(() => this.reindexLocked());
+	}
+
+	// Runs under the lock, so a save or delete cannot fall between the walk and the clean-up.
+	private async reindexLocked(): Promise<void> {
 		const seen = new Set<string>();
 		const walk = async (dir: string, prefix: string) => {
 			let entries;
@@ -425,11 +430,11 @@ export class RecipeStore {
 		if (!this.status.remote) return this.syncStatus();
 		this.status.syncing = true;
 		try {
-			const result = await this.lock.run(async () => {
+			await this.lock.run(async () => {
 				await this.flushLocked();
-				return this.repo.sync();
+				const result = await this.repo.sync();
+				if (result.pulled) await this.reindexLocked();
 			});
-			if (result.pulled) await this.reindex();
 			this.status.lastSync = new Date().toISOString();
 			this.status.lastError = null;
 		} catch (error) {

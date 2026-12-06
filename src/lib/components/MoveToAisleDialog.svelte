@@ -1,9 +1,8 @@
 <script lang="ts">
-	import { Button } from '@ui-sdk/svelte/button';
-	import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@ui-sdk/svelte/dialog';
+	import { Dialog, DialogBackdrop, DialogContent, DialogDescription, DialogTitle } from '@ui-sdk/svelte/dialog';
 	import { untrack } from 'svelte';
-	import { errorMessage } from '../ui/api';
 	import CreatableCombobox from './CreatableCombobox.svelte';
+	import DialogActions from './DialogActions.svelte';
 
 	interface Props {
 		open: boolean;
@@ -18,7 +17,6 @@
 	let value = $state<string | null>(null);
 	let query = $state('');
 	let error = $state('');
-	let saving = $state(false);
 
 	$effect.pre(() => {
 		if (!open) return;
@@ -29,67 +27,35 @@
 		});
 	});
 
-	async function submit(event: SubmitEvent) {
-		event.preventDefault();
+	async function move() {
 		const aisle = (query.trim() || value || '').trim();
-		if (!aisle) {
-			error = 'Pick an aisle or type a new one.';
-			return;
-		}
-		if (/[[\]]/.test(aisle)) {
-			error = 'An aisle name can’t contain [ or ].';
-			return;
-		}
-		saving = true;
-		error = '';
-		try {
-			await onMove(aisle);
-			open = false;
-		} catch (failure) {
-			error = errorMessage(failure);
-		} finally {
-			saving = false;
-		}
+		if (!aisle) throw new Error('Pick an aisle or type a new one.');
+		if (/[[\]]/.test(aisle)) throw new Error('An aisle name can’t contain [ or ].');
+		await onMove(aisle);
 	}
 </script>
 
 <Dialog bind:open>
 	<DialogBackdrop />
 	<DialogContent class="move-dialog">
-		<DialogTitle>Move {item} to an aisle</DialogTitle>
-		<DialogDescription>Sous remembers the aisle in aisle.conf for every list after this one.</DialogDescription>
-		<form class="form" onsubmit={submit}>
-			<CreatableCombobox label="Aisle" placeholder="Pick or type a new aisle" noun="aisle" options={aisles} bind:value bind:query />
-			{#if error}
-				<p class="error" role="alert">{error}</p>
-			{/if}
-			<div class="buttons">
-				<DialogClose>Cancel</DialogClose>
-				<Button type="submit" data-variant="solid" disabled={saving}>Move item</Button>
-			</div>
-		</form>
+		<div class="heading">
+			<DialogTitle>Move {item} to an aisle</DialogTitle>
+			<DialogDescription>Sous remembers the aisle in aisle.conf for every list after this one.</DialogDescription>
+		</div>
+		<CreatableCombobox label="Aisle" placeholder="Pick or type a new aisle" noun="aisle" options={aisles} bind:value bind:query />
+		<DialogActions bind:error confirmLabel="Move item" action={move} />
 	</DialogContent>
 </Dialog>
 
 <style>
-	.form {
+	:global(.move-dialog) {
 		display: grid;
 		gap: 1rem;
-		margin-top: 1rem;
-	}
-
-	.error {
-		color: var(--ui-destructive);
-		font-size: 0.875rem;
-	}
-
-	.buttons {
-		display: flex;
-		justify-content: flex-end;
-		gap: 0.5rem;
-	}
-
-	:global(.move-dialog) {
 		width: min(28rem, calc(100vw - 2rem));
+	}
+
+	.heading {
+		display: grid;
+		gap: 0.25rem;
 	}
 </style>

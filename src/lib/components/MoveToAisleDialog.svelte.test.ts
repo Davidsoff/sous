@@ -69,6 +69,27 @@ describe('MoveToAisleDialog', () => {
 		expect(screen.getByRole('dialog', { name: 'Move Basil to an aisle' })).toBeTruthy();
 	});
 
+	it('moves once while the move runs and starts again without the old error', async () => {
+		const user = userEvent.setup();
+		let finish = () => {};
+		const { onMove, rerender } = setup({ current: 'Produce', onMove: () => new Promise<void>((resolve) => (finish = resolve)) });
+		const button = screen.getByRole('button', { name: 'Move item' });
+		await user.click(button);
+		await user.click(button);
+		expect(onMove).toHaveBeenCalledTimes(1);
+		expect(button.getAttribute('aria-busy')).toBe('true');
+		finish();
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+		await rerender({ open: true, current: null });
+		await user.click(await screen.findByRole('button', { name: 'Move item' }));
+		expect((await screen.findByRole('alert')).textContent).toBe('Pick an aisle or type a new one.');
+		await rerender({ open: false });
+		await rerender({ open: true, current: 'Dairy' });
+		expect((await screen.findByRole('dialog')).querySelector('[role="alert"]')).toBeNull();
+		expect(input().value).toBe('Dairy');
+	});
+
 	it('closes on Cancel without moving', async () => {
 		const user = userEvent.setup();
 		const { onMove } = setup();

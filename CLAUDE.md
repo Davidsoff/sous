@@ -199,6 +199,8 @@ Rules:
 
   Phones are `(max-width: 40rem)`. `data-print-hide` removes an element from print. `.visually-hidden` hides text but keeps it for screen readers.
 - After a mutation, call `refresh()` from `#lib/ui/kit.ts`. Then the page data and the sync indicator in the header update.
+  - If the response already holds the new page data, put it in the page and call `refreshSync()` instead. It reruns only the root layout load (`depends('sous:sync')`). The page data stays the same, and the sync indicator updates. The shopping page does this.
+  - Keep the response in a writable `$derived` of a `$derived` that holds the plain value (`const serverView = $derived(data.view); let view = $derived(serverView)`). If the page reads `data.view` directly, a layout rerun resets `view`.
 - To send a change, use `mutate(request, { failure, success?, successToast?, after? = refresh })` from `#lib/ui/mutate.ts`. It returns `true` or `false`. If `request` throws, it shows a toast with the `failure` title ("Couldn’t delete Pasta") and the error message as the description. Otherwise it shows the `success` toast and calls `after` with the result.
 
 ## How to test a page

@@ -16,7 +16,7 @@
 	import { quantityText } from '#lib/cooklang/quantity.ts';
 	import type { ListEntry, ShoppingView } from '#lib/server/services/shopping.ts';
 	import { api, recipeUrl } from '#lib/ui/api.ts';
-	import { refresh } from '#lib/ui/kit.ts';
+	import { refresh, refreshSync } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
 	import { planUrl, servingsQuantity, weekTitle } from '#lib/ui/plan.ts';
 	import { aisleOf, aisleOptions, arrangeGroups, countRows, listServings, menuHint, menuWeek, splitItems, startAutoRefresh } from '#lib/ui/shopping.ts';
@@ -24,7 +24,9 @@
 
 	let { data }: PageProps = $props();
 
-	let view = $derived(data.view);
+	// The view from a POST stays until the next full refresh: refreshSync() keeps data.view.
+	const serverView = $derived(data.view);
+	let view = $derived(serverView);
 	const overrides = new SvelteMap<string, boolean>();
 	let saving = 0;
 	let hideChecked = $state(false);
@@ -47,15 +49,15 @@
 		})
 	);
 
-	async function send(body: Record<string, unknown>, failure: string, success?: string, reload = true): Promise<boolean> {
+	async function send(body: Record<string, unknown>, failure: string, success?: string): Promise<boolean> {
 		saving++;
 		try {
 			return await mutate(() => api<ShoppingView>('/api/shopping', { json: body }), {
 				failure,
 				success,
-				after: async (result) => {
+				after: (result) => {
 					view = result;
-					if (reload) await refresh();
+					return refreshSync();
 				}
 			});
 		} finally {
@@ -66,9 +68,9 @@
 	async function check(row: ShoppingRow, checked: boolean) {
 		overrides.set(row.key, checked);
 		// Unchecking sends every synonym, since another client may have checked it under one.
-		await send({ action: 'check', names: checked ? [row.name] : row.names, checked }, `Couldn’t ${checked ? 'check off' : 'uncheck'} ${row.name}`, undefined, false);
+		const sent = await send({ action: 'check', names: checked ? [row.name] : row.names, checked }, `Couldn’t ${checked ? 'check off' : 'uncheck'} ${row.name}`);
 		if (overrides.get(row.key) === checked) overrides.delete(row.key);
-		await refresh();
+		if (!sent) await refresh();
 	}
 
 	async function addItems(event: SubmitEvent) {

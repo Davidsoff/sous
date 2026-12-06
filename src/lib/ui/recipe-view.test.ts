@@ -64,6 +64,29 @@ describe('ingredientRows', () => {
 	it('keeps the unit of a single amount when a repeat has none', () => {
 		const butter = parseRecipe('Melt @butter{} and add @butter{4%tbsp}.');
 		expect(ingredientRows(butter, 1, 'original')).toMatchObject([{ name: 'butter', amount: '4 tbsp' }]);
+		const water = parseRecipe('Boil @water{} and add @water{1500%ml}.');
+		expect(ingredientRows(water, 1, 'original')).toMatchObject([{ name: 'water', amount: '1500 ml' }]);
+	});
+
+	it('adds spoons only in spoons for each unit system', () => {
+		const oil = parseRecipe('Fry in @oil{2%tbsp} and add @oil{2%tbsp}.');
+		for (const system of ['original', 'metric', 'imperial'] as const) {
+			expect(ingredientRows(oil, 1, system)).toMatchObject([{ name: 'oil', amount: '4 tbsp' }]);
+		}
+	});
+
+	it('adds amounts in the same unit, in each order', () => {
+		const first = parseRecipe('Add @milk{2%tbsp} and @milk{100%ml}.');
+		const second = parseRecipe('Add @milk{100%ml} and @milk{2%tbsp}.');
+		expect(ingredientRows(first, 1, 'original')).toMatchObject([{ name: 'milk', amount: '130 ml' }]);
+		expect(ingredientRows(second, 1, 'original')).toMatchObject([{ name: 'milk', amount: '130 ml' }]);
+		expect(ingredientRows(first, 1, 'imperial')).toMatchObject([{ name: 'milk', amount: '0.55 cup' }]);
+	});
+
+	it('adds metric and imperial amounts in the original units as metric', () => {
+		const milk = parseRecipe('Add @milk{1%cup} and @milk{100%ml}.');
+		expect(ingredientRows(milk, 1, 'original')).toMatchObject([{ name: 'milk', amount: '337 ml' }]);
+		expect(ingredientRows(milk, 1, 'imperial')).toMatchObject([{ name: 'milk', amount: '1.42 cups' }]);
 	});
 
 	it('joins amounts that do not add up', () => {

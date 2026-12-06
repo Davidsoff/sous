@@ -12,10 +12,13 @@ vi.mock('#lib/ui/kit.ts', () => kit);
 
 let fetch: ReturnType<typeof vi.fn>;
 beforeEach(() => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	vi.setSystemTime(new Date(2026, 11, 5, 12));
 	fetch = vi.fn(async () => Response.json({}));
 	vi.stubGlobal('fetch', fetch);
 });
 afterEach(() => {
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	vi.clearAllMocks();
 	toast.dismiss();
@@ -48,6 +51,14 @@ describe('pantry page', () => {
 		expect(screen.getByRole('button', { name: 'Actions for Milk' })).toBeTruthy();
 		expect(screen.getByRole('button', { name: 'Add item' }).hasAttribute('disabled')).toBe(false);
 		expect(screen.queryByRole('alert')).toBeNull();
+	});
+
+	it('counts the days to expiry from the browser date, not the server date', async () => {
+		vi.setSystemTime(new Date(2026, 11, 6, 0, 30));
+		show();
+		const fridge = screen.getByRole('region', { name: 'fridge' });
+		await waitFor(() => expect(within(fridge).getByText('Expires tomorrow')).toBeTruthy());
+		expect(within(fridge).queryByText('Expires in 2 days')).toBeNull();
 	});
 
 	it('filters by item or section', async () => {

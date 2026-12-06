@@ -290,9 +290,48 @@ describe('addQuantities', () => {
 	});
 	it('adds spoons', () => {
 		expect(addQuantities([q(1, 'tsp'), q(1, 'tsp')])).toEqual([q(2, 'tsp')]);
-		const result = addQuantities([q(2, 'tbsp'), q(2, 'tbsp')]);
-		expect(result[0].unit).toBe('cup');
-		expect(firstNumber(result[0].value)).toBeCloseTo(0.25, 3);
+		expect(addQuantities([q(2, 'tbsp'), q(2, 'tbsp')])).toEqual([q(4, 'tbsp')]);
+		expect(addQuantities([q(3, 'el'), q(2, 'el')])).toEqual([q(5, 'el')]);
+		expect(addQuantities([q(4, 'tsp'), q(4, 'tsp')])).toEqual([q(8, 'tsp')]);
+	});
+	it('adds teaspoons and tablespoons in the largest spoon that the sum fills', () => {
+		const [tbsp] = addQuantities([q(1, 'tsp'), q(1, 'tbsp')]);
+		expect(tbsp.unit).toBe('tbsp');
+		expect(firstNumber(tbsp.value)).toBeCloseTo(4 / 3, 6);
+		expect(addQuantities([q(1, 'tbsp'), q(0, 'tsp')])).toEqual([q(1, 'tbsp')]);
+		const [tsp] = addQuantities([q(0.5, 'tbsp'), q(1, 'tsp')]);
+		expect(tsp.unit).toBe('tsp');
+		expect(firstNumber(tsp.value)).toBeCloseTo(2.5, 6);
+	});
+	it('adds spoons and metric amounts in metric, in each order', () => {
+		const [first] = addQuantities([q(2, 'tbsp'), q(100, 'ml')]);
+		const [second] = addQuantities([q(100, 'ml'), q(2, 'tbsp')]);
+		expect(first.unit).toBe('ml');
+		expect(firstNumber(first.value)).toBeCloseTo(129.57, 2);
+		expect(second).toEqual(first);
+	});
+	it('adds spoons and imperial amounts in imperial', () => {
+		const [sum] = addQuantities([q(4, 'tbsp'), q(1, 'cup')]);
+		expect(sum.unit).toBe('cup');
+		expect(firstNumber(sum.value)).toBeCloseTo(1.25, 6);
+	});
+	it('adds metric and imperial amounts in metric, in each order', () => {
+		const [first] = addQuantities([q(1, 'cup'), q(100, 'ml')]);
+		const [second] = addQuantities([q(100, 'ml'), q(1, 'cup')]);
+		expect(first.unit).toBe('ml');
+		expect(firstNumber(first.value)).toBeCloseTo(336.59, 2);
+		expect(second).toEqual(first);
+	});
+	it('keeps a sum of imperial amounts imperial', () => {
+		const [inches] = addQuantities([q(1, 'in'), q(2, 'in')]);
+		expect(inches.unit).toBe('in');
+		expect(firstNumber(inches.value)).toBeCloseTo(3, 6);
+		const [pounds] = addQuantities([q(1, 'lb'), q(1, 'lb')]);
+		expect(pounds.unit).toBe('lb');
+		expect(firstNumber(pounds.value)).toBeCloseTo(2, 6);
+	});
+	it('picks the clearest time unit', () => {
+		expect(addQuantities([q(30, 'min'), q(30, 'min')])).toEqual([q(1, 'h')]);
 	});
 	it('adds counts and unknown units separately', () => {
 		expect(addQuantities([q(2), q(3), q(1, 'clove'), q(2, 'Clove')])).toEqual([q(5), q(3, 'clove')]);

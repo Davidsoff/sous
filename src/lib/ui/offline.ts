@@ -8,6 +8,7 @@ export interface RequestInfo {
 	method: string;
 	url: string;
 	mode: string;
+	referrer: string;
 }
 
 export interface ResponseInfo {
@@ -17,7 +18,7 @@ export interface ResponseInfo {
 }
 
 const NEVER_CACHED = ['/api/sync', '/api/import', '/healthz'];
-const NETWORK_FIRST = ['/api/recipes', '/images'];
+const PHOTO_PAGES = ['/recipes', '/cook'];
 
 export function cacheNames(version: string): { shell: string; runtime: string } {
 	return { shell: `${CACHE_PREFIX}shell-${version}`, runtime: `${CACHE_PREFIX}runtime-${version}` };
@@ -33,6 +34,12 @@ function under(pathname: string, base: string): boolean {
 	return pathname === base || pathname.startsWith(`${base}/`);
 }
 
+function photoPage(referrer: string, origin: string): boolean {
+	if (!URL.canParse(referrer)) return false;
+	const url = new URL(referrer);
+	return url.origin === origin && PHOTO_PAGES.some((base) => under(url.pathname, base));
+}
+
 export function cacheStrategy(request: RequestInfo, origin: string, precached: ReadonlySet<string>): CacheStrategy {
 	if (request.method !== 'GET') return 'none';
 	const url = new URL(request.url);
@@ -40,7 +47,9 @@ export function cacheStrategy(request: RequestInfo, origin: string, precached: R
 	if (precached.has(url.pathname)) return 'precache';
 	if (NEVER_CACHED.some((base) => under(url.pathname, base))) return 'none';
 	if (request.mode === 'navigate' || url.pathname.endsWith('/__data.json')) return 'network-first';
-	return NETWORK_FIRST.some((base) => under(url.pathname, base)) ? 'network-first' : 'none';
+	// Thumbnails on other pages would push saved recipes out; the HTTP cache keeps those.
+	if (under(url.pathname, '/images')) return photoPage(request.referrer, origin) ? 'network-first' : 'none';
+	return under(url.pathname, '/api/recipes') ? 'network-first' : 'none';
 }
 
 // Only a plain, same-origin 200 is kept: never a redirect (an expired sign-in) or an error.

@@ -15,7 +15,10 @@ export interface GitOptions {
 	branch: string;
 	env?: Record<string, string>;
 	committer: Author;
+	networkTimeoutMs?: number;
 }
+
+export const NETWORK_TIMEOUT_MS = 120_000;
 
 export interface LogEntry {
 	hash: string;
@@ -59,7 +62,9 @@ export function sshEnv(keyFile: string, knownHostsFile: string | null): Record<s
 	const hosts = knownHostsFile
 		? `-o UserKnownHostsFile=${quote(knownHostsFile)} -o StrictHostKeyChecking=yes`
 		: '-o StrictHostKeyChecking=accept-new';
-	return { GIT_SSH_COMMAND: `ssh -i ${quote(keyFile)} -o IdentitiesOnly=yes ${hosts}` };
+	// ssh closes a connection to a server that stops answering, often before the git time limit.
+	const alive = '-o ConnectTimeout=30 -o ServerAliveInterval=15';
+	return { GIT_SSH_COMMAND: `ssh -i ${quote(keyFile)} -o IdentitiesOnly=yes ${hosts} ${alive}` };
 }
 
 export function parseLog(output: string): LogEntry[] {
@@ -80,7 +85,8 @@ export class GitRepo {
 		return this.options.dir;
 	}
 
-	run(args: string[], extraEnv: Record<string, string> = {}): Promise<string> {
+	// A timeout of 0 means no time limit.
+	run(args: string[], extraEnv: Record<string, string> = {}, timeoutMs = 0): Promise<string> {
 		return new Promise((resolve, reject) => {
 			execFile(
 				'git',
@@ -96,10 +102,14 @@ export class GitRepo {
 						...this.options.env,
 						...extraEnv
 					},
-					maxBuffer: 64 * 1024 * 1024
+					maxBuffer: 64 * 1024 * 1024,
+					timeout: timeoutMs,
+					killSignal: 'SIGKILL'
 				},
 				(error, stdout, stderr) => {
-					if (error) {
+					if (error?.killed) {
+						reject(new GitError(`git ${args[0]} took longer than ${timeoutMs / 1000} s`, args, String(stderr)));
+					} else if (error) {
 						const detail = String(stderr).trim() || error.message;
 						reject(new GitError(`git ${args[0]} failed: ${detail}`, args, String(stderr)));
 					} else {
@@ -110,15 +120,19 @@ export class GitRepo {
 		});
 	}
 
+	private network(args: string[]): Promise<string> {
+		return this.run(args, {}, this.options.networkTimeoutMs ?? NETWORK_TIMEOUT_MS);
+	}
+
 	async init(): Promise<void> {
 		await mkdir(this.dir, { recursive: true });
 		const hasGit = existsSync(join(this.dir, '.git'));
 		if (!hasGit) {
 			const entries = await readdir(this.dir);
 			if (this.options.remote && entries.length === 0) {
-				await this.run(['clone', '--branch', this.options.branch, '--', this.options.remote, '.']).catch(async (error) => {
+				await this.network(['clone', '--branch', this.options.branch, '--', this.options.remote, '.']).catch(async (error) => {
 					if (!(error instanceof GitError) || !/not found|Could not find remote branch/i.test(error.stderr)) throw error;
-					await this.run(['clone', '--', this.options.remote!, '.']);
+					await this.network(['clone', '--', this.options.remote!, '.']);
 					await this.run(['checkout', '-B', this.options.branch]);
 				});
 			} else {
@@ -160,23 +174,19 @@ export class GitRepo {
 		return unique.filter((path) => tracked.has(path) || existsSync(join(this.dir, path)));
 	}
 
-	private async remoteBranchExists(): Promise<boolean> {
-		const out = await this.run(['ls-remote', '--heads', 'origin', this.options.branch]);
-		return out !== '';
-	}
-
 	// On conflicting lines the local change wins; the remote version stays in history.
 	async sync(): Promise<{ pulled: boolean; pushed: boolean }> {
 		if (!this.options.remote) return { pulled: false, pushed: false };
 		const branch = this.options.branch;
 		const before = await this.head();
-		if (!(await this.remoteBranchExists())) {
+		await this.network(['fetch', '--quiet', '--prune', 'origin']);
+		const remote = `refs/remotes/origin/${branch}`;
+		const remoteHash = await this.run(['rev-parse', '--verify', '--quiet', remote]).catch(() => '');
+		if (!remoteHash) {
 			if (!before) return { pulled: false, pushed: false };
-			await this.run(['push', '--quiet', '-u', 'origin', `HEAD:${branch}`]);
+			await this.network(['push', '--quiet', '-u', 'origin', `HEAD:${branch}`]);
 			return { pulled: false, pushed: true };
 		}
-		await this.run(['fetch', '--quiet', 'origin', branch]);
-		const remote = `origin/${branch}`;
 		if (!before) {
 			await this.run(['reset', '--quiet', '--hard', remote]);
 			return { pulled: true, pushed: false };
@@ -189,7 +199,7 @@ export class GitRepo {
 		}
 		const after = await this.head();
 		const ahead = Number(await this.run(['rev-list', '--count', `${remote}..HEAD`]));
-		if (ahead > 0) await this.run(['push', '--quiet', 'origin', `HEAD:${branch}`]);
+		if (ahead > 0) await this.network(['push', '--quiet', 'origin', `HEAD:${branch}`]);
 		const merged = Number(await this.run(['rev-list', '--count', `${before}..${after}`]));
 		return { pulled: merged > 0, pushed: ahead > 0 };
 	}

@@ -41,7 +41,7 @@ export function ingredientRows(recipe: ParsedRecipe, factor: number, system: Uni
 		if (ingredient.note && !entry.row.notes.includes(ingredient.note)) entry.row.notes.push(ingredient.note);
 	}
 	return [...rows.values()].map(({ row, quantities }) => {
-		// Adding picks the clearest unit, which would turn a single 4 tbsp into ¼ cup.
+		// Adding picks the clearest unit, which would turn a single 1500 ml into 1.5 l.
 		const present = quantities.filter((q): q is Quantity => q !== null);
 		const amounts = (present.length > 1 ? addQuantities(present) : present).map((q) => displayAmount(q, 1, 'original'));
 		return { ...row, amount: amounts.length ? amounts.join(' + ') : null };

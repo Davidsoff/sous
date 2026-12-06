@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Input } from '@ui-sdk/svelte/input';
@@ -15,6 +16,7 @@
 	import { refresh } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
 	import { actionLabel, groupPantry, itemId, pantryBadges, pantryDetails, sectionNames, type PantryItemBody } from '#lib/ui/pantry.ts';
+	import { localIsoDate } from '#lib/ui/plan.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -28,7 +30,12 @@
 	const locked = $derived(data.pantry.error !== null);
 	const groups = $derived(groupPantry(items, filter));
 	const sections = $derived(sectionNames(items));
-	const today = $derived(new Date(`${data.today}T00:00:00Z`));
+	// The server's clock may be in another time zone than the browser's.
+	let browserToday = $state<string | null>(null);
+	onMount(() => {
+		browserToday = localIsoDate();
+	});
+	const today = $derived(new Date(`${browserToday ?? data.today}T00:00:00Z`));
 
 	function openEditor(item: PantryItem | null) {
 		editing = item;

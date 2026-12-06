@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { gitConfigEnv, GitError, GitRepo, parseLog, remoteAuthEnv, sshEnv, tokenAuthEnv } from './git';
+import { gitConfigEnv, GitError, GitRepo, NETWORK_TIMEOUT_MS, parseLog, remoteAuthEnv, sshEnv, tokenAuthEnv } from './git';
 import { alice, git, remoteWithRecipes, repoAt, tempDir } from './test-helpers';
 
 let root: { dir: string; cleanup: () => void };
@@ -30,10 +30,10 @@ describe('environment helpers', () => {
 
 	it('builds an ssh command', () => {
 		expect(sshEnv("/keys/it's", null).GIT_SSH_COMMAND).toBe(
-			"ssh -i '/keys/it'\\''s' -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+			"ssh -i '/keys/it'\\''s' -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15"
 		);
 		expect(sshEnv('/k', '/hosts').GIT_SSH_COMMAND).toBe(
-			"ssh -i '/k' -o IdentitiesOnly=yes -o UserKnownHostsFile='/hosts' -o StrictHostKeyChecking=yes"
+			"ssh -i '/k' -o IdentitiesOnly=yes -o UserKnownHostsFile='/hosts' -o StrictHostKeyChecking=yes -o ConnectTimeout=30 -o ServerAliveInterval=15"
 		);
 	});
 
@@ -164,6 +164,13 @@ describe('GitRepo without a remote', () => {
 		});
 	});
 
+	it('does not call too much output a timeout', async () => {
+		const repo = repoAt(join(root.dir, 'local'), null);
+		await repo.init();
+		const error = await repo.run(['-c', 'alias.big=!head -c 70000000 /dev/zero', 'big'], {}, 60_000).catch((e: unknown) => e);
+		expect(error).toMatchObject({ name: 'GitError', message: expect.stringMatching(/^git -c failed: .*maxBuffer/) });
+	});
+
 	it('reports failures without output, and does not hide them in the log', async () => {
 		const repo = repoAt(join(root.dir, 'missing'), null);
 		await expect(repo.run(['status'])).rejects.toMatchObject({ message: expect.stringMatching(/^git status failed: .*ENOENT/), stderr: '' });
@@ -285,5 +292,48 @@ describe('GitRepo with a remote', () => {
 		await expect(b.sync()).rejects.toBeInstanceOf(GitError);
 		expect(existsSync(join(b.dir, '.git', 'rebase-merge'))).toBe(false);
 		expect(readFileSync(join(b.dir, 'Pasta.cook'), 'utf8')).toBe('changed\n');
+	});
+});
+
+describe('GitRepo time limits', () => {
+	// The fake ssh hangs; with `stall: 'receive'` it serves fetches and hangs only on a push.
+	function slowRepo(dir: string, remote = 'ssh://git@example.invalid/recipes.git', stall = '*') {
+		const script = `case "$1" in ${stall}) sleep 30;; *) eval "$1";; esac`;
+		const env = { GIT_SSH_COMMAND: `sh -c '${script}'`, GIT_SSH_VARIANT: 'simple' };
+		return new GitRepo({ dir, remote, branch: 'main', committer: alice, env, networkTimeoutMs: 500 });
+	}
+
+	it('waits 120 s for the network by default', () => {
+		expect(NETWORK_TIMEOUT_MS).toBe(120_000);
+	});
+
+	it('stops a clone that takes too long', async () => {
+		const started = Date.now();
+		await expect(slowRepo(join(root.dir, 'a')).init()).rejects.toMatchObject({
+			name: 'GitError',
+			message: 'git clone took longer than 0.5 s',
+			args: expect.arrayContaining(['clone'])
+		});
+		expect(Date.now() - started).toBeLessThan(5_000);
+	});
+
+	it('stops a fetch that takes too long', async () => {
+		const dir = join(root.dir, 'a');
+		mkdirSync(dir);
+		writeFileSync(join(dir, 'Mine.cook'), 'mine\n');
+		const repo = slowRepo(dir);
+		await repo.init();
+		await expect(repo.sync()).rejects.toMatchObject({ message: 'git fetch took longer than 0.5 s', args: expect.arrayContaining(['fetch']) });
+	});
+
+	it('stops a push that takes too long', async () => {
+		const remote = remoteWithRecipes(root.dir, { 'Pasta.cook': 'x\n' });
+		const dir = join(root.dir, 'a');
+		await repoAt(dir, remote).init();
+		const repo = slowRepo(dir, `ssh://git@example.invalid${remote}`, '*receive-pack*');
+		await repo.init();
+		writeFileSync(join(dir, 'Soup.cook'), 'Boil @water.\n');
+		await repo.commit('Add soup', alice);
+		await expect(repo.sync()).rejects.toMatchObject({ message: 'git push took longer than 0.5 s', args: expect.arrayContaining(['push']) });
 	});
 });

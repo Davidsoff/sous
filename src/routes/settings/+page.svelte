@@ -14,9 +14,9 @@
 
 	let { data }: PageProps = $props();
 
-	let aisleText = $derived(data.aisles.text);
-	let savedText = $derived(data.aisles.text);
-	let sync = $derived(data.sync);
+	const savedText = $derived(data.aisles.text);
+	let aisleText = $derived(savedText);
+	const sync = $derived(data.sync);
 	const problems = $derived(aisleProblems(savedText));
 
 	interface PantryView {
@@ -26,12 +26,7 @@
 	async function saveAisles() {
 		await mutate(() => api<PantryView>('/api/pantry', { json: { action: 'aisles', text: aisleText } }), {
 			failure: 'Couldn’t save the aisles',
-			success: (view) => aislesSavedText(view.aisles.categories.length),
-			after: (view) => {
-				savedText = view.aisles.text;
-				aisleText = view.aisles.text;
-				return refresh();
-			}
+			success: (view) => aislesSavedText(view.aisles.categories.length)
 		});
 	}
 
@@ -39,7 +34,6 @@
 		await mutate(() => api<typeof data.sync>('/api/sync', { method: 'POST' }), {
 			failure: 'Couldn’t sync',
 			after: (status) => {
-				sync = status;
 				if (status.lastError) toast.error('Sync failed', { description: status.lastError });
 				else toast.success('Synced');
 				return refresh();

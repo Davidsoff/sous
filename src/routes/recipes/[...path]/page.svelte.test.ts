@@ -105,6 +105,26 @@ describe('recipe page', () => {
 		expect(ingredients()).toEqual(['300 g flour', '375 ml milk']);
 	});
 
+	it('keeps the chosen servings when the page data refreshes', async () => {
+		const user = userEvent.setup();
+		const { rerender } = show(pageData(text, 3));
+		await user.click(screen.getByRole('button', { name: 'More servings' }));
+		await waitFor(() => expect(ingredients()).toEqual(['400 g flour', '500 ml milk']));
+		await rerender({ data: pageData(text, 3) });
+		expect((screen.getByRole('textbox', { name: 'Servings' }) as HTMLInputElement).value).toBe('4');
+		expect(ingredients()).toEqual(['400 g flour', '500 ml milk']);
+	});
+
+	it('starts again from the base servings on another recipe', async () => {
+		const user = userEvent.setup();
+		const { rerender } = show();
+		await user.click(screen.getByRole('button', { name: 'More servings' }));
+		await waitFor(() => expect(ingredients()).toEqual(['300 g flour', '375 ml milk']));
+		await rerender({ data: { ...pageData(), path: 'Breakfast/Waffles' } });
+		expect((screen.getByRole('textbox', { name: 'Servings' }) as HTMLInputElement).value).toBe('2');
+		expect(ingredients()).toEqual(['200 g flour', '250 ml milk']);
+	});
+
 	it('explains why a recipe without servings can’t be scaled', () => {
 		show(pageData('Whisk @flour{200%g}.'));
 		expect((screen.getByRole('textbox', { name: 'Servings' }) as HTMLInputElement).disabled).toBe(true);

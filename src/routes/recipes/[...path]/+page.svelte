@@ -23,8 +23,14 @@
 	let { data }: PageProps = $props();
 
 	const title = $derived(data.summary.title);
+	const path = $derived(data.path);
 	const base = $derived(data.parsed.meta.servings);
-	let servings = $derived<number | null>(base ? (data.servings ?? base) : null);
+	const linked = $derived(data.servings);
+	let servings = $derived.by<number | null>(() => {
+		// Reads path so that another recipe starts again from its own servings.
+		void path;
+		return base ? (linked ?? base) : null;
+	});
 	let units = $state<UnitSystem>('original');
 	const factor = $derived(servingsFactor(base, servings));
 	const confirmDelete = createConfirmDialog();

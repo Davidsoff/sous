@@ -13,7 +13,7 @@ vi.mock('#lib/ui/kit.ts', () => kit);
 
 beforeEach(() => {
 	localStorage.clear();
-	kit.refresh.mockClear();
+	kit.refresh.mockReset();
 });
 afterEach(() => {
 	vi.unstubAllGlobals();
@@ -23,7 +23,11 @@ afterEach(() => {
 
 function show(data = pageData()) {
 	render(OverlayHost);
-	render(Page, { data, params: {}, form: undefined } as unknown as PageProps);
+	return render(Page, { data, params: {}, form: undefined } as unknown as PageProps);
+}
+
+function refreshTo(view: ReturnType<typeof show>, overrides: Parameters<typeof pageData>[0]) {
+	kit.refresh.mockImplementation(() => view.rerender({ data: pageData(overrides) }));
 }
 
 function body(fetch: ReturnType<typeof vi.fn>, call = 0) {
@@ -43,7 +47,7 @@ describe('aisles', () => {
 		const saved = '[Produce]\ntomato\n[Dairy]\nmilk\n';
 		const fetch = vi.fn(async () => Response.json(pantryView(saved, 2)));
 		vi.stubGlobal('fetch', fetch);
-		show();
+		refreshTo(show(), { aisles: pantryView(saved, 2).aisles });
 		const user = userEvent.setup();
 		const field = screen.getByLabelText<HTMLTextAreaElement>('Aisle list');
 		await user.clear(field);
@@ -53,13 +57,24 @@ describe('aisles', () => {
 		await screen.findByText('Saved 2 aisles');
 		expect(fetch).toHaveBeenCalledWith('/api/pantry', expect.objectContaining({ method: 'POST' }));
 		expect(body(fetch)).toEqual({ action: 'aisles', text: '[Produce]\ntomato\n[Dairy]\nmilk' });
-		expect(field.value).toBe(saved);
+		await waitFor(() => expect(field.value).toBe(saved));
 		expect(kit.refresh).toHaveBeenCalledTimes(1);
 	});
 
-	it('lists problems in the saved text from the response', async () => {
-		vi.stubGlobal('fetch', vi.fn(async () => Response.json(pantryView('salt\n[Produce]\ntomato\n[produce]\n', 2))));
-		show();
+	it('keeps an unsaved edit when the page data refreshes', async () => {
+		const view = show();
+		const user = userEvent.setup();
+		const field = screen.getByLabelText<HTMLTextAreaElement>('Aisle list');
+		await user.type(field, 'basil');
+		await view.rerender({ data: pageData({ sync: { remote: true, lastSync: null, lastError: null, pendingChanges: 0, syncing: false } }) });
+		expect(field.value).toBe('[Produce]\ntomato\nbasil');
+		expect(within(screen.getByRole('region', { name: 'Sync' })).getByText('Not yet')).toBeTruthy();
+	});
+
+	it('lists problems in the saved text after the refresh', async () => {
+		const saved = pantryView('salt\n[Produce]\ntomato\n[produce]\n', 2);
+		vi.stubGlobal('fetch', vi.fn(async () => Response.json(saved)));
+		refreshTo(show(), { aisles: saved.aisles });
 		await userEvent.setup().click(screen.getByRole('button', { name: 'Save aisles' }));
 		const notice = await screen.findByRole('status', { name: 'Problems in the aisle list' });
 		const items = within(notice).getAllByRole('listitem').map((li) => li.textContent);
@@ -108,7 +123,7 @@ describe('sync', () => {
 		const status = { remote: true, lastSync: new Date().toISOString(), lastError: null, pendingChanges: 0, syncing: false };
 		const fetch = vi.fn(async () => Response.json(status));
 		vi.stubGlobal('fetch', fetch);
-		show();
+		refreshTo(show(), { sync: status });
 		await userEvent.setup().click(screen.getByRole('button', { name: 'Sync now' }));
 		await screen.findByText('Synced');
 		expect(fetch).toHaveBeenCalledWith('/api/sync', expect.objectContaining({ method: 'POST' }));
@@ -121,7 +136,7 @@ describe('sync', () => {
 	it('reports a sync that ran but failed', async () => {
 		const status = { remote: true, lastSync: null, lastError: 'Push rejected', pendingChanges: 1, syncing: false };
 		vi.stubGlobal('fetch', vi.fn(async () => Response.json(status)));
-		show();
+		refreshTo(show(), { sync: status });
 		await userEvent.setup().click(screen.getByRole('button', { name: 'Sync now' }));
 		await screen.findByText('Sync failed');
 		await waitFor(() => expect(screen.getAllByText('Push rejected').length).toBeGreaterThan(0));

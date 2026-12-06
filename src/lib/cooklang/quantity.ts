@@ -5,6 +5,7 @@ import {
 	findUnit,
 	fromBase,
 	toBase,
+	unitById,
 	unitKey,
 	unitLabel,
 	type UnitDef
@@ -226,14 +227,26 @@ function fromBounds([start, end]: Bounds): QuantityValue {
 }
 
 interface Bucket {
-	key: string;
 	sum: Bounds;
 	unit: string | null;
-	def: UnitDef | null;
-	system: 'metric' | 'imperial';
+	defs: UnitDef[];
+}
+
+const SPOONS = new Set(['tsp', 'tbsp']);
+
+function sumUnit(defs: UnitDef[], base: number): UnitDef {
+	const [first] = defs;
+	// A sum of spoons only stays in spoons: the largest spoon, if the sum fills one.
+	if (defs.every((def) => SPOONS.has(def.id))) {
+		const [smallest, largest] = defs.length > 1 ? [unitById('tsp'), unitById('tbsp')] : [first, first];
+		return base >= largest.toBase ? largest : smallest;
+	}
+	const system = defs.some((def) => def.system === 'metric') ? 'metric' : 'imperial';
+	return bestUnit(base, first.dimension, system);
 }
 
 // Amounts in convertible units are summed (200 g + 0.5 kg = 700 g); amounts that can't be added stay separate.
+// The sum is metric if one amount is metric, else imperial. The input order does not matter.
 export function addQuantities(quantities: Array<Quantity | null>): Quantity[] {
 	const buckets = new Map<string, Bucket>();
 	const texts: Quantity[] = [];
@@ -253,24 +266,19 @@ export function addQuantities(quantities: Array<Quantity | null>): Quantity[] {
 		const existing = buckets.get(key);
 		if (existing) {
 			existing.sum = [existing.sum[0] + base[0], existing.sum[1] + base[1]];
+			if (def && !existing.defs.includes(def)) existing.defs.push(def);
 		} else {
-			buckets.set(key, {
-				key,
-				sum: base,
-				unit: quantity.unit,
-				def,
-				system: def?.system === 'metric' ? 'metric' : 'imperial'
-			});
+			buckets.set(key, { sum: base, unit: quantity.unit, defs: def ? [def] : [] });
 		}
 	}
 	const result: Quantity[] = [];
 	for (const bucket of buckets.values()) {
-		if (!bucket.def) {
+		if (bucket.defs.length === 0) {
 			result.push({ value: fromBounds(bucket.sum), unit: bucket.unit, scalable: true });
 			continue;
 		}
-		const target = bestUnit(bucket.sum[0], bucket.def.dimension, bucket.system);
-		const unit = target.id === bucket.def.id ? bucket.unit : target.id;
+		const target = sumUnit(bucket.defs, bucket.sum[0]);
+		const unit = target === bucket.defs[0] ? bucket.unit : target.id;
 		result.push({
 			value: fromBounds([fromBase(bucket.sum[0], target), fromBase(bucket.sum[1], target)]),
 			unit,

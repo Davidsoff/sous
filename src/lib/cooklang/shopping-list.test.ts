@@ -280,6 +280,15 @@ describe('buildShoppingList', () => {
 		expect(groups[2].rows[0].optionalOnly).toBe(true);
 	});
 
+	it('adds spoons in spoons', () => {
+		const spoons: Need[] = [
+			{ name: 'oil', quantity: parseQuantity('3%el'), optional: false, source: 'A' },
+			{ name: 'oil', quantity: parseQuantity('2%el'), optional: false, source: 'B' }
+		];
+		const [group] = buildShoppingList(spoons, aisle, pantry, new Map());
+		expect(group.rows[0].quantities).toEqual([parseQuantity('5%el')]);
+	});
+
 	it('marks checked and pantry items', () => {
 		const groups = build();
 		expect(groups[0].rows[1].checked).toBe(true);

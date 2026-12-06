@@ -347,6 +347,20 @@ describe('RecipeStore details', () => {
 		expect(store.list().map((s) => s.path)).toEqual(['Soup']);
 	});
 
+	it('keeps a recipe saved during a re-index in the list', async () => {
+		const store = storeAt(join(root.dir, 'local'), null);
+		await store.repo.init();
+		mkdirSync(join(store.root, 'z'), { recursive: true });
+		for (let i = 0; i < 200; i++) writeFileSync(join(store.root, 'z', `r${i}.cook`), `@egg{${i}}\n`);
+		await store.start();
+		// Change the files so that the walk parses them again, as after a pull.
+		for (let i = 0; i < 200; i++) writeFileSync(join(store.root, 'z', `r${i}.cook`), `@egg{${i + 1}}\n`);
+		const walking = store.reindex();
+		await store.save('Soup', '@water{1%l}', alice);
+		await walking;
+		expect(store.list().some((s) => s.path === 'Soup')).toBe(true);
+	});
+
 	it('deletes data files that do not exist without failing', async () => {
 		const store = storeAt(join(root.dir, 'local'), null);
 		await store.start();

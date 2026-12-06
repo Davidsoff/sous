@@ -11,7 +11,7 @@
 	import type { SortOrder } from '#lib/ui/search.ts';
 	import { navigate } from '#lib/ui/kit.ts';
 	import { countLabel, folderOptions, isFiltered, libraryHref, parseLibraryParams, SORT_OPTIONS, withCurrent } from '#lib/ui/library.ts';
-	import { allTags, filterRecipes, type LibraryFilter } from '#lib/ui/search.ts';
+	import { allTags, filterRecipes, searchIndex, type LibraryFilter } from '#lib/ui/search.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -23,7 +23,8 @@
 	let sort = $state<SortOrder | null>(initial.sort);
 
 	const filter = $derived<LibraryFilter>({ query, folder: folder || null, tag: tag || null, sort: sort ?? 'title' });
-	const results = $derived(filterRecipes(data.recipes, filter));
+	const index = $derived(searchIndex(data.recipes));
+	const results = $derived(filterRecipes(index, filter));
 	const filtered = $derived(isFiltered(filter));
 	const folders = $derived(folderOptions(data.folders, filter.folder));
 	const tags = $derived(withCurrent(allTags(data.recipes), filter.tag));

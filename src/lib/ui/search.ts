@@ -13,21 +13,32 @@ function fold(text: string): string {
 	return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
-// join() writes null fields as empty strings.
-function haystack(recipe: RecipeSummary): string {
-	return fold([recipe.title, recipe.description, recipe.folder, recipe.course, recipe.cuisine, ...recipe.tags, ...recipe.ingredients].join('\n'));
+export interface SearchEntry {
+	recipe: RecipeSummary;
+	text: string;
+	tags: string[];
 }
 
-export function filterRecipes(recipes: RecipeSummary[], filter: LibraryFilter): RecipeSummary[] {
+// join() writes null fields as empty strings.
+export function searchIndex(recipes: RecipeSummary[]): SearchEntry[] {
+	return recipes.map((recipe) => ({
+		recipe,
+		text: fold([recipe.title, recipe.description, recipe.folder, recipe.course, recipe.cuisine, ...recipe.tags, ...recipe.ingredients].join('\n')),
+		tags: recipe.tags.map(fold)
+	}));
+}
+
+export function filterRecipes(index: SearchEntry[], filter: LibraryFilter): RecipeSummary[] {
 	// Empty words from extra spaces match every recipe, so they need no filter.
 	const words = fold(filter.query).split(/\s+/);
 	const tag = filter.tag ? fold(filter.tag) : null;
-	const matches = recipes.filter((recipe) => {
-		if (filter.folder && recipe.folder !== filter.folder && !recipe.folder.startsWith(`${filter.folder}/`)) return false;
-		if (tag && !recipe.tags.some((t) => fold(t) === tag)) return false;
-		const text = haystack(recipe);
-		return words.every((word) => text.includes(word));
-	});
+	const matches = index
+		.filter(({ recipe, text, tags }) => {
+			if (filter.folder && recipe.folder !== filter.folder && !recipe.folder.startsWith(`${filter.folder}/`)) return false;
+			if (tag && !tags.includes(tag)) return false;
+			return words.every((word) => text.includes(word));
+		})
+		.map(({ recipe }) => recipe);
 	const byTitle = (a: RecipeSummary, b: RecipeSummary) => a.title.localeCompare(b.title);
 	switch (filter.sort) {
 		case 'time':

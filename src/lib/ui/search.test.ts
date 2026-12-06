@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RecipeSummary } from '../cooklang/types';
-import { allTags, filterRecipes, type LibraryFilter } from './search';
+import { allTags, filterRecipes, searchIndex, type LibraryFilter } from './search';
 
 function recipe(path: string, extra: Partial<RecipeSummary> = {}): RecipeSummary {
 	const parts = path.split('/');
@@ -30,7 +30,7 @@ const recipes = [
 ];
 
 const base: LibraryFilter = { query: '', folder: null, tag: null, sort: 'title' };
-const titles = (filter: Partial<LibraryFilter>) => filterRecipes([...recipes], { ...base, ...filter }).map((r) => r.title);
+const titles = (filter: Partial<LibraryFilter>) => filterRecipes(searchIndex(recipes), { ...base, ...filter }).map((r) => r.title);
 
 describe('filterRecipes', () => {
 	it('sorts by title by default', () => {
@@ -62,6 +62,14 @@ describe('filterRecipes', () => {
 	it('sorts by time and by folder', () => {
 		expect(titles({ sort: 'time' })).toEqual(['Brownies', 'Pasta', 'Crème Brûlée Ramen', 'Soup']);
 		expect(titles({ sort: 'folder' })).toEqual(['Soup', 'Brownies', 'Pasta', 'Crème Brûlée Ramen']);
+	});
+});
+
+describe('searchIndex', () => {
+	it('folds the searchable text and the tags of each recipe once', () => {
+		const [pasta, ramen] = searchIndex(recipes);
+		expect(pasta).toEqual({ recipe: recipes[0], text: 'pasta\n\nmains\n\n\nquick\nitalian\nspaghetti\neggs', tags: ['quick', 'italian'] });
+		expect(ramen.text).toBe('creme brulee ramen\n\nmains/asian\n\njapanese\nnoodles');
 	});
 });
 

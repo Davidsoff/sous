@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const navigation = vi.hoisted(() => ({
 	goto: vi.fn(async () => {}),
+	invalidate: vi.fn(async () => {}),
 	invalidateAll: vi.fn(async () => {})
 }));
 vi.mock('$app/navigation', () => navigation);
 
-const { navigate, refresh } = await import('./kit');
+const { navigate, refresh, refreshSync } = await import('./kit');
 
 describe('kit', () => {
 	beforeEach(() => vi.clearAllMocks());
@@ -29,5 +30,14 @@ describe('kit', () => {
 		navigation.invalidateAll.mockReturnValueOnce(done);
 		expect(refresh()).toBe(done);
 		expect(navigation.invalidateAll).toHaveBeenCalledOnce();
+		expect(navigation.invalidate).not.toHaveBeenCalled();
+	});
+
+	it('refreshes only the loads that depend on the sync status', async () => {
+		const done = Promise.resolve();
+		navigation.invalidate.mockReturnValueOnce(done);
+		expect(refreshSync()).toBe(done);
+		expect(navigation.invalidate).toHaveBeenCalledExactlyOnceWith('sous:sync');
+		expect(navigation.invalidateAll).not.toHaveBeenCalled();
 	});
 });

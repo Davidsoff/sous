@@ -7,7 +7,7 @@ import Page from './+page.svelte';
 import type { PageProps } from './$types';
 import { pageData, shoppingView } from './fixtures';
 
-const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
+const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}), refreshSync: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);
 afterEach(() => {
 	vi.unstubAllGlobals();
@@ -60,7 +60,7 @@ test('an agent can check off an item, add one and change servings', async () => 
 		{ action: 'check', names: ['Potatoes'], checked: true },
 		{ action: 'add-items', items: ['6 eggs'] }
 	]);
-	expect(kit.refresh).toHaveBeenCalled();
+	expect(kit.refreshSync).toHaveBeenCalled();
 
 	const servings = await agent.act({ steps: [{ ref: 'Servings for Beef stew', action: 'setValue', args: [8] }] });
 	expect(servings.ok, servings.error?.message).toBe(true);
