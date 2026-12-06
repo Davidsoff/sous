@@ -109,6 +109,23 @@ describe('shopping list page', () => {
 		expect(screen.queryByText('Second view')).toBeNull();
 	});
 
+	it('takes a full refresh when the earlier of two overlapping check-offs finishes first', async () => {
+		const user = userEvent.setup();
+		let first: (response: Response) => void = () => {};
+		let second: (response: Response) => void = () => {};
+		stubFetch(new Promise<Response>((resolve) => (first = resolve)), new Promise<Response>((resolve) => (second = resolve)));
+		show();
+		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
+		await user.click(screen.getByRole('checkbox', { name: 'Milk' }));
+
+		first(Response.json(shoppingView({ warnings: ['First view'] })));
+		await waitFor(() => expect(kit.refresh).toHaveBeenCalledTimes(1));
+		second(Response.json(shoppingView({ warnings: ['Second view'] })));
+		await waitFor(() => expect(kit.refresh).toHaveBeenCalledTimes(2));
+		expect(kit.refreshSync).not.toHaveBeenCalled();
+		expect(screen.queryByText('Second view')).toBeNull();
+	});
+
 	it('keeps the saved view when only the sync status refreshes, and takes a full refresh', async () => {
 		const user = userEvent.setup();
 		const saved = shoppingView();

@@ -51,6 +51,7 @@
 	);
 
 	async function send(body: Record<string, unknown>, failure: string, success?: string): Promise<boolean> {
+		const alone = saving === 0;
 		const id = ++latest;
 		saving++;
 		try {
@@ -58,8 +59,8 @@
 				failure,
 				success,
 				after: (result) => {
-					// The server builds each view outside the lock, so an overlapping send can return an old list.
-					if (id !== latest || saving > 1) return refresh();
+					// The server builds each view outside the lock, so a send that overlapped another can return an old list.
+					if (!alone || id !== latest || saving > 1) return refresh();
 					view = result;
 					return refreshSync();
 				}
@@ -138,6 +139,7 @@
 	async function moveTo(aisle: string) {
 		const name = moving?.name;
 		if (!name) return;
+		latest++;
 		saving++;
 		// No toast on failure: MoveToAisleDialog shows the error.
 		try {
