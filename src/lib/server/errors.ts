@@ -12,6 +12,9 @@ export function statusFor(error: unknown): number | null {
 }
 
 export function messageFor(error: unknown): string {
-	if (error instanceof GitError) return `Git could not finish: ${error.stderr.trim().split('\n').pop() || error.message}`;
+	if (error instanceof GitError) {
+		const detail = error.stderr.trim().split('\n').findLast((line) => line !== '') ?? error.message;
+		return `Git could not finish: ${detail}`;
+	}
 	return error instanceof Error ? error.message : String(error);
 }

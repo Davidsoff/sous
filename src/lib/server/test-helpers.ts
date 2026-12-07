@@ -1,26 +1,27 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { GitRepo as GitRepository, type Author } from './git';
+import nodePath from 'node:path';
+import { GitRepository, type Author } from './git';
 import type { RecipeStore } from './store';
 
 export const committer: Author = { name: 'Sous', email: 'sous@test' };
 export const alice: Author = { name: 'Alice', email: 'alice@test' };
 
-export function tempDir(prefix = 'sous-'): { dir: string; cleanup: () => void } {
-	const dir = mkdtempSync(join(tmpdir(), prefix));
+export function temporaryDirectory(prefix = 'sous-'): { dir: string; cleanup: () => void } {
+	const directory = mkdtempSync(nodePath.join(tmpdir(), prefix));
 	return {
-		dir,
+		dir: directory,
 		cleanup: () => {
-			rmSync(dir, { recursive: true, force: true });
+			rmSync(directory, { recursive: true, force: true });
 		}
 	};
 }
 
-export function git(dir: string, ...arguments_: string[]): string {
+export function git(directory: string, ...arguments_: string[]): string {
+	// eslint-disable-next-line sonarjs/no-os-command-from-path -- the tests run the git found on PATH, as the server does
 	return execFileSync('git', arguments_, {
-		cwd: dir,
+		cwd: directory,
 		encoding: 'utf8',
 		env: {
 			...process.env,
@@ -33,14 +34,14 @@ export function git(dir: string, ...arguments_: string[]): string {
 }
 
 export function remoteWithRecipes(root: string, files: Record<string, string>): string {
-	const remote = join(root, 'remote.git');
-	const seed = join(root, 'seed');
-	execFileSync('git', ['init', '--bare', '--initial-branch', 'main', remote]);
-	execFileSync('git', ['init', '--initial-branch', 'main', seed]);
+	const remote = nodePath.join(root, 'remote.git');
+	const seed = nodePath.join(root, 'seed');
+	git(root, 'init', '--bare', '--initial-branch', 'main', remote);
+	git(root, 'init', '--initial-branch', 'main', seed);
 	for (const [file, content] of Object.entries(files)) {
-		const target = join(seed, file);
-		execFileSync('mkdir', ['-p', join(target, '..')]);
-		execFileSync('sh', ['-c', 'cat > "$1"', 'sh', target], { input: content });
+		const target = nodePath.join(seed, file);
+		mkdirSync(nodePath.dirname(target), { recursive: true });
+		writeFileSync(target, content);
 	}
 	git(seed, 'add', '.');
 	git(seed, 'commit', '-m', 'Seed');
@@ -49,9 +50,12 @@ export function remoteWithRecipes(root: string, files: Record<string, string>): 
 	return remote;
 }
 
-export function repoAt(dir: string, remote: string | null, branch = 'main'): GitRepository {
-	return new GitRepository({ dir, remote, branch, committer });
+export function repositoryAt(directory: string, remote: string | null, branch = 'main'): GitRepository {
+	return new GitRepository({ dir: directory, remote, branch, committer });
 }
+
+// The old names, until src/lib/server/services/test-store.ts uses the new ones.
+export { repositoryAt as repoAt, temporaryDirectory as tempDir };
 
 export function writeData(
 	store: RecipeStore,

@@ -2,14 +2,14 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-	gitConfigEnv as gitConfigEnvironment,
+	gitConfigEnvironment,
 	GitError,
-	GitRepo as GitRepository,
+	GitRepository,
 	NETWORK_TIMEOUT_MS,
 	parseLog,
-	remoteAuthEnv as remoteAuthEnvironment,
-	sshEnv as sshEnvironment,
-	tokenAuthEnv as tokenAuthEnvironment
+	remoteAuthEnvironment,
+	sshEnvironment,
+	tokenAuthEnvironment
 } from './git';
 import { alice, git, remoteWithRecipes, repoAt as repositoryAt, tempDir } from './test-helpers';
 
