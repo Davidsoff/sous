@@ -8,7 +8,7 @@ test('names the control and its buttons, and hides the buttons in print', () => 
 	const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings for Soup' });
 	expect(input.value).toBe('4');
 	expect(input.placeholder).toBe('–');
-	expect(container.querySelector('.servings [data-slot="number-input-control"]')).toBe(input);
+	expect(container.querySelector(':scope .servings [data-slot="number-input-control"]')).toBe(input);
 	for (const name of ['Fewer servings', 'More servings'])
 		expect(Object.hasOwn(screen.getByRole('button', { name }).dataset, 'printHide')).toBe(true);
 });

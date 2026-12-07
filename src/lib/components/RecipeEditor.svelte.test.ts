@@ -93,7 +93,7 @@ function summary(path: string, title = path): RecipeSummary {
 
 type Handler = (init: RequestInit) => Response | Promise<Response>;
 
-function server(routes: Record<string, Handler> = {}) {
+function server(routes: Partial<Record<string, Handler>> = {}) {
 	const fetch = vi.fn(async (url: string, init: RequestInit = {}) => {
 		const key = `${init.method ?? 'GET'} ${url}`;
 		const handler = routes[key] ?? (url === '/api/preview' ? () => Response.json(parsed('Preview')) : undefined);
@@ -106,7 +106,7 @@ function server(routes: Record<string, Handler> = {}) {
 	return { fetch, calls };
 }
 
-const body = (init: RequestInit) => JSON.parse(String(init.body));
+const body = (init: RequestInit) => JSON.parse(init.body as string) as Record<string, unknown>;
 
 function editNew(props: Partial<Parameters<typeof RecipeEditor>[1]> = {}) {
 	render(OverlayHost);
@@ -188,7 +188,8 @@ describe('RecipeEditor for a new recipe', () => {
 		expect(await screen.findByText('Soup')).toBeTruthy();
 		isFail = true;
 		await user.type(source(), 'x');
-		expect((await screen.findByRole('status', { hidden: true })).textContent).toBe('The preview couldn’t be updated: Parser crashed');
+		const status = await screen.findByRole('status', { hidden: true });
+		expect(status.textContent).toBe('The preview couldn’t be updated: Parser crashed');
 		expect(screen.getByText('Soup')).toBeTruthy();
 	});
 
@@ -276,9 +277,9 @@ describe('RecipeEditor for a new recipe', () => {
 	it('saves with Ctrl+S and Cmd+S, once at a time', async () => {
 		const { calls } = server({ 'POST /api/recipes': () => Response.json(summary('Tea'), { status: 201 }) });
 		editNew();
-		await fireEvent.keyDown(globalThis.window, { key: 's', ctrlKey: true });
-		await fireEvent.keyDown(globalThis.window, { key: 's', metaKey: true });
-		await fireEvent.keyDown(globalThis.window, { key: 'a', ctrlKey: true });
+		await fireEvent.keyDown(globalThis, { key: 's', ctrlKey: true });
+		await fireEvent.keyDown(globalThis, { key: 's', metaKey: true });
+		await fireEvent.keyDown(globalThis, { key: 'a', ctrlKey: true });
 		await waitFor(() => {
 			expect(kit.navigate).toHaveBeenCalledWith('/recipes/Tea');
 		});
@@ -312,7 +313,8 @@ describe('RecipeEditor for a new recipe', () => {
 		status = 400;
 		await user.type(folderInput(), '.git');
 		await user.click(save());
-		expect((await screen.findByText('Hidden folders are not allowed')).getAttribute('role')).toBe('alert');
+		const element = await screen.findByText('Hidden folders are not allowed');
+		expect(element.getAttribute('role')).toBe('alert');
 		expect(titleInput().hasAttribute('aria-invalid')).toBe(false);
 		expect(kit.navigate).not.toHaveBeenCalled();
 	});
@@ -322,7 +324,8 @@ describe('RecipeEditor for a new recipe', () => {
 		const user = userEvent.setup();
 		editNew();
 		await user.click(save());
-		expect((await screen.findByText('Disk full')).getAttribute('role')).toBe('alert');
+		const element = await screen.findByText('Disk full');
+		expect(element.getAttribute('role')).toBe('alert');
 		expect(save().hasAttribute('disabled')).toBe(false);
 	});
 
@@ -379,7 +382,7 @@ describe('RecipeEditor for an existing recipe', () => {
 		expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull();
 		expect(screen.getByRole('link', { name: 'Cancel' }).getAttribute('href')).toBe('/recipes/Mains/Pasta');
 		expect(document.querySelector('img')?.getAttribute('src')).toBe('/images/Mains/Pasta.jpg');
-		expect(screen.getByRole('button', { name: /^Photo/ }).textContent).toContain('Replace photo');
+		expect(screen.getByRole('button', { name: /^Photo/v }).textContent).toContain('Replace photo');
 		expect(screen.getByRole('region', { name: 'Preview', hidden: true }).textContent).toContain('Pasta');
 		await new Promise((resolve) => setTimeout(resolve, 10));
 		expect(calls('POST /api/preview')).toHaveLength(0);
@@ -442,7 +445,7 @@ describe('RecipeEditor for an existing recipe', () => {
 		const file = new File(['pixels'], 'pasta.png', { type: 'image/png' });
 		await user.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, file);
 		expect(screen.getByRole('list', { name: 'New photo' }).textContent).toContain('pasta.png');
-		expect(container.querySelector('img.chosen')?.getAttribute('src')).toMatch(/^blob:/);
+		expect(container.querySelector('img.chosen')?.getAttribute('src')).toMatch(/^blob:/v);
 		await user.click(save());
 		await waitFor(() => {
 			expect(kit.navigate).toHaveBeenCalledWith('/recipes/Mains/Pasta');
@@ -467,14 +470,15 @@ describe('RecipeEditor for an existing recipe', () => {
 	});
 });
 
-describe('unsaved changes', () => {
-	const navigation = (type = 'link', to: string | null = '/plan') => {
-		return {
-			type,
-			to: to ? { url: new URL(to, 'http://x') } : null,
-			cancel: vi.fn()
-		};
+function navigation(type = 'link', to: string | null = '/plan') {
+	return {
+		type,
+		to: to ? { url: new URL(to, 'https://x') } : null,
+		cancel: vi.fn()
 	};
+}
+
+describe('unsaved changes', () => {
 
 	it('lets navigation through while nothing changed', () => {
 		server();
@@ -483,7 +487,7 @@ describe('unsaved changes', () => {
 		nav.guard!(away);
 		expect(away.cancel).not.toHaveBeenCalled();
 		const event = new Event('beforeunload', { cancelable: true });
-		globalThis.dispatchEvent(event);
+		dispatchEvent(event);
 		expect(event.defaultPrevented).toBe(false);
 	});
 
@@ -511,7 +515,7 @@ describe('unsaved changes', () => {
 		nav.guard!(navigation());
 		await user.click(await screen.findByRole('button', { name: 'Discard changes' }));
 		await waitFor(() => {
-			expect(kit.navigate).toHaveBeenCalledWith(new URL('http://x/plan'));
+			expect(kit.navigate).toHaveBeenCalledWith(new URL('https://x/plan'));
 		});
 		const again = navigation();
 		nav.guard!(again);
@@ -528,7 +532,7 @@ describe('unsaved changes', () => {
 		nav.guard!(external);
 		expect(external.cancel).not.toHaveBeenCalled();
 		const event = new Event('beforeunload', { cancelable: true });
-		globalThis.dispatchEvent(event);
+		dispatchEvent(event);
 		expect(event.defaultPrevented).toBe(true);
 	});
 

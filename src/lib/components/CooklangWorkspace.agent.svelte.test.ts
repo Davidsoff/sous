@@ -9,7 +9,10 @@ afterEach(() => vi.unstubAllGlobals());
 const agent = createAgent({ allow: () => true });
 
 test('an agent can write Cooklang, insert an ingredient and see the preview', async () => {
-	const fetch = vi.fn(async (_url: string, init: RequestInit) => Response.json(parseRecipe(JSON.parse(String(init.body)).text)));
+	const fetch = vi.fn(async (_url: string, init: RequestInit) => {
+		const { text } = JSON.parse(init.body as string) as { text: string };
+		return Response.json(parseRecipe(text));
+	});
 	vi.stubGlobal('fetch', fetch);
 	const props = $state({
 		text: '',
@@ -34,7 +37,7 @@ test('an agent can write Cooklang, insert an ingredient and see the preview', as
 		]
 	});
 	expect(result.ok, result.error?.message).toBe(true);
-	expect(props.text).toMatch(/^Brew the tea\. @/);
+	expect(props.text).toMatch(/^Brew the tea\. @/v);
 	await waitFor(() => {
 		expect(fetch).toHaveBeenCalledWith('/api/preview', expect.objectContaining({ body: JSON.stringify({ text: props.text }) }));
 	});

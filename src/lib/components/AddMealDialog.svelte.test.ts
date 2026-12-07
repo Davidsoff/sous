@@ -54,7 +54,7 @@ test('finds a recipe by ingredient and starts from its servings', async () => {
 	});
 	const [url, init] = fetch.mock.calls[0] as [string, RequestInit];
 	expect(url).toBe('/api/plan');
-	expect(JSON.parse(String(init.body))).toEqual({
+	expect(JSON.parse(init.body as string)).toEqual({
 		action: 'add',
 		date: '2026-12-01',
 		label: 'Dinner',
@@ -74,7 +74,7 @@ test('plans a recipe without servings as written', async () => {
 		expect(fetch).toHaveBeenCalled();
 	});
 	const [, init] = fetch.mock.calls[0] as [string, RequestInit];
-	expect(JSON.parse(String(init.body))).toMatchObject({ path: 'Bread', quantity: null });
+	expect(JSON.parse(init.body as string)).toMatchObject({ path: 'Bread', quantity: null });
 });
 
 test('starts with free text when there are no recipes', async () => {
@@ -102,7 +102,7 @@ test("uses the day's dinner servings for a dinner, and the recipe's for other me
 		expect(servings.value).toBe('4');
 	});
 	expect(servings.disabled).toBe(false);
-	expect(within(dialog).queryByText(/Dinner on Tuesday is for/)).toBeNull();
+	expect(within(dialog).queryByText(/Dinner on Tuesday is for/v)).toBeNull();
 
 	await user.click(within(dialog).getByRole('combobox', { name: 'Meal' }));
 	await user.click(await screen.findByRole('option', { name: 'Dinner' }));
@@ -114,7 +114,7 @@ test("uses the day's dinner servings for a dinner, and the recipe's for other me
 		expect(fetch).toHaveBeenCalled();
 	});
 	const [, init] = fetch.mock.calls[0] as [string, RequestInit];
-	expect(JSON.parse(String(init.body))).toEqual({
+	expect(JSON.parse(init.body as string)).toEqual({
 		action: 'add',
 		date: '2026-12-01',
 		label: 'Dinner',

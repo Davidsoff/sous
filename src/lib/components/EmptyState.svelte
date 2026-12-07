@@ -9,11 +9,11 @@
 		children?: Snippet;
 	}
 
-	let { title, description, icon = 'pot', children }: Props = $props();
+	let { title, description, icon, children }: Props = $props();
 </script>
 
 <div class="empty">
-	<span class="icon"><Icon name={icon} /></span>
+	<span class="icon"><Icon name={icon ?? 'pot'} /></span>
 	<h2>{title}</h2>
 	{#if description}
 		<p>{description}</p>

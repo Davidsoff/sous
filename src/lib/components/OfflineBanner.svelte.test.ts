@@ -7,7 +7,7 @@ afterEach(() => vi.restoreAllMocks());
 describe('OfflineBanner', () => {
 	it('stays empty while online', () => {
 		render(OfflineBanner);
-		expect(screen.getByRole('status').textContent?.trim()).toBe('');
+		expect(screen.getByRole('status').textContent.trim()).toBe('');
 	});
 
 	it('tells the user they are offline, and clears when they reconnect', async () => {
@@ -20,13 +20,13 @@ describe('OfflineBanner', () => {
 		expect(Object.hasOwn(status.dataset, 'printHide')).toBe(true);
 
 		onLine.mockReturnValue(true);
-		globalThis.dispatchEvent(new Event('online'));
+		dispatchEvent(new Event('online'));
 		await vi.waitFor(() => {
-			expect(status.textContent?.trim()).toBe('');
+			expect(status.textContent.trim()).toBe('');
 		});
 
 		onLine.mockReturnValue(false);
-		globalThis.dispatchEvent(new Event('offline'));
-		expect(await screen.findByText(/You’re offline/)).toBeTruthy();
+		dispatchEvent(new Event('offline'));
+		expect(await screen.findByText(/You’re offline/v)).toBeTruthy();
 	});
 });

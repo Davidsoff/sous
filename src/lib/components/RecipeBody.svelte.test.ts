@@ -29,7 +29,7 @@ describe('RecipeBody', () => {
 		const ingredients = screen.getByRole('region', { name: 'Ingredients' });
 		const rows = within(ingredients)
 			.getAllByRole('listitem')
-			.map((li) => li.textContent?.replaceAll(/\s+/g, ' ').trim());
+			.map((li) => li.textContent.replaceAll(/\s+/gv, ' ').trim());
 		expect(rows).toEqual(['2 eggs', '250 ml milk', 'salt optional a pinch', '2 tbsp Pesto', 'bowl']);
 		expect(within(ingredients).getByRole('heading', { level: 3, name: 'Cookware' })).toBeTruthy();
 
@@ -52,11 +52,11 @@ describe('RecipeBody', () => {
 		render(RecipeBody, { recipe, factor: 2, units: 'imperial' });
 		const ingredients = screen.getByRole('region', { name: 'Ingredients' });
 		expect(within(ingredients).getByText('4')).toBeTruthy();
-		const milk = within(ingredients).getAllByRole('listitem')[1].textContent ?? '';
-		expect(milk).toMatch(/cup/);
-		expect(milk).not.toMatch(/ml/);
+		const milk = within(ingredients).getAllByRole('listitem')[1].textContent;
+		expect(milk).toMatch(/cup/v);
+		expect(milk).not.toMatch(/ml/v);
 		expect(stepItems()[0].textContent).toContain('eggs (4)');
-		expect(stepItems()[0].textContent).toMatch(/milk \(.*cup/);
+		expect(stepItems()[0].textContent).toMatch(/milk \(.*cup/v);
 	});
 
 	it('makes timers stand out', () => {

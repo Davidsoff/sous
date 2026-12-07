@@ -20,7 +20,7 @@ Fry @noodles{200%g}.
 `);
 
 function facts() {
-	return [...document.querySelectorAll('.fact')].map((f) => f.textContent?.trim().replaceAll(/\s+/g, ' '));
+	return [...document.querySelectorAll('.fact')].map((f) => f.textContent.trim().replaceAll(/\s+/gv, ' '));
 }
 
 describe('RecipeMeta', () => {
@@ -46,7 +46,7 @@ describe('RecipeMeta', () => {
 
 	it('shows a source without a web address as text', () => {
 		render(RecipeMeta, { recipe: parseRecipe('---\nsource: Grandma\n---\nStir.\n') });
-		expect(screen.getByText(/Grandma/)).toBeTruthy();
+		expect(screen.getByText(/Grandma/v)).toBeTruthy();
 		expect(screen.queryByRole('link')).toBeNull();
 		expect(document.querySelector('dl')).toBeNull();
 	});

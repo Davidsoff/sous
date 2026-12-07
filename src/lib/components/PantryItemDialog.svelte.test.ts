@@ -93,7 +93,8 @@ describe('PantryItemDialog', () => {
 		const user = userEvent.setup();
 		const { onSave } = setup();
 		await user.click(save());
-		expect((await screen.findByRole('alert')).textContent).toBe('Name the item.');
+		const alert = await screen.findByRole('alert');
+		expect(alert.textContent).toBe('Name the item.');
 		await user.type(field('Name'), 'Oats');
 		await user.click(save());
 		expect(screen.getByRole('alert').textContent).toBe('Pick a section or type a new one.');
@@ -126,7 +127,8 @@ describe('PantryItemDialog', () => {
 			}
 		});
 		await user.click(save());
-		expect((await screen.findByRole('alert')).textContent).toBe('"expire" must be a date');
+		const alert = await screen.findByRole('alert');
+		expect(alert.textContent).toBe('"expire" must be a date');
 		expect(screen.getByRole('dialog', { name: 'Edit Rice' })).toBeTruthy();
 		expect(save().hasAttribute('disabled')).toBe(false);
 	});

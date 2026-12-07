@@ -30,14 +30,16 @@
 
 	async function updatePreview(source: string) {
 		const run = ++previewRun;
+		let result: ParsedRecipe;
 		try {
-			const result = await api<ParsedRecipe>('/api/preview', { json: { text: source } });
-			if (run !== previewRun) return;
-			preview = result;
-			previewError = '';
+			result = await api<ParsedRecipe>('/api/preview', { json: { text: source } });
 		} catch (error_) {
 			if (run === previewRun) previewError = `The preview couldn’t be updated: ${errorMessage(error_)}`;
+			return;
 		}
+		if (run !== previewRun) return;
+		preview = result;
+		previewError = '';
 	}
 
 	// The first run previews at once unless the page already has a parsed recipe.

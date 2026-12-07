@@ -2,7 +2,7 @@
 	import type { DialogController } from '@ui-sdk/svelte/dialog';
 	import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/svelte/menu';
 	import AddMealDialog from './AddMealDialog.svelte';
-	import type { ConfirmDialogAsk } from './ConfirmDialog.svelte';
+	import type { ConfirmDialogAsk } from './confirm-dialog.svelte';
 	import DayDinner from './DayDinner.svelte';
 	import Icon from './Icon.svelte';
 	import type { MovePayload } from './MoveMealDialog.svelte';

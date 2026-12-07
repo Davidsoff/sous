@@ -53,7 +53,9 @@
 	}
 </script>
 
-<Dialog {controller} onPayloadChange={load} onOpenChange={(open) => open && load(controller.getPayload())}>
+<Dialog {controller} onPayloadChange={load} onOpenChange={(open) => {
+		if (open) load(controller.getPayload());
+	}}>
 	<DialogBackdrop />
 	<DialogContent class="move-meal-dialog">
 		<div class="heading">

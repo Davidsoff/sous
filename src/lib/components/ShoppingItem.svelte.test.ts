@@ -19,11 +19,11 @@ function row(extra: Partial<ShoppingRow> = {}): ShoppingRow {
 	};
 }
 
-function setup(extra: Partial<ShoppingRow> = {}, removable = true) {
+function setup(extra: Partial<ShoppingRow> = {}, isRemovable = true) {
 	const onCheckedChange = vi.fn();
 	const onMove = vi.fn();
 	const onRemove = vi.fn();
-	const view = render(ShoppingItem, { row: row(extra), onCheckedChange, onMove, onRemove: removable ? onRemove : undefined });
+	const view = render(ShoppingItem, { row: row(extra), onCheckedChange, onMove, onRemove: isRemovable ? onRemove : undefined });
 	return { ...view, onCheckedChange, onMove, onRemove };
 }
 

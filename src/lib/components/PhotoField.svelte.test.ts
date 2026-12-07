@@ -17,7 +17,7 @@ function setup(overrides: Partial<{ image: string | null; maxImageBytes: number;
 	return { ...view, props, input };
 }
 
-const trigger = () => screen.getByRole('button', { name: /^Photo/ });
+const trigger = () => screen.getByRole('button', { name: /^Photo/v });
 
 describe('PhotoField', () => {
 	it('shows the current photo and offers to replace it', () => {
@@ -41,11 +41,11 @@ describe('PhotoField', () => {
 		await user.upload(input, file);
 		expect(props.photos).toEqual([file]);
 		expect(screen.getByRole('list', { name: 'New photo' }).textContent).toContain('pasta.png');
-		expect(container.querySelector('img.chosen')?.getAttribute('src')).toMatch(/^blob:/);
+		expect(container.querySelector('img.chosen')?.getAttribute('src')).toMatch(/^blob:/v);
 		expect(container.querySelector('img[src="/images/Pasta.jpg"]')).toBeNull();
 		expect(screen.queryByText('The photo from the imported page is saved with the recipe.')).toBeNull();
 		expect(trigger().textContent).toContain('Replace photo');
-		await user.click(screen.getByRole('button', { name: /^Remove/ }));
+		await user.click(screen.getByRole('button', { name: /^Remove/v }));
 		expect(props.photos).toEqual([]);
 		expect(container.querySelector('img')?.getAttribute('src')).toBe('/images/Pasta.jpg');
 	});

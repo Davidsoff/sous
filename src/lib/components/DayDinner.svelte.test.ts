@@ -2,13 +2,13 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi, type Mock } from 'vitest';
 import DayDinner from './DayDinner.svelte';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);
 
-let fetch: ReturnType<typeof vi.fn>;
+let fetch: Mock<() => Promise<Response>>;
 beforeEach(() => {
 	fetch = vi.fn(async () => Response.json({ ok: true }));
 	vi.stubGlobal('fetch', fetch);
@@ -19,14 +19,14 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-function day(servings: number | null, changed: boolean) {
-	return { date: '2026-12-11', name: 'Friday', meals: [], dinner: { servings, changed } };
+function day(servings: number | null, isChanged: boolean) {
+	return { date: '2026-12-11', name: 'Friday', meals: [], dinner: { servings, changed: isChanged } };
 }
 
-async function open(servings: number | null, changed: boolean, weekServings: number | null) {
+async function open(servings: number | null, isChanged: boolean, weekServings: number | null) {
 	const user = userEvent.setup();
 	render(OverlayHost);
-	render(DayDinner, { week: '2026-W50', day: day(servings, changed), weekServings });
+	render(DayDinner, { week: '2026-W50', day: day(servings, isChanged), weekServings });
 	await user.click(screen.getByRole('button', { name: 'Change dinner on Friday' }));
 	return { user, popover: await screen.findByRole('dialog', { name: 'Dinner on Friday' }) };
 }
@@ -34,7 +34,7 @@ async function open(servings: number | null, changed: boolean, weekServings: num
 function body(): unknown {
 	const [url, init] = fetch.mock.calls.at(-1) as [string, RequestInit];
 	expect(url).toBe('/api/plan');
-	return JSON.parse(String(init.body));
+	return JSON.parse(init.body as string);
 }
 
 test('shows the dinner servings of the day and marks a changed day', () => {
@@ -43,13 +43,13 @@ test('shows the dinner servings of the day and marks a changed day', () => {
 	unmount();
 	render(DayDinner, { week: '2026-W50', day: day(3, false), weekServings: 3 });
 	expect(screen.getByText('Dinner for 3')).toBeTruthy();
-	expect(screen.queryByText(/changed/)).toBeNull();
+	expect(screen.queryByText(/changed/v)).toBeNull();
 });
 
 test('overrides the dinner servings of a day', async () => {
 	const { user, popover } = await open(3, false, 3);
 	expect(popover.textContent).toContain("This day uses the week's 3 servings.");
-	expect(screen.queryByRole('button', { name: /Use the week's servings/ })).toBeNull();
+	expect(screen.queryByRole('button', { name: /Use the week's servings/v })).toBeNull();
 	const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Dinner servings for Friday' });
 	expect(input.value).toBe('3');
 	await user.click(screen.getByRole('button', { name: 'More servings' }));

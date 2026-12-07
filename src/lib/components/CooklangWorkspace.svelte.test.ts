@@ -54,10 +54,14 @@ function parsed(title: string | null, step = 'Mix the '): ParsedRecipe {
 
 type Preview = (text: string) => Response | Promise<Response>;
 
+function sentText(init: RequestInit): string {
+	return (JSON.parse(init.body as string) as { text: string }).text;
+}
+
 function server(preview: Preview = () => Response.json(parsed('Preview'))) {
-	const fetch = vi.fn(async (_url: string, init: RequestInit) => preview(JSON.parse(String(init.body)).text));
+	const fetch = vi.fn(async (_url: string, init: RequestInit) => preview(sentText(init)));
 	vi.stubGlobal('fetch', fetch);
-	return { fetch, texts: () => fetch.mock.calls.map(([, init]) => JSON.parse(String(init.body)).text) };
+	return { fetch, texts: () => fetch.mock.calls.map(([, init]) => sentText(init)) };
 }
 
 function setup(options: { text?: string; title?: string; parsed?: ParsedRecipe | null; error?: string } = {}) {
@@ -131,7 +135,11 @@ describe('CooklangWorkspace', () => {
 
 	it('keeps only the newest preview when answers come back out of order', async () => {
 		const answers: ((response: Response) => void)[] = [];
-		server(() => new Promise<Response>((resolve) => answers.push(resolve)));
+		server(() => {
+			return new Promise<Response>((resolve) => {
+				answers.push(resolve);
+			});
+		});
 		const props = setup({ text: 'old' });
 		await waitFor(() => {
 			expect(answers).toHaveLength(1);
@@ -151,7 +159,11 @@ describe('CooklangWorkspace', () => {
 
 	it('ignores a failure of an older preview', async () => {
 		const answers: ((response: Response) => void)[] = [];
-		server(() => new Promise<Response>((resolve) => answers.push(resolve)));
+		server(() => {
+			return new Promise<Response>((resolve) => {
+				answers.push(resolve);
+			});
+		});
 		const props = setup({ text: 'old' });
 		await waitFor(() => {
 			expect(answers).toHaveLength(1);
@@ -173,7 +185,8 @@ describe('CooklangWorkspace', () => {
 		server(() => (isFail ? Response.json({ message: 'Parser crashed' }, { status: 500 }) : Response.json(parsed('Soup 2'))));
 		const props = setup({ parsed: parsed('Soup') });
 		props.text = 'x';
-		expect((await screen.findByRole('status', { hidden: true })).textContent).toBe('The preview couldn’t be updated: Parser crashed');
+		const status = await screen.findByRole('status', { hidden: true });
+		expect(status.textContent).toBe('The preview couldn’t be updated: Parser crashed');
 		expect(preview().textContent).toContain('Soup');
 		isFail = false;
 		props.text = 'y';
@@ -204,7 +217,7 @@ describe('CooklangWorkspace', () => {
 		expect([source().selectionStart, source().selectionEnd]).toEqual([10, 10]);
 		source().setSelectionRange(12, 12);
 		await user.click(screen.getByRole('button', { name: 'Cookware' }));
-		expect(source().value).toMatch(/^Add @salt\{\}\.#/);
+		expect(source().value).toMatch(/^Add @salt\{\}\.#/v);
 		await user.click(screen.getByRole('button', { name: 'Section' }));
 		expect(source().value).toContain('\n\n== ');
 	});

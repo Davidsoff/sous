@@ -28,9 +28,10 @@
 	});
 
 	async function move() {
-		const aisle = (query.trim() || value || '').trim();
+		const typed = query.trim();
+		const aisle = (typed === '' ? (value ?? '') : typed).trim();
 		if (!aisle) throw new Error('Pick an aisle or type a new one.');
-		if (/[[\]]/.test(aisle)) throw new Error('An aisle name can’t contain [ or ].');
+		if (/[\[\]]/v.test(aisle)) throw new Error('An aisle name can’t contain [ or ].');
 		await onMove(aisle);
 	}
 </script>

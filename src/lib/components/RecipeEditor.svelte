@@ -20,7 +20,8 @@
 		splitPath,
 		type ErrorField
 	} from '../ui/recipe-editor';
-	import ConfirmDialog, { createConfirmDialog } from './ConfirmDialog.svelte';
+	import ConfirmDialog from './ConfirmDialog.svelte';
+	import { createConfirmDialog } from './confirm-dialog.svelte';
 	import CooklangWorkspace from './CooklangWorkspace.svelte';
 	import CreatableCombobox from './CreatableCombobox.svelte';
 	import PageHeader from './PageHeader.svelte';
@@ -75,7 +76,7 @@
 	let isLeaving = false;
 	const confirmLeave = createConfirmDialog();
 
-	const folderValue = $derived(cleanFolder(folderQuery || folder || ''));
+	const folderValue = $derived(cleanFolder(folderQuery === '' ? (folder ?? '') : folderQuery));
 	const isDirty = $derived(
 		startDirty || text !== start.text || photos.length > 0 || (!isNew && (name.trim() !== start.name || folderValue !== start.folder))
 	);
