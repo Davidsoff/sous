@@ -19,10 +19,11 @@ spec:
   tls:
     # Without secretName Traefik serves its default certificate (the *.thuis.davidsoff.nl wildcard
     # in its default TLSStore). No certificate is requested.
-    - hosts:
+    # Or use the wildcard Secret by name: remove the comment from secretName below. The Secret must
+    # exist in this namespace (README.md).
+    - # secretName: wildcard-thuis-davidsoff-nl-tls
+      hosts:
         - sous.thuis.davidsoff.nl # FILL IN (same host as ORIGIN in config.env)
-      # Or use the wildcard Secret by name; it must exist in this namespace (README.md):
-      # secretName: wildcard-thuis-davidsoff-nl-tls
   rules:
     - host: sous.thuis.davidsoff.nl # FILL IN
       http:

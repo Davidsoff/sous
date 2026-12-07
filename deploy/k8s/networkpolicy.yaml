@@ -29,6 +29,13 @@ spec:
         - protocol: TCP
           port: 3000
   egress:
+    # A git server or LLM (Ollama) on your LAN or in the cluster needs its own rule, for example:
+    # - to:
+    #     - ipBlock:
+    #         cidr: 192.168.1.20/32
+    #   ports:
+    #     - protocol: TCP
+    #       port: 11434
     # Cluster DNS (CoreDNS keeps the k8s-app: kube-dns label). NodeLocal DNSCache needs its own rule.
     - to:
         - namespaceSelector:
@@ -65,10 +72,3 @@ spec:
           port: 22
         - protocol: TCP
           port: 80
-    # A git server or LLM (Ollama) on your LAN or in the cluster needs its own rule, for example:
-    # - to:
-    #     - ipBlock:
-    #         cidr: 192.168.1.20/32
-    #   ports:
-    #     - protocol: TCP
-    #       port: 11434

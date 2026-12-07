@@ -20,8 +20,8 @@ configMapGenerator:
     envs:
       - config.env
 
-# FILL IN: the image built from the repo's Dockerfile. Prefer a digest (digest: sha256:...).
+# FILL IN: the image built from the repo's Dockerfile, pinned by its digest (README.md).
 images:
   - name: sous
     newName: registry.example.com/sous
-    newTag: '0.1.0'
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

@@ -17,6 +17,8 @@ spec:
       labels:
         app.kubernetes.io/name: sous
     spec:
+      # The only value a Deployment accepts; set so that kube-linter sees it.
+      restartPolicy: Always
       automountServiceAccountToken: false
       enableServiceLinks: false
       # On SIGTERM the app waits up to SHUTDOWN_TIMEOUT (30s) for requests, then commits and pushes.
