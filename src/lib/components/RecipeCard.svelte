@@ -38,7 +38,7 @@
 		{#if recipe.description}
 			<p class="description">{recipe.description}</p>
 		{/if}
-		{#if time || recipe.folder}
+		{#if time !== null || recipe.folder}
 			<p class="meta">
 				{#if time}<span>{time}</span>{/if}
 				{#if recipe.folder}<span class="folder">{folderLabel(recipe.folder)}</span>{/if}

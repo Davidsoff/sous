@@ -127,8 +127,8 @@ describe('assignAisle', () => {
 
 	it('moves an ingredient with its synonyms', () => {
 		const result = assignAisle(categories, 'Tomato', 'dairy');
-		expect(result[0].items).not.toContainEqual(['tomatoes', 'tomato']);
-		expect(result[1].items).toContainEqual(['tomatoes', 'tomato']);
+		expect(result.at(0)!.items).not.toContainEqual(['tomatoes', 'tomato']);
+		expect(result.at(1)!.items).toContainEqual(['tomatoes', 'tomato']);
 	});
 
 	it('creates a new category when needed', () => {
@@ -138,17 +138,17 @@ describe('assignAisle', () => {
 
 	it('trims a new ingredient name', () => {
 		const result = assignAisle(categories, '  cream ', 'dairy');
-		expect(result[1].items.at(-1)).toEqual(['cream']);
+		expect(result.at(1)!.items.at(-1)).toEqual(['cream']);
 	});
 
 	it('matches the category name loosely', () => {
 		const result = assignAisle(categories, 'cream', 'Dairy');
-		expect(result[1].items.at(-1)).toEqual(['cream']);
+		expect(result.at(1)!.items.at(-1)).toEqual(['cream']);
 		expect(result).toHaveLength(2);
 	});
 
 	it('does not change the input', () => {
 		assignAisle(categories, 'milk', 'produce');
-		expect(categories[1].items[0]).toEqual(['milk']);
+		expect(categories.at(1)!.items[0]).toEqual(['milk']);
 	});
 });

@@ -1,5 +1,6 @@
+import { defined, NO_GROUPS } from './defined';
 import type { Quantity, QuantityValue, UnitSystem } from './types';
-import { bestUnit, convertTemperature, findUnit, fromBase, toBase, unitById, unitKey, unitLabel, type UnitDef } from './units';
+import { bestUnit, convertTemperature, findUnit, fromBase, toBase, unitById, unitKey, unitLabel, type UnitDefinition } from './units';
 
 const FRACTIONS: [number, string][] = [
 	[1 / 8, '⅛'],
@@ -36,37 +37,34 @@ export function formatFraction(value: number): string {
 	if (1 - rest < FRACTION_TOLERANCE) return String(whole + 1);
 	for (const [fraction, glyph] of FRACTIONS) {
 		if (Math.abs(rest - fraction) < FRACTION_TOLERANCE) {
-			return whole === 0 ? glyph : `${whole}${glyph}`;
+			return whole === 0 ? glyph : `${String(whole)}${glyph}`;
 		}
 	}
 	return formatDecimal(value);
 }
 
-export function formatNumber(value: number, fractions: boolean): string {
-	return fractions ? formatFraction(value) : formatDecimal(value);
-}
-
-const NUMBER = String.raw`\d+(?:[.,]\d+)?`;
+const NUMBER = String.raw`\d+(?:[,.]\d+)?`;
 const FRACTION = String.raw`\d+\s*/\s*\d+`;
 const MIXED = String.raw`\d+\s+\d+\s*/\s*\d+`;
-const AMOUNT = `(?:${MIXED}|${FRACTION}|${NUMBER})`;
-const AMOUNT_RE = new RegExp(`^${AMOUNT}$`);
-const RANGE_RE = new RegExp(String.raw`^(${AMOUNT})\s*[-–—]\s*(${AMOUNT})$`);
+const AMOUNT = `${MIXED}|${FRACTION}|${NUMBER}`;
+const AMOUNT_RE = new RegExp(`^(?:${AMOUNT})$`, 'v');
+const RANGE_RE = new RegExp(String.raw`^(?<start>${AMOUNT})\s*[\-–—]\s*(?<end>${AMOUNT})$`, 'v');
 
 // `2`, `1.5`, `1,5`, `1/2` and `1 1/2`.
 export function parseAmount(text: string): number | null {
 	const trimmed = text.trim();
 	if (!AMOUNT_RE.test(trimmed)) return null;
-	// AMOUNT_RE already checked the whole text, so these patterns need no anchors.
-	const mixed = /(\d+)\s+(\d+)\s*\/\s*(\d+)/.exec(trimmed);
-	if (mixed) {
-		const den = Number(mixed[3]);
-		return den === 0 ? null : Number(mixed[1]) + Number(mixed[2]) / den;
+	// AMOUNT_RE already checked the whole text, so these patterns need no end anchor.
+	const mixed = /^(?<whole>\d+)\s+(?<top>\d+)\s*\/\s*(?<bottom>\d+)/v.exec(trimmed);
+	if (mixed?.groups) {
+		const { whole, top, bottom } = mixed.groups;
+		const den = Number(bottom);
+		return den === 0 ? null : Number(whole) + Number(top) / den;
 	}
-	const fraction = /(\d+)\s*\/\s*(\d+)/.exec(trimmed);
-	if (fraction) {
-		const den = Number(fraction[2]);
-		return den === 0 ? null : Number(fraction[1]) / den;
+	const { top, bottom } = /^(?<top>\d+)\s*\/\s*(?<bottom>\d+)/v.exec(trimmed)?.groups ?? NO_GROUPS;
+	if (bottom !== undefined) {
+		const den = Number(bottom);
+		return den === 0 ? null : Number(top) / den;
 	}
 	return Number(trimmed.replace(',', '.'));
 }
@@ -74,9 +72,10 @@ export function parseAmount(text: string): number | null {
 export function parseValue(text: string): QuantityValue {
 	const trimmed = text.trim();
 	const range = RANGE_RE.exec(trimmed);
-	if (range) {
-		const start = parseAmount(range[1]);
-		const end = parseAmount(range[2]);
+	if (range?.groups) {
+		const { start: from, end: to } = range.groups;
+		const start = parseAmount(defined(from));
+		const end = parseAmount(defined(to));
 		if (start !== null && end !== null) return { kind: 'range', start, end };
 	}
 	const value = parseAmount(trimmed);
@@ -91,8 +90,8 @@ export function parseQuantity(text: string | null | undefined): Quantity | null 
 	if (isLocked) body = body.slice(1);
 	const percent = body.indexOf('%');
 	const valueText = percent === -1 ? body : body.slice(0, percent);
-	const unitText = percent === -1 ? '' : body.slice(percent + 1).trim();
 	if (valueText.trim() === '') return null;
+	const unitText = percent === -1 ? '' : body.slice(percent + 1).trim();
 	const value = parseValue(valueText);
 	return {
 		value,
@@ -141,7 +140,7 @@ export function mapValue(value: QuantityValue, function_: (n: number) => number)
 }
 
 export function scaleQuantity(quantity: Quantity | null, factor: number): Quantity | null {
-	return !quantity || !quantity.scalable || factor === 1 ? quantity : { ...quantity, value: mapValue(quantity.value, (n) => n * factor) };
+	return factor === 1 || !quantity?.scalable ? quantity : { ...quantity, value: mapValue(quantity.value, (n) => n * factor) };
 }
 
 export function firstNumber(value: QuantityValue): number | null {
@@ -177,17 +176,19 @@ export interface FormattedQuantity {
 	unit: string | null;
 }
 
-function displayUnit(unit: string | null, def: UnitDef | null, amount: number | null): string | null {
-	return def ? unitLabel(def, amount ?? 1) : unit || null;
+function displayUnit(unit: string | null, definition: UnitDefinition | null, amount: number | null): string | null {
+	if (definition) return unitLabel(definition, amount ?? 1);
+	return unit === '' ? null : unit;
 }
 
-export function formatValue(value: QuantityValue, fractions: boolean): string {
+export function formatValue(value: QuantityValue, isFractions: boolean): string {
+	const format = isFractions ? formatFraction : formatDecimal;
 	switch (value.kind) {
 		case 'number': {
-			return formatNumber(value.value, fractions);
+			return format(value.value);
 		}
 		case 'range': {
-			return `${formatNumber(value.start, fractions)}–${formatNumber(value.end, fractions)}`;
+			return `${format(value.start)}–${format(value.end)}`;
 		}
 		case 'text': {
 			return value.value;
@@ -197,11 +198,11 @@ export function formatValue(value: QuantityValue, fractions: boolean): string {
 
 export function formatQuantity(quantity: Quantity | null): FormattedQuantity | null {
 	if (!quantity) return null;
-	const def = findUnit(quantity.unit);
-	const isFractions = def ? def.fractions : true;
+	const definition = findUnit(quantity.unit);
+	const isFractions = definition ? definition.fractions : true;
 	const amount = formatValue(quantity.value, isFractions);
 	const last = quantity.value.kind === 'range' ? quantity.value.end : firstNumber(quantity.value);
-	return { amount, unit: displayUnit(quantity.unit, def, last) };
+	return { amount, unit: displayUnit(quantity.unit, definition, last) };
 }
 
 export function quantityText(quantity: Quantity | null): string {
@@ -225,20 +226,44 @@ function fromBounds([start, end]: Bounds): QuantityValue {
 interface Bucket {
 	sum: Bounds;
 	unit: string | null;
-	defs: UnitDef[];
+	definitions: UnitDefinition[];
 }
 
 const SPOONS = new Set(['tsp', 'tbsp']);
 
-function sumUnit(defs: UnitDef[], base: number): UnitDef {
-	const [first] = defs;
+function sumUnit(definitions: UnitDefinition[], base: number): UnitDefinition {
+	const first = defined(definitions[0]);
 	// A sum of spoons only stays in spoons: the largest spoon, if the sum fills one.
-	if (defs.every((def) => SPOONS.has(def.id))) {
-		const [smallest, largest] = defs.length > 1 ? [unitById('tsp'), unitById('tbsp')] : [first, first];
+	if (definitions.every((definition) => SPOONS.has(definition.id))) {
+		const [smallest, largest] = definitions.length > 1 ? [unitById('tsp'), unitById('tbsp')] : [first, first];
 		return base >= largest.toBase ? largest : smallest;
 	}
-	const system = defs.some((def) => def.system === 'metric') ? 'metric' : 'imperial';
+	const system = definitions.some((definition) => definition.system === 'metric') ? 'metric' : 'imperial';
 	return bestUnit(base, first.dimension, system);
+}
+
+function addToBuckets(buckets: Map<string, Bucket>, quantity: Quantity, range: Bounds): void {
+	const definition = findUnit(quantity.unit);
+	// °C and °F share a dimension but do not add up.
+	const key = definition?.dimension === 'temperature' ? definition.id : unitKey(quantity.unit);
+	const base: Bounds = definition ? [toBase(range[0], definition), toBase(range[1], definition)] : range;
+	const existing = buckets.get(key);
+	if (!existing) {
+		buckets.set(key, { sum: base, unit: quantity.unit, definitions: definition ? [definition] : [] });
+		return;
+	}
+	existing.sum = [existing.sum[0] + base[0], existing.sum[1] + base[1]];
+	if (definition && !existing.definitions.includes(definition)) existing.definitions.push(definition);
+}
+
+function bucketQuantity(bucket: Bucket): Quantity {
+	if (bucket.definitions.length === 0) return { value: fromBounds(bucket.sum), unit: bucket.unit, scalable: true };
+	const target = sumUnit(bucket.definitions, bucket.sum[0]);
+	return {
+		value: fromBounds([fromBase(bucket.sum[0], target), fromBase(bucket.sum[1], target)]),
+		unit: target === bucket.definitions[0] ? bucket.unit : target.id,
+		scalable: true
+	};
 }
 
 // Amounts in convertible units are summed (200 g + 0.5 kg = 700 g); amounts that can't be added stay separate.
@@ -249,47 +274,18 @@ export function addQuantities(quantities: (Quantity | null)[]): Quantity[] {
 	for (const quantity of quantities) {
 		if (!quantity) continue;
 		const range = bounds(quantity.value);
-		if (!range) {
-			if (texts.every((t) => quantityToCooklang(t) !== quantityToCooklang(quantity))) {
-				texts.push(quantity);
-			}
-			continue;
-		}
-		const def = findUnit(quantity.unit);
-		// °C and °F share a dimension but do not add up.
-		const key = def?.dimension === 'temperature' ? def.id : unitKey(quantity.unit);
-		const base: Bounds = def ? [toBase(range[0], def), toBase(range[1], def)] : range;
-		const existing = buckets.get(key);
-		if (existing) {
-			existing.sum = [existing.sum[0] + base[0], existing.sum[1] + base[1]];
-			if (def && !existing.defs.includes(def)) existing.defs.push(def);
-		} else {
-			buckets.set(key, { sum: base, unit: quantity.unit, defs: def ? [def] : [] });
-		}
+		if (range) addToBuckets(buckets, quantity, range);
+		else if (texts.every((t) => quantityToCooklang(t) !== quantityToCooklang(quantity))) texts.push(quantity);
 	}
-	const result: Quantity[] = [];
-	for (const bucket of buckets.values()) {
-		if (bucket.defs.length === 0) {
-			result.push({ value: fromBounds(bucket.sum), unit: bucket.unit, scalable: true });
-			continue;
-		}
-		const target = sumUnit(bucket.defs, bucket.sum[0]);
-		const unit = target === bucket.defs[0] ? bucket.unit : target.id;
-		result.push({
-			value: fromBounds([fromBase(bucket.sum[0], target), fromBase(bucket.sum[1], target)]),
-			unit,
-			scalable: true
-		});
-	}
-	return [...result, ...texts];
+	return [...Array.from(buckets.values(), (bucket) => bucketQuantity(bucket)), ...texts];
 }
 
 export function formatDuration(minutes: number | null): string | null {
 	if (minutes === null || !Number.isFinite(minutes) || minutes <= 0) return null;
 	const hours = Math.floor(minutes / 60);
 	const rest = Math.round(minutes % 60);
-	if (hours === 0) return `${rest} min`;
-	return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+	if (hours === 0) return `${String(rest)} min`;
+	return rest === 0 ? `${String(hours)} h` : `${String(hours)} h ${String(rest)} min`;
 }
 
 export function formatClock(totalSeconds: number): string {
@@ -299,5 +295,5 @@ export function formatClock(totalSeconds: number): string {
 	const s = seconds % 60;
 	const mm = String(m).padStart(h > 0 ? 2 : 1, '0');
 	const ss = String(s).padStart(2, '0');
-	return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+	return h > 0 ? `${String(h)}:${mm}:${ss}` : `${mm}:${ss}`;
 }

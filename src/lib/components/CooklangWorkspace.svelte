@@ -15,7 +15,7 @@
 		text: string;
 		title: string;
 		parsed?: ParsedRecipe | null;
-		error?: string;
+		error?: string | undefined;
 		onTextChange: (text: string) => void;
 	}
 
@@ -30,14 +30,16 @@
 
 	async function updatePreview(source: string) {
 		const run = ++previewRun;
+		let result: ParsedRecipe;
 		try {
-			const result = await api<ParsedRecipe>('/api/preview', { json: { text: source } });
-			if (run !== previewRun) return;
-			preview = result;
-			previewError = '';
+			result = await api<ParsedRecipe>('/api/preview', { json: { text: source } });
 		} catch (error_) {
 			if (run === previewRun) previewError = `The preview couldn’t be updated: ${errorMessage(error_)}`;
+			return;
 		}
+		if (run !== previewRun) return;
+		preview = result;
+		previewError = '';
 	}
 
 	// The first run previews at once unless the page already has a parsed recipe.
@@ -56,8 +58,8 @@
 
 	async function insert(kind: SnippetKind) {
 		const field = editorArea?.querySelector('textarea') ?? null;
-		const at = field ? [field.selectionStart, field.selectionEnd] : [text.length, text.length];
-		const edit = insertSnippet(text, at[0], at[1], kind);
+		const [start, end]: [number, number] = field ? [field.selectionStart, field.selectionEnd] : [text.length, text.length];
+		const edit = insertSnippet(text, start, end, kind);
 		onTextChange(edit.text);
 		await tick();
 		field?.focus();
@@ -91,7 +93,7 @@
 			{/each}
 		</Toolbar>
 		<div class="source" bind:this={editorArea}>
-			<Field invalid={error ? true : undefined}>
+			<Field {...error ? { invalid: true } : {}}>
 				<FieldLabel>Cooklang</FieldLabel>
 				<Textarea value={text} onValueChange={onTextChange} spellcheck="false" rows={24} />
 				{#if error}<FieldError match>{error}</FieldError>{/if}

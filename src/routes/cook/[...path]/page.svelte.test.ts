@@ -100,7 +100,14 @@ function stubBrowser(permission: NotificationPermission | null = 'default') {
 	class Audio {
 		currentTime = 0;
 		destination = {};
-		createOscillator = () => ({ frequency: { value: 0 }, connect: vi.fn(), start, stop: vi.fn(), onended: null });
+		createOscillator = () => ({
+			frequency: { value: 0 },
+			connect: vi.fn(),
+			start,
+			stop: vi.fn(),
+			onended: null,
+			addEventListener: vi.fn()
+		});
 		createGain = () => ({ gain: { value: 0 }, connect: vi.fn() });
 		close = vi.fn(async () => {});
 	}

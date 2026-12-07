@@ -1,7 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
-import ConfirmDialog, { createConfirmDialog, type ConfirmQuestion } from './ConfirmDialog.svelte';
+import ConfirmDialog from './ConfirmDialog.svelte';
+import { createConfirmDialog, type ConfirmQuestion } from './confirm-dialog.svelte';
 
 const question: ConfirmQuestion = {
 	title: 'Delete Pancakes?',
@@ -29,10 +30,10 @@ test('asks the question and marks only the confirm button for agents', async () 
 	const dialog = within(await screen.findByRole('alertdialog', { name: 'Delete Pancakes?' }));
 	expect(dialog.getByText('The recipe and its photo are removed.')).toBeTruthy();
 	const buttons = dialog.getAllByRole('button');
-	expect(buttons.map((button) => button.textContent?.trim())).toEqual(['Keep it', 'Delete forever']);
-	expect(Object.hasOwn(buttons[0].dataset, 'agentConfirm')).toBe(false);
-	expect(buttons[1].getAttribute('data-agent-confirm')).toBe('Deletes the recipe Pancakes');
-	expect(buttons[1].getAttribute('data-variant')).toBe('destructive');
+	expect(buttons.map((button) => button.textContent.trim())).toEqual(['Keep it', 'Delete forever']);
+	expect(buttons.at(0)?.dataset).not.toHaveProperty('agentConfirm');
+	expect(buttons.at(1)?.dataset['agentConfirm']).toBe('Deletes the recipe Pancakes');
+	expect(buttons.at(1)?.dataset['variant']).toBe('destructive');
 });
 
 test('resolves true when confirmed', async () => {

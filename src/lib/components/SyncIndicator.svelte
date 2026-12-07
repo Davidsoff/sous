@@ -24,9 +24,9 @@
 				document,
 				window: globalThis,
 				load: () => api<SyncState>('/api/sync'),
-				setTimeout: (run, ms) => globalThis.setTimeout(run, ms),
+				setTimeout: (run, ms) => setTimeout(run, ms),
 				clearTimeout: (handle) => {
-					globalThis.clearTimeout(handle as number);
+					clearTimeout(handle as number);
 				}
 			},
 			sync,

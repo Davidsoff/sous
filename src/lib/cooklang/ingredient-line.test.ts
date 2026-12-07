@@ -182,3 +182,42 @@ describe('parseAmountText', () => {
 		expect(amountText(parseAmountText('a little'))).toBe('a little');
 	});
 });
+
+const LONG = 50_000;
+
+const isFast = (run: () => unknown): boolean => {
+	const start = performance.now();
+	run();
+	return performance.now() - start < 100;
+};
+
+describe('amounts that do not parse', () => {
+	it('reads a zero denominator as no amount', () => {
+		expect(parseIngredientLine('1/0 cup flour')).toEqual({ name: '1/0 cup flour', quantity: null, note: null, optional: false });
+		expect(parseIngredientLine('2.1½ cup flour').quantity).toBeNull();
+	});
+});
+
+describe('linear time on long lines', () => {
+	it('reads ingredient lines', () => {
+		expect(isFast(() => parseIngredientLine(`flour${'('.repeat(LONG)}`))).toBe(true);
+		expect(isFast(() => parseIngredientLine(`flour${' ('.repeat(LONG / 2)}`))).toBe(true);
+		expect(isFast(() => parseIngredientLine(`salt${' a'.repeat(LONG / 2)}`))).toBe(true);
+		expect(isFast(() => ingredientToken({ name: `a${'.'.repeat(LONG)}b`, quantity: null }))).toBe(true);
+		expect(isFast(() => parseAmountText(`1 ${'1 '.repeat(LONG / 2)}x`))).toBe(true);
+		expect(isFast(() => normalizeFractions(`1${' '.repeat(LONG)}x`))).toBe(true);
+	});
+});
+
+describe('edge cases of the linear parsing', () => {
+	it('reads a closing parenthesis without an opening one as text', () => {
+		expect(parseIngredientLine('flour) x')).toEqual({ name: 'flour) x', quantity: null, note: null, optional: false });
+		expect(parseIngredientLine('salt )(fine)')).toEqual({ name: 'salt )', quantity: null, note: 'fine', optional: false });
+	});
+	it('reads an article only at the start', () => {
+		expect(parseIngredientLine('xa cup').quantity).toBeNull();
+	});
+	it('needs white space before to taste', () => {
+		expect(parseIngredientLine('pepperTo taste')).toEqual({ name: 'pepperTo taste', quantity: null, note: null, optional: false });
+	});
+});

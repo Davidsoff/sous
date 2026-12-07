@@ -10,11 +10,15 @@ export function parseSort(value: string | null | undefined): SortOrder {
 	return SORT_OPTIONS.find((option) => option.value === value)?.value ?? 'title';
 }
 
-export function parseLibraryParams(params: Pick<URLSearchParams, 'get'>): LibraryFilter {
+function nonEmpty(value: string | null): string | null {
+	return value === '' ? null : value;
+}
+
+export function parseLibraryParameters(params: Pick<URLSearchParams, 'get'>): LibraryFilter {
 	return {
 		query: params.get('q') ?? '',
-		folder: params.get('folder') || null,
-		tag: params.get('tag') || null,
+		folder: nonEmpty(params.get('folder')),
+		tag: nonEmpty(params.get('tag')),
 		sort: parseSort(params.get('sort'))
 	};
 }
@@ -47,22 +51,24 @@ export interface FolderOption {
 
 // A folder or tag from an old link stays choosable, so the select can show it.
 export function withCurrent(options: string[], current: string | null): string[] {
-	return !current || options.includes(current) ? options : [...options, current].sort((a, b) => a.localeCompare(b));
+	return !current || options.includes(current) ? options : [...options, current].toSorted((a, b) => a.localeCompare(b));
 }
 
 export function folderOptions(folders: string[], current: string | null): FolderOption[] {
 	return withCurrent(folders, current).map((value) => {
-		const parts = value.split('/');
-		const name = parts.pop()!;
-		return { value, label: folderLabel(value), parent: parts.length > 0 ? folderLabel(parts.join('/')) : null, name };
+		const index = value.lastIndexOf('/');
+		const parent = index === -1 ? null : folderLabel(value.slice(0, index));
+		return { value, label: folderLabel(value), parent, name: value.slice(index + 1) };
 	});
 }
 
 export function countLabel(shown: number, total: number): string {
 	const noun = total === 1 ? 'recipe' : 'recipes';
-	return shown === total ? `${total} ${noun}` : `${shown} of ${total} ${noun}`;
+	return shown === total ? `${String(total)} ${noun}` : `${String(shown)} of ${String(total)} ${noun}`;
 }
 
 export function cardTags(tags: string[], max = 3): { shown: string[]; more: number } {
 	return { shown: tags.slice(0, max), more: Math.max(0, tags.length - max) };
 }
+
+export { parseLibraryParameters as parseLibraryParams };

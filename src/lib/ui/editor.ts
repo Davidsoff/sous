@@ -6,11 +6,17 @@ export interface Edit {
 	selectionEnd: number;
 }
 
+// The line breaks that put a blank line between the new line and the text next to it.
+function gap(isSeparated: boolean, hasLineBreak: boolean): string {
+	if (isSeparated) return '';
+	return hasLineBreak ? '\n' : '\n\n';
+}
+
 function onOwnLine(text: string, start: number, end: number, line: string): Edit {
 	const before = text.slice(0, start);
 	const after = text.slice(end);
-	const lead = before === '' || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
-	const trail = after === '' || after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
+	const lead = gap(before === '' || before.endsWith('\n\n'), before.endsWith('\n'));
+	const trail = gap(after === '' || after.startsWith('\n\n'), after.startsWith('\n'));
 	const at = before.length + lead.length;
 	return { text: `${before}${lead}${line}${trail}${after}`, selectionStart: at, selectionEnd: at + line.length };
 }
@@ -34,7 +40,7 @@ export function insertSnippet(text: string, start: number, end: number, kind: Sn
 			return place('#', selected || 'pan', '{}');
 		}
 		case 'timer': {
-			return place('~{', /^\d/.test(selected) ? selected : '10', '%minutes}');
+			return place('~{', /^\d/v.test(selected) ? selected : '10', '%minutes}');
 		}
 		case 'section': {
 			return onOwnLine(text, start, end, `== ${selected || 'Section'} ==`);
@@ -45,8 +51,11 @@ export function insertSnippet(text: string, start: number, end: number, kind: Sn
 	}
 }
 
+// The title line ends in a space, so the cursor lands after it.
+const TITLE_LINE = 'title: ';
+
 export const NEW_RECIPE = `---
-title: 
+${TITLE_LINE}
 servings: 2
 tags: []
 ---

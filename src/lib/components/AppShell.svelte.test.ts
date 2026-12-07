@@ -8,7 +8,7 @@ const user = { name: 'Ada Lovelace', email: 'ada@example.com' };
 const clean: SyncState = { remote: true, lastError: null, pendingChanges: 0, syncing: false };
 const children = createRawSnippet(() => ({ render: () => '<p>Page content</p>' }));
 
-function renderShell(pathname = '/', sync: SyncState = clean) {
+function renderShell({ pathname = '/', sync = clean }: { pathname?: string; sync?: SyncState } = {}) {
 	return render(AppShell, { pathname, user, sync, children });
 }
 
@@ -19,7 +19,7 @@ function navLinks() {
 describe('AppShell', () => {
 	it('links every section from the main navigation', () => {
 		renderShell();
-		expect(navLinks().map((link) => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([
+		expect(navLinks().map((link) => [link.textContent.trim(), link.getAttribute('href')])).toEqual([
 			['Recipes', '/'],
 			['Plan', '/plan'],
 			['Shopping', '/shopping'],
@@ -30,15 +30,16 @@ describe('AppShell', () => {
 	});
 
 	it('marks only the current page', () => {
-		renderShell('/shopping');
+		renderShell({ pathname: '/shopping' });
 		expect(screen.getByRole('link', { name: 'Shopping' }).getAttribute('aria-current')).toBe('page');
-		for (const link of navLinks().filter((link) => link.textContent?.trim() !== 'Shopping')) {
-			expect(link.hasAttribute('aria-current'), link.textContent ?? '').toBe(false);
+		for (const link of navLinks()) {
+			if (link.textContent.trim() === 'Shopping') continue;
+			expect(link.hasAttribute('aria-current'), link.textContent).toBe(false);
 		}
 	});
 
 	it('marks the section of a page below it, and follows navigation', async () => {
-		const view = renderShell('/recipes/Pasta');
+		const view = renderShell({ pathname: '/recipes/Pasta' });
 		expect(screen.getByRole('link', { name: 'Recipes' }).getAttribute('aria-current')).toBe('true');
 		await view.rerender({ pathname: '/plan' });
 		expect(screen.getByRole('link', { name: 'Recipes' }).hasAttribute('aria-current')).toBe(false);
@@ -54,7 +55,7 @@ describe('AppShell', () => {
 	});
 
 	it('links the logo home, named by its wordmark', () => {
-		renderShell('/plan');
+		renderShell({ pathname: '/plan' });
 		const home = screen.getByRole('link', { name: 'Sous' });
 		expect(home.getAttribute('href')).toBe('/');
 		expect(home.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
@@ -78,16 +79,16 @@ describe('AppShell', () => {
 	});
 
 	it('shows pending changes and sync errors, linking to settings', async () => {
-		const view = renderShell('/', { ...clean, pendingChanges: 2 });
+		const view = renderShell({ sync: { ...clean, pendingChanges: 2 } });
 		const pending = screen.getByRole('link', { name: '2 changes pending' });
 		expect(pending.getAttribute('href')).toBe('/settings');
 		expect(pending.getAttribute('title')).toBe('Your latest edits will be committed and pushed shortly.');
-		expect(pending.dataset.tone).toBe('pending');
+		expect(pending.dataset['tone']).toBe('pending');
 
 		await view.rerender({ sync: { ...clean, lastError: 'Push rejected by the remote' } });
 		const failed = screen.getByRole('link', { name: 'Sync failed' });
 		expect(failed.getAttribute('title')).toBe('Push rejected by the remote');
-		expect(failed.dataset.tone).toBe('error');
+		expect(failed.dataset['tone']).toBe('error');
 		expect(screen.queryByRole('link', { name: '2 changes pending' })).toBeNull();
 	});
 
@@ -96,11 +97,11 @@ describe('AppShell', () => {
 		expect(screen.getByRole('link', { name: 'Synced' }).getAttribute('title')).toBeNull();
 		await view.rerender({ sync: { ...clean, remote: false } });
 		expect(screen.queryByRole('link', { name: 'Synced' })).toBeNull();
-		expect(screen.getAllByRole('link').map((link) => link.textContent?.trim())).not.toContain('Synced');
+		expect(screen.getAllByRole('link').map((link) => link.textContent.trim())).not.toContain('Synced');
 	});
 
 	it('leaves out the header and navigation in cook mode, keeping the page', async () => {
-		const view = renderShell('/cook/Pasta');
+		const view = renderShell({ pathname: '/cook/Pasta' });
 		expect(screen.queryByRole('banner')).toBeNull();
 		expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
 		expect(screen.queryByRole('link', { name: 'Skip to content' })).toBeNull();

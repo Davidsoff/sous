@@ -14,7 +14,7 @@ describe('CookTimers', () => {
 		expect(id).toBe(1);
 		expect(timers.timers).toMatchObject([{ id: 1, label: 'Pasta', total: 600, running: true, done: false, remaining: 600, progress: 0 }]);
 		vi.advanceTimersByTime(60_000);
-		expect(timers.timers[0]).toMatchObject({ remaining: 540, progress: 10 });
+		expect(timers.timers.at(0)).toMatchObject({ remaining: 540, progress: 10 });
 		timers.destroy();
 	});
 
@@ -23,12 +23,12 @@ describe('CookTimers', () => {
 		const id = timers.start('Rice', 120);
 		vi.advanceTimersByTime(30_000);
 		timers.pause(id);
-		expect(timers.timers[0]).toMatchObject({ running: false, done: false, remaining: 90 });
+		expect(timers.timers.at(0)).toMatchObject({ running: false, done: false, remaining: 90 });
 		vi.advanceTimersByTime(60_000);
-		expect(timers.timers[0].remaining).toBe(90);
+		expect(timers.timers.at(0)?.remaining).toBe(90);
 		timers.resume(id);
 		vi.advanceTimersByTime(10_000);
-		expect(timers.timers[0]).toMatchObject({ running: true, remaining: 80 });
+		expect(timers.timers.at(0)).toMatchObject({ running: true, remaining: 80 });
 		timers.destroy();
 	});
 
@@ -37,18 +37,18 @@ describe('CookTimers', () => {
 		const timers = new CookTimers({ onFinish });
 		const id = timers.start('Eggs', 30);
 		timers.addMinute(id);
-		expect(timers.timers[0]).toMatchObject({ remaining: 90, total: 90 });
+		expect(timers.timers.at(0)).toMatchObject({ remaining: 90, total: 90 });
 
 		timers.pause(id);
 		timers.addMinute(id);
-		expect(timers.timers[0]).toMatchObject({ remaining: 150, running: false });
+		expect(timers.timers.at(0)).toMatchObject({ remaining: 150, running: false });
 		timers.resume(id);
 
 		vi.advanceTimersByTime(150_000);
 		expect(onFinish).toHaveBeenCalledTimes(1);
-		expect(timers.timers[0].done).toBe(true);
+		expect(timers.timers.at(0)?.done).toBe(true);
 		timers.addMinute(id);
-		expect(timers.timers[0]).toMatchObject({ done: false, running: true, remaining: 60 });
+		expect(timers.timers.at(0)).toMatchObject({ done: false, running: true, remaining: 60 });
 		vi.advanceTimersByTime(60_000);
 		expect(onFinish).toHaveBeenCalledTimes(2);
 		timers.destroy();

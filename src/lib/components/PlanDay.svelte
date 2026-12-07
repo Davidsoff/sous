@@ -2,7 +2,7 @@
 	import type { DialogController } from '@ui-sdk/svelte/dialog';
 	import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/svelte/menu';
 	import AddMealDialog from './AddMealDialog.svelte';
-	import type { ConfirmDialogAsk } from './ConfirmDialog.svelte';
+	import type { ConfirmDialogAsk } from './confirm-dialog.svelte';
 	import DayDinner from './DayDinner.svelte';
 	import Icon from './Icon.svelte';
 	import type { MovePayload } from './MoveMealDialog.svelte';
@@ -32,14 +32,14 @@
 	}
 
 	async function remove(entry: PlanEntry, meal: number, index: number) {
-		const yes = await confirmRemove({
+		const isConfirmed = await confirmRemove({
 			title: `Remove ${entry.title} from ${day.name}?`,
 			description: 'It comes off the plan. The recipe itself stays in your library.',
 			confirmLabel: 'Remove from plan',
 			cancelLabel: 'Keep it',
 			agentConfirm: `Removes ${entry.title} from the plan for ${day.name}`
 		});
-		if (!yes) return;
+		if (!isConfirmed) return;
 		await mutate(() => api('/api/plan', { json: removeBody({ date: day.date, meal, entry: index }) }), {
 			failure: `Couldn’t remove ${entry.title}`,
 			success: `Removed ${entry.title} from ${day.name}`
@@ -60,11 +60,11 @@
 		<p class="empty">Nothing planned</p>
 	{/if}
 
-	{#each day.meals as meal, m (`${m}-${meal.label}`)}
+	{#each day.meals as meal, m (`${String(m)}-${String(meal.label)}`)}
 		<div class="meal">
 			<h3>{mealHeading(meal.label)}</h3>
 			<ul>
-				{#each meal.entries as entry, e (`${m}-${e}-${entry.path ?? entry.name}`)}
+				{#each meal.entries as entry, e (`${String(m)}-${String(e)}-${entry.path ?? entry.name}`)}
 					{const amount = $derived(entryAmount(entry.kind, entry.quantity, recipeServings(entry)))}
 					<li class="entry" data-missing={!entry.found || undefined}>
 						{#if entry.kind === 'recipe'}
@@ -85,14 +85,15 @@
 							</MenuTrigger>
 							<MenuContent align="end">
 								{#if entry.kind === 'recipe' && entry.found && entry.path}
+									{@const path = entry.path}
 									<MenuItem>
 										{#snippet render({ props })}
-											<a {...props} href={cookUrl(entry.path!, entryServings(entry.quantity, recipeServings(entry)))}>Cook</a>
+											<a {...props} href={cookUrl(path, entryServings(entry.quantity, recipeServings(entry)))}>Cook</a>
 										{/snippet}
 									</MenuItem>
 									<MenuItem>
 										{#snippet render({ props })}
-											<a {...props} href={recipeUrl(entry.path!)}>Open recipe</a>
+											<a {...props} href={recipeUrl(path)}>Open recipe</a>
 										{/snippet}
 									</MenuItem>
 								{/if}

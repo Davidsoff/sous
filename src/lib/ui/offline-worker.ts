@@ -1,4 +1,4 @@
-import { isCacheable, isStartPage, offlinePage, overflow, preferCache, savedPages } from './offline';
+import { isCacheable, isStartPage, offlinePage, overflow, shouldPreferCache, savedPages } from './offline';
 
 export interface RuntimeCache {
 	match(request: Request): Promise<Response | undefined>;
@@ -7,7 +7,7 @@ export interface RuntimeCache {
 	delete(request: Request): Promise<boolean>;
 }
 
-export interface WorkerEnv {
+export interface WorkerEnvironment {
 	fetch: (request: Request) => Promise<Response>;
 	open: () => Promise<RuntimeCache>;
 	waitUntil: (work: Promise<unknown>) => void;
@@ -18,16 +18,22 @@ export async function remember(cache: RuntimeCache, request: Request, response: 
 	// Deleting first moves a refreshed entry to the end, so the oldest-opened go first.
 	await cache.delete(request);
 	await cache.put(request, response);
-	const evictable = (await cache.keys()).filter((key) => !isStartPage(key.url));
+	const keys = await cache.keys();
+	const evictable = keys.filter((key) => !isStartPage(key.url));
 	for (const old of overflow(evictable, max)) await cache.delete(old);
 }
 
 // Redirects aren't followed here, so a redirect to the sign-in page never looks like being offline.
-function fetchUnfollowed(request: Request, env: WorkerEnv): Promise<Response> {
+function fetchUnfollowed(request: Request, env: WorkerEnvironment): Promise<Response> {
 	return env.fetch(request.mode === 'navigate' ? request : new Request(request, { redirect: 'manual' }));
 }
 
-export async function networkFirst(request: Request, env: WorkerEnv): Promise<Response> {
+async function rememberCopy(request: Request, copy: Response, env: WorkerEnvironment): Promise<void> {
+	const cache = await env.open();
+	await remember(cache, request, copy, env.max);
+}
+
+export async function networkFirst(request: Request, env: WorkerEnvironment): Promise<Response> {
 	let response: Response | null = null;
 	let failure: unknown;
 	try {
@@ -41,17 +47,18 @@ export async function networkFirst(request: Request, env: WorkerEnv): Promise<Re
 	}
 	if (response && isCacheable(response)) {
 		const copy = response.clone();
-		env.waitUntil(env.open().then((cache) => remember(cache, request, copy, env.max)));
+		env.waitUntil(rememberCopy(request, copy, env));
 		return response;
 	}
-	if (!preferCache(response)) return response!;
+	if (response && !shouldPreferCache(response)) return response;
 	const cache = await env.open();
 	const cached = await cache.match(request);
 	if (cached) return cached;
 	if (response) return response;
 	if (request.mode === 'navigate') {
-		const saved = savedPages((await cache.keys()).map((key) => key.url));
-		const page = offlinePage(new URL(request.url).pathname, saved);
+		const keys = await cache.keys();
+		const { pathname } = new URL(request.url);
+		const page = offlinePage(pathname, savedPages(keys.map((key) => key.url)));
 		return new Response(page, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
 	}
 	throw failure;

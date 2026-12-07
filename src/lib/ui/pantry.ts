@@ -60,7 +60,7 @@ export function expiryBadge(days: number | null): PantryBadge | null {
 	if (days < 0) return { tone: 'danger', text: 'Expired' };
 	if (days === 0) return { tone: 'warning', text: 'Expires today' };
 	if (days === 1) return { tone: 'warning', text: 'Expires tomorrow' };
-	return { tone: 'warning', text: `Expires in ${days} days` };
+	return { tone: 'warning', text: `Expires in ${String(days)} days` };
 }
 
 export function pantryBadges(item: PantryItem, today: Date): PantryBadge[] {
@@ -130,7 +130,7 @@ export function pantryBody(form: PantryForm): PantryItemBody {
 export function formProblem(form: PantryForm): string | null {
 	if (!form.name.trim()) return 'Name the item.';
 	if (!form.section.trim()) return 'Pick a section or type a new one.';
-	if (/[\n{}]/.test(form.quantity + form.low)) return 'Amounts can’t contain { or }.';
+	if (/[\n\{\}]/v.test(form.quantity + form.low)) return 'Amounts can’t contain { or }.';
 	return null;
 }
 

@@ -20,13 +20,14 @@ export function isWebAddress(value: string): boolean {
 	return isWebUrl(value.trim());
 }
 
-const URL_IN_TEXT = /https?:\/\/[^\s"'<>]+/i;
+const URL_IN_TEXT = /https?:\/\/[^\s"'<>]+/iv;
 
 // Share targets put the address in `url`, but some apps send it inside `text` instead.
 export function sharedUrl(params: URLSearchParams): string | null {
 	for (const key of ['url', 'text', 'title']) {
-		if (!params.has(key)) continue;
-		const value = params.get(key)!.trim();
+		const raw = params.get(key);
+		if (raw === null) continue;
+		const value = raw.trim();
 		if (isWebAddress(value)) return value;
 		const found = URL_IN_TEXT.exec(value)?.[0];
 		if (found && isWebAddress(found)) return found;
@@ -35,12 +36,20 @@ export function sharedUrl(params: URLSearchParams): string | null {
 }
 
 export function bookmarklet(origin: string): string {
-	return `javascript:location.href=${JSON.stringify(`${origin}/import?url=`)}+encodeURIComponent(location.href)`;
+	const target = JSON.stringify(`${origin}/import?url=`);
+	// eslint-disable-next-line sonarjs/code-eval -- a bookmarklet is a javascript: URL that the user saves on purpose
+	return `javascript:location.href=${target}+encodeURIComponent(location.href)`;
 }
 
+const PHOTO_EXTENSIONS = new Map([
+	['image/png', 'png'],
+	['image/webp', 'webp'],
+	['image/heic', 'heic']
+]);
+
 export function photoName(file: Blob, index: number): string {
-	const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : file.type === 'image/heic' ? 'heic' : 'jpg';
-	return `photo-${index + 1}.${extension}`;
+	const extension = PHOTO_EXTENSIONS.get(file.type) ?? 'jpg';
+	return `photo-${String(index + 1)}.${extension}`;
 }
 
 export function photoForm(photos: Blob[], note: string): FormData {
@@ -52,10 +61,10 @@ export function photoForm(photos: Blob[], note: string): FormData {
 	return form;
 }
 
-export function storeDraft(storage: Pick<Storage, 'setItem'> | undefined, draft: Draft): boolean {
-	// Without storage, the call throws and the catch returns false.
+export function didStoreDraft(storage: Pick<Storage, 'setItem'> | undefined, draft: Draft): boolean {
+	if (!storage) return false;
 	try {
-		storage!.setItem(DRAFT_KEY, JSON.stringify(draft));
+		storage.setItem(DRAFT_KEY, JSON.stringify(draft));
 		return true;
 	} catch {
 		return false;
@@ -77,9 +86,11 @@ export function importErrorTitle(error: unknown): string {
 }
 
 export function photoCountText(count: number): string {
-	return count === 0 ? 'No photos chosen' : `${count} of ${MAX_IMPORT_PHOTOS} photos`;
+	return count === 0 ? 'No photos chosen' : `${String(count)} of ${String(MAX_IMPORT_PHOTOS)} photos`;
 }
 
 export function withSignal(signal: AbortSignal): typeof fetch {
 	return (input, init) => fetch(input, { ...init, signal });
 }
+
+export { didStoreDraft as storeDraft };

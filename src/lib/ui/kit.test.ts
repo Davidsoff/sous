@@ -4,7 +4,7 @@ const navigation = vi.hoisted(() => {
 	return {
 		goto: vi.fn(async () => {}),
 		invalidate: vi.fn(async () => {}),
-		invalidateAll: vi.fn(async () => {})
+		refreshAll: vi.fn(async () => {})
 	};
 });
 vi.mock('$app/navigation', () => navigation);
@@ -15,8 +15,8 @@ describe('kit', () => {
 	beforeEach(() => vi.clearAllMocks());
 
 	it('navigates with goto and passes the options through', async () => {
-		await navigate('/plan', { replaceState: true });
-		expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('/plan', { replaceState: true });
+		await navigate('/plan', { replace: true });
+		expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('/plan', { replace: true });
 		await navigate('/shopping');
 		expect(navigation.goto).toHaveBeenLastCalledWith('/shopping', undefined);
 	});
@@ -29,9 +29,9 @@ describe('kit', () => {
 
 	it('refreshes every load function', async () => {
 		const done = Promise.resolve();
-		navigation.invalidateAll.mockReturnValueOnce(done);
+		navigation.refreshAll.mockReturnValueOnce(done);
 		expect(refresh()).toBe(done);
-		expect(navigation.invalidateAll).toHaveBeenCalledOnce();
+		expect(navigation.refreshAll).toHaveBeenCalledOnce();
 		expect(navigation.invalidate).not.toHaveBeenCalled();
 	});
 
@@ -40,6 +40,6 @@ describe('kit', () => {
 		navigation.invalidate.mockReturnValueOnce(done);
 		expect(refreshSync()).toBe(done);
 		expect(navigation.invalidate).toHaveBeenCalledExactlyOnceWith('sous:sync');
-		expect(navigation.invalidateAll).not.toHaveBeenCalled();
+		expect(navigation.refreshAll).not.toHaveBeenCalled();
 	});
 });

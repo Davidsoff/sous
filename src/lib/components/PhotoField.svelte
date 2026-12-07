@@ -18,13 +18,13 @@
 		maxImageBytes: number;
 		photos: File[];
 		remotePhoto: string | null;
-		error?: string;
+		error?: string | undefined;
 	}
 
 	let { image, maxImageBytes, photos = $bindable(), remotePhoto = $bindable(), error = $bindable() }: Props = $props();
 
 	function rejectPhoto(rejected: FileRejection[]) {
-		const first = rejected[0];
+		const first = rejected.at(0);
 		if (first) error = rejectionMessage(first.reasons, maxImageBytes);
 	}
 
@@ -44,7 +44,7 @@
 	};
 </script>
 
-<Field invalid={error ? true : undefined}>
+<Field {...error ? { invalid: true } : {}}>
 	<FieldLabel>Photo</FieldLabel>
 	<div class="photo">
 		{#if photos.length === 0}
@@ -63,7 +63,7 @@
 					{/snippet}
 				</FileInputItem>
 			</FileInputList>
-			<FileInputTrigger>{photos.length > 0 || image ? 'Replace photo' : 'Choose a photo'}</FileInputTrigger>
+			<FileInputTrigger>{image || photos.length > 0 ? 'Replace photo' : 'Choose a photo'}</FileInputTrigger>
 		</FileInput>
 	</div>
 	<FieldDescription>JPEG, PNG, WebP or HEIC up to {formatFileSize(maxImageBytes)}. Large photos are scaled to 2000 px.</FieldDescription>

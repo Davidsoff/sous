@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import MoveToAisleDialog from './MoveToAisleDialog.svelte';
 
+function noop() {}
+
 function setup(options: { current?: string | null; onMove?: (aisle: string) => Promise<void> } = {}) {
 	const onMove = vi.fn(options.onMove ?? (async () => {}));
 	const view = render(MoveToAisleDialog, {
@@ -51,7 +53,8 @@ describe('MoveToAisleDialog', () => {
 		const user = userEvent.setup();
 		const { onMove } = setup();
 		await user.click(screen.getByRole('button', { name: 'Move item' }));
-		expect((await screen.findByRole('alert')).textContent).toBe('Pick an aisle or type a new one.');
+		const alert = await screen.findByRole('alert');
+		expect(alert.textContent).toBe('Pick an aisle or type a new one.');
 		await user.type(input(), '[[x]');
 		await user.click(screen.getByRole('button', { name: 'Move item' }));
 		expect(screen.getByRole('alert').textContent).toBe('An aisle name can’t contain [ or ].');
@@ -67,13 +70,14 @@ describe('MoveToAisleDialog', () => {
 			}
 		});
 		await user.click(screen.getByRole('button', { name: 'Move item' }));
-		expect((await screen.findByRole('alert')).textContent).toBe('Pick an aisle');
+		const alert = await screen.findByRole('alert');
+		expect(alert.textContent).toBe('Pick an aisle');
 		expect(screen.getByRole('dialog', { name: 'Move Basil to an aisle' })).toBeTruthy();
 	});
 
 	it('moves once while the move runs and starts again without the old error', async () => {
 		const user = userEvent.setup();
-		let finish = () => {};
+		let finish = noop;
 		const { onMove, rerender } = setup({ current: 'Produce', onMove: () => new Promise<void>((resolve) => (finish = resolve)) });
 		const button = screen.getByRole('button', { name: 'Move item' });
 		await user.click(button);
@@ -87,10 +91,12 @@ describe('MoveToAisleDialog', () => {
 
 		await rerender({ open: true, current: null });
 		await user.click(await screen.findByRole('button', { name: 'Move item' }));
-		expect((await screen.findByRole('alert')).textContent).toBe('Pick an aisle or type a new one.');
+		const alert = await screen.findByRole('alert');
+		expect(alert.textContent).toBe('Pick an aisle or type a new one.');
 		await rerender({ open: false });
 		await rerender({ open: true, current: 'Dairy' });
-		expect((await screen.findByRole('dialog')).querySelector('[role="alert"]')).toBeNull();
+		const dialog = await screen.findByRole('dialog');
+		expect(dialog.querySelector('[role="alert"]')).toBeNull();
 		expect(input().value).toBe('Dairy');
 	});
 

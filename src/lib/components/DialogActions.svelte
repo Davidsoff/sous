@@ -3,7 +3,7 @@
 	import { errorMessage } from '../ui/api';
 
 	interface Props {
-		error?: string;
+		error?: string | undefined;
 		confirmLabel: string;
 		action: () => Promise<void>;
 	}

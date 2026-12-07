@@ -67,9 +67,11 @@ describe('filterRecipes', () => {
 
 describe('searchIndex', () => {
 	it('folds the searchable text and the tags of each recipe once', () => {
-		const [pasta, ramen] = searchIndex(recipes);
+		const index = searchIndex(recipes);
+		const pasta = index.at(0);
+		const ramen = index.at(1);
 		expect(pasta).toEqual({ recipe: recipes[0], text: 'pasta\n\nmains\n\n\nquick\nitalian\nspaghetti\neggs', tags: ['quick', 'italian'] });
-		expect(ramen.text).toBe('creme brulee ramen\n\nmains/asian\n\njapanese\nnoodles');
+		expect(ramen?.text).toBe('creme brulee ramen\n\nmains/asian\n\njapanese\nnoodles');
 	});
 });
 

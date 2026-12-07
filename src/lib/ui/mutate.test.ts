@@ -23,7 +23,7 @@ describe('mutate', () => {
 
 	test('passes the toast options and builds the message from the result', async () => {
 		const action = { label: 'Open', href: '/x' };
-		await mutate(async () => 3, { failure: 'Couldn’t count', success: (n) => `Counted ${n}`, successToast: { action } });
+		await mutate(async () => 3, { failure: 'Couldn’t count', success: (n) => `Counted ${String(n)}`, successToast: { action } });
 		expect(toast.success).toHaveBeenCalledWith('Counted 3', { action });
 	});
 
@@ -62,7 +62,13 @@ describe('mutate', () => {
 	});
 
 	test('describes a thrown value that is not an Error', async () => {
-		await mutate(() => Promise.reject('offline'), { failure: 'Couldn’t sync' });
+		await mutate(
+			async () => {
+				// eslint-disable-next-line @typescript-eslint/only-throw-error -- the test checks a thrown value that is not an Error
+				throw 'offline';
+			},
+			{ failure: 'Couldn’t sync' }
+		);
 		expect(toast.error).toHaveBeenCalledWith('Couldn’t sync', { description: 'offline' });
 	});
 });

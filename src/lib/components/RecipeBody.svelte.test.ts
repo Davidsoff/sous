@@ -29,7 +29,7 @@ describe('RecipeBody', () => {
 		const ingredients = screen.getByRole('region', { name: 'Ingredients' });
 		const rows = within(ingredients)
 			.getAllByRole('listitem')
-			.map((li) => li.textContent?.replaceAll(/\s+/g, ' ').trim());
+			.map((li) => li.textContent.replaceAll(/\s+/gv, ' ').trim());
 		expect(rows).toEqual(['2 eggs', '250 ml milk', 'salt optional a pinch', '2 tbsp Pesto', 'bowl']);
 		expect(within(ingredients).getByRole('heading', { level: 3, name: 'Cookware' })).toBeTruthy();
 
@@ -39,8 +39,8 @@ describe('RecipeBody', () => {
 		expect(lists.map((l) => l.getAttribute('start'))).toEqual(['1', '2']);
 		expect(screen.getByText('Heat the oven first.')).toBeTruthy();
 		expect(stepItems().map((li) => li.querySelector('.number')?.textContent)).toEqual(['1', '2']);
-		expect(stepItems()[0].textContent).toContain('eggs (2)');
-		expect(stepItems()[0].textContent).toContain('milk (250 ml)');
+		expect(stepItems().at(0)?.textContent).toContain('eggs (2)');
+		expect(stepItems().at(0)?.textContent).toContain('milk (250 ml)');
 	});
 
 	it('links referenced recipes', () => {
@@ -52,11 +52,11 @@ describe('RecipeBody', () => {
 		render(RecipeBody, { recipe, factor: 2, units: 'imperial' });
 		const ingredients = screen.getByRole('region', { name: 'Ingredients' });
 		expect(within(ingredients).getByText('4')).toBeTruthy();
-		const milk = within(ingredients).getAllByRole('listitem')[1].textContent ?? '';
-		expect(milk).toMatch(/cup/);
-		expect(milk).not.toMatch(/ml/);
-		expect(stepItems()[0].textContent).toContain('eggs (4)');
-		expect(stepItems()[0].textContent).toMatch(/milk \(.*cup/);
+		const milk = within(ingredients).getAllByRole('listitem').at(1)?.textContent;
+		expect(milk).toMatch(/cup/v);
+		expect(milk).not.toMatch(/ml/v);
+		expect(stepItems().at(0)?.textContent).toContain('eggs (4)');
+		expect(stepItems().at(0)?.textContent).toMatch(/milk \(.*cup/v);
 	});
 
 	it('makes timers stand out', () => {
@@ -75,7 +75,7 @@ describe('RecipeBody', () => {
 
 describe('StepText', () => {
 	it('lets the caller render timers', () => {
-		const step = recipe.sections[1].content.find((c) => c.type === 'step' && c.step.items.some((index) => index.type === 'timer'));
+		const step = recipe.sections.at(1)?.content.find((c) => c.type === 'step' && c.step.items.some((index) => index.type === 'timer'));
 		if (step?.type !== 'step') throw new Error('no timer step');
 		const timer = createRawSnippet((piece: () => { label: string }) => ({ render: () => `<b class="mine">${piece().label}</b>` }));
 		render(StepText, { pieces: stepPieces(recipe, step.step, 1, 'original'), timer });

@@ -34,9 +34,10 @@
 						<span class="amount">{row.amount ?? ''}</span>
 						<span class="name">
 							{#if row.reference}
+								{@const reference = row.reference}
 								<Button class="reference">
 									{#snippet render({ props })}
-										<a {...props} href={recipeUrl(row.reference!)}>{row.name}</a>
+										<a {...props} href={recipeUrl(reference)}>{row.name}</a>
 									{/snippet}
 								</Button>
 							{:else}

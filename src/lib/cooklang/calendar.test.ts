@@ -106,7 +106,8 @@ describe('dates and weeks', () => {
 	});
 	it('reads and writes ISO dates in UTC', () => {
 		expect(parseIsoDate('2026-02-03').toISOString()).toBe('2026-02-03T00:00:00.000Z');
-		expect(toIsoDate(new Date(Date.UTC(2026, 11, 31, 23, 59)))).toBe('2026-12-31');
+		const lateEvening = new Date(Date.UTC(2026, 11, 31, 23, 59));
+		expect(toIsoDate(lateEvening)).toBe('2026-12-31');
 		expect(DAY_MS).toBe(24 * 60 * 60 * 1000);
 	});
 });

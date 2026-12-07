@@ -52,15 +52,16 @@ describe('parseMenu', () => {
 		const menu = parseMenu(cookcli);
 		expect(menu.meta).toEqual({ servings: 2 });
 		expect(menu.days.map((d) => d.name)).toEqual(['Saturday', 'Sunday']);
-		const [saturday, sunday] = menu.days;
+		const saturday = menu.days.at(0)!;
+		const sunday = menu.days.at(1)!;
 		expect(saturday.meals.map((m) => m.label)).toEqual(['Breakfast', 'Lunch', 'Dinner']);
-		expect(saturday.meals[0].entries).toEqual([
+		expect(saturday.meals.at(0)!.entries).toEqual([
 			{ kind: 'ingredient', name: 'oats', quantity: parseQuantity('1%cup') },
 			{ kind: 'ingredient', name: 'milk', quantity: parseQuantity('1/2%cup') },
 			{ kind: 'ingredient', name: 'honey', quantity: parseQuantity('1%tbsp') }
 		]);
-		expect(saturday.meals[1].entries).toEqual([{ kind: 'recipe', path: 'lamb-chops', quantity: null }]);
-		expect(sunday.meals[0].entries[0]).toEqual({ kind: 'recipe', path: 'Breakfast/Easy Pancakes', quantity: null });
+		expect(saturday.meals.at(1)!.entries).toEqual([{ kind: 'recipe', path: 'lamb-chops', quantity: null }]);
+		expect(sunday.meals.at(0)!.entries[0]).toEqual({ kind: 'recipe', path: 'Breakfast/Easy Pancakes', quantity: null });
 	});
 
 	it('reads the conventions example with dates and comments', () => {
@@ -94,16 +95,24 @@ describe('parseMenu', () => {
 	});
 
 	it('skips paragraphs with no components and no label', () => {
-		expect(parseMenu('== Mon ==\n\nJust some text.\n').days[0].meals).toEqual([]);
+		expect(parseMenu('== Mon ==\n\nJust some text.\n').days.at(0)!.meals).toEqual([]);
 	});
 
 	it('reads meal names up to 100 characters', () => {
-		expect(parseMenu(`${'A'.repeat(100)}: @rice`).days[0].meals[0].label).toBe('A'.repeat(100));
-		expect(parseMenu(`${'A'.repeat(101)}: @rice`).days[0].meals[0].label).toBeNull();
+		expect(
+			parseMenu(`${'A'.repeat(100)}: @rice`)
+				.days.at(0)!
+				.meals.at(0)!.label
+		).toBe('A'.repeat(100));
+		expect(
+			parseMenu(`${'A'.repeat(101)}: @rice`)
+				.days.at(0)!
+				.meals.at(0)!.label
+		).toBeNull();
 	});
 
 	it('trims meal labels', () => {
-		expect(parseMenu('Dinner : @rice').days[0].meals[0].label).toBe('Dinner');
+		expect(parseMenu('Dinner : @rice').days.at(0)!.meals.at(0)!.label).toBe('Dinner');
 	});
 
 	it('ends a meal at a section header or a line with only spaces', () => {
@@ -121,7 +130,7 @@ describe('parseMenu', () => {
 	});
 
 	it('keeps the lines of a meal apart and removes a backslash only at the end of a line', () => {
-		const [meal] = parseMenu('@salt\\\n@pepper\\  \nand @basil\n@a\\b').days[0].meals;
+		const meal = parseMenu('@salt\\\n@pepper\\  \nand @basil\n@a\\b').days.at(0)!.meals.at(0)!;
 		expect(meal.entries.map((entry) => (entry.kind === 'ingredient' ? entry.name : entry.path))).toEqual([
 			'salt',
 			'pepper',
@@ -131,7 +140,7 @@ describe('parseMenu', () => {
 	});
 
 	it('keeps labelled meals without entries', () => {
-		expect(parseMenu('== Mon ==\nDinner: eat out').days[0].meals).toEqual([{ label: 'Dinner', entries: [] }]);
+		expect(parseMenu('== Mon ==\nDinner: eat out').days.at(0)!.meals).toEqual([{ label: 'Dinner', entries: [] }]);
 	});
 });
 
@@ -196,7 +205,7 @@ describe('serializeMenu', () => {
 		for (const label of ['A'.repeat(60), 'A'.repeat(61), 'A'.repeat(100), 'Pre-dinner', 'Tea & cake (late)', 'Brunch #2']) {
 			expect(mealLabelProblem(label), label).toBeNull();
 			const menu: Menu = { meta: {}, days: [{ name: 'Monday', date: '2026-11-30', meals: [{ label, entries: [rice] }] }] };
-			expect(parseMenu(serializeMenu(menu)).days[0].meals, label).toEqual([{ label, entries: [rice] }]);
+			expect(parseMenu(serializeMenu(menu)).days.at(0)!.meals, label).toEqual([{ label, entries: [rice] }]);
 		}
 	});
 
@@ -264,7 +273,7 @@ describe('editing', () => {
 			['Thursday', '2026-12-03'],
 			['Saturday', '2026-12-05']
 		]);
-		expect(menu.days[1].meals).toEqual([
+		expect(menu.days.at(1)!.meals).toEqual([
 			{ label: 'Dinner', entries: [pasta, soup] },
 			{ label: null, entries: [soup] }
 		]);
@@ -281,7 +290,7 @@ describe('editing', () => {
 		menu = addToMenu(menu, '2026-11-30', ' Dinner ', pasta);
 		menu = addToMenu(menu, '2026-11-30', 'dinner', soup);
 		menu = addToMenu(menu, '2026-11-30', '  DINNER', pasta);
-		expect(menu.days[0].meals).toEqual([
+		expect(menu.days.at(0)!.meals).toEqual([
 			{ label: null, entries: [pasta, soup] },
 			{ label: ' Dinner ', entries: [pasta, soup, pasta] }
 		]);
@@ -290,7 +299,7 @@ describe('editing', () => {
 	it('does not change the input', () => {
 		const menu: Menu = { meta: {}, days: [{ name: 'Monday', date: '2026-11-30', meals: [{ label: 'Dinner', entries: [pasta] }] }] };
 		addToMenu(menu, '2026-11-30', 'Dinner', soup);
-		expect(menu.days[0].meals[0].entries).toEqual([pasta]);
+		expect(menu.days.at(0)!.meals.at(0)!.entries).toEqual([pasta]);
 	});
 
 	it('removes entries, then empty meals and days', () => {
@@ -299,13 +308,62 @@ describe('editing', () => {
 		menu = addToMenu(menu, '2026-12-01', 'Dinner', soup);
 		menu = addToMenu(menu, '2026-12-02', 'Dinner', soup);
 		menu = removeFromMenu(menu, '2026-12-01', 0, 0);
-		expect(menu.days[0].meals[0].entries).toEqual([soup]);
-		expect(menu.days[1].meals[0].entries).toEqual([soup]);
+		expect(menu.days.at(0)!.meals.at(0)!.entries).toEqual([soup]);
+		expect(menu.days.at(1)!.meals.at(0)!.entries).toEqual([soup]);
 		menu = removeFromMenu(menu, '2026-12-01', 0, 0);
 		expect(menu.days.map((d) => d.date)).toEqual(['2026-12-02']);
 	});
 
 	it('lists recipes', () => {
 		expect(menuRecipes(parseMenu(cookcli)).map((r) => r.path)).toEqual(['lamb-chops', 'Neapolitan Pizza', 'Breakfast/Easy Pancakes']);
+	});
+});
+
+const LONG = 50_000;
+
+const isFast = (run: () => unknown): boolean => {
+	const start = performance.now();
+	run();
+	return performance.now() - start < 100;
+};
+
+describe('labels, headers and line breaks', () => {
+	it('reads labels like the old pattern', () => {
+		expect(parseMenu('-: @a').days.at(0)!.meals).toEqual([{ label: '-', entries: [{ kind: 'ingredient', name: 'a', quantity: null }] }]);
+		expect(parseMenu(' - Lunch: @a').days.at(0)!.meals.at(0)!.label).toBe('Lunch');
+		expect(parseMenu('x\n :').days).toEqual([]);
+		expect(parseMenu(' :').days.at(0)!.meals).toEqual([{ label: '', entries: [] }]);
+		expect(parseMenu('a@b: @c').days.at(0)!.meals.at(0)!.label).toBeNull();
+		expect(parseMenu(':@c').days.at(0)!.meals.at(0)!.label).toBeNull();
+	});
+	it('reads a header only when the name has no line break', () => {
+		expect(parseSectionHeader('== a\u{2028}b ==')).toBeNull();
+		expect(parseSectionHeader('=\u{2028} Monday ==\u{2028}')).toEqual({ name: 'Monday', date: null });
+		expect(parseSectionHeader('== Monday ( 2026-12-07 ) ==')).toEqual({ name: 'Monday', date: '2026-12-07' });
+		expect(parseSectionHeader('== Monday (2026-12-07 ==')).toEqual({ name: 'Monday', date: '2026-12-07' });
+	});
+});
+
+describe('linear time on long lines', () => {
+	it('reads components, labels and headers', () => {
+		expect(isFast(() => parseComponents(`@a${'!'.repeat(LONG)}x`))).toBe(true);
+		expect(isFast(() => parseMenu(`-${' '.repeat(LONG)}x`))).toBe(true);
+		expect(isFast(() => parseSectionHeader(`=${' '.repeat(LONG)}\u{2028}x`))).toBe(true);
+		expect(isFast(() => parseSectionHeader(`=${'='.repeat(LONG)}\u{2028}x`))).toBe(true);
+		expect(isFast(() => parseSectionHeader(`== (${' '.repeat(LONG)}x ==`))).toBe(true);
+	});
+});
+
+describe('more labels and headers', () => {
+	it('reads a label on the line after a dash', () => {
+		expect(parseMenu('-\n x: @a').days.at(0)!.meals.at(0)!.label).toBe('x');
+	});
+	it('reads headers with white space around them', () => {
+		expect(parseSectionHeader('  == Monday ==')).toEqual({ name: 'Monday', date: null });
+		expect(parseSectionHeader('== Monday \u{2028} ==')).toEqual({ name: 'Monday', date: null });
+	});
+	it('removes only the parentheses around the date', () => {
+		expect(parseSectionHeader('== Week (one) (2026-12-07) ==')).toEqual({ name: 'Week (one)', date: '2026-12-07' });
+		expect(parseSectionHeader('== Day 2026-12-07 A) ==')).toEqual({ name: 'DayA)', date: '2026-12-07' });
 	});
 });

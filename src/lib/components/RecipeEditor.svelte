@@ -20,7 +20,8 @@
 		splitPath,
 		type ErrorField
 	} from '../ui/recipe-editor';
-	import ConfirmDialog, { createConfirmDialog } from './ConfirmDialog.svelte';
+	import ConfirmDialog from './ConfirmDialog.svelte';
+	import { createConfirmDialog } from './confirm-dialog.svelte';
 	import CooklangWorkspace from './CooklangWorkspace.svelte';
 	import CreatableCombobox from './CreatableCombobox.svelte';
 	import PageHeader from './PageHeader.svelte';
@@ -75,7 +76,7 @@
 	let isLeaving = false;
 	const confirmLeave = createConfirmDialog();
 
-	const folderValue = $derived(cleanFolder(folderQuery || folder || ''));
+	const folderValue = $derived(cleanFolder(folderQuery === '' ? (folder ?? '') : folderQuery));
 	const isDirty = $derived(
 		startDirty || text !== start.text || photos.length > 0 || (!isNew && (name.trim() !== start.name || folderValue !== start.folder))
 	);
@@ -141,6 +142,7 @@
 	function beforeUnload(event: BeforeUnloadEvent) {
 		if (!isDirty || isLeaving) return;
 		event.preventDefault();
+		// eslint-disable-next-line @typescript-eslint/no-deprecated -- Chrome before 119 shows the prompt only when returnValue is set
 		event.returnValue = '';
 	}
 
@@ -149,14 +151,14 @@
 		const to = navigation.to.url;
 		navigation.cancel();
 		void (async () => {
-			const yes = await confirmLeave({
+			const isConfirmed = await confirmLeave({
 				title: 'Leave without saving?',
 				description: 'Your changes to this recipe haven’t been saved and will be lost.',
 				confirmLabel: 'Discard changes',
 				cancelLabel: 'Keep editing',
 				agentConfirm: 'Leaves the editor and throws away the unsaved changes'
 			});
-			if (!yes) return;
+			if (!isConfirmed) return;
 			isLeaving = true;
 			await navigate(to);
 		})();
@@ -195,14 +197,14 @@
 
 <form class="details" onsubmit={submit} novalidate>
 	{#if isNew}
-		<Field invalid={errors.title ? true : undefined}>
+		<Field {...errors.title ? { invalid: true } : {}}>
 			<FieldLabel>Title</FieldLabel>
 			<Input value={title} onValueChange={changeTitle} placeholder="Grandma’s apple pie" autocomplete="off" />
 			<FieldDescription>Also names the file. Kept in sync with the title in the recipe text.</FieldDescription>
 			{#if errors.title}<FieldError match>{errors.title}</FieldError>{/if}
 		</Field>
 	{:else}
-		<Field invalid={errors.name ? true : undefined}>
+		<Field {...errors.name ? { invalid: true } : {}}>
 			<FieldLabel>Name</FieldLabel>
 			<Input bind:value={name} onValueChange={() => delete errors.name} autocomplete="off" />
 			<FieldDescription>The file name. Change it to rename the recipe.</FieldDescription>

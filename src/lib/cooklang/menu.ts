@@ -1,17 +1,19 @@
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { weekdayName } from './calendar';
+import { defined, NO_GROUPS } from './defined';
 import { parseQuantity, quantityToCooklang } from './quantity';
+import { trimEndWhile } from './text';
 import type { Quantity } from './types';
 
 export type MenuEntry =
 	{ kind: 'recipe'; path: string; quantity: Quantity | null } | { kind: 'ingredient'; name: string; quantity: Quantity | null };
 
-export interface MenuMeal {
+interface MenuMeal {
 	label: string | null;
 	entries: MenuEntry[];
 }
 
-export interface MenuDay {
+interface MenuDay {
 	name: string | null;
 	date: string | null;
 	meals: MenuMeal[];
@@ -23,11 +25,12 @@ export interface Menu {
 }
 
 export function splitFrontMatter(text: string): { meta: Record<string, unknown>; body: string } {
-	const match = /^---[\t ]*\r?\n([\s\S]*?)\r?\n---[\t ]*(?:\r?\n|$)/.exec(text);
-	if (!match) return { meta: {}, body: text };
+	const match = /^---[\t ]*\r?\n(?<yaml>[\s\S]*?)\r?\n---[\t ]*(?:\r?\n|$)/v.exec(text);
+	if (!match?.groups) return { meta: {}, body: text };
+	const { yaml } = match.groups;
 	let meta: unknown;
 	try {
-		meta = parseYaml(match[1]);
+		meta = parseYaml(defined(yaml));
 	} catch {
 		meta = {};
 	}
@@ -39,63 +42,86 @@ export function splitFrontMatter(text: string): { meta: Record<string, unknown>;
 }
 
 export function joinFrontMatter(meta: Record<string, unknown>, body: string): string {
-	const keys = Object.keys(meta).filter((key) => meta[key] !== undefined && meta[key] !== null && meta[key] !== '');
+	const keys = Object.keys(meta).filter((key) => ![undefined, null, ''].includes(meta[key] as string | null | undefined));
 	if (keys.length === 0) return body;
 	const clean = Object.fromEntries(keys.map((key) => [key, meta[key]]));
-	return `---\n${stringifyYaml(clean).trimEnd()}\n---\n\n${body.replace(/^\n+/, '')}`;
+	return `---\n${stringifyYaml(clean).trimEnd()}\n---\n\n${body.replace(/^\n+/v, '')}`;
 }
 
 export function stripComments(text: string): string {
-	return text.replaceAll(/\[-[\s\S]*?-\]/g, '').replaceAll(/--.*/g, '');
+	return text.replaceAll(/\[-[\s\S]*?-\]/gv, '').replaceAll(/--.*/gv, '');
 }
 
-const COMPONENT = /@(\?)?(?:([^\n#@{}~]+)\{([^}]*)\}|([^\s#@{}~]+))/gu;
+const COMPONENT = /@\??(?:(?<braced>[^\n#@\{\}~]+)\{(?<amount>[^\}]*)\}|(?<bare>[^\s#@\{\}~]+))/gv;
 
 export function parseComponents(text: string): MenuEntry[] {
 	const entries: MenuEntry[] = [];
 	for (const match of text.matchAll(COMPONENT)) {
-		const rawName = (match[2] ?? match[4] ?? '').trim().replace(/[!),.:;?]+$/, '');
+		const { braced, amount, bare } = match.groups ?? NO_GROUPS;
+		const rawName = trimEndWhile(defined(braced ?? bare).trim(), /[!\),.:;?]/v);
 		if (!rawName) continue;
-		const quantity = parseQuantity(match[3]);
-		if (rawName.startsWith('./')) {
-			entries.push({ kind: 'recipe', path: rawName.slice(2), quantity });
-		} else {
-			entries.push({ kind: 'ingredient', name: rawName, quantity });
-		}
+		const quantity = parseQuantity(amount);
+		entries.push(
+			rawName.startsWith('./') ? { kind: 'recipe', path: rawName.slice(2), quantity } : { kind: 'ingredient', name: rawName, quantity }
+		);
 	}
 	return entries;
 }
 
 export const MAX_MEAL_LABEL = 100;
-const LABEL = new RegExp(`^\\s*-?\\s*([^@\\n:]{1,${MAX_MEAL_LABEL}}):`);
+
+// Same result as /^\s*-?\s*([^@\n:]{1,100}):/ in linear time. The regex takes the label that starts last,
+// and the label always ends at the first colon.
+function mealLabel(paragraph: string): string | null {
+	const afterSpace = paragraph.length - paragraph.trimStart().length;
+	const afterDash =
+		paragraph.charAt(afterSpace) === '-' ? paragraph.length - paragraph.slice(afterSpace + 1).trimStart().length : afterSpace;
+	const colon = paragraph.indexOf(':');
+	const start = Math.min(afterDash, colon - 1);
+	const label = paragraph.slice(start, colon);
+	// Without a colon, start is negative.
+	const isLabel = start >= 0 && label.length <= MAX_MEAL_LABEL && !/[\n@]/v.test(label);
+	return isLabel ? label.trim() : null;
+}
 
 // The same rules keep a label intact through serializeMenu() and parseMenu().
 export function mealLabelProblem(label: string | null): string | null {
 	if (label === null) return null;
 	const name = label.trim();
-	if (name.length > MAX_MEAL_LABEL) return `The meal name is longer than ${MAX_MEAL_LABEL} characters.`;
-	if (/[\x00-\x1F\x7F]/.test(name)) return 'The meal name must be one line of text.';
-	if (/[:@]/.test(name)) return 'The meal name cannot contain @ or :.';
-	if (/^[-=]/.test(name)) return 'The meal name cannot start with = or -.';
-	if (/--|\[-|-\]/.test(name)) return 'The meal name cannot contain --, [- or -].';
+	if (name.length > MAX_MEAL_LABEL) return `The meal name is longer than ${String(MAX_MEAL_LABEL)} characters.`;
+	if (/[\p{Cc}&&\p{ASCII}]/v.test(name)) return 'The meal name must be one line of text.';
+	if (/[:@]/v.test(name)) return 'The meal name cannot contain @ or :.';
+	if (/^[\-=]/v.test(name)) return 'The meal name cannot start with = or -.';
+	if (/--|\[-|-\]/v.test(name)) return 'The meal name cannot contain --, [- or -].';
 	return null;
 }
 
 function parseMeal(paragraph: string): MenuMeal | null {
-	const label = LABEL.exec(paragraph);
+	const label = mealLabel(paragraph);
 	// A label cannot contain @, so it adds no components.
 	const entries = parseComponents(paragraph);
-	if (entries.length === 0 && !label) return null;
-	return { label: label ? label[1].trim() : null, entries };
+	return label === null && entries.length === 0 ? null : { label, entries };
+}
+
+// `.` in a regex does not match these characters.
+const LINE_BREAK = /[\n\r\u{2028}\u{2029}]/v;
+
+// Same result as name.replace(/\(?\s*\d{4}-\d{2}-\d{2}\s*\)?/, '') in linear time.
+function withoutDate(name: string): string {
+	const found = /\d{4}-\d{2}-\d{2}/v.exec(name);
+	if (!found) return name;
+	const before = name.slice(0, found.index).trimEnd();
+	const after = name.slice(found.index + found[0].length).trimStart();
+	return before.replace(/\($/v, '') + after.replace(/^\)/v, '');
 }
 
 export function parseSectionHeader(line: string): { name: string | null; date: string | null } | null {
-	const match = /^\s*=+\s*(.*?)\s*(?:=+\s*)?$/.exec(line);
-	if (!match) return null;
-	const name = match[1];
-	const date = /\b(\d{4}-\d{2}-\d{2})\b/.exec(name);
-	const plain = name.replace(/\(?\s*\d{4}-\d{2}-\d{2}\s*\)?/, '').trim();
-	return { name: plain || null, date: date ? date[1] : null };
+	// Same result as /^\s*=+\s*(.*?)\s*(?:=+\s*)?$/ in linear time.
+	const header = line.trimStart();
+	const name = trimEndWhile(header.trimEnd(), /=/v).trimEnd().replace(/^=+/v, '').trimStart();
+	if (!header.startsWith('=') || LINE_BREAK.test(name)) return null;
+	const { date } = /\b(?<date>\d{4}-\d{2}-\d{2})\b/v.exec(name)?.groups ?? NO_GROUPS;
+	return { name: withoutDate(name).trim() || null, date: date ?? null };
 }
 
 // Sections are days, each paragraph is a meal of recipe references.
@@ -116,7 +142,7 @@ export function parseMenu(text: string): Menu {
 		day.meals.push(meal);
 	};
 
-	for (const line of stripComments(body).split(/\r?\n/)) {
+	for (const line of stripComments(body).split(/\r?\n/v)) {
 		const header = parseSectionHeader(line);
 		if (header) {
 			flush();
@@ -125,7 +151,7 @@ export function parseMenu(text: string): Menu {
 		} else if (line.trim() === '') {
 			flush();
 		} else {
-			paragraph.push(line.replace(/\\\s*$/, ''));
+			paragraph.push(line.replace(/\\\s*$/v, ''));
 		}
 	}
 	flush();
@@ -144,14 +170,14 @@ export function serializeMenu(menu: Menu): string {
 		const title = [day.name, day.date ? `(${day.date})` : null].filter(Boolean).join(' ');
 		if (title) blocks.push(`== ${title} ==`);
 		for (const meal of day.meals) {
-			const entries = meal.entries.map(entryToCooklang).join(', ');
+			const entries = meal.entries.map((entry) => entryToCooklang(entry)).join(', ');
 			blocks.push(meal.label ? `${meal.label}: ${entries}`.trimEnd() : entries);
 		}
 	}
 	return joinFrontMatter(menu.meta, blocks.join('\n\n') + '\n');
 }
 
-function sameLabel(a: string | null, b: string | null): boolean {
+function isSameLabel(a: string | null, b: string | null): boolean {
 	return (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
 }
 
@@ -163,7 +189,7 @@ export function addToMenu(menu: Menu, date: string, label: string | null, entry:
 		const after = days.findIndex((d) => (d.date ?? '') > date);
 		days.splice(after === -1 ? days.length : after, 0, day);
 	}
-	const meal = day.meals.find((m) => sameLabel(m.label, label));
+	const meal = day.meals.find((m) => isSameLabel(m.label, label));
 	if (meal) {
 		meal.entries.push(entry);
 	} else {
@@ -188,7 +214,7 @@ export function removeFromMenu(menu: Menu, date: string, mealIndex: number, entr
 export function menuRecipes(menu: Menu): { path: string; quantity: Quantity | null }[] {
 	return menu.days.flatMap((day) => {
 		return day.meals.flatMap((meal) =>
-			meal.entries.flatMap((entry) => (entry.kind === 'recipe' ? [{ path: entry.path, quantity: entry.quantity }] : []))
+			meal.entries.filter((entry) => entry.kind === 'recipe').map((entry) => ({ path: entry.path, quantity: entry.quantity }))
 		);
 	});
 }

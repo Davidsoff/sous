@@ -23,6 +23,7 @@ test('an agent can choose a photo in place of the imported one', async () => {
 	const result = await agent.act({ steps: [{ ref: 'Photo', action: 'addFiles', args: [[file]] }] });
 	expect(result.ok, result.error?.message).toBe(true);
 	expect(props.photos).toEqual([file]);
-	expect((await screen.findByRole('list', { name: 'New photo' })).textContent).toContain('tea.png');
+	const list = await screen.findByRole('list', { name: 'New photo' });
+	expect(list.textContent).toContain('tea.png');
 	expect(screen.queryByRole('button', { name: 'Skip the imported photo' })).toBeNull();
 });

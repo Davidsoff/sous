@@ -5,29 +5,38 @@ import { isWebUrl } from './links';
 import { servingsQuantity } from './plan';
 import { allSteps, type NumberedStep } from './recipe-view';
 
-export const UNIT_SYSTEMS: readonly UnitSystem[] = ['original', 'metric', 'imperial'];
+const UNIT_SYSTEMS: ReadonlySet<unknown> = new Set<UnitSystem>(['original', 'metric', 'imperial']);
 export const UNIT_STORAGE_KEY = 'sous:units';
 
 export function unitSystemFrom(value: unknown): UnitSystem {
-	return UNIT_SYSTEMS.includes(value as UnitSystem) ? (value as UnitSystem) : 'original';
+	return UNIT_SYSTEMS.has(value) ? (value as UnitSystem) : 'original';
 }
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
+function readStored(storage: () => Store | undefined): unknown {
+	return storage()?.getItem(UNIT_STORAGE_KEY);
+}
+
+function didStore(storage: () => Store | undefined, system: UnitSystem): boolean {
+	const target = storage();
+	if (!target) return false;
+	target.setItem(UNIT_STORAGE_KEY, system);
+	return true;
+}
+
 // Storage can be missing or throw (private windows, blocked site data); the choice is only a convenience.
-// A missing storage throws in the call and lands in the catch.
 export function loadUnitSystem(storage: () => Store | undefined): UnitSystem {
 	try {
-		return unitSystemFrom(storage()!.getItem(UNIT_STORAGE_KEY));
+		return unitSystemFrom(readStored(storage));
 	} catch {
 		return 'original';
 	}
 }
 
-export function saveUnitSystem(storage: () => Store | undefined, system: UnitSystem): boolean {
+export function didSaveUnitSystem(storage: () => Store | undefined, system: UnitSystem): boolean {
 	try {
-		storage()!.setItem(UNIT_STORAGE_KEY, system);
-		return true;
+		return didStore(storage, system);
 	} catch {
 		return false;
 	}
@@ -79,7 +88,10 @@ export interface SourceInfo {
 export function sourceInfo(meta: RecipeMeta): SourceInfo | null {
 	const href = isWebUrl(meta.sourceUrl) ? meta.sourceUrl : null;
 	if (meta.sourceName) return { text: meta.sourceName, href };
-	if (href) return { text: new URL(href).hostname.replace(/^w{3}\./, ''), href };
+	if (href) {
+		const { hostname } = new URL(href);
+		return { text: hostname.replace(/^w{3}\./v, ''), href };
+	}
 	return meta.sourceUrl ? { text: meta.sourceUrl, href: null } : null;
 }
 
@@ -122,7 +134,7 @@ export function stepGroups(recipe: ParsedRecipe): StepGroup[] {
 		const steps = allSteps({ ...recipe, sections: [section] });
 		if (steps.length === 0) continue;
 		groups.push({
-			key: `section-${index}`,
+			key: `section-${String(index)}`,
 			name: section.name,
 			start: next,
 			steps: steps.map((step, index_) => ({ ...step, number: next + index_ }))
@@ -131,3 +143,5 @@ export function stepGroups(recipe: ParsedRecipe): StepGroup[] {
 	}
 	return groups;
 }
+
+export { didSaveUnitSystem as saveUnitSystem };

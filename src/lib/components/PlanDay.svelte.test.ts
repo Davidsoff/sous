@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/svelte';
 import { createDialogController } from '@ui-sdk/svelte/dialog';
 import { expect, test } from 'vitest';
 import PlanDay from './PlanDay.svelte';
-import { createConfirmDialog } from './ConfirmDialog.svelte';
+import { createConfirmDialog } from './confirm-dialog.svelte';
 import type { MovePayload } from './MoveMealDialog.svelte';
 
 const factor = { value: { kind: 'number' as const, value: 2 }, unit: null, scalable: true };

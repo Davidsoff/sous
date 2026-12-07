@@ -8,7 +8,7 @@ import { isPlanWeek } from './plan';
 // Commas only split when a space follows, so "1,5 kg potatoes" stays one item.
 export function splitItems(text: string): string[] {
 	return text
-		.split(/\r?\n|;|,(?=\s)/)
+		.split(/\r?\n|;|,(?=\s)/v)
 		.map((item) => item.trim())
 		.filter(Boolean);
 }
@@ -17,12 +17,16 @@ export function isChecked(row: ShoppingRow, overrides: ReadonlyMap<string, boole
 	return overrides.get(row.key) ?? row.checked;
 }
 
-export function arrangeGroups(groups: ShoppingGroup[], overrides: ReadonlyMap<string, boolean>, hideChecked: boolean): ShoppingGroup[] {
+export function arrangeGroups(
+	groups: ShoppingGroup[],
+	overrides: ReadonlyMap<string, boolean>,
+	shouldHideChecked: boolean
+): ShoppingGroup[] {
 	const arranged: ShoppingGroup[] = [];
 	for (const group of groups) {
 		const rows = group.rows.map((row) => ({ ...row, checked: isChecked(row, overrides) }));
 		const open = rows.filter((row) => !row.checked);
-		const done = hideChecked ? [] : rows.filter((row) => row.checked);
+		const done = shouldHideChecked ? [] : rows.filter((row) => row.checked);
 		if (open.length + done.length > 0) arranged.push({ name: group.name, rows: [...open, ...done] });
 	}
 	return arranged;
@@ -41,7 +45,10 @@ export function countRows(groups: ShoppingGroup[], overrides: ReadonlyMap<string
 }
 
 export function quantitiesText(quantities: Quantity[]): string {
-	return quantities.map(quantityText).filter(Boolean).join(' + ');
+	return quantities
+		.map((quantity) => quantityText(quantity))
+		.filter(Boolean)
+		.join(' + ');
 }
 
 export function rowNotes(row: ShoppingRow): string[] {
@@ -71,23 +78,25 @@ export function listServings(quantity: Quantity | null, recipeServings: number |
 export function menuHint(quantity: Quantity | null): string {
 	const amount = quantityText(quantity);
 	if (!amount) return 'Week menu';
-	return quantity!.unit?.trim() ? `Week menu · ${amount}` : `Week menu × ${amount}`;
+	return quantity?.unit?.trim() ? `Week menu · ${amount}` : `Week menu × ${amount}`;
 }
 
 export function menuWeek(path: string): string | null {
-	const week = /(?:^|\/)(\d{4}-W\d{2})\.menu$/.exec(path)?.[1];
+	const { week } = /(?:^|\/)(?<week>\d{4}-W\d{2})\.menu$/v.exec(path)?.groups ?? {};
 	return week && isPlanWeek(week) ? week : null;
 }
 
 export function aisleOptions(categories: string[], groups: ShoppingGroup[]): string[] {
 	const seen = new Set<string>();
 	const options: string[] = [];
-	for (const name of [...categories, ...groups.map((group) => group.name)]) {
+	const add = (name: string) => {
 		const key = normalizeName(name);
-		if (!key || name === OTHER || seen.has(key)) continue;
+		if (!key || name === OTHER || seen.has(key)) return;
 		seen.add(key);
 		options.push(name.trim());
-	}
+	};
+	for (const name of categories) add(name);
+	for (const group of groups) add(group.name);
 	return options;
 }
 
@@ -109,13 +118,19 @@ export function startAutoRefresh(options: AutoRefreshOptions): () => void {
 	const target = options.target ?? globalThis;
 	const document_ = options.document ?? document;
 	let isRunning = false;
+	const run = async () => {
+		isRunning = true;
+		try {
+			await options.refresh();
+		} catch (error) {
+			options.onError(error);
+		} finally {
+			isRunning = false;
+		}
+	};
 	const tick = () => {
 		if (isRunning || document_.visibilityState !== 'visible' || options.busy()) return;
-		isRunning = true;
-		options
-			.refresh()
-			.catch(options.onError)
-			.finally(() => (isRunning = false));
+		void run();
 	};
 	const timer = setInterval(tick, options.interval ?? 30_000);
 	target.addEventListener('focus', tick);

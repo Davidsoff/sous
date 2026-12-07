@@ -50,11 +50,11 @@ describe('TimerTray', () => {
 		flushSync();
 
 		await user.click(screen.getByRole('button', { name: 'Pause Rice' }));
-		expect(timers.timers[0].running).toBe(false);
+		expect(timers.timers.at(0)?.running).toBe(false);
 		await user.click(screen.getByRole('button', { name: 'Resume Rice' }));
-		expect(timers.timers[0].running).toBe(true);
+		expect(timers.timers.at(0)?.running).toBe(true);
 		await user.click(screen.getByRole('button', { name: 'Add 1 minute to Rice' }));
-		expect(timers.timers[0].total).toBe(180);
+		expect(timers.timers.at(0)?.total).toBe(180);
 		await user.click(screen.getByRole('button', { name: 'Dismiss Rice' }));
 		expect(timers.timers).toEqual([]);
 		expect(screen.queryByText('Rice')).toBeNull();

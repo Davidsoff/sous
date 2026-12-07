@@ -34,7 +34,7 @@ describe('SyncIndicator', () => {
 		const fetch = vi.fn(async () => Response.json({ ...clean, lastError: 'Push rejected' }));
 		vi.stubGlobal('fetch', fetch);
 		const view = render(SyncIndicator, { sync: clean });
-		globalThis.dispatchEvent(new Event('focus'));
+		dispatchEvent(new Event('focus'));
 		expect(await screen.findByRole('link', { name: 'Sync failed' })).toBeTruthy();
 
 		await view.rerender({ sync: { ...clean, pendingChanges: 1 } });
@@ -50,10 +50,10 @@ describe('SyncIndicator', () => {
 		try {
 			render(SyncIndicator, { sync: { ...clean, remote: false } });
 			const link = screen.getByRole('link', { name: 'Offline' });
-			expect(link.dataset.tone).toBe('offline');
+			expect(link.dataset['tone']).toBe('offline');
 			expect(link.title).toBe('Changes can’t be saved until you’re back online.');
 			onLine.mockReturnValue(true);
-			globalThis.dispatchEvent(new Event('online'));
+			dispatchEvent(new Event('online'));
 			await vi.advanceTimersByTimeAsync(0);
 			expect(screen.queryByRole('link', { name: 'Offline' })).toBeNull();
 		} finally {
@@ -67,7 +67,7 @@ describe('SyncIndicator', () => {
 		const view = render(SyncIndicator, { sync: clean });
 		view.unmount();
 		await vi.advanceTimersByTimeAsync(120_000);
-		globalThis.dispatchEvent(new Event('focus'));
+		dispatchEvent(new Event('focus'));
 		expect(fetch).not.toHaveBeenCalled();
 	});
 });

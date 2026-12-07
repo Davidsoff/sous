@@ -27,6 +27,7 @@ vi.mock('./resize', () => resize);
 afterEach(() => vi.unstubAllGlobals());
 
 const storage = (value: string | null) => ({ getItem: (key: string) => (key === DRAFT_KEY ? value : null) });
+const draftFrom = (value: unknown) => readDraft(storage(JSON.stringify(value)));
 
 describe('readDraft', () => {
 	it('reads the draft the import page left in session storage', () => {
@@ -38,7 +39,7 @@ describe('readDraft', () => {
 			warnings: ['No servings', 3],
 			method: 'ai'
 		};
-		expect(readDraft(storage(JSON.stringify(draft)))).toEqual({
+		expect(draftFrom(draft)).toEqual({
 			text: 'Boil @water{}.',
 			title: 'Tea',
 			imageUrl: 'https://example.com/tea.jpg',
@@ -47,13 +48,13 @@ describe('readDraft', () => {
 	});
 
 	it('fills in what the draft leaves out', () => {
-		expect(readDraft(storage(JSON.stringify({ text: 'x', title: '  ', imageUrl: '', warnings: 'no' })))).toEqual({
+		expect(draftFrom({ text: 'x', title: '  ', imageUrl: '', warnings: 'no' })).toEqual({
 			text: 'x',
 			title: null,
 			imageUrl: null,
 			warnings: []
 		});
-		expect(readDraft(storage(JSON.stringify({ text: '', title: 5, imageUrl: 7 })))).toEqual({
+		expect(draftFrom({ text: '', title: 5, imageUrl: 7 })).toEqual({
 			text: '',
 			title: null,
 			imageUrl: null,
@@ -69,7 +70,7 @@ describe('readDraft', () => {
 		expect(readDraft(storage('null'))).toBeNull();
 		expect(readDraft(storage('"text"'))).toBeNull();
 		expect(readDraft(storage('7'))).toBeNull();
-		expect(readDraft(storage(JSON.stringify({ title: 'Tea' })))).toBeNull();
+		expect(draftFrom({ title: 'Tea' })).toBeNull();
 	});
 });
 
@@ -103,6 +104,12 @@ describe('front matter title', () => {
 		expect(setFrontMatterTitle(text, '')).toBe('---\ntitle:\nservings: 2\n---\n\nMix.\n');
 	});
 
+	it('keeps replacement patterns in a title as plain text', () => {
+		const text = '---\ntitle: Old\n---\nMix.';
+		for (const title of ['Costs $& now', 'Pay $1 or $$2', "Tea $` and $'"])
+			expect(setFrontMatterTitle(text, title)).toBe(`---\ntitle: ${title}\n---\nMix.`);
+	});
+
 	it('adds a title line to front matter without one, and front matter to text without it', () => {
 		expect(setFrontMatterTitle('---\nservings: 2\n---\nMix.', 'Tea')).toBe('---\ntitle: Tea\nservings: 2\n---\nMix.');
 		expect(setFrontMatterTitle('---\n---\nMix.', 'Tea')).toBe('---\ntitle: Tea\n---\nMix.');
@@ -133,6 +140,8 @@ describe('front matter title', () => {
 		])
 			expect(frontMatterTitle(setFrontMatterTitle('Mix.', title)), title).toBe(title);
 		expect(setFrontMatterTitle('Mix.', 'Pasta: quick')).toContain('title: "Pasta: quick"');
+		expect(setFrontMatterTitle('Mix.', '&anchor')).toContain('title: "&anchor"');
+		expect(setFrontMatterTitle('Mix.', 'Salt & pepper &')).toContain('title: Salt & pepper &\n');
 		expect(setFrontMatterTitle('Mix.', 'Mac & cheese, 3:1')).toContain('title: Mac & cheese, 3:1\n');
 		expect(setFrontMatterTitle('Mix.', 'Rice-pudding?')).toContain('title: Rice-pudding?\n');
 	});
@@ -163,6 +172,28 @@ describe('paths', () => {
 
 	it('builds the photo URL', () => {
 		expect(photoUrl('Mains/Mac & cheese')).toBe('/api/photos/Mains/Mac%20%26%20cheese');
+	});
+});
+
+function elapsed(run: () => unknown): number {
+	const start = performance.now();
+	run();
+	return performance.now() - start;
+}
+
+describe('long lines', () => {
+	it('reads and sets a title on a 50,000 character line in linear time', () => {
+		const blanks = ' \t'.repeat(25_000);
+		const text = `---\ntitle:${blanks}x${blanks}!\n---\n`;
+		expect(elapsed(() => frontMatterTitle(text))).toBeLessThan(100);
+		expect(frontMatterTitle(text)).toBe(`x${blanks}!`);
+		expect(elapsed(() => setFrontMatterTitle(text, 'Tea'))).toBeLessThan(100);
+	});
+
+	it('cleans a folder of 50,000 slashes in linear time', () => {
+		const slashes = '/'.repeat(50_000);
+		expect(elapsed(() => cleanFolder(`${slashes}a${slashes}b`))).toBeLessThan(100);
+		expect(cleanFolder(`${slashes}a${slashes}b${slashes}`)).toBe(`a${slashes}b`);
 	});
 });
 
@@ -216,9 +247,11 @@ describe('renamedNotice', () => {
 	});
 });
 
-describe('errorField', () => {
-	const at = (status: number, isNew: boolean, renaming = false, hasFolder = false) => errorField(status, { isNew, renaming, hasFolder });
+function at(status: number, isNew: boolean, isRenaming = false, hasFolder = false) {
+	return errorField(status, { isNew, renaming: isRenaming, hasFolder });
+}
 
+describe('errorField', () => {
 	it('puts a taken name next to the title or the name', () => {
 		expect(at(409, true)).toBe('title');
 		expect(at(409, false, true)).toBe('name');
@@ -237,9 +270,11 @@ describe('errorField', () => {
 	});
 });
 
-describe('isSaveShortcut', () => {
-	const key = (init: Partial<KeyboardEvent>) => ({ key: 's', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...init });
+function key(init: Partial<KeyboardEvent>) {
+	return { key: 's', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...init };
+}
 
+describe('isSaveShortcut', () => {
 	it('matches Ctrl+S and Cmd+S only', () => {
 		expect(isSaveShortcut(key({ ctrlKey: true }))).toBe(true);
 		expect(isSaveShortcut(key({ metaKey: true, key: 'S' }))).toBe(true);
@@ -263,19 +298,25 @@ describe('photo messages', () => {
 	});
 });
 
-describe('savePhoto', () => {
-	function server(response: () => Response = () => Response.json({})) {
-		const fetch = vi.fn(async (_url: string, _init: RequestInit) => response());
-		vi.stubGlobal('fetch', fetch);
-		return fetch;
-	}
+function server(response: () => Response = () => Response.json({})) {
+	const fetch = vi.fn(async (_url: string, _init: RequestInit) => response());
+	vi.stubGlobal('fetch', fetch);
+	return fetch;
+}
 
+function firstCall(fetch: ReturnType<typeof server>): [string, RequestInit] {
+	const call = fetch.mock.calls.at(0);
+	if (!call) throw new Error('fetch was not called.');
+	return call;
+}
+
+describe('savePhoto', () => {
 	it('uploads a chosen file, resized, with its type', async () => {
 		const fetch = server();
 		const file = new File(['pixels'], 'pie.png', { type: 'image/png' });
 		expect(await savePhoto('Desserts/Apple pie', file, 'https://example.com/pie.jpg')).toBeNull();
 		expect(resize.resizeImage).toHaveBeenCalledWith(file);
-		const [url, init] = fetch.mock.calls[0];
+		const [url, init] = firstCall(fetch);
 		expect(url).toBe('/api/photos/Desserts/Apple%20pie');
 		expect(init.method).toBe('PUT');
 		expect(init.body).toBeInstanceOf(Blob);
@@ -286,16 +327,16 @@ describe('savePhoto', () => {
 	it('sends a file without a type as raw bytes', async () => {
 		const fetch = server();
 		await savePhoto('Pie', new File(['x'], 'pie.heic', { type: 'image/heic' }), null);
-		expect((fetch.mock.calls[0][1].headers as Record<string, string>)['content-type']).toBe('application/octet-stream');
+		expect((firstCall(fetch)[1].headers as Record<string, string>)['content-type']).toBe('application/octet-stream');
 	});
 
 	it('asks the server to download an imported photo', async () => {
 		const fetch = server();
 		expect(await savePhoto('Tea', undefined, 'https://example.com/tea.jpg')).toBeNull();
-		const [url, init] = fetch.mock.calls[0];
+		const [url, init] = firstCall(fetch);
 		expect(url).toBe('/api/photos/Tea');
 		expect(init.method).toBe('POST');
-		expect(JSON.parse(String(init.body))).toEqual({ url: 'https://example.com/tea.jpg' });
+		expect(JSON.parse(init.body as string)).toEqual({ url: 'https://example.com/tea.jpg' });
 	});
 
 	it('does nothing without a photo', async () => {

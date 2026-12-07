@@ -1,4 +1,4 @@
-export type DiffKind = 'same' | 'added' | 'removed';
+type DiffKind = 'same' | 'added' | 'removed';
 
 export interface DiffLine {
 	kind: DiffKind;
@@ -8,7 +8,7 @@ export interface DiffLine {
 }
 
 export function splitLines(text: string): string[] {
-	const lines = text.replaceAll(/\r\n?/g, '\n').split('\n');
+	const lines = text.replaceAll(/\r\n?/gv, '\n').split('\n');
 	if (lines.at(-1) === '') lines.pop();
 	return lines;
 }
@@ -17,31 +17,35 @@ export function splitLines(text: string): string[] {
 export function lineDiff(before: string, after: string): DiffLine[] {
 	const a = splitLines(before);
 	const b = splitLines(after);
-	const lengths = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+	const width = b.length + 1;
+	const lengths = new Uint32Array((a.length + 1) * width);
+	const length = (index: number, index_: number) => lengths.at(index * width + index_) ?? 0;
 	for (let index = a.length - 1; index >= 0; index--) {
 		for (let index_ = b.length - 1; index_ >= 0; index_--) {
-			lengths[index][index_] =
-				a[index] === b[index_] ? lengths[index + 1][index_ + 1] + 1 : Math.max(lengths[index + 1][index_], lengths[index][index_ + 1]);
+			lengths[index * width + index_] =
+				a.at(index) === b.at(index_) ? length(index + 1, index_ + 1) + 1 : Math.max(length(index + 1, index_), length(index, index_ + 1));
 		}
 	}
 	const result: DiffLine[] = [];
 	let index = 0;
 	let index_ = 0;
 	while (index < a.length && index_ < b.length) {
-		if (a[index] === b[index_]) {
-			result.push({ kind: 'same', text: a[index], before: index + 1, after: index_ + 1 });
+		const left = a.at(index) ?? '';
+		const right = b.at(index_) ?? '';
+		if (left === right) {
+			result.push({ kind: 'same', text: left, before: index + 1, after: index_ + 1 });
 			index++;
 			index_++;
-		} else if (lengths[index + 1][index_] >= lengths[index][index_ + 1]) {
-			result.push({ kind: 'removed', text: a[index], before: index + 1, after: null });
+		} else if (length(index + 1, index_) >= length(index, index_ + 1)) {
+			result.push({ kind: 'removed', text: left, before: index + 1, after: null });
 			index++;
 		} else {
-			result.push({ kind: 'added', text: b[index_], before: null, after: index_ + 1 });
+			result.push({ kind: 'added', text: right, before: null, after: index_ + 1 });
 			index_++;
 		}
 	}
-	for (; index < a.length; index++) result.push({ kind: 'removed', text: a[index], before: index + 1, after: null });
-	for (; index_ < b.length; index_++) result.push({ kind: 'added', text: b[index_], before: null, after: index_ + 1 });
+	for (const [offset, text] of a.slice(index).entries()) result.push({ kind: 'removed', text, before: index + offset + 1, after: null });
+	for (const [offset, text] of b.slice(index_).entries()) result.push({ kind: 'added', text, before: null, after: index_ + offset + 1 });
 	return result;
 }
 

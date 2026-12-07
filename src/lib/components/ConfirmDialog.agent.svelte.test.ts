@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/svelte';
 import { createAgent } from '@ui-sdk/svelte/agent';
 import { expect, test } from 'vitest';
-import ConfirmDialog, { createConfirmDialog } from './ConfirmDialog.svelte';
+import ConfirmDialog from './ConfirmDialog.svelte';
+import { createConfirmDialog } from './confirm-dialog.svelte';
 
 let isApprove = false;
 const agent = createAgent({ allow: (step) => !step.confirm || isApprove });
@@ -30,7 +31,7 @@ test('an agent needs a person to press the confirm button, but not to cancel', a
 	const press = { steps: [{ ref: 'Remove Rice?', action: 'press' as const, args: ['Remove from pantry'] }] };
 	const refused = await agent.act(press);
 	expect(refused.ok).toBe(false);
-	expect(refused.error?.message).toMatch(/person/i);
+	expect(refused.error?.message).toMatch(/person/iv);
 	expect(screen.getByRole('alertdialog')).toBeTruthy();
 
 	isApprove = true;

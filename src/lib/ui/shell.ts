@@ -17,21 +17,21 @@ export const NAV_ITEMS: readonly NavItem[] = [
 	{ href: '/settings', label: 'Settings', icon: 'settings' }
 ];
 
-function within(pathname: string, base: string): boolean {
+function isWithin(pathname: string, base: string): boolean {
 	return pathname === base || pathname.startsWith(`${base}/`);
 }
 
 // `page` on the link to the page you're on, `true` on the section the page belongs to.
 export function navCurrent(item: NavItem, pathname: string): 'page' | 'true' | undefined {
 	if (pathname === item.href) return 'page';
-	return within(pathname, item.href) || item.sections?.some((base) => within(pathname, base)) ? 'true' : undefined;
+	return isWithin(pathname, item.href) || item.sections?.some((base) => isWithin(pathname, base)) ? 'true' : undefined;
 }
 
 export function initials(name: string): string {
-	const words: string[] = name.match(/\S+/g) ?? [];
+	const words: string[] = name.match(/\S+/gv) ?? [];
 	if (words.length === 0) return '?';
-	const first = words[0][0];
-	const last = words.length > 1 ? (words.at(-1)?.[0] ?? '') : '';
+	const first = words.at(0)?.charAt(0) ?? '';
+	const last = words.length > 1 ? (words.at(-1)?.charAt(0) ?? '') : '';
 	return (first + last).toUpperCase();
 }
 
@@ -59,7 +59,7 @@ export function syncIndicator(sync: SyncState, online = true): SyncIndicator | n
 		const count = sync.pendingChanges;
 		return {
 			tone: 'pending',
-			text: `${count} ${count === 1 ? 'change' : 'changes'} pending`,
+			text: `${String(count)} ${count === 1 ? 'change' : 'changes'} pending`,
 			detail: sync.remote ? 'Your latest edits will be committed and pushed shortly.' : 'Your latest edits will be committed shortly.'
 		};
 	}
@@ -67,8 +67,8 @@ export function syncIndicator(sync: SyncState, online = true): SyncIndicator | n
 }
 
 // Cook mode fills the screen; the page carries its own way back.
-export function hidesChrome(pathname: string): boolean {
-	return within(pathname, '/cook');
+export function isChromeHidden(pathname: string): boolean {
+	return isWithin(pathname, '/cook');
 }
 
 export const SYNC_POLL_BUSY_MS = 5000;
@@ -78,7 +78,7 @@ export function syncPollDelay(sync: SyncState): number {
 	return sync.syncing || sync.pendingChanges > 0 ? SYNC_POLL_BUSY_MS : SYNC_POLL_IDLE_MS;
 }
 
-export interface SyncWatchEnv {
+export interface SyncWatchEnvironment {
 	document: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'>;
 	window: Pick<Window, 'addEventListener' | 'removeEventListener'>;
 	load: () => Promise<SyncState>;
@@ -88,7 +88,7 @@ export interface SyncWatchEnv {
 
 // Polls the sync status while the tab is visible, sooner while changes wait, and right away
 // when the tab comes back. One timer and one request at a time; returns a stop function.
-export function watchSync(env: SyncWatchEnv, initial: SyncState, onChange: (sync: SyncState) => void): () => void {
+export function watchSync(env: SyncWatchEnvironment, initial: SyncState, onChange: (sync: SyncState) => void): () => void {
 	let last = initial;
 	let timer: unknown = null;
 	let loading = false;
@@ -105,23 +105,34 @@ export function watchSync(env: SyncWatchEnv, initial: SyncState, onChange: (sync
 		timer = env.setTimeout(check, syncPollDelay(last));
 	}
 
-	async function check() {
-		if (isStopped || loading) return;
-		clear();
-		loading = true;
+	function publish(next: SyncState) {
+		last = next;
+		if (!isStopped) onChange(next);
+	}
+
+	async function poll() {
 		try {
-			last = await env.load();
-			if (!isStopped) onChange(last);
+			publish(await env.load());
 		} catch {
 			// A failed status check keeps the last known state; the next poll tries again.
-		} finally {
-			loading = false;
+		}
+		loading = false;
+		try {
 			schedule();
+		} catch (error) {
+			console.error('Sous could not schedule the next sync status check:', error);
 		}
 	}
 
+	function check() {
+		if (isStopped || loading) return;
+		clear();
+		loading = true;
+		void poll();
+	}
+
 	function wake() {
-		if (env.document.visibilityState === 'visible') void check();
+		if (env.document.visibilityState === 'visible') check();
 		else clear();
 	}
 
@@ -135,3 +146,5 @@ export function watchSync(env: SyncWatchEnv, initial: SyncState, onChange: (sync
 		env.window.removeEventListener('focus', wake);
 	};
 }
+
+export { isChromeHidden as hidesChrome };

@@ -10,24 +10,35 @@ const precached = new Set(shell);
 // Called through a wrapper: fetch throws "Illegal invocation" as a method of another object.
 const send = (request: Request) => fetch(request);
 
+async function install(): Promise<void> {
+	const cache = await caches.open(names.shell);
+	await cache.addAll(shell);
+}
+
+async function activate(): Promise<void> {
+	const keys = await caches.keys();
+	await Promise.all(staleCaches(keys, version).map((key) => caches.delete(key)));
+	await sw.clients.claim();
+}
+
+async function fromShell(request: Request): Promise<Response> {
+	const cache = await caches.open(names.shell);
+	return cacheFirst(request, cache, send);
+}
+
 sw.addEventListener('install', (event) => {
-	event.waitUntil(caches.open(names.shell).then((cache) => cache.addAll(shell)));
+	event.waitUntil(install());
 });
 
 sw.addEventListener('activate', (event) => {
-	event.waitUntil(
-		caches
-			.keys()
-			.then((keys) => Promise.all(staleCaches(keys, version).map((key) => caches.delete(key))))
-			.then(() => sw.clients.claim())
-	);
+	event.waitUntil(activate());
 });
 
 sw.addEventListener('fetch', (event) => {
 	const { request } = event;
 	const strategy = cacheStrategy(request, sw.location.origin, precached);
 	if (strategy === 'precache') {
-		event.respondWith(caches.open(names.shell).then((cache) => cacheFirst(request, cache, send)));
+		event.respondWith(fromShell(request));
 	} else if (strategy === 'network-first') {
 		event.respondWith(
 			networkFirst(request, {

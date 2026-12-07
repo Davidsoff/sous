@@ -58,6 +58,6 @@ describe('CreatableCombobox', () => {
 		await waitFor(() => {
 			expect(screen.getByRole('option', { name: 'Dairy' })).toBeTruthy();
 		});
-		expect(screen.queryByText(/New aisle/)).toBeNull();
+		expect(screen.queryByText(/New aisle/v)).toBeNull();
 	});
 });

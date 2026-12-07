@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { absoluteTime, relativeTime, restoreMessage, shortHash } from './history';
 
 const now = new Date('2026-12-05T12:00:00Z');
-const ago = (seconds: number) => new Date(now.getTime() - seconds * 1000).toISOString();
+function ago(seconds: number): string {
+	const then = new Date(now.getTime() - seconds * 1000);
+	return then.toISOString();
+}
 
 describe('relativeTime', () => {
 	it('picks the largest unit that fits', () => {
@@ -29,7 +32,8 @@ describe('relativeTime', () => {
 	});
 
 	it('defaults to the current time', () => {
-		expect(relativeTime(new Date().toISOString())).toBe('just now');
+		const current = new Date();
+		expect(relativeTime(current.toISOString())).toBe('just now');
 	});
 });
 

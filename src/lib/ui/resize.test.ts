@@ -64,7 +64,7 @@ describe('resizeImage', () => {
 		expect(context.fillRect).toHaveBeenCalledWith(0, 0, 2000, 1500);
 		expect(context.drawImage).toHaveBeenCalledWith(bitmap, 0, 0, 2000, 1500);
 		expect(canvas.toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/jpeg', PHOTO_QUALITY);
-		expect(PHOTO_QUALITY).toBe(0.85);
+		expect(PHOTO_QUALITY).toBeCloseTo(0.85);
 		expect(bitmap.close).toHaveBeenCalledOnce();
 	});
 

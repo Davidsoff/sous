@@ -42,7 +42,8 @@
 
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
-		const current = { ...form, section: form.section.trim() || sectionChoice || '' };
+		const typedSection = form.section.trim();
+		const current = { ...form, section: typedSection === '' ? (sectionChoice ?? '') : typedSection };
 		const problem = formProblem(current);
 		if (problem) {
 			error = problem;
@@ -51,8 +52,9 @@
 		isSaving = true;
 		error = '';
 		nameError = '';
+		const original = item ? { name: item.name, section: item.section } : null;
 		try {
-			await onSave(pantryBody(current), item ? { name: item.name, section: item.section } : null);
+			await onSave(pantryBody(current), original);
 			open = false;
 		} catch (error_) {
 			if (error_ instanceof ApiError && error_.status === 409) nameError = error_.message;
@@ -70,7 +72,7 @@
 		<DialogDescription>Saved to config/pantry.conf in your recipe repository.</DialogDescription>
 		{#key generation}
 			<form class="form" onsubmit={submit}>
-				<Field invalid={nameError ? true : undefined}>
+				<Field {...nameError ? { invalid: true } : {}}>
 					<FieldLabel>Name</FieldLabel>
 					<Input bind:value={form.name} maxlength={200} autocomplete="off" oninput={() => (nameError = '')} />
 					{#if nameError}

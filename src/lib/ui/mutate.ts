@@ -2,7 +2,7 @@ import { toast } from '@ui-sdk/svelte/toast';
 import { errorMessage } from './api';
 import { refresh } from './kit';
 
-export type SuccessToast = Parameters<typeof toast.success>[1];
+type SuccessToast = NonNullable<Parameters<typeof toast.success>[1]>;
 
 export interface MutateOptions<T> {
 	failure: string;
