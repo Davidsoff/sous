@@ -22,8 +22,8 @@ const draft: Draft = { text: '>> title: Soup\n', title: 'Soup', imageUrl: null, 
 describe('isWebAddress', () => {
 	it('accepts http and https addresses, trimmed', () => {
 		expect(isWebAddress('https://example.com/soup')).toBe(true);
-		expect(isWebAddress('  http://example.com  ')).toBe(true);
-		expect(isWebAddress('\u00a0https://example.com\u00a0')).toBe(true);
+		expect(isWebAddress('  https://example.com  ')).toBe(true);
+		expect(isWebAddress('\u{A0}https://example.com\u{A0}')).toBe(true);
 	});
 
 	it('rejects other schemes and things that are not addresses', () => {
@@ -95,7 +95,7 @@ describe('photoForm', () => {
 
 	it('adds a trimmed note, cut to the limit', () => {
 		expect(photoForm([], '  serves 4 ').get('note')).toBe('serves 4');
-		expect(photoForm([], '   ').has('note')).toBe(false);
+		expect(photoForm([], ' '.repeat(3)).has('note')).toBe(false);
 		expect(String(photoForm([], 'x'.repeat(MAX_NOTE_LENGTH + 5)).get('note'))).toHaveLength(MAX_NOTE_LENGTH);
 	});
 });

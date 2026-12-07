@@ -24,7 +24,7 @@
 	let sectionChoice = $state<string | null>(null);
 	let error = $state('');
 	let nameError = $state('');
-	let saving = $state(false);
+	let isSaving = $state(false);
 	let generation = $state(0);
 
 	$effect.pre(() => {
@@ -48,17 +48,17 @@
 			error = problem;
 			return;
 		}
-		saving = true;
+		isSaving = true;
 		error = '';
 		nameError = '';
 		try {
 			await onSave(pantryBody(current), item ? { name: item.name, section: item.section } : null);
 			open = false;
-		} catch (failure) {
-			if (failure instanceof ApiError && failure.status === 409) nameError = failure.message;
-			else error = errorMessage(failure);
+		} catch (error_) {
+			if (error_ instanceof ApiError && error_.status === 409) nameError = error_.message;
+			else error = errorMessage(error_);
 		} finally {
-			saving = false;
+			isSaving = false;
 		}
 	}
 </script>
@@ -112,7 +112,7 @@
 				{/if}
 				<div class="buttons">
 					<DialogClose>Cancel</DialogClose>
-					<Button type="submit" data-variant="solid" disabled={saving}>Save item</Button>
+					<Button type="submit" data-variant="solid" disabled={isSaving}>Save item</Button>
 				</div>
 			</form>
 		{/key}

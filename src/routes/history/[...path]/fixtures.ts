@@ -39,12 +39,13 @@ export function pageData(versions = history): PageProps['data'] {
 		title: 'Pancakes',
 		text: current,
 		history: versions
-	} as PageProps['data'];
+	};
 }
 
 export function revisions(url: string): Response {
 	const rev = new URL(url, 'http://x').searchParams.get('rev');
 	const text = rev === history[0].hash ? current : rev === history[1].hash ? older : null;
-	if (text === null) return Response.json({ message: 'Unknown version' }, { status: 404 });
-	return Response.json({ text, parsed: parseRecipe(text) });
+	return text === null
+		? Response.json({ message: 'Unknown version' }, { status: 404 })
+		: Response.json({ text, parsed: parseRecipe(text) });
 }

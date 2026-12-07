@@ -14,7 +14,7 @@
 </script>
 
 <span class="step-text">
-	{#each pieces as piece, i (i)}{#if piece.kind === 'text'}{piece.text}{:else if piece.kind === 'ingredient'}<span
+	{#each pieces as piece, index (index)}{#if piece.kind === 'text'}{piece.text}{:else if piece.kind === 'ingredient'}<span
 				class="ingredient"
 				data-ingredient
 			>

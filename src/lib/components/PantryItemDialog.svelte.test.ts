@@ -43,7 +43,9 @@ describe('PantryItemDialog', () => {
 			{ name: 'Oats', section: 'Shelf', quantity: '1.5%kg', low: '250%g', expire: null, bought: null },
 			null
 		);
-		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+		await waitFor(() => {
+			expect(screen.queryByRole('dialog')).toBeNull();
+		});
 	});
 
 	it('picks a listed section', async () => {
@@ -133,7 +135,9 @@ describe('PantryItemDialog', () => {
 		const user = userEvent.setup();
 		const { onSave } = setup();
 		await user.click(await screen.findByRole('button', { name: 'Cancel' }));
-		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+		await waitFor(() => {
+			expect(screen.queryByRole('dialog')).toBeNull();
+		});
 		expect(onSave).not.toHaveBeenCalled();
 	});
 });

@@ -8,7 +8,7 @@ export interface DiffLine {
 }
 
 export function splitLines(text: string): string[] {
-	const lines = text.replace(/\r\n?/g, '\n').split('\n');
+	const lines = text.replaceAll(/\r\n?/g, '\n').split('\n');
 	if (lines.at(-1) === '') lines.pop();
 	return lines;
 }
@@ -18,29 +18,30 @@ export function lineDiff(before: string, after: string): DiffLine[] {
 	const a = splitLines(before);
 	const b = splitLines(after);
 	const lengths = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
-	for (let i = a.length - 1; i >= 0; i--) {
-		for (let j = b.length - 1; j >= 0; j--) {
-			lengths[i][j] = a[i] === b[j] ? lengths[i + 1][j + 1] + 1 : Math.max(lengths[i + 1][j], lengths[i][j + 1]);
+	for (let index = a.length - 1; index >= 0; index--) {
+		for (let index_ = b.length - 1; index_ >= 0; index_--) {
+			lengths[index][index_] =
+				a[index] === b[index_] ? lengths[index + 1][index_ + 1] + 1 : Math.max(lengths[index + 1][index_], lengths[index][index_ + 1]);
 		}
 	}
 	const result: DiffLine[] = [];
-	let i = 0;
-	let j = 0;
-	while (i < a.length && j < b.length) {
-		if (a[i] === b[j]) {
-			result.push({ kind: 'same', text: a[i], before: i + 1, after: j + 1 });
-			i++;
-			j++;
-		} else if (lengths[i + 1][j] >= lengths[i][j + 1]) {
-			result.push({ kind: 'removed', text: a[i], before: i + 1, after: null });
-			i++;
+	let index = 0;
+	let index_ = 0;
+	while (index < a.length && index_ < b.length) {
+		if (a[index] === b[index_]) {
+			result.push({ kind: 'same', text: a[index], before: index + 1, after: index_ + 1 });
+			index++;
+			index_++;
+		} else if (lengths[index + 1][index_] >= lengths[index][index_ + 1]) {
+			result.push({ kind: 'removed', text: a[index], before: index + 1, after: null });
+			index++;
 		} else {
-			result.push({ kind: 'added', text: b[j], before: null, after: j + 1 });
-			j++;
+			result.push({ kind: 'added', text: b[index_], before: null, after: index_ + 1 });
+			index_++;
 		}
 	}
-	for (; i < a.length; i++) result.push({ kind: 'removed', text: a[i], before: i + 1, after: null });
-	for (; j < b.length; j++) result.push({ kind: 'added', text: b[j], before: null, after: j + 1 });
+	for (; index < a.length; index++) result.push({ kind: 'removed', text: a[index], before: index + 1, after: null });
+	for (; index_ < b.length; index_++) result.push({ kind: 'added', text: b[index_], before: null, after: index_ + 1 });
 	return result;
 }
 

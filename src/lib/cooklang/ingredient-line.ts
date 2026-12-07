@@ -115,9 +115,9 @@ const AMOUNT_RE = new RegExp(String.raw`^(${NUMBER})(?:\s*(?:-|–|—|to|tot)\s
 
 export function normalizeFractions(text: string): string {
 	return text
-		.replace(/(\d)\s*([½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])/g, (_, digit: string, f: string) => `${digit} ${VULGAR[f]}`)
-		.replace(/[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]/g, (f) => VULGAR[f])
-		.replace(/(\d)\s*⁄\s*(\d)/g, '$1/$2');
+		.replaceAll(/(\d)\s*([¼½¾⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])/g, (_, digit: string, f: string) => `${digit} ${VULGAR[f]}`)
+		.replaceAll(/[¼½¾⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]/g, (f) => VULGAR[f])
+		.replaceAll(/(\d)\s*⁄\s*(\d)/g, '$1/$2');
 }
 
 function ingredientUnit(word: string): string | null {
@@ -146,25 +146,25 @@ function readUnit(rest: string): { unit: string; length: number } | null {
 
 function cleanName(name: string): string {
 	return name
-		.replace(/[{}@#~]/g, '')
+		.replaceAll(/[#@{}~]/g, '')
 		.replace(/^of\s+/i, '')
 		.replace(/^van\s+/i, '')
-		.replace(/\s+/g, ' ')
-		.replace(/[\s,;:.]+$/, '')
+		.replaceAll(/\s+/g, ' ')
+		.replace(/[\s,.:;]+$/, '')
 		.trim();
 }
 
 export function parseIngredientLine(input: string): IngredientLine {
 	let text = normalizeFractions(input)
-		.replace(/^\s*(?:[-•*▢□☐]|\d+[.)](?=\s))\s*/, '')
-		.replace(/\s+/g, ' ')
+		.replace(/^\s*(?:[*\-•□▢☐]|\d+[).](?=\s))\s*/, '')
+		.replaceAll(/\s+/g, ' ')
 		.trim();
 	const notes: string[] = [];
-	let optional = false;
+	let isOptional = false;
 
-	text = text.replace(/\s*\(([^)]*)\)/g, (_, inner: string) => {
+	text = text.replaceAll(/\s*\(([^)]*)\)/g, (_, inner: string) => {
 		const note = inner.trim();
-		if (/^optional$/i.test(note)) optional = true;
+		if (/^optional$/i.test(note)) isOptional = true;
 		else if (note) notes.push(note);
 		return '';
 	});
@@ -176,8 +176,8 @@ export function parseIngredientLine(input: string): IngredientLine {
 		const head = amount ? amount[0] : article![0];
 		let rest = text.slice(head.length).trimStart();
 		const unit = readUnit(rest);
-		const attached = /^\S/.test(text.slice(head.length));
-		if ((amount && (!attached || unit)) || unit) {
+		const isAttached = /^\S/.test(text.slice(head.length));
+		if ((amount && (!isAttached || unit)) || unit) {
 			let value: QuantityValue;
 			if (amount) {
 				const start = parseAmount(amount[1])!;
@@ -196,15 +196,15 @@ export function parseIngredientLine(input: string): IngredientLine {
 	let name = comma === -1 ? text : text.slice(0, comma);
 	if (comma !== -1) {
 		const note = text.slice(comma + 1).trim();
-		if (/^optional$/i.test(note)) optional = true;
+		if (/^optional$/i.test(note)) isOptional = true;
 		else if (note) notes.unshift(note);
 	}
-	const toTaste = /\s+(to taste|naar smaak)$/i.exec(name);
+	const toTaste = /\s+(naar smaak|to taste)$/i.exec(name);
 	if (toTaste) {
 		name = name.slice(0, toTaste.index);
 		notes.push(toTaste[1]);
 	}
-	return { name: cleanName(name) || cleanName(input), quantity, note: notes.length ? notes.join('; ') : null, optional };
+	return { name: cleanName(name) || cleanName(input), quantity, note: notes.length > 0 ? notes.join('; ') : null, optional: isOptional };
 }
 
 function cooklangAmount(quantity: Quantity): string {
@@ -215,23 +215,23 @@ function cooklangAmount(quantity: Quantity): string {
 export function ingredientToken(ingredient: { name: string; quantity: Quantity | null; note?: string | null; optional?: boolean }): string {
 	const name = cleanName(ingredient.name) || 'ingredient';
 	const quantity = ingredient.quantity ? cooklangAmount(ingredient.quantity) : '';
-	const single = /^[\p{L}\p{N}_-]+$/u.test(name);
-	const braces = quantity || !single ? `{${quantity}}` : '';
-	const note = ingredient.note ? `(${ingredient.note.replace(/[()]/g, '')})` : '';
+	const isSingle = /^[\p{L}\p{N}\-_]+$/v.test(name);
+	const braces = quantity || !isSingle ? `{${quantity}}` : '';
+	const note = ingredient.note ? `(${ingredient.note.replaceAll(/[()]/g, '')})` : '';
 	return `@${ingredient.optional ? '?' : ''}${name}${braces}${note}`;
 }
 
 const AMOUNT_TEXT_RE = new RegExp(String.raw`^(${NUMBER})(?:\s*(?:-|–|—|to|tot)\s*(${NUMBER}))?\s*(.*)$`, 'i');
 
 export function parseAmountText(input: string): Quantity | null {
-	const text = normalizeFractions(input).replace(/\s+/g, ' ').trim();
+	const text = normalizeFractions(input).replaceAll(/\s+/g, ' ').trim();
 	if (!text) return null;
 	const match = AMOUNT_TEXT_RE.exec(text);
 	const start = match && parseAmount(match[1]);
 	const end = match?.[2] ? parseAmount(match[2]) : undefined;
 	if (!match || start === null || end === null) return { value: { kind: 'text', value: text }, unit: null, scalable: false };
 	const value: QuantityValue = end === undefined ? { kind: 'number', value: start } : { kind: 'range', start, end };
-	return { value, unit: match[3].replace(/[{}%@#~]/g, '').trim() || null, scalable: true };
+	return { value, unit: match[3].replaceAll(/[#%@{}~]/g, '').trim() || null, scalable: true };
 }
 
 export function amountText(quantity: Quantity | null): string {

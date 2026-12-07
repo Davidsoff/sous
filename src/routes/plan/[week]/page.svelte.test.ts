@@ -82,10 +82,14 @@ describe('week plan page', () => {
 		await user.type(within(dialog).getByRole('textbox', { name: 'Dish or note' }), 'Leftovers');
 		await user.click(within(dialog).getByRole('button', { name: 'Add to plan' }));
 
-		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+		await waitFor(() => {
+			expect(kit.refresh).toHaveBeenCalled();
+		});
 		expect(sent()).toEqual({ url: '/api/plan', body: { action: 'add', date: '2026-12-03', label: 'Dinner', name: 'Leftovers' } });
 		expect(await screen.findByText('Planned Leftovers on Thursday')).toBeTruthy();
-		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add a meal on Thursday' })).toBeNull());
+		await waitFor(() => {
+			expect(screen.queryByRole('dialog', { name: 'Add a meal on Thursday' })).toBeNull();
+		});
 	});
 
 	it('asks for a recipe or a note before adding, and shows what the server says', async () => {
@@ -97,18 +101,24 @@ describe('week plan page', () => {
 
 		await user.click(within(dialog).getByRole('radio', { name: 'Something else' }));
 		await user.click(within(dialog).getByRole('button', { name: 'Add to plan' }));
-		await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toBe('Write what to add, like Leftovers.'));
+		await waitFor(() => {
+			expect(within(dialog).getByRole('alert').textContent).toBe('Write what to add, like Leftovers.');
+		});
 		expect(fetch).not.toHaveBeenCalled();
 
 		fetch.mockResolvedValueOnce(Response.json({ message: 'Name what to add' }, { status: 400 }));
 		await user.type(within(dialog).getByRole('textbox', { name: 'Dish or note' }), 'Pizza');
 		await user.click(within(dialog).getByRole('button', { name: 'Add to plan' }));
-		await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toBe('Name what to add'));
+		await waitFor(() => {
+			expect(within(dialog).getByRole('alert').textContent).toBe('Name what to add');
+		});
 		expect(kit.refresh).not.toHaveBeenCalled();
 		expect(screen.getByRole('dialog', { name: 'Add a meal on Friday' })).toBeTruthy();
 
 		await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add a meal on Friday' })).toBeNull());
+		await waitFor(() => {
+			expect(screen.queryByRole('dialog', { name: 'Add a meal on Friday' })).toBeNull();
+		});
 	});
 
 	it('removes an entry after asking', async () => {
@@ -125,7 +135,9 @@ describe('week plan page', () => {
 		expect(screen.queryByRole('menuitem', { name: 'Cook' })).toBeNull();
 		await user.click(screen.getByRole('menuitem', { name: 'Remove' }));
 		await user.click(await screen.findByRole('button', { name: 'Remove from plan' }));
-		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+		await waitFor(() => {
+			expect(kit.refresh).toHaveBeenCalled();
+		});
 		expect(sent()).toEqual({ url: '/api/plan', body: { action: 'remove', date: '2026-12-01', meal: 0, entry: 1 } });
 		expect(await screen.findByText('Removed Gone from Tuesday')).toBeTruthy();
 	});
@@ -150,7 +162,9 @@ describe('week plan page', () => {
 		expect(within(dialog).getByText('Planned on Tuesday 1 Dec.')).toBeTruthy();
 		expect(within(dialog).getByRole('combobox', { name: 'Meal' }).textContent).toContain('Dinner');
 		await user.click(within(dialog).getByRole('button', { name: 'Move meal' }));
-		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+		await waitFor(() => {
+			expect(kit.refresh).toHaveBeenCalled();
+		});
 		expect(sent()).toEqual({
 			url: '/api/plan',
 			body: { action: 'move', date: '2026-12-01', meal: 0, entry: 0, toDate: '2026-12-01', toLabel: 'Dinner' }
@@ -161,7 +175,9 @@ describe('week plan page', () => {
 	it('adds the week to the shopping list', async () => {
 		const user = show();
 		await user.click(screen.getByRole('button', { name: 'Add this week to shopping list' }));
-		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+		await waitFor(() => {
+			expect(kit.refresh).toHaveBeenCalled();
+		});
 		expect(sent()).toEqual({ url: '/api/shopping', body: { action: 'add-recipes', recipes: [{ path: 'Plans/2026-W49.menu' }] } });
 		expect(await screen.findByText('Added Week 49, 2026 to the shopping list')).toBeTruthy();
 		expect(screen.getByRole('link', { name: 'Open shopping list' }).getAttribute('href')).toBe('/shopping');
@@ -197,7 +213,9 @@ describe('week plan page', () => {
 		await user.clear(input);
 		await user.type(input, '1');
 		await user.tab();
-		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+		await waitFor(() => {
+			expect(kit.refresh).toHaveBeenCalled();
+		});
 		expect(sent()).toEqual({ url: '/api/plan', body: { action: 'set-dinner-servings', week: '2026-W49', servings: 1 } });
 		expect(await screen.findByText('Dinners in Week 49, 2026 are for 1 serving')).toBeTruthy();
 	});
@@ -205,7 +223,9 @@ describe('week plan page', () => {
 	it('clears the dinner servings of the week', async () => {
 		const user = show();
 		await user.click(screen.getByRole('button', { name: 'Clear the week default' }));
-		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+		await waitFor(() => {
+			expect(kit.refresh).toHaveBeenCalled();
+		});
 		expect(sent()).toEqual({ url: '/api/plan', body: { action: 'set-dinner-servings', week: '2026-W49', servings: null } });
 		expect(await screen.findByText("Dinners in Week 49, 2026 use each recipe's servings")).toBeTruthy();
 	});

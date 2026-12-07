@@ -30,37 +30,37 @@ const NAMED: Record<string, string> = {
 };
 
 export function decodeEntities(text: string): string {
-	return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]*);/gi, (match, code: string) => {
-		if (code[0] === '#') {
-			const point = code[1] === 'x' || code[1] === 'X' ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
-			return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : match;
+	return text.replaceAll(/&(#x[0-9a-f]+|#\d+|[a-z][0-9a-z]*);/gi, (match, code: string) => {
+		if (code.startsWith('#')) {
+			const point = code[1] === 'x' || code[1] === 'X' ? Number.parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
+			return point > 0 && point <= 0x10_ff_ff ? String.fromCodePoint(point) : match;
 		}
 		return NAMED[code.toLowerCase()] ?? match;
 	});
 }
 
 export function plainText(html: string): string {
-	return decodeEntities(html.replace(/<[^>]*>/g, ' '))
-		.replace(/\s+/g, ' ')
+	return decodeEntities(html.replaceAll(/<[^>]*>/g, ' '))
+		.replaceAll(/\s+/g, ' ')
 		.trim();
 }
 
 export function pageText(html: string): string {
 	const body = html
-		.replace(/<!--[\s\S]*?-->/g, '')
-		.replace(/<(script|style|noscript|svg|template|iframe|head|nav|footer|form)\b[\s\S]*?<\/\1\s*>/gi, ' ')
-		.replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/section|\/article|li|h[1-6])\b[^>]*>/gi, '\n')
-		.replace(/<[^>]*>/g, ' ');
+		.replaceAll(/<!--[\s\S]*?-->/g, '')
+		.replaceAll(/<(footer|form|head|iframe|nav|noscript|script|style|svg|template)\b[\s\S]*?<\/\1\s*>/gi, ' ')
+		.replaceAll(/<(\/article|\/div|\/h[1-6]|\/li|\/p|\/section|\/tr|br|h[1-6]|li)\b[^>]*>/gi, '\n')
+		.replaceAll(/<[^>]*>/g, ' ');
 	return decodeEntities(body)
 		.split('\n')
-		.map((line) => line.replace(/\s+/g, ' ').trim())
+		.map((line) => line.replaceAll(/\s+/g, ' ').trim())
 		.filter(Boolean)
 		.join('\n');
 }
 
 export function metaContent(html: string, name: string): string | null {
 	for (const [tag] of html.matchAll(/<meta\b[^>]*>/gi)) {
-		if (!new RegExp(`\\b(?:property|name)\\s*=\\s*["']${escapeRegex(name)}["']`, 'i').test(tag)) continue;
+		if (!new RegExp(String.raw`\b(?:property|name)\s*=\s*["']${escapeRegex(name)}["']`, 'i').test(tag)) continue;
 		const content = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
 		if (content) return decodeEntities(content[1] ?? content[2]).trim() || null;
 	}
@@ -70,13 +70,13 @@ export function metaContent(html: string, name: string): string | null {
 export function jsonLdBlocks(html: string): unknown[] {
 	const blocks: unknown[] = [];
 	for (const match of html.matchAll(/<script\b[^>]*type\s*=\s*["']?application\/ld\+json[^>]*>([\s\S]*?)<\/script\s*>/gi)) {
-		const raw = match[1].trim().replace(/^<!\[CDATA\[|\]\]>$/g, '');
+		const raw = match[1].trim().replaceAll(/^<!\[CDATA\[|\]\]>$/g, '');
 		try {
 			blocks.push(JSON.parse(raw));
 		} catch {
 			try {
 				// Some sites leave raw newlines inside strings.
-				blocks.push(JSON.parse(raw.replace(/[\n\r\t]+/g, ' ')));
+				blocks.push(JSON.parse(raw.replaceAll(/[\t\n\r]+/g, ' ')));
 			} catch {
 				// Not JSON at all: skip the block.
 			}

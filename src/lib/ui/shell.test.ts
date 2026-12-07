@@ -11,7 +11,7 @@ import {
 	watchSync,
 	type NavItem,
 	type SyncState,
-	type SyncWatchEnv
+	type SyncWatchEnv as SyncWatchEnvironment
 } from './shell';
 
 const item = (href: string): NavItem => NAV_ITEMS.find((entry) => entry.href === href)!;
@@ -73,7 +73,7 @@ describe('initials', () => {
 
 	it('falls back to a question mark', () => {
 		expect(initials('')).toBe('?');
-		expect(initials('   ')).toBe('?');
+		expect(initials(' '.repeat(3))).toBe('?');
 	});
 });
 
@@ -84,7 +84,7 @@ describe('syncIndicator', () => {
 		const offline = { tone: 'offline', text: 'Offline', detail: 'Changes can’t be saved until you’re back online.' };
 		expect(syncIndicator({ ...base, lastError: 'push rejected' }, false)).toEqual(offline);
 		expect(syncIndicator({ ...base, remote: false }, false)).toEqual(offline);
-		expect(syncIndicator(base, true)).toEqual({ tone: 'done', text: 'Synced', detail: null });
+		expect(syncIndicator(base)).toEqual({ tone: 'done', text: 'Synced', detail: null });
 	});
 
 	it('reports a failed sync first, with the error', () => {
@@ -137,7 +137,7 @@ const idle: SyncState = { remote: true, lastError: null, pendingChanges: 0, sync
 
 describe('syncPollDelay', () => {
 	it('checks soon while changes wait or a sync runs', () => {
-		expect(SYNC_POLL_BUSY_MS).toBe(5_000);
+		expect(SYNC_POLL_BUSY_MS).toBe(5000);
 		expect(SYNC_POLL_IDLE_MS).toBe(60_000);
 		expect(syncPollDelay({ ...idle, pendingChanges: 1 })).toBe(SYNC_POLL_BUSY_MS);
 		expect(syncPollDelay({ ...idle, syncing: true })).toBe(SYNC_POLL_BUSY_MS);
@@ -148,21 +148,21 @@ describe('syncPollDelay', () => {
 
 describe('watchSync', () => {
 	function setup(initial: SyncState = idle) {
-		const doc = new EventTarget() as EventTarget & { visibilityState: DocumentVisibilityState };
-		doc.visibilityState = 'visible';
+		const document_ = new EventTarget() as EventTarget & { visibilityState: DocumentVisibilityState };
+		document_.visibilityState = 'visible';
 		const win = new EventTarget();
 		const timers = new Map<number, { run: () => void; ms: number }>();
 		let next = 0;
-		const responses: Array<SyncState | Error> = [];
+		const responses: (SyncState | Error)[] = [];
 		const load = vi.fn(async () => {
 			const response = responses.shift() ?? idle;
 			if (response instanceof Error) throw response;
 			return response;
 		});
 		const onChange = vi.fn();
-		const env: SyncWatchEnv = {
-			document: doc as unknown as SyncWatchEnv['document'],
-			window: win as unknown as SyncWatchEnv['window'],
+		const env: SyncWatchEnvironment = {
+			document: document_,
+			window: win,
 			load,
 			setTimeout: (run, ms) => {
 				timers.set(++next, { run, ms });
@@ -173,15 +173,15 @@ describe('watchSync', () => {
 		const stop = watchSync(env, initial, onChange);
 		const delays = () => [...timers.values()].map((timer) => timer.ms);
 		const flush = async () => {
-			for (let i = 0; i < 5; i++) await Promise.resolve();
+			for (let index = 0; index < 5; index++) await Promise.resolve();
 		};
 		async function tick() {
-			const [id, timer] = [...timers.entries()][0];
+			const [id, timer] = [...timers][0];
 			timers.delete(id);
 			timer.run();
 			await flush();
 		}
-		return { doc, win, timers, delays, load, onChange, stop, tick, flush, responses };
+		return { doc: document_, win, timers, delays, load, onChange, stop, tick, flush, responses };
 	}
 
 	it('waits on one timer, sooner while the initial state has pending changes', () => {
@@ -261,10 +261,10 @@ describe('watchSync', () => {
 
 	it('removes the listeners it added when it stops', () => {
 		const watch = setup();
-		const docRemove = vi.spyOn(watch.doc, 'removeEventListener');
+		const documentRemove = vi.spyOn(watch.doc, 'removeEventListener');
 		const winRemove = vi.spyOn(watch.win, 'removeEventListener');
 		watch.stop();
-		expect(docRemove).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
+		expect(documentRemove).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
 		expect(winRemove).toHaveBeenCalledWith('focus', expect.any(Function));
 	});
 

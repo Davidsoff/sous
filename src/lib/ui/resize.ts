@@ -33,7 +33,9 @@ export async function resizeImage(file: Blob, options: ResizeOptions = {}): Prom
 		context.drawImage(bitmap, 0, 0, size.width, size.height);
 		return await new Promise<Blob>((resolve, reject) => {
 			canvas.toBlob(
-				(blob) => (blob ? resolve(blob) : reject(new Error('Couldn’t turn the photo into a JPEG'))),
+				(blob) => {
+					blob ? resolve(blob) : reject(new Error('Couldn’t turn the photo into a JPEG'));
+				},
 				'image/jpeg',
 				options.quality ?? PHOTO_QUALITY
 			);

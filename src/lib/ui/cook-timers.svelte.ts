@@ -33,13 +33,15 @@ export class CookTimers {
 
 	get timers(): CookTimerView[] {
 		const now = this.#now;
-		return this.#list.map((timer) => ({
-			...timer,
-			running: timer.endsAt !== null && !isDone(timer, now),
-			done: isDone(timer, now),
-			remaining: remaining(timer, now),
-			progress: progress(timer, now)
-		}));
+		return this.#list.map((timer) => {
+			return {
+				...timer,
+				running: timer.endsAt !== null && !isDone(timer, now),
+				done: isDone(timer, now),
+				remaining: remaining(timer, now),
+				progress: progress(timer, now)
+			};
+		});
 	}
 
 	start(label: string, seconds: number): number {
@@ -89,7 +91,10 @@ export class CookTimers {
 	}
 
 	#schedule() {
-		if (this.#interval === null) this.#interval = setInterval(() => this.tick(), this.#tickMs);
+		if (this.#interval === null)
+			this.#interval = setInterval(() => {
+				this.tick();
+			}, this.#tickMs);
 	}
 
 	#stop() {

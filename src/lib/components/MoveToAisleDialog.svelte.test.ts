@@ -33,7 +33,9 @@ describe('MoveToAisleDialog', () => {
 		await user.click(await screen.findByRole('option', { name: 'Dairy' }));
 		await user.click(screen.getByRole('button', { name: 'Move item' }));
 		expect(onMove).toHaveBeenCalledWith('Dairy');
-		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+		await waitFor(() => {
+			expect(screen.queryByRole('dialog')).toBeNull();
+		});
 	});
 
 	it('creates a new aisle from typed text', async () => {
@@ -79,7 +81,9 @@ describe('MoveToAisleDialog', () => {
 		expect(onMove).toHaveBeenCalledTimes(1);
 		expect(button.getAttribute('aria-busy')).toBe('true');
 		finish();
-		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+		await waitFor(() => {
+			expect(screen.queryByRole('dialog')).toBeNull();
+		});
 
 		await rerender({ open: true, current: null });
 		await user.click(await screen.findByRole('button', { name: 'Move item' }));
@@ -94,7 +98,9 @@ describe('MoveToAisleDialog', () => {
 		const user = userEvent.setup();
 		const { onMove } = setup();
 		await user.click(await screen.findByRole('button', { name: 'Cancel' }));
-		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+		await waitFor(() => {
+			expect(screen.queryByRole('dialog')).toBeNull();
+		});
 		expect(onMove).not.toHaveBeenCalled();
 	});
 });

@@ -15,7 +15,7 @@ async function firstRequest(spec: string, extra = {}): Promise<{ url: string; he
 	vi.stubGlobal('fetch', fetch);
 	await generateText({ model: createModel(spec, { ...config, ...extra }), prompt: 'x', maxRetries: 0 }).catch(() => {});
 	const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-	return { url: String(url), headers: new Headers(init.headers) };
+	return { url: url, headers: new Headers(init.headers) };
 }
 
 describe('models', () => {
@@ -89,7 +89,7 @@ describe('problems', () => {
 		expect(problems('Boil @water.')).toEqual([]);
 		expect(problems('Just text.')).toEqual(['No ingredients are marked with @.']);
 		expect(problems('---\ntitle: x\n---\n')).toEqual(['No ingredients are marked with @.', 'There are no steps.']);
-		expect(problems('Add @a{1%cup} and @a{=2%l}.').some((p) => /Error/.test(p))).toBe(false);
+		expect(problems('Add @a{1%cup} and @a{=2%l}.').some((p) => p.includes('Error'))).toBe(false);
 		expect(problems('Boil @water{1%}.')).toEqual([]);
 		expect(problems('Add @&missing{1}.')).toEqual([expect.stringMatching(/^Error: Reference not found: missing/)]);
 		expect(problems('> A tip.\n\nBoil @water.')).toEqual([]);
@@ -122,7 +122,7 @@ describe('askForCooklang', () => {
 	});
 
 	it('passes the abort signal, or a timeout, to the model', async () => {
-		const signals: Array<AbortSignal | undefined> = [];
+		const signals: (AbortSignal | undefined)[] = [];
 		const model = new MockLanguageModelV4({
 			doGenerate: async (options) => {
 				signals.push(options.abortSignal);

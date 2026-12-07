@@ -15,11 +15,11 @@ export interface PantryItem {
 }
 
 export function displayName(key: string): string {
-	return key.replace(/_/g, ' ');
+	return key.replaceAll('_', ' ');
 }
 
 export function itemKey(name: string): string {
-	return name.trim().replace(/\s+/g, '_');
+	return name.trim().replaceAll(/\s+/g, '_');
 }
 
 function asString(value: unknown): string | null {
@@ -54,7 +54,7 @@ export function parsePantry(text: string): PantryItem[] {
 }
 
 function tomlKey(key: string): string {
-	return /^[A-Za-z0-9_-]+$/.test(key) ? key : JSON.stringify(key);
+	return /^[\w-]+$/.test(key) ? key : JSON.stringify(key);
 }
 
 // CookCLI's layout: one table per section, inline tables for detailed items.
@@ -69,7 +69,7 @@ export function serializePantry(items: PantryItem[]): string {
 			lines.push(`${key} = ${JSON.stringify(quantity)}`);
 			continue;
 		}
-		const fields: Array<[string, string | null]> = [
+		const fields: [string, string | null][] = [
 			['bought', item.bought],
 			['expire', item.expire],
 			['quantity', quantity || null],
@@ -81,7 +81,7 @@ export function serializePantry(items: PantryItem[]): string {
 			.join(', ');
 		lines.push(`${key} = { ${inline} }`);
 	}
-	return [...sections.entries()].map(([section, lines]) => `[${tomlKey(section)}]\n${lines.join('\n')}\n`).join('\n');
+	return [...sections].map(([section, lines]) => `[${tomlKey(section)}]\n${lines.join('\n')}\n`).join('\n');
 }
 
 export function findPantryItem(items: PantryItem[], ingredient: string): PantryItem | null {
@@ -92,16 +92,14 @@ export function findPantryItem(items: PantryItem[], ingredient: string): PantryI
 function comparable(quantity: Quantity | null): { amount: number; key: string } | null {
 	if (!quantity) return null;
 	const amount = firstNumber(quantity.value);
-	if (amount === null) return null;
-	return { amount: amountInBase(amount, quantity.unit), key: unitKey(quantity.unit) };
+	return amount === null ? null : { amount: amountInBase(amount, quantity.unit), key: unitKey(quantity.unit) };
 }
 
 export function isDepleted(item: PantryItem): boolean {
 	const have = comparable(item.quantity);
 	if (have && have.amount <= 0) return true;
 	const low = comparable(item.low);
-	if (!have || !low || have.key !== low.key) return false;
-	return have.amount <= low.amount;
+	return have && low && have.key === low.key ? have.amount <= low.amount : false;
 }
 
 // `DD.MM.YYYY` (the CookCLI convention) and ISO `YYYY-MM-DD`.
@@ -110,8 +108,7 @@ export function parsePantryDate(text: string | null): Date | null {
 	const dotted = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(text.trim());
 	if (dotted) return calendarDate(Number(dotted[3]), Number(dotted[2]), Number(dotted[1]));
 	const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(text.trim());
-	if (iso) return calendarDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
-	return null;
+	return iso ? calendarDate(Number(iso[1]), Number(iso[2]), Number(iso[3])) : null;
 }
 
 export function formatPantryDate(date: Date): string {

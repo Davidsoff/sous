@@ -46,18 +46,18 @@ function pageData(source = text, servings: number | null = null): PageProps['dat
 			hasErrors: false
 		},
 		servings
-	} as PageProps['data'];
+	};
 }
 
 function show(data = pageData()) {
 	render(OverlayHost);
-	return render(Page, { data, params: { path: data.path }, form: undefined } as unknown as PageProps);
+	return render(Page, { data, params: { path: data.path }, form: undefined });
 }
 
 function ingredients() {
 	return within(screen.getByRole('region', { name: 'Ingredients' }))
 		.getAllByRole('listitem')
-		.map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
+		.map((li) => li.textContent?.replaceAll(/\s+/g, ' ').trim());
 }
 
 async function openMenuItem(user: ReturnType<typeof userEvent.setup>, name: string) {
@@ -95,7 +95,9 @@ describe('recipe page', () => {
 		expect(servings.value).toBe('2');
 		await user.click(screen.getByRole('button', { name: 'More servings' }));
 		await user.click(screen.getByRole('button', { name: 'More servings' }));
-		await waitFor(() => expect(ingredients()).toEqual(['400 g flour', '500 ml milk']));
+		await waitFor(() => {
+			expect(ingredients()).toEqual(['400 g flour', '500 ml milk']);
+		});
 		expect(document.querySelector('.step')?.textContent).toContain('flour (400 g)');
 		expect(screen.getByRole('link', { name: 'Cook' }).getAttribute('href')).toBe('/cook/Breakfast/Pancakes?servings=4');
 	});
@@ -109,7 +111,9 @@ describe('recipe page', () => {
 		const user = userEvent.setup();
 		const { rerender } = show(pageData(text, 3));
 		await user.click(screen.getByRole('button', { name: 'More servings' }));
-		await waitFor(() => expect(ingredients()).toEqual(['400 g flour', '500 ml milk']));
+		await waitFor(() => {
+			expect(ingredients()).toEqual(['400 g flour', '500 ml milk']);
+		});
 		await rerender({ data: pageData(text, 3) });
 		expect((screen.getByRole('textbox', { name: 'Servings' }) as HTMLInputElement).value).toBe('4');
 		expect(ingredients()).toEqual(['400 g flour', '500 ml milk']);
@@ -119,7 +123,9 @@ describe('recipe page', () => {
 		const user = userEvent.setup();
 		const { rerender } = show();
 		await user.click(screen.getByRole('button', { name: 'More servings' }));
-		await waitFor(() => expect(ingredients()).toEqual(['300 g flour', '375 ml milk']));
+		await waitFor(() => {
+			expect(ingredients()).toEqual(['300 g flour', '375 ml milk']);
+		});
 		await rerender({ data: { ...pageData(), path: 'Breakfast/Waffles' } });
 		expect((screen.getByRole('textbox', { name: 'Servings' }) as HTMLInputElement).value).toBe('2');
 		expect(ingredients()).toEqual(['200 g flour', '250 ml milk']);
@@ -136,7 +142,9 @@ describe('recipe page', () => {
 		const user = userEvent.setup();
 		show();
 		await user.click(screen.getByRole('radio', { name: 'Imperial' }));
-		await waitFor(() => expect(ingredients()[1]).toMatch(/cup/));
+		await waitFor(() => {
+			expect(ingredients()[1]).toMatch(/cup/);
+		});
 		expect(document.querySelector('.step')?.textContent).toMatch(/milk \(.*cup/);
 		expect(localStorage.getItem(UNIT_STORAGE_KEY)).toBe('imperial');
 	});
@@ -144,7 +152,9 @@ describe('recipe page', () => {
 	it('starts with the remembered unit system', async () => {
 		localStorage.setItem(UNIT_STORAGE_KEY, 'imperial');
 		show();
-		await waitFor(() => expect(screen.getByRole('radio', { name: 'Imperial' }).getAttribute('aria-checked')).toBe('true'));
+		await waitFor(() => {
+			expect(screen.getByRole('radio', { name: 'Imperial' }).getAttribute('aria-checked')).toBe('true');
+		});
 		expect(ingredients()[1]).toMatch(/cup/);
 	});
 
@@ -152,7 +162,9 @@ describe('recipe page', () => {
 		const user = userEvent.setup();
 		show(pageData(text, 4));
 		await user.click(screen.getByRole('button', { name: 'Add to shopping list' }));
-		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+		await waitFor(() => {
+			expect(kit.refresh).toHaveBeenCalled();
+		});
 		const [url, init] = fetch.mock.calls[0];
 		expect(url).toBe('/api/shopping');
 		expect(init.method).toBe('POST');
@@ -183,7 +195,9 @@ describe('recipe page', () => {
 		await user.clear(date);
 		await user.type(date, '2026-12-24{Enter}');
 		await user.click(within(dialog).getByRole('button', { name: 'Plan meal' }));
-		await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+		await waitFor(() => {
+			expect(kit.refresh).toHaveBeenCalled();
+		});
 		const [url, init] = fetch.mock.calls[0];
 		expect(url).toBe('/api/plan');
 		expect(JSON.parse(init.body)).toEqual({
@@ -194,7 +208,9 @@ describe('recipe page', () => {
 			quantity: '3%servings'
 		});
 		expect(await screen.findByText('Planned Pancakes for 2026-12-24')).toBeTruthy();
-		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Plan Pancakes' })).toBeNull());
+		await waitFor(() => {
+			expect(screen.queryByRole('dialog', { name: 'Plan Pancakes' })).toBeNull();
+		});
 	});
 
 	it('checks a custom meal name like the planner does', async () => {
@@ -230,7 +246,9 @@ describe('recipe page', () => {
 		await user.click(screen.getByRole('button', { name: 'Add to plan' }));
 		const dialog = await screen.findByRole('dialog', { name: 'Plan Pancakes' });
 		await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Plan Pancakes' })).toBeNull());
+		await waitFor(() => {
+			expect(screen.queryByRole('dialog', { name: 'Plan Pancakes' })).toBeNull();
+		});
 		expect(fetch).not.toHaveBeenCalled();
 	});
 
@@ -240,7 +258,9 @@ describe('recipe page', () => {
 		vi.stubGlobal('navigator', { ...navigator, share });
 		show();
 		await openMenuItem(user, 'Share');
-		await waitFor(() => expect(share).toHaveBeenCalledWith({ title: 'Pancakes', url: location.href }));
+		await waitFor(() => {
+			expect(share).toHaveBeenCalledWith({ title: 'Pancakes', url: location.href });
+		});
 	});
 
 	it('copies the link and the Cooklang without a share sheet', async () => {
@@ -284,7 +304,9 @@ describe('recipe page', () => {
 		await openMenuItem(user, 'Delete');
 		let dialog = await screen.findByRole('alertdialog', { name: 'Delete Pancakes?' });
 		await user.click(within(dialog).getByRole('button', { name: 'Keep it' }));
-		await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+		await waitFor(() => {
+			expect(screen.queryByRole('alertdialog')).toBeNull();
+		});
 		expect(fetch).not.toHaveBeenCalled();
 
 		await openMenuItem(user, 'Delete');
@@ -292,7 +314,9 @@ describe('recipe page', () => {
 		const confirm = within(dialog).getByRole('button', { name: 'Delete forever' });
 		expect(confirm.getAttribute('data-agent-confirm')).toBe('Deletes the recipe Pancakes');
 		await user.click(confirm);
-		await waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/'));
+		await waitFor(() => {
+			expect(kit.navigate).toHaveBeenCalledWith('/');
+		});
 		expect(fetch).toHaveBeenCalledWith('/api/recipes/Breakfast/Pancakes', expect.objectContaining({ method: 'DELETE' }));
 		expect(await screen.findByText('Deleted Pancakes')).toBeTruthy();
 	});

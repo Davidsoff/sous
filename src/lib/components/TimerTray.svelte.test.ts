@@ -64,7 +64,7 @@ describe('TimerTray', () => {
 		show();
 		timers.start('Eggs', 5);
 		flushSync();
-		vi.advanceTimersByTime(6_000);
+		vi.advanceTimersByTime(6000);
 		flushSync();
 		expect(screen.getByText('Done')).toBeTruthy();
 		expect(screen.queryByRole('button', { name: 'Pause Eggs' })).toBeNull();

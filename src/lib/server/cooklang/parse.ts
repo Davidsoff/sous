@@ -30,18 +30,20 @@ function toNumber(raw: RawNumber): number {
 
 function toValue(raw: RawValue): QuantityValue {
 	switch (raw.type) {
-		case 'number':
+		case 'number': {
 			return { kind: 'number', value: toNumber(raw.value) };
-		case 'range':
+		}
+		case 'range': {
 			return { kind: 'range', start: toNumber(raw.value.start), end: toNumber(raw.value.end) };
-		case 'text':
+		}
+		case 'text': {
 			return { kind: 'text', value: raw.value };
+		}
 	}
 }
 
 function toQuantity(raw: RawQuantity | null): Quantity | null {
-	if (!raw) return null;
-	return { value: toValue(raw.value), unit: raw.unit, scalable: raw.scalable };
+	return raw ? { value: toValue(raw.value), unit: raw.unit, scalable: raw.scalable } : null;
 }
 
 function hasModifier(modifiers: string | undefined, flag: string): boolean {
@@ -85,14 +87,17 @@ function toTimer(raw: { name: string | null; quantity: RawQuantity | null }): Re
 
 function toItem(raw: RawItem, inline: RawQuantity[]): StepItem {
 	switch (raw.type) {
-		case 'text':
+		case 'text': {
 			return { type: 'text', value: raw.value };
+		}
 		case 'ingredient':
 		case 'cookware':
-		case 'timer':
+		case 'timer': {
 			return { type: raw.type, index: raw.index };
-		case 'inlineQuantity':
+		}
+		case 'inlineQuantity': {
 			return { type: 'quantity', quantity: toQuantity(inline[raw.index])! };
+		}
 	}
 }
 
@@ -101,7 +106,7 @@ function asText(value: unknown): string | null {
 	if (value === undefined) return null;
 	if (Array.isArray(value)) {
 		const parts = value.map(asText).filter((v): v is string => v !== null);
-		return parts.length ? parts.join(', ') : null;
+		return parts.length > 0 ? parts.join(', ') : null;
 	}
 	if (typeof value === 'object') return null;
 	const text = String(value).trim();
@@ -111,18 +116,19 @@ function asText(value: unknown): string | null {
 function asList(value: unknown): string[] {
 	if (Array.isArray(value)) return value.map(asText).filter((v): v is string => v !== null);
 	const text = asText(value);
-	if (!text) return [];
 	return text
-		.split(',')
-		.map((part) => part.trim())
-		.filter(Boolean);
+		? text
+				.split(',')
+				.map((part) => part.trim())
+				.filter(Boolean)
+		: [];
 }
 
 export function parseServings(value: unknown): { servings: number | null; label: string | null } {
 	if (typeof value === 'number') return { servings: value > 0 ? value : null, label: null };
 	const text = asText(value);
 	if (!text) return { servings: null, label: null };
-	const match = /^(\d+(?:[.,]\d+)?)\s*(.*)$/.exec(text);
+	const match = /^(\d+(?:[,.]\d+)?)\s*(.*)$/.exec(text);
 	if (!match) return { servings: null, label: text };
 	const servings = Number(match[1].replace(',', '.'));
 	return { servings: servings > 0 ? servings : null, label: match[2] || null };
@@ -140,7 +146,7 @@ function toMeta(raw: ScaledRecipeWithReport): RecipeMeta {
 	} else if (m.time) {
 		prep = m.time.prep_time ?? null;
 		cook = m.time.cook_time ?? null;
-		total = prep !== null || cook !== null ? (prep ?? 0) + (cook ?? 0) : null;
+		total = prep === null && cook === null ? null : (prep ?? 0) + (cook ?? 0);
 	}
 	const images = m.images ?? map.image ?? map.images ?? map.picture ?? map.pictures;
 	const image = Array.isArray(images) ? asText(images[0]) : asText(images);
@@ -168,23 +174,23 @@ const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 
 export function cleanReport(report: string): string[] {
 	const text = report
-		.replace(/<[^>]*>/g, '')
-		.replace(/&(amp|lt|gt|quot|#39|apos);/g, (_, name: string) => ENTITIES[name])
+		.replaceAll(/<[^>]*>/g, '')
+		.replaceAll(/&(amp|gt|lt|quot|#39|apos);/g, (_, name: string) => ENTITIES[name])
 		.trim();
 	return text ? [text] : [];
 }
 
 // The parser traps on timers without an amount (`~rest{}`, `~{%min}`, `~rest.`), so those are shown as text.
-const TIMER_WITHOUT_AMOUNT = /~(?![^\n{}~@#]*\{[^}\n]*\d)/g;
+const TIMER_WITHOUT_AMOUNT = /~(?![^\n#@{}~]*\{[^\n}]*\d)/g;
 
 function parseSafely(text: string): { raw: RawParseResult; warnings: string[] } {
-	const attempts: Array<[string, string[]]> = [
+	const attempts: [string, string[]][] = [
 		[text, []],
 		[
-			text.replace(TIMER_WITHOUT_AMOUNT, '≈'),
+			text.replaceAll(TIMER_WITHOUT_AMOUNT, '≈'),
 			['Some timers have no amount, so they are shown as text. Write them like ~rest{10%minutes}.']
 		],
-		[text.replace(/~/g, '≈'), ['The recipe parser failed on a timer, so all timers are shown as text.']],
+		[text.replaceAll('~', '≈'), ['The recipe parser failed on a timer, so all timers are shown as text.']],
 		['', ['The recipe parser failed on this file. Check its syntax in the editor.']]
 	];
 	for (const [attempt, warnings] of attempts) {
@@ -203,17 +209,19 @@ export function parserErrors(parsed: ParsedRecipe): string[] {
 
 export function parseRecipe(text: string): ParsedRecipe {
 	const { raw, warnings } = parseSafely(text);
-	const sections: Section[] = raw.recipe.sections.map((section) => ({
-		name: section.name,
-		content: section.content.map((content) =>
-			content.type === 'step'
-				? {
-						type: 'step' as const,
-						step: { number: content.value.number, items: content.value.items.map((item) => toItem(item, raw.recipe.inline_quantities)) }
-					}
-				: { type: 'note' as const, text: content.value }
-		)
-	}));
+	const sections: Section[] = raw.recipe.sections.map((section) => {
+		return {
+			name: section.name,
+			content: section.content.map((content) => {
+				return content.type === 'step'
+					? {
+							type: 'step' as const,
+							step: { number: content.value.number, items: content.value.items.map((item) => toItem(item, raw.recipe.inline_quantities)) }
+						}
+					: { type: 'note' as const, text: content.value };
+			})
+		};
+	});
 	return {
 		meta: toMeta(raw),
 		ingredients: raw.recipe.ingredients.map(toIngredient),

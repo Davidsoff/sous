@@ -30,7 +30,7 @@ test('asks the question and marks only the confirm button for agents', async () 
 	expect(dialog.getByText('The recipe and its photo are removed.')).toBeTruthy();
 	const buttons = dialog.getAllByRole('button');
 	expect(buttons.map((button) => button.textContent?.trim())).toEqual(['Keep it', 'Delete forever']);
-	expect(buttons[0].hasAttribute('data-agent-confirm')).toBe(false);
+	expect(Object.hasOwn(buttons[0].dataset, 'agentConfirm')).toBe(false);
 	expect(buttons[1].getAttribute('data-agent-confirm')).toBe('Deletes the recipe Pancakes');
 	expect(buttons[1].getAttribute('data-variant')).toBe('destructive');
 });
@@ -41,7 +41,9 @@ test('resolves true when confirmed', async () => {
 	const answer = ask(question);
 	await user.click(await screen.findByRole('button', { name: 'Delete forever' }));
 	expect(await answer).toBe(true);
-	await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+	await waitFor(() => {
+		expect(screen.queryByRole('alertdialog')).toBeNull();
+	});
 });
 
 test('resolves false when cancelled or dismissed with Escape', async () => {
@@ -50,7 +52,9 @@ test('resolves false when cancelled or dismissed with Escape', async () => {
 	const cancelled = ask(question);
 	await user.click(await screen.findByRole('button', { name: 'Keep it' }));
 	expect(await cancelled).toBe(false);
-	await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+	await waitFor(() => {
+		expect(screen.queryByRole('alertdialog')).toBeNull();
+	});
 
 	const escaped = ask(question);
 	await screen.findByRole('alertdialog');

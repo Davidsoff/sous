@@ -1,8 +1,8 @@
 <script lang="ts" module>
-	import type { EntryRef } from '../ui/plan';
+	import type { EntryRef as EntryReference } from '../ui/plan';
 
 	export interface MovePayload {
-		ref: EntryRef;
+		ref: EntryReference;
 		title: string;
 		label: string | null;
 	}

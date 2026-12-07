@@ -16,5 +16,5 @@ export function pantryData(items: PantryItem[] = pantryItems, error: string | nu
 		sync: { remote: false, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
 		pantry: { items, error },
 		today: '2026-12-05'
-	} as PageProps['data'];
+	};
 }

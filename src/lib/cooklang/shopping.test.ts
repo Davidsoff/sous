@@ -7,7 +7,7 @@ import {
 	parseShoppingList,
 	serializeShoppingList,
 	type ShoppingEntry,
-	type ShoppingRef
+	type ShoppingRef as ShoppingReference
 } from './shopping';
 
 const spec = `./Plans/3 Day Plan I
@@ -31,15 +31,17 @@ const selections = `./Breakfast/Eggs on toast{2}
 ? top-level question
 `;
 
-const ref = (path: string, quantity: string | null, children: ShoppingEntry[] = [], extra: object = {}): ShoppingRef => ({
-	kind: 'ref',
-	path,
-	quantity: parseQuantity(quantity),
-	optional: false,
-	selections: [],
-	children: children as ShoppingRef[],
-	...extra
-});
+const ref = (path: string, quantity: string | null, children: ShoppingEntry[] = [], extra: object = {}): ShoppingReference => {
+	return {
+		kind: 'ref',
+		path,
+		quantity: parseQuantity(quantity),
+		optional: false,
+		selections: [],
+		children: children as ShoppingReference[],
+		...extra
+	};
+};
 
 describe('parseShoppingList', () => {
 	it('reads the spec example', () => {
@@ -125,7 +127,7 @@ describe('serializeShoppingList', () => {
 describe('checked log', () => {
 	it('replays the log', () => {
 		const state = parseChecked('  + salt\n+ Avocados\n+ olive oil\n- avocados\n+ avocados\n- salt\nnonsense\nx+ salt\n');
-		expect([...state.entries()]).toEqual([
+		expect([...state]).toEqual([
 			['salt', false],
 			['avocados', true],
 			['olive oil', true]

@@ -20,7 +20,7 @@ export function isWebAddress(value: string): boolean {
 	return isWebUrl(value.trim());
 }
 
-const URL_IN_TEXT = /https?:\/\/[^\s<>"']+/i;
+const URL_IN_TEXT = /https?:\/\/[^\s"'<>]+/i;
 
 // Share targets put the address in `url`, but some apps send it inside `text` instead.
 export function sharedUrl(params: URLSearchParams): string | null {
@@ -39,15 +39,14 @@ export function bookmarklet(origin: string): string {
 }
 
 export function photoName(file: Blob, index: number): string {
-	const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : file.type === 'image/heic' ? 'heic' : 'jpg';
-	return `photo-${index + 1}.${ext}`;
+	const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : file.type === 'image/heic' ? 'heic' : 'jpg';
+	return `photo-${index + 1}.${extension}`;
 }
 
 export function photoForm(photos: Blob[], note: string): FormData {
 	const form = new FormData();
-	photos.forEach((photo, index) =>
-		form.append('photos', photo, photo instanceof File && photo.name ? photo.name : photoName(photo, index))
-	);
+	for (const [index, photo] of photos.entries())
+		form.append('photos', photo, photo instanceof File && photo.name ? photo.name : photoName(photo, index));
 	const trimmed = note.trim();
 	if (trimmed) form.append('note', trimmed.slice(0, MAX_NOTE_LENGTH));
 	return form;
@@ -78,8 +77,7 @@ export function importErrorTitle(error: unknown): string {
 }
 
 export function photoCountText(count: number): string {
-	if (count === 0) return 'No photos chosen';
-	return `${count} of ${MAX_IMPORT_PHOTOS} photos`;
+	return count === 0 ? 'No photos chosen' : `${count} of ${MAX_IMPORT_PHOTOS} photos`;
 }
 
 export function withSignal(signal: AbortSignal): typeof fetch {

@@ -3,7 +3,17 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SHOPPING_CHECKED } from './paths';
 import { Mutex, RecipeStore, StoreError } from './store';
-import { alice, appendData, committer, git, remoteWithRecipes, removeData, repoAt, tempDir, writeData } from './test-helpers';
+import {
+	alice,
+	appendData,
+	committer,
+	git,
+	remoteWithRecipes,
+	removeData,
+	repoAt as repositoryAt,
+	tempDir,
+	writeData
+} from './test-helpers';
 
 let root: { dir: string; cleanup: () => void };
 const stores: RecipeStore[] = [];
@@ -11,7 +21,7 @@ const stores: RecipeStore[] = [];
 const options = { commitDelayMs: 10_000, syncDelayMs: 10_000, syncIntervalMs: 0, appAuthor: committer };
 
 function storeAt(dir: string, remote: string | null): RecipeStore {
-	const store = new RecipeStore(repoAt(dir, remote), options);
+	const store = new RecipeStore(repositoryAt(dir, remote), options);
 	stores.push(store);
 	return store;
 }
@@ -24,7 +34,7 @@ beforeEach(() => {
 	root = tempDir();
 });
 afterEach(async () => {
-	for (const store of stores.splice(0)) await store.stop().catch(() => undefined);
+	for (const store of stores.splice(0)) await store.stop().catch(() => {});
 	root.cleanup();
 });
 
@@ -155,7 +165,7 @@ describe('RecipeStore', () => {
 	});
 
 	it('commits grouped edits after the delay', async () => {
-		const store = new RecipeStore(repoAt(join(root.dir, 'local'), null), { ...options, commitDelayMs: 20 });
+		const store = new RecipeStore(repositoryAt(join(root.dir, 'local'), null), { ...options, commitDelayMs: 20 });
 		stores.push(store);
 		await store.start();
 		await writeData(store, '.shopping-list', 'salt\n', alice, 'Update shopping list');
@@ -243,7 +253,7 @@ describe('RecipeStore details', () => {
 		await store.start();
 		await store.save('Soup', 'x', alice);
 		await store.save('Bread', 'x', alice);
-		const error = await store.save('Soup', 'x', alice).catch((e: unknown) => e);
+		const error = await store.save('Soup', 'x', alice).catch((error_: unknown) => error_);
 		expect(error).toBeInstanceOf(StoreError);
 		expect(error).toMatchObject({ name: 'StoreError', status: 409, message: 'A recipe called Soup already exists' });
 		await expect(store.save('Bread', 'x', alice, { previousPath: 'Soup' })).rejects.toThrow('A recipe called Bread already exists');
@@ -376,10 +386,10 @@ describe('RecipeStore details', () => {
 		const store = storeAt(join(root.dir, 'local'), null);
 		await store.repo.init();
 		mkdirSync(join(store.root, 'z'), { recursive: true });
-		for (let i = 0; i < 200; i++) writeFileSync(join(store.root, 'z', `r${i}.cook`), `@egg{${i}}\n`);
+		for (let index = 0; index < 200; index++) writeFileSync(join(store.root, 'z', `r${index}.cook`), `@egg{${index}}\n`);
 		await store.start();
 		// Change the files so that the walk parses them again, as after a pull.
-		for (let i = 0; i < 200; i++) writeFileSync(join(store.root, 'z', `r${i}.cook`), `@egg{${i + 1}}\n`);
+		for (let index = 0; index < 200; index++) writeFileSync(join(store.root, 'z', `r${index}.cook`), `@egg{${index + 1}}\n`);
 		const walking = store.reindex();
 		await store.save('Soup', '@water{1%l}', alice);
 		await walking;
@@ -418,7 +428,7 @@ describe('RecipeStore details', () => {
 		const spaced = join(root.dir, 'spaced');
 		mkdirSync(spaced);
 		const other = new RecipeStore(
-			repoAt(join(spaced, 'clone'), remoteWithRecipes(spaced, { '.gitattributes': `  ${SHOPPING_CHECKED} merge=union \n` })),
+			repositoryAt(join(spaced, 'clone'), remoteWithRecipes(spaced, { '.gitattributes': `  ${SHOPPING_CHECKED} merge=union \n` })),
 			options
 		);
 		stores.push(other);
@@ -441,7 +451,7 @@ describe('RecipeStore details', () => {
 
 	it('pushes every kind of change soon after it is made', async () => {
 		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'x\n' });
-		const store = new RecipeStore(repoAt(join(root.dir, 'a'), remote), { ...options, syncDelayMs: 20 });
+		const store = new RecipeStore(repositoryAt(join(root.dir, 'a'), remote), { ...options, syncDelayMs: 20 });
 		stores.push(store);
 		await store.start();
 		const pushed = () => git(remote, 'log', '-1', '--format=%s').trim();
@@ -458,7 +468,7 @@ describe('RecipeStore details', () => {
 
 	it('pulls on an interval and pushes pending edits when stopped', async () => {
 		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'x\n' });
-		const a = new RecipeStore(repoAt(join(root.dir, 'a'), remote), { ...options, syncIntervalMs: 20 });
+		const a = new RecipeStore(repositoryAt(join(root.dir, 'a'), remote), { ...options, syncIntervalMs: 20 });
 		stores.push(a);
 		const b = storeAt(join(root.dir, 'b'), remote);
 		await a.start();
@@ -486,7 +496,7 @@ describe('RecipeStore data commits', () => {
 	}
 
 	function quietErrors() {
-		return vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		return vi.spyOn(console, 'error').mockImplementation(() => {});
 	}
 
 	afterEach(() => vi.restoreAllMocks());
@@ -511,7 +521,7 @@ describe('RecipeStore data commits', () => {
 	});
 
 	it('tries a failed timer commit again', async () => {
-		const store = new RecipeStore(repoAt(join(root.dir, 'local'), null), { ...options, commitDelayMs: 20 });
+		const store = new RecipeStore(repositoryAt(join(root.dir, 'local'), null), { ...options, commitDelayMs: 20 });
 		stores.push(store);
 		await store.start();
 		quietErrors();
@@ -521,9 +531,9 @@ describe('RecipeStore data commits', () => {
 		const commit = vi
 			.spyOn(store.repo, 'commit')
 			.mockRejectedValueOnce(new Error('disk full'))
-			.mockImplementationOnce(async (...args) => {
+			.mockImplementationOnce(async (...arguments_) => {
 				await gate;
-				return real(...args);
+				return real(...arguments_);
 			});
 		await writeData(store, '.shopping-list', 'milk\n', alice, 'Update shopping list');
 		await waitFor(() => commit.mock.calls.length === 2);
@@ -584,7 +594,7 @@ describe('RecipeStore data commits', () => {
 		quietErrors();
 		await writeData(store, '.shopping-list', 'milk\n', alice, 'Add milk');
 		vi.spyOn(store.repo, 'commit').mockRejectedValueOnce(new Error('disk full'));
-		const error = await writeData(store, '.shopping-list', 'bread\n', bob, 'Add bread').catch((e: unknown) => e);
+		const error = await writeData(store, '.shopping-list', 'bread\n', bob, 'Add bread').catch((error_: unknown) => error_);
 		expect(error).toBeInstanceOf(StoreError);
 		expect(error).toMatchObject({
 			status: 503,
@@ -641,7 +651,7 @@ describe('RecipeStore data commits', () => {
 
 	it('pushes a change committed now, and commits a later change after the delay', async () => {
 		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'x\n' });
-		const store = new RecipeStore(repoAt(join(root.dir, 'a'), remote), { ...options, syncDelayMs: 20, commitDelayMs: 20 });
+		const store = new RecipeStore(repositoryAt(join(root.dir, 'a'), remote), { ...options, syncDelayMs: 20, commitDelayMs: 20 });
 		stores.push(store);
 		await store.start();
 		await writeData(store, 'config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now');
@@ -694,7 +704,7 @@ describe('RecipeStore data commits', () => {
 
 	it('pushes a change committed now without the commit delay', async () => {
 		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'x\n' });
-		const store = new RecipeStore(repoAt(join(root.dir, 'a'), remote), { ...options, syncDelayMs: 20 });
+		const store = new RecipeStore(repositoryAt(join(root.dir, 'a'), remote), { ...options, syncDelayMs: 20 });
 		stores.push(store);
 		await store.start();
 		await writeData(store, 'config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now');
@@ -702,7 +712,7 @@ describe('RecipeStore data commits', () => {
 	});
 
 	it('tries a failed commit of a change that must be committed now again after the delay', async () => {
-		const store = new RecipeStore(repoAt(join(root.dir, 'local'), null), { ...options, commitDelayMs: 20 });
+		const store = new RecipeStore(repositoryAt(join(root.dir, 'local'), null), { ...options, commitDelayMs: 20 });
 		stores.push(store);
 		await store.start();
 		quietErrors();
@@ -714,7 +724,7 @@ describe('RecipeStore data commits', () => {
 	});
 
 	it('waits for a quiet moment before it commits grouped edits', async () => {
-		const store = new RecipeStore(repoAt(join(root.dir, 'local'), null), { ...options, commitDelayMs: 400 });
+		const store = new RecipeStore(repositoryAt(join(root.dir, 'local'), null), { ...options, commitDelayMs: 400 });
 		stores.push(store);
 		await store.start();
 		const commit = vi.spyOn(store.repo, 'commit');
@@ -729,7 +739,7 @@ describe('RecipeStore data commits', () => {
 
 	it('syncs once after changes close together', async () => {
 		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'x\n' });
-		const store = new RecipeStore(repoAt(join(root.dir, 'a'), remote), { ...options, syncDelayMs: 100 });
+		const store = new RecipeStore(repositoryAt(join(root.dir, 'a'), remote), { ...options, syncDelayMs: 100 });
 		stores.push(store);
 		await store.start();
 		const sync = vi.spyOn(store.repo, 'sync');
@@ -742,7 +752,7 @@ describe('RecipeStore data commits', () => {
 
 	it('does not sync again when the timer of a manual flush ends', async () => {
 		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'x\n' });
-		const store = new RecipeStore(repoAt(join(root.dir, 'a'), remote), { ...options, syncDelayMs: 10, commitDelayMs: 100 });
+		const store = new RecipeStore(repositoryAt(join(root.dir, 'a'), remote), { ...options, syncDelayMs: 10, commitDelayMs: 100 });
 		stores.push(store);
 		await store.start();
 		const sync = vi.spyOn(store.repo, 'sync');
@@ -755,7 +765,7 @@ describe('RecipeStore data commits', () => {
 
 	it('neither commits nor syncs after an update that changes nothing', async () => {
 		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'x\n' });
-		const store = new RecipeStore(repoAt(join(root.dir, 'a'), remote), { ...options, syncDelayMs: 10, commitDelayMs: 10 });
+		const store = new RecipeStore(repositoryAt(join(root.dir, 'a'), remote), { ...options, syncDelayMs: 10, commitDelayMs: 10 });
 		stores.push(store);
 		await store.start();
 		const sync = vi.spyOn(store.repo, 'sync');
@@ -767,7 +777,7 @@ describe('RecipeStore data commits', () => {
 
 	it('stops every timer when stopped', async () => {
 		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'x\n' });
-		const store = new RecipeStore(repoAt(join(root.dir, 'a'), remote), { ...options, syncDelayMs: 20, syncIntervalMs: 20 });
+		const store = new RecipeStore(repositoryAt(join(root.dir, 'a'), remote), { ...options, syncDelayMs: 20, syncIntervalMs: 20 });
 		await store.start();
 		await writeData(store, '.shopping-list', 'milk\n', alice, 'Add milk');
 		const sync = vi.spyOn(store.repo, 'sync');

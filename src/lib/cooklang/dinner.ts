@@ -42,7 +42,7 @@ export function withDinnerServings(meta: Record<string, unknown>, settings: Dinn
 	return {
 		...meta,
 		[DINNER_SERVINGS]: settings.week ?? undefined,
-		[DINNER_SERVINGS_BY_DAY]: days.length ? Object.fromEntries(days) : undefined
+		[DINNER_SERVINGS_BY_DAY]: days.length > 0 ? Object.fromEntries(days) : undefined
 	};
 }
 

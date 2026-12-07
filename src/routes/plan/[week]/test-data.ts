@@ -30,14 +30,16 @@ export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 		next: '2026-W50',
 		dinnerServings: 4,
 		days: days
-			.map((date, i) => ({
-				date,
-				name: names[i],
-				meals: [],
-				dinner: date === '2026-12-04' ? { servings: 6, changed: true } : { servings: 4, changed: false }
-			}))
-			.map((day) =>
-				day.date === '2026-12-01'
+			.map((date, index) => {
+				return {
+					date,
+					name: names[index],
+					meals: [],
+					dinner: date === '2026-12-04' ? { servings: 6, changed: true } : { servings: 4, changed: false }
+				};
+			})
+			.map((day) => {
+				return day.date === '2026-12-01'
 					? {
 							...day,
 							meals: [
@@ -54,8 +56,8 @@ export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 								}
 							]
 						}
-					: day
-			),
+					: day;
+			}),
 		other: [
 			{
 				name: 'Feast day',
@@ -80,7 +82,7 @@ export function pageData(view: WeekView = weekView()): PageProps['data'] {
 		view,
 		recipes,
 		today: '2026-12-02'
-	} as PageProps['data'];
+	};
 }
 
 export function pageProps(view: WeekView = weekView()): PageProps {

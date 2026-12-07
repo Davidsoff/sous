@@ -5,23 +5,23 @@ import { escapeRegex } from './text';
 
 export function escapeStep(text: string): string {
 	return text
-		.replace(/@/g, ' at ')
-		.replace(/#(?=\S)/g, 'no. ')
-		.replace(/~/g, '≈')
-		.replace(/\{/g, '(')
-		.replace(/\}/g, ')')
-		.replace(/--+/g, '–')
-		.replace(/\[-/g, '[ -')
-		.replace(/^[\s>=]+/, '')
-		.replace(/\s+/g, ' ')
+		.replaceAll('@', ' at ')
+		.replaceAll(/#(?=\S)/g, 'no. ')
+		.replaceAll('~', '≈')
+		.replaceAll('{', '(')
+		.replaceAll('}', ')')
+		.replaceAll(/-{2,}/g, '–')
+		.replaceAll('[-', '[ -')
+		.replace(/^[\s=>]+/, '')
+		.replaceAll(/\s+/g, ' ')
 		.trim();
 }
 
 const TIMER_RE =
-	/\b(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|to)\s*(\d+(?:[.,]\d+)?))?\s*(minutes?|mins?|hours?|hrs?|seconds?|secs?|minuten|minuut|uur|seconden)\b/gi;
+	/\b(\d+(?:[,.]\d+)?)(?:\s*(?:-|–|to)\s*(\d+(?:[,.]\d+)?))?\s*(hours?|hrs?|mins?|minutes?|minuten|minuut|secs?|seconds?|seconden|uur)\b/gi;
 
 export function markTimers(step: string): string {
-	return step.replace(TIMER_RE, (_, start: string, end: string | undefined, unit: string) => {
+	return step.replaceAll(TIMER_RE, (_, start: string, end: string | undefined, unit: string) => {
 		const amount = end ? `${start.replace(',', '.')}-${end.replace(',', '.')}` : start.replace(',', '.');
 		return `~{${amount}%${unit.toLowerCase()}}`;
 	});
@@ -30,8 +30,7 @@ export function markTimers(step: string): string {
 function singular(word: string): string {
 	if (word.length <= 3) return word;
 	if (/ies$/i.test(word)) return word.slice(0, -3) + 'y';
-	if (/oes$/i.test(word)) return word.slice(0, -2);
-	if (/ches$|shes$|sses$/i.test(word)) return word.slice(0, -2);
+	if (/oes$/i.test(word) || /ches$|shes$|sses$/i.test(word)) return word.slice(0, -2);
 	if (/s$/i.test(word) && !/ss$/i.test(word)) return word.slice(0, -1);
 	return word;
 }
@@ -53,21 +52,21 @@ interface Found {
 // Each ingredient goes into the first step that mentions it; `unused` lists the ones no step mentions.
 export function annotateSteps(steps: string[], ingredients: IngredientLine[]): { steps: string[]; unused: number[] } {
 	const used = new Set<number>();
-	const patterns = ingredients.map((ingredient) =>
-		nameVariants(ingredient.name).map(
-			(variant) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegex(variant).replace(/ /g, '\\s+')}(?![\\p{L}\\p{N}])`, 'giu')
-		)
-	);
+	const patterns = ingredients.map((ingredient) => {
+		return nameVariants(ingredient.name).map(
+			(variant) => new RegExp(String.raw`(?<![\p{L}\p{N}])${escapeRegex(variant).replaceAll(' ', '\\s+')}(?![\p{L}\p{N}])`, 'giu')
+		);
+	});
 	const result = steps.map((step) => {
-		const taken: Array<[number, number]> = [...step.matchAll(/~\{[^}]*\}/g)].map((m) => [m.index, m.index + m[0].length]);
+		const taken: [number, number][] = [...step.matchAll(/~\{[^}]*\}/g)].map((m) => [m.index, m.index + m[0].length]);
 		const found: Found[] = [];
-		const order = ingredients.map((_, i) => i).sort((a, b) => ingredients[b].name.length - ingredients[a].name.length);
+		const order = ingredients.map((_, index) => index).sort((a, b) => ingredients[b].name.length - ingredients[a].name.length);
 		for (const index of order) {
 			if (used.has(index)) continue;
 			for (const pattern of patterns[index]) {
 				const free = [...step.matchAll(pattern)]
 					.map((match): [number, number] => [match.index, match.index + match[0].length])
-					.find(([start, end]) => !taken.some(([s, e]) => start < e && end > s));
+					.find(([start, end]) => taken.every(([s, e]) => !(start < e && end > s)));
 				if (!free) continue;
 				const [start, end] = free;
 				taken.push([start, end]);
@@ -83,12 +82,11 @@ export function annotateSteps(steps: string[], ingredients: IngredientLine[]): {
 		}
 		return annotated;
 	});
-	return { steps: result, unused: ingredients.map((_, i) => i).filter((i) => !used.has(i)) };
+	return { steps: result, unused: ingredients.map((_, index) => index).filter((index) => !used.has(index)) };
 }
 
 function minutes(value: number | null): string | null {
-	if (value === null) return null;
-	return `${value} minutes`;
+	return value === null ? null : `${value} minutes`;
 }
 
 function isHeading(line: string): boolean {
@@ -113,25 +111,27 @@ export function frontMatter(recipe: ImportedRecipe): string {
 	put('course', recipe.course);
 	put('cuisine', recipe.cuisine);
 	put('tags', recipe.tags);
-	return Object.keys(meta).length ? `---\n${stringify(meta, { lineWidth: 0 })}---\n\n` : '';
+	return Object.keys(meta).length > 0 ? `---\n${stringify(meta, { lineWidth: 0 })}---\n\n` : '';
 }
 
 export function toCooklang(recipe: ImportedRecipe): string {
 	const ingredients = recipe.ingredients.filter((line) => !isHeading(line)).map(parseIngredientLine);
-	const sections = recipe.sections.map((section) => ({
-		name: section.name,
-		steps: section.steps.map((s) => markTimers(escapeStep(s))).filter(Boolean)
-	}));
+	const sections = recipe.sections.map((section) => {
+		return {
+			name: section.name,
+			steps: section.steps.map((s) => markTimers(escapeStep(s))).filter(Boolean)
+		};
+	});
 	const flat = sections.flatMap((s) => s.steps);
 	const { steps, unused } = annotateSteps(flat, ingredients);
 	const blocks: string[] = [];
-	if (unused.length) {
-		blocks.push(`Get ready: ${unused.map((i) => ingredientToken(ingredients[i])).join(', ')}.`);
+	if (unused.length > 0) {
+		blocks.push(`Get ready: ${unused.map((index) => ingredientToken(ingredients[index])).join(', ')}.`);
 	}
 	let next = 0;
 	for (const section of sections) {
-		if (section.name) blocks.push(`== ${escapeStep(section.name.replace(/=/g, ' '))} ==`);
-		for (let i = 0; i < section.steps.length; i++) blocks.push(steps[next++]);
+		if (section.name) blocks.push(`== ${escapeStep(section.name.replaceAll('=', ' '))} ==`);
+		for (let index = 0; index < section.steps.length; index++) blocks.push(steps[next++]);
 	}
 	return `${frontMatter(recipe)}${blocks.join('\n\n')}\n`;
 }

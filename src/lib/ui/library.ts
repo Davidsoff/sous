@@ -1,6 +1,6 @@
 import type { LibraryFilter, SortOrder } from './search';
 
-export const SORT_OPTIONS: Array<{ value: SortOrder; label: string }> = [
+export const SORT_OPTIONS: { value: SortOrder; label: string }[] = [
 	{ value: 'title', label: 'Title' },
 	{ value: 'time', label: 'Total time' },
 	{ value: 'folder', label: 'Folder' }
@@ -35,7 +35,7 @@ export function isFiltered(filter: LibraryFilter): boolean {
 }
 
 export function folderLabel(path: string): string {
-	return path.split('/').join(' / ');
+	return path.replaceAll('/', ' / ');
 }
 
 export interface FolderOption {
@@ -47,14 +47,13 @@ export interface FolderOption {
 
 // A folder or tag from an old link stays choosable, so the select can show it.
 export function withCurrent(options: string[], current: string | null): string[] {
-	if (!current || options.includes(current)) return options;
-	return [...options, current].sort((a, b) => a.localeCompare(b));
+	return !current || options.includes(current) ? options : [...options, current].sort((a, b) => a.localeCompare(b));
 }
 
 export function folderOptions(folders: string[], current: string | null): FolderOption[] {
 	return withCurrent(folders, current).map((value) => {
 		const parts = value.split('/');
-		const name = parts.pop() as string;
+		const name = parts.pop()!;
 		return { value, label: folderLabel(value), parent: parts.length > 0 ? folderLabel(parts.join('/')) : null, name };
 	});
 }

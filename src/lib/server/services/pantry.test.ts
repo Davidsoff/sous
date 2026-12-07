@@ -16,14 +16,16 @@ async function setup(files: Record<string, string> = {}): Promise<RecipeStore> {
 	return seeded.store;
 }
 
-const item = (name: string, section: string, quantity: string | null = null) => ({
-	name,
-	section,
-	quantity: quantity === null ? null : { value: { kind: 'number' as const, value: Number(quantity) }, unit: 'g', scalable: true },
-	low: null,
-	expire: null,
-	bought: null
-});
+const item = (name: string, section: string, quantity: string | null = null) => {
+	return {
+		name,
+		section,
+		quantity: quantity === null ? null : { value: { kind: 'number' as const, value: Number(quantity) }, unit: 'g', scalable: true },
+		low: null,
+		expire: null,
+		bought: null
+	};
+};
 
 describe('pantry service', () => {
 	it('adds, edits, moves and removes items', async () => {
@@ -43,7 +45,7 @@ describe('pantry service', () => {
 		expect(await store.readData('config/pantry.conf')).toBe('[dry]\nbasmati_rice = "250%g"\n\n[oils]\nolive_oil = {  }\n');
 		await deletePantryItem(store, alice, { name: 'Olive Oil', section: 'oils' });
 		await expect(deletePantryItem(store, alice, { name: 'olive oil', section: 'oils' })).rejects.toMatchObject({ status: 404 });
-		expect((await readPantry(store)).items.map((i) => i.name)).toEqual(['basmati rice']);
+		expect((await readPantry(store)).items.map((index) => index.name)).toEqual(['basmati rice']);
 		await store.flush();
 		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe(
 			'Add rice in the pantry; Add olive oil in the pantry; Update rice in the pantry; Update basmati rice in the pantry; Remove Olive Oil from the pantry'
@@ -82,12 +84,12 @@ describe('pantry service', () => {
 		const store = await setup({ 'config/pantry.conf': '["dry "]\nrice = "1%kg"\n' });
 		await savePantryItem(store, alice, item('rice', 'freezer'), null);
 		await savePantryItem(store, alice, item('rice', 'dry', '2'), { name: 'rice', section: ' dry' });
-		expect((await readPantry(store)).items.map((i) => [i.name, i.section])).toEqual([
+		expect((await readPantry(store)).items.map((index) => [index.name, index.section])).toEqual([
 			['rice', 'dry'],
 			['rice', 'freezer']
 		]);
 		await deletePantryItem(store, alice, { name: ' rice ', section: ' freezer ' });
-		expect((await readPantry(store)).items.map((i) => [i.name, i.section])).toEqual([['rice', 'dry']]);
+		expect((await readPantry(store)).items.map((index) => [index.name, index.section])).toEqual([['rice', 'dry']]);
 		await store.flush();
 		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe(
 			'Add rice in the pantry; Update rice in the pantry; Remove rice from the pantry'
@@ -102,7 +104,7 @@ describe('pantry service', () => {
 		const second = deletePantryItem(store, alice, { name: 'rice', section: 'dry' });
 		release();
 		await Promise.all([first, second]);
-		expect((await readPantry(store)).items.map((i) => i.name)).toEqual(['flour']);
+		expect((await readPantry(store)).items.map((index) => index.name)).toEqual(['flour']);
 	});
 });
 

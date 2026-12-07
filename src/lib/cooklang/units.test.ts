@@ -84,7 +84,7 @@ describe('bestUnit', () => {
 		[30, 'time', 'metric', 's'],
 		[60, 'time', 'metric', 'min'],
 		[3600, 'time', 'metric', 'h'],
-		[86400, 'time', 'metric', 'd'],
+		[86_400, 'time', 'metric', 'd'],
 		[0, 'temperature', 'metric', '°C'],
 		[0, 'temperature', 'imperial', '°F'],
 		[9, 'length', 'metric', 'mm'],

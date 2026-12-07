@@ -18,7 +18,7 @@ export interface GitOptions {
 	networkTimeoutMs?: number;
 }
 
-// A backstop only: git itself stops an HTTP transfer that stalls (see run()).
+// A backstop only: Git itself stops an HTTP transfer that stalls (see run()).
 export const NETWORK_TIMEOUT_MS = 30 * 60_000;
 
 export interface LogEntry {
@@ -40,16 +40,16 @@ export class GitError extends Error {
 	}
 }
 
-const SEP = '\x1f';
-const REC = '\x1e';
+const SEP = '\u{1F}';
+const REC = '\u{1E}';
 
 // Passed through the environment so tokens never land in `.git/config` or argv.
-export function gitConfigEnv(entries: Array<[string, string]>): Record<string, string> {
+export function gitConfigEnv(entries: [string, string][]): Record<string, string> {
 	const env: Record<string, string> = { GIT_CONFIG_COUNT: String(entries.length) };
-	entries.forEach(([key, value], i) => {
-		env[`GIT_CONFIG_KEY_${i}`] = key;
-		env[`GIT_CONFIG_VALUE_${i}`] = value;
-	});
+	for (const [index, [key, value]] of entries.entries()) {
+		env[`GIT_CONFIG_KEY_${index}`] = key;
+		env[`GIT_CONFIG_VALUE_${index}`] = value;
+	}
 	return env;
 }
 
@@ -59,11 +59,11 @@ export function tokenAuthEnv(username: string, token: string): Record<string, st
 }
 
 export function sshEnv(keyFile: string, knownHostsFile: string | null): Record<string, string> {
-	const quote = (path: string) => `'${path.replace(/'/g, `'\\''`)}'`;
+	const quote = (path: string) => `'${path.replaceAll("'", `'\\''`)}'`;
 	const hosts = knownHostsFile
 		? `-o UserKnownHostsFile=${quote(knownHostsFile)} -o StrictHostKeyChecking=yes`
 		: '-o StrictHostKeyChecking=accept-new';
-	// ssh closes a connection to a server that stops answering; the git low-speed limit covers HTTP only.
+	// SSH closes a connection to a server that stops answering; the Git low-speed limit covers HTTP only.
 	const alive = '-o ConnectTimeout=30 -o ServerAliveInterval=15';
 	return { GIT_SSH_COMMAND: `ssh -i ${quote(keyFile)} -o IdentitiesOnly=yes ${hosts} ${alive}` };
 }
@@ -87,11 +87,11 @@ export class GitRepo {
 	}
 
 	// A timeout of 0 means no time limit.
-	run(args: string[], extraEnv: Record<string, string> = {}, timeoutMs = 0): Promise<string> {
+	run(arguments_: string[], extraEnvironment: Record<string, string> = {}, timeoutMs = 0): Promise<string> {
 		return new Promise((resolve, reject) => {
 			execFile(
 				'git',
-				args,
+				arguments_,
 				{
 					cwd: this.options.dir,
 					env: {
@@ -104,27 +104,27 @@ export class GitRepo {
 						GIT_COMMITTER_NAME: this.options.committer.name,
 						GIT_COMMITTER_EMAIL: this.options.committer.email,
 						...this.options.env,
-						...extraEnv
+						...extraEnvironment
 					},
 					maxBuffer: 64 * 1024 * 1024,
 					timeout: timeoutMs
 				},
 				(error, stdout, stderr) => {
 					if (error?.killed) {
-						reject(new GitError(`git ${args[0]} took longer than ${timeoutMs / 1000} s`, args, String(stderr)));
+						reject(new GitError(`git ${arguments_[0]} took longer than ${timeoutMs / 1000} s`, arguments_, stderr));
 					} else if (error) {
-						const detail = String(stderr).trim() || error.message;
-						reject(new GitError(`git ${args[0]} failed: ${detail}`, args, String(stderr)));
+						const detail = stderr.trim() || error.message;
+						reject(new GitError(`git ${arguments_[0]} failed: ${detail}`, arguments_, stderr));
 					} else {
-						resolve(String(stdout));
+						resolve(stdout);
 					}
 				}
 			);
 		});
 	}
 
-	private network(args: string[]): Promise<string> {
-		return this.run(args, {}, this.options.networkTimeoutMs ?? NETWORK_TIMEOUT_MS);
+	private network(arguments_: string[]): Promise<string> {
+		return this.run(arguments_, {}, this.options.networkTimeoutMs ?? NETWORK_TIMEOUT_MS);
 	}
 
 	async init(): Promise<void> {
@@ -134,7 +134,7 @@ export class GitRepo {
 			const entries = await readdir(this.dir);
 			if (this.options.remote && entries.length === 0) {
 				await this.network(['clone', '--branch', this.options.branch, '--', this.options.remote, '.']).catch(async (error) => {
-					if (!(error instanceof GitError) || !/not found|Could not find remote branch/i.test(error.stderr)) throw error;
+					if (!(error instanceof GitError) || !/could not find remote branch|not found/i.test(error.stderr)) throw error;
 					await this.network(['clone', '--', this.options.remote!, '.']);
 					await this.run(['checkout', '-B', this.options.branch]);
 				});
@@ -144,8 +144,11 @@ export class GitRepo {
 		}
 		if (this.options.remote) {
 			const current = (await this.run(['remote'])).split('\n');
-			if (!current.includes('origin')) await this.run(['remote', 'add', 'origin', this.options.remote]);
-			else await this.run(['remote', 'set-url', 'origin', this.options.remote]);
+			if (current.includes('origin')) {
+				await this.run(['remote', 'set-url', 'origin', this.options.remote]);
+			} else {
+				await this.run(['remote', 'add', 'origin', this.options.remote]);
+			}
 		}
 	}
 
@@ -197,7 +200,7 @@ export class GitRepo {
 		try {
 			await this.run(['rebase', '--quiet', '-X', 'theirs', remote]);
 		} catch (error) {
-			await this.run(['rebase', '--abort']).catch(() => undefined);
+			await this.run(['rebase', '--abort']).catch(() => {});
 			throw error;
 		}
 		const ahead = Number(await this.run(['rev-list', '--count', `${remote}..HEAD`]));
@@ -207,12 +210,12 @@ export class GitRepo {
 
 	async log(path: string | null, limit = 50): Promise<LogEntry[]> {
 		const format = ['%H', '%an', '%ae', '%aI', '%s'].join(SEP) + REC;
-		const args = ['log', `--max-count=${limit}`, `--format=${format}`];
-		if (path) args.push('--follow', '--', path);
+		const arguments_ = ['log', `--max-count=${limit}`, `--format=${format}`];
+		if (path) arguments_.push('--follow', '--', path);
 		try {
-			return parseLog(await this.run(args));
+			return parseLog(await this.run(arguments_));
 		} catch (error) {
-			if (error instanceof GitError && /does not have any commits/.test(error.stderr)) return [];
+			if (error instanceof GitError && error.stderr.includes('does not have any commits')) return [];
 			throw error;
 		}
 	}
@@ -223,14 +226,14 @@ export class GitRepo {
 		const names = await this.run(['log', '--follow', '--name-only', '--format=%H', '--', path]);
 		let found = path;
 		const lines = names.split('\n').filter(Boolean);
-		for (let i = 0; i < lines.length - 1; i++) {
-			if (lines[i].startsWith(hash)) {
-				found = lines[i + 1];
+		for (let index = 0; index < lines.length - 1; index++) {
+			if (lines[index].startsWith(hash)) {
+				found = lines[index + 1];
 				break;
 			}
 		}
 		const object = `${hash}^{commit}:${found}`;
-		// A hash git does not know, or a version without this recipe, is the client's mistake: 400, not 502.
+		// A hash Git does not know, or a version without this recipe, is the client's mistake: 400, not 502.
 		await this.run(['rev-parse', '--verify', '--quiet', object]).catch(() => {
 			throw new InputError('This version of the recipe does not exist');
 		});

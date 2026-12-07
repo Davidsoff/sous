@@ -10,7 +10,7 @@ test('names the control and its buttons, and hides the buttons in print', () => 
 	expect(input.placeholder).toBe('–');
 	expect(container.querySelector('.servings [data-slot="number-input-control"]')).toBe(input);
 	for (const name of ['Fewer servings', 'More servings'])
-		expect(screen.getByRole('button', { name }).hasAttribute('data-print-hide')).toBe(true);
+		expect(Object.hasOwn(screen.getByRole('button', { name }).dataset, 'printHide')).toBe(true);
 });
 
 test('commits a step and stays between 1 and 100', async () => {

@@ -36,8 +36,7 @@ export function saveUnitSystem(storage: () => Store | undefined, system: UnitSys
 export function parseServings(text: string | null | undefined): number | null {
 	// Number() gives 0 or NaN for null, undefined and the empty string.
 	const value = Number(text);
-	if (!Number.isFinite(value) || value <= 0 || value > 1000) return null;
-	return value;
+	return !Number.isFinite(value) || value <= 0 || value > 1000 ? null : value;
 }
 
 export function shoppingBody(path: string, base: number | null, servings: number | null) {
@@ -80,7 +79,7 @@ export interface SourceInfo {
 export function sourceInfo(meta: RecipeMeta): SourceInfo | null {
 	const href = isWebUrl(meta.sourceUrl) ? meta.sourceUrl : null;
 	if (meta.sourceName) return { text: meta.sourceName, href };
-	if (href) return { text: new URL(href).hostname.replace(/^www\./, ''), href };
+	if (href) return { text: new URL(href).hostname.replace(/^w{3}\./, ''), href };
 	return meta.sourceUrl ? { text: meta.sourceUrl, href: null } : null;
 }
 
@@ -112,23 +111,23 @@ export interface StepGroup {
 	key: string;
 	name: string | null;
 	start: number;
-	steps: Array<NumberedStep & { number: number }>;
+	steps: (NumberedStep & { number: number })[];
 }
 
 // Numbered on from one section to the next.
 export function stepGroups(recipe: ParsedRecipe): StepGroup[] {
 	const groups: StepGroup[] = [];
 	let next = 1;
-	recipe.sections.forEach((section, index) => {
+	for (const [index, section] of recipe.sections.entries()) {
 		const steps = allSteps({ ...recipe, sections: [section] });
-		if (steps.length === 0) return;
+		if (steps.length === 0) continue;
 		groups.push({
 			key: `section-${index}`,
 			name: section.name,
 			start: next,
-			steps: steps.map((step, i) => ({ ...step, number: next + i }))
+			steps: steps.map((step, index_) => ({ ...step, number: next + index_ }))
 		});
 		next += steps.length;
-	});
+	}
 	return groups;
 }

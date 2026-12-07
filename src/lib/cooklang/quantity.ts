@@ -1,7 +1,7 @@
 import type { Quantity, QuantityValue, UnitSystem } from './types';
 import { bestUnit, convertTemperature, findUnit, fromBase, toBase, unitById, unitKey, unitLabel, type UnitDef } from './units';
 
-const FRACTIONS: Array<[number, string]> = [
+const FRACTIONS: [number, string][] = [
 	[1 / 8, '⅛'],
 	[1 / 4, '¼'],
 	[1 / 3, '⅓'],
@@ -51,7 +51,7 @@ const FRACTION = String.raw`\d+\s*/\s*\d+`;
 const MIXED = String.raw`\d+\s+\d+\s*/\s*\d+`;
 const AMOUNT = `(?:${MIXED}|${FRACTION}|${NUMBER})`;
 const AMOUNT_RE = new RegExp(`^${AMOUNT}$`);
-const RANGE_RE = new RegExp(`^(${AMOUNT})\\s*[-–—]\\s*(${AMOUNT})$`);
+const RANGE_RE = new RegExp(String.raw`^(${AMOUNT})\s*[-–—]\s*(${AMOUNT})$`);
 
 // `2`, `1.5`, `1,5`, `1/2` and `1 1/2`.
 export function parseAmount(text: string): number | null {
@@ -80,16 +80,15 @@ export function parseValue(text: string): QuantityValue {
 		if (start !== null && end !== null) return { kind: 'range', start, end };
 	}
 	const value = parseAmount(trimmed);
-	if (value !== null) return { kind: 'number', value };
-	return { kind: 'text', value: trimmed };
+	return value === null ? { kind: 'text', value: trimmed } : { kind: 'number', value };
 }
 
 // The inside of Cooklang braces, like `1 1/2%cups`, `=1%tsp` or `2-3`.
 export function parseQuantity(text: string | null | undefined): Quantity | null {
 	if (text === null || text === undefined) return null;
 	let body = text.trim();
-	const locked = body.startsWith('=');
-	if (locked) body = body.slice(1);
+	const isLocked = body.startsWith('=');
+	if (isLocked) body = body.slice(1);
 	const percent = body.indexOf('%');
 	const valueText = percent === -1 ? body : body.slice(0, percent);
 	const unitText = percent === -1 ? '' : body.slice(percent + 1).trim();
@@ -98,7 +97,7 @@ export function parseQuantity(text: string | null | undefined): Quantity | null 
 	return {
 		value,
 		unit: unitText === '' ? null : unitText,
-		scalable: !locked && value.kind !== 'text'
+		scalable: !isLocked && value.kind !== 'text'
 	};
 }
 
@@ -108,36 +107,41 @@ function cooklangNumber(value: number): string {
 
 export function valueToCooklang(value: QuantityValue): string {
 	switch (value.kind) {
-		case 'number':
+		case 'number': {
 			return cooklangNumber(value.value);
-		case 'range':
+		}
+		case 'range': {
 			return `${cooklangNumber(value.start)}-${cooklangNumber(value.end)}`;
-		case 'text':
+		}
+		case 'text': {
 			return value.value;
+		}
 	}
 }
 
 export function quantityToCooklang(quantity: Quantity | null): string {
 	if (!quantity) return '';
-	const lock = !quantity.scalable && quantity.value.kind !== 'text' ? '=' : '';
+	const lock = quantity.scalable || quantity.value.kind === 'text' ? '' : '=';
 	const unit = quantity.unit ? `%${quantity.unit}` : '';
 	return `${lock}${valueToCooklang(quantity.value)}${unit}`;
 }
 
-export function mapValue(value: QuantityValue, fn: (n: number) => number): QuantityValue {
+export function mapValue(value: QuantityValue, function_: (n: number) => number): QuantityValue {
 	switch (value.kind) {
-		case 'number':
-			return { kind: 'number', value: fn(value.value) };
-		case 'range':
-			return { kind: 'range', start: fn(value.start), end: fn(value.end) };
-		case 'text':
+		case 'number': {
+			return { kind: 'number', value: function_(value.value) };
+		}
+		case 'range': {
+			return { kind: 'range', start: function_(value.start), end: function_(value.end) };
+		}
+		case 'text': {
 			return value;
+		}
 	}
 }
 
 export function scaleQuantity(quantity: Quantity | null, factor: number): Quantity | null {
-	if (!quantity || !quantity.scalable || factor === 1) return quantity;
-	return { ...quantity, value: mapValue(quantity.value, (n) => n * factor) };
+	return !quantity || !quantity.scalable || factor === 1 ? quantity : { ...quantity, value: mapValue(quantity.value, (n) => n * factor) };
 }
 
 export function firstNumber(value: QuantityValue): number | null {
@@ -174,26 +178,28 @@ export interface FormattedQuantity {
 }
 
 function displayUnit(unit: string | null, def: UnitDef | null, amount: number | null): string | null {
-	if (!def) return unit || null;
-	return unitLabel(def, amount ?? 1);
+	return def ? unitLabel(def, amount ?? 1) : unit || null;
 }
 
 export function formatValue(value: QuantityValue, fractions: boolean): string {
 	switch (value.kind) {
-		case 'number':
+		case 'number': {
 			return formatNumber(value.value, fractions);
-		case 'range':
+		}
+		case 'range': {
 			return `${formatNumber(value.start, fractions)}–${formatNumber(value.end, fractions)}`;
-		case 'text':
+		}
+		case 'text': {
 			return value.value;
+		}
 	}
 }
 
 export function formatQuantity(quantity: Quantity | null): FormattedQuantity | null {
 	if (!quantity) return null;
 	const def = findUnit(quantity.unit);
-	const fractions = def ? def.fractions : true;
-	const amount = formatValue(quantity.value, fractions);
+	const isFractions = def ? def.fractions : true;
+	const amount = formatValue(quantity.value, isFractions);
 	const last = quantity.value.kind === 'range' ? quantity.value.end : firstNumber(quantity.value);
 	return { amount, unit: displayUnit(quantity.unit, def, last) };
 }
@@ -237,14 +243,14 @@ function sumUnit(defs: UnitDef[], base: number): UnitDef {
 
 // Amounts in convertible units are summed (200 g + 0.5 kg = 700 g); amounts that can't be added stay separate.
 // The sum is metric if one amount is metric, else imperial. The input order does not matter.
-export function addQuantities(quantities: Array<Quantity | null>): Quantity[] {
+export function addQuantities(quantities: (Quantity | null)[]): Quantity[] {
 	const buckets = new Map<string, Bucket>();
 	const texts: Quantity[] = [];
 	for (const quantity of quantities) {
 		if (!quantity) continue;
 		const range = bounds(quantity.value);
 		if (!range) {
-			if (!texts.some((t) => quantityToCooklang(t) === quantityToCooklang(quantity))) {
+			if (texts.every((t) => quantityToCooklang(t) !== quantityToCooklang(quantity))) {
 				texts.push(quantity);
 			}
 			continue;

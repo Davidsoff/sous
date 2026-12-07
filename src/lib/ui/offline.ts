@@ -81,12 +81,13 @@ export function savedPages(hrefs: readonly string[]): SavedPage[] {
 	return [...pages.values()];
 }
 
-const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const escapeHtml = (text: string) => text.replaceAll(/["&'<>]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function offlinePage(pathname: string, saved: readonly SavedPage[]): string {
-	const list = saved.length
-		? `<p>These recipes are saved on this device:</p>\n<ul>\n${saved.map((page) => `<li><a href="${escapeHtml(page.href)}">${escapeHtml(page.title)}</a></li>`).join('\n')}\n</ul>`
-		: '<p>No recipes are saved on this device yet. Open recipes while you’re online to keep them for offline use.</p>';
+	const list =
+		saved.length > 0
+			? `<p>These recipes are saved on this device:</p>\n<ul>\n${saved.map((page) => `<li><a href="${escapeHtml(page.href)}">${escapeHtml(page.title)}</a></li>`).join('\n')}\n</ul>`
+			: '<p>No recipes are saved on this device yet. Open recipes while you’re online to keep them for offline use.</p>';
 	const home = pathname === '/' ? '' : '\n<p><a href="/">Go to your recipes</a></p>';
 	return `<!doctype html>
 <html lang="en">
@@ -121,7 +122,9 @@ export interface OnlineEnv {
 
 // Calls back with the current state right away and on every change; returns a stop function.
 export function watchOnline(env: OnlineEnv, onChange: (online: boolean) => void): () => void {
-	const update = () => onChange(env.navigator.onLine);
+	const update = () => {
+		onChange(env.navigator.onLine);
+	};
 	env.window.addEventListener('online', update);
 	env.window.addEventListener('offline', update);
 	update();

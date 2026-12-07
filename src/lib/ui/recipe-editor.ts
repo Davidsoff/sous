@@ -16,7 +16,7 @@ export interface ImportDraft {
 export function readDraft(storage: Pick<Storage, 'getItem'> | undefined): ImportDraft | null {
 	let data: unknown = null;
 	try {
-		data = JSON.parse(storage?.getItem(DRAFT_KEY) as string);
+		data = JSON.parse(storage?.getItem(DRAFT_KEY)!);
 	} catch {
 		// A missing, empty or broken draft makes JSON.parse throw, and that reads as no draft.
 	}
@@ -35,8 +35,8 @@ export function draftText(draft: ImportDraft): string {
 	return draft.title && !frontMatterTitle(draft.text) ? setFrontMatterTitle(draft.text, draft.title) : draft.text;
 }
 
-const FRONT_MATTER = /^---\r?\n([\s\S]*?)^---[ \t]*$/m;
-const TITLE_LINE = /^title:[ \t]*(.*?)[ \t]*$/m;
+const FRONT_MATTER = /^---\r?\n([\s\S]*?)^---[\t ]*$/m;
+const TITLE_LINE = /^title:[\t ]*(.*?)[\t ]*$/m;
 
 function frontMatter(text: string): RegExpExecArray | null {
 	const match = FRONT_MATTER.exec(text);
@@ -51,8 +51,7 @@ function unquote(value: string): string {
 			return value.slice(1, -1);
 		}
 	}
-	if (value.startsWith("'") && value.endsWith("'") && value.length > 1) return value.slice(1, -1).replaceAll("''", "'");
-	return value;
+	return value.startsWith("'") && value.endsWith("'") && value.length > 1 ? value.slice(1, -1).replaceAll("''", "'") : value;
 }
 
 export function frontMatterTitle(text: string): string | null {
@@ -63,7 +62,7 @@ export function frontMatterTitle(text: string): string | null {
 }
 
 function yamlString(value: string): string {
-	return /^[\s'"[\]{}&*!|>%@`#,?-]|[:#]\s|:$|\s$/.test(value) ? JSON.stringify(value) : value;
+	return /^[\s!"#%&'*,\->@[\]{}`|?]|[#:]\s|:$|\s$/.test(value) ? JSON.stringify(value) : value;
 }
 
 export function setFrontMatterTitle(text: string, title: string): string {
@@ -82,7 +81,7 @@ export function splitPath(path: string): { folder: string; name: string } {
 export function cleanFolder(folder: string): string {
 	return folder
 		.trim()
-		.replace(/^\/+|\/+$/g, '')
+		.replaceAll(/^\/+|\/+$/g, '')
 		.trim();
 }
 
@@ -127,8 +126,9 @@ export function saveRequest(input: SaveInput): SaveRequest {
 export function renamedNotice(savedPath: string, title: string): string | null {
 	const wanted = fileNameFor(title);
 	const { name } = splitPath(savedPath);
-	if (!name.startsWith(wanted) || !/^ \d+$/.test(name.slice(wanted.length))) return null;
-	return `A recipe called “${wanted}” already exists, so this one is saved as “${name}”.`;
+	return name.startsWith(wanted) && /^ \d+$/.test(name.slice(wanted.length))
+		? `A recipe called “${wanted}” already exists, so this one is saved as “${name}”.`
+		: null;
 }
 
 export type ErrorField = 'title' | 'name' | 'folder' | 'text' | 'form';

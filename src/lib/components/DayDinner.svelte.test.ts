@@ -54,7 +54,9 @@ test('overrides the dinner servings of a day', async () => {
 	expect(input.value).toBe('3');
 	await user.click(screen.getByRole('button', { name: 'More servings' }));
 	await user.tab();
-	await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+	await waitFor(() => {
+		expect(kit.refresh).toHaveBeenCalled();
+	});
 	expect(body()).toEqual({ action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-11', servings: 4 });
 	expect(await screen.findByText('Dinner on Friday is for 4 servings')).toBeTruthy();
 });
@@ -63,7 +65,9 @@ test('resets a changed day to the week default', async () => {
 	const { user, popover } = await open(6, true, 3);
 	expect(popover.textContent).toContain("This day is changed. Without the change it uses the week's 3 servings.");
 	await user.click(screen.getByRole('button', { name: "Use the week's servings on Friday" }));
-	await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+	await waitFor(() => {
+		expect(kit.refresh).toHaveBeenCalled();
+	});
 	expect(body()).toEqual({ action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-11', servings: null });
 	expect(await screen.findByText("Dinner on Friday uses the week's 3 servings again")).toBeTruthy();
 });
@@ -74,7 +78,9 @@ test('resets a changed day to the recipe servings when the week has no default',
 	const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Dinner servings for Friday' });
 	await user.clear(input);
 	await user.tab();
-	await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+	await waitFor(() => {
+		expect(kit.refresh).toHaveBeenCalled();
+	});
 	expect(body()).toMatchObject({ servings: null });
 	expect(screen.getByRole('button', { name: 'Use recipe servings on Friday' })).toBeTruthy();
 });
@@ -91,7 +97,9 @@ test('does nothing when the value stays or an unchanged day is cleared', async (
 	expect(fetch).not.toHaveBeenCalled();
 	await user.type(input, '2');
 	await user.tab();
-	await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+	await waitFor(() => {
+		expect(fetch).toHaveBeenCalledTimes(1);
+	});
 	expect(body()).toMatchObject({ servings: 2 });
 	expect(await screen.findByText('Dinner on Friday is for 2 servings')).toBeTruthy();
 });
@@ -108,6 +116,8 @@ test('says when the change fails', async () => {
 test('closes with Done', async () => {
 	const { user } = await open(3, false, 3);
 	await user.click(screen.getByRole('button', { name: 'Done' }));
-	await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Dinner on Friday' })).toBeNull());
+	await waitFor(() => {
+		expect(screen.queryByRole('dialog', { name: 'Dinner on Friday' })).toBeNull();
+	});
 	expect(screen.getByText('Dinner for 3')).toBeTruthy();
 });

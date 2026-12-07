@@ -4,7 +4,7 @@
 
 	let online = $state(true);
 
-	$effect(() => watchOnline({ navigator, window }, (next) => (online = next)));
+	$effect(() => watchOnline({ navigator, window: globalThis }, (next) => (online = next)));
 </script>
 
 <div class="offline" role="status" data-print-hide>

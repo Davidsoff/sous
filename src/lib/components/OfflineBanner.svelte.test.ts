@@ -17,14 +17,16 @@ describe('OfflineBanner', () => {
 		expect(status.textContent).toContain(
 			'You’re offline. Recipes you opened recently still work; changes can’t be saved until you reconnect.'
 		);
-		expect(status.hasAttribute('data-print-hide')).toBe(true);
+		expect(Object.hasOwn(status.dataset, 'printHide')).toBe(true);
 
 		onLine.mockReturnValue(true);
-		window.dispatchEvent(new Event('online'));
-		await vi.waitFor(() => expect(status.textContent?.trim()).toBe(''));
+		globalThis.dispatchEvent(new Event('online'));
+		await vi.waitFor(() => {
+			expect(status.textContent?.trim()).toBe('');
+		});
 
 		onLine.mockReturnValue(false);
-		window.dispatchEvent(new Event('offline'));
+		globalThis.dispatchEvent(new Event('offline'));
 		expect(await screen.findByText(/You’re offline/)).toBeTruthy();
 	});
 });

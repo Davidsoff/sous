@@ -13,7 +13,7 @@ import {
 	type AisleIndex
 } from './aisle';
 
-const conf = `// In the order you walk the store
+const config = `// In the order you walk the store
 [produce]
 tomatoes|tomato
 basil|basil leaves // fresh, not dried
@@ -28,7 +28,7 @@ milk
 
 describe('parseAisle', () => {
 	it('reads categories, synonyms and comments', () => {
-		expect(parseAisle(conf)).toEqual([
+		expect(parseAisle(config)).toEqual([
 			{ name: 'produce', items: [['tomatoes', 'tomato'], ['basil', 'basil leaves'], ['garlic'], ['stray']] },
 			{ name: 'dairy', items: [['milk'], ['# not a comment']] }
 		]);
@@ -100,7 +100,7 @@ describe('normalizeName', () => {
 describe('matchAisle', () => {
 	let index: AisleIndex;
 	beforeEach(() => {
-		index = indexAisle(parseAisle(conf));
+		index = indexAisle(parseAisle(config));
 	});
 
 	it('matches names and synonyms case-insensitively', () => {
@@ -122,7 +122,7 @@ describe('matchAisle', () => {
 describe('assignAisle', () => {
 	let categories: AisleCategory[];
 	beforeEach(() => {
-		categories = parseAisle(conf);
+		categories = parseAisle(config);
 	});
 
 	it('moves an ingredient with its synonyms', () => {

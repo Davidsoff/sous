@@ -53,7 +53,7 @@ describe('shopping actions', () => {
 		const store = await setup();
 		await shoppingAction(store, alice, { action: 'add-recipes', recipes: [{ path: 'Soup', quantity: 2 }, { path: 'Mains/Pasta' }] });
 		await shoppingAction(store, alice, { action: 'add-items', items: ['milk', 'x'.repeat(400)] });
-		expect((await store.readData('.shopping-list')).split('\n')[3]).toHaveLength(300);
+		expect((await store.readData('.shopping-list')).split('\n', 4)[3]).toHaveLength(300);
 		await shoppingAction(store, alice, { action: 'update', index: 1, quantity: '3' });
 		await shoppingAction(store, alice, { action: 'remove', index: 3 });
 		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Mains/Pasta{3}\nmilk\n');
@@ -74,7 +74,7 @@ describe('shopping actions', () => {
 			'"recipes" must list 1 to 100 recipes'
 		);
 		await expect(shoppingAction(store, alice, { action: 'add-recipes', recipes: 'Soup' })).rejects.toThrow('1 to 100');
-		await expect(shoppingAction(store, alice, { action: 'add-recipes', recipes: Array(101).fill({ path: 'Soup' }) })).rejects.toThrow(
+		await expect(shoppingAction(store, alice, { action: 'add-recipes', recipes: new Array(101).fill({ path: 'Soup' }) })).rejects.toThrow(
 			'1 to 100'
 		);
 		await expect(shoppingAction(store, alice, { action: 'add-recipes', recipes: ['Soup'] })).rejects.toThrow(
@@ -82,7 +82,7 @@ describe('shopping actions', () => {
 		);
 		await expect(shoppingAction(store, alice, { action: 'remove', index: -1 })).rejects.toThrow('"index"');
 		await expect(shoppingAction(store, alice, { action: 'remove-items', names: 'milk' })).rejects.toThrow('"names" must be a list of text');
-		await expect(shoppingAction(store, alice, { action: 'remove-items', names: Array(501).fill('milk') })).rejects.toThrow(
+		await expect(shoppingAction(store, alice, { action: 'remove-items', names: new Array(501).fill('milk') })).rejects.toThrow(
 			'"names" has more than 500'
 		);
 	});
@@ -151,7 +151,7 @@ describe('plan input checks', () => {
 
 	it('refuses a meal name that the menu file cannot keep, before it writes', async () => {
 		const store = await setup();
-		const cases: Array<[string, string]> = [
+		const cases: [string, string][] = [
 			['D'.repeat(101), 'The meal name is longer than 100 characters.'],
 			['Tea: late', 'The meal name cannot contain @ or :.'],
 			['Tea @ home', 'The meal name cannot contain @ or :.'],
@@ -233,7 +233,7 @@ describe('pantry actions', () => {
 
 describe('field limits', () => {
 	const long = (n: number) => 'x'.repeat(n + 1);
-	const cases: Array<[string, (store: RecipeStore) => Promise<unknown>, string]> = [
+	const cases: [string, (store: RecipeStore) => Promise<unknown>, string][] = [
 		['create path', (s) => createRecipe(s, alice, { text: 'x', path: long(1000) }), '"path" is longer than 1000'],
 		['create title', (s) => createRecipe(s, alice, { text: 'x', title: long(300) }), '"title" is longer than 300'],
 		['create folder', (s) => createRecipe(s, alice, { text: 'x', folder: long(800) }), '"folder" is longer than 800'],
@@ -337,7 +337,7 @@ describe('action details', () => {
 
 	it('accepts up to 100 recipes at once', async () => {
 		const store = await setup();
-		await shoppingAction(store, alice, { action: 'add-recipes', recipes: Array(100).fill({ path: 'Soup' }) });
+		await shoppingAction(store, alice, { action: 'add-recipes', recipes: new Array(100).fill({ path: 'Soup' }) });
 		expect(await store.readData('.shopping-list')).toContain('./Soup');
 	});
 
@@ -348,10 +348,10 @@ describe('action details', () => {
 			item: { name: 'rice', section: 'dry', quantity: '1%kg', low: '200%g', expire: ' 2027-01-01 ', bought: '1.12.2026' },
 			original: null
 		});
-		const conf = await store.readData('config/pantry.conf');
-		expect(conf).toContain('low = "200%g"');
-		expect(conf).toContain('expire = "2027-01-01"');
-		expect(conf).toContain('bought = "1.12.2026"');
+		const config = await store.readData('config/pantry.conf');
+		expect(config).toContain('low = "200%g"');
+		expect(config).toContain('expire = "2027-01-01"');
+		expect(config).toContain('bought = "1.12.2026"');
 		for (const expire of [
 			'x2027-01-01',
 			'2026-12-011.1.2027',

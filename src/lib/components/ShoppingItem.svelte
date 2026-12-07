@@ -16,7 +16,7 @@
 	let { row, onCheckedChange, onMove, onRemove }: Props = $props();
 
 	const notes = $derived(rowNotes(row));
-	const removable = $derived(onRemove !== undefined && row.sources.includes(ADDED_BY_HAND));
+	const isRemovable = $derived(onRemove !== undefined && row.sources.includes(ADDED_BY_HAND));
 
 	function act(value: string) {
 		if (value === 'remove') onRemove?.(row);
@@ -26,12 +26,17 @@
 
 <li class="item" data-done={row.checked || undefined}>
 	<Field class="field">
-		<Checkbox checked={row.checked} onCheckedChange={(next) => onCheckedChange(row, next === true)}>
+		<Checkbox
+			checked={row.checked}
+			onCheckedChange={(next) => {
+				onCheckedChange(row, next === true);
+			}}
+		>
 			<CheckboxIndicator />
 		</Checkbox>
 		<div class="text">
 			<FieldLabel class="name">{row.name}</FieldLabel>
-			{#if notes.length}
+			{#if notes.length > 0}
 				<FieldDescription class="notes">{notes.join(' · ')}</FieldDescription>
 			{/if}
 		</div>
@@ -43,7 +48,7 @@
 			</MenuTrigger>
 			<MenuContent align="end">
 				<MenuItem value="move">Move to aisle…</MenuItem>
-				{#if removable}
+				{#if isRemovable}
 					<MenuItem value="remove">Remove from list</MenuItem>
 				{/if}
 			</MenuContent>

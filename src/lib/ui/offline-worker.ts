@@ -44,7 +44,7 @@ export async function networkFirst(request: Request, env: WorkerEnv): Promise<Re
 		env.waitUntil(env.open().then((cache) => remember(cache, request, copy, env.max)));
 		return response;
 	}
-	if (!preferCache(response)) return response as Response;
+	if (!preferCache(response)) return response!;
 	const cache = await env.open();
 	const cached = await cache.match(request);
 	if (cached) return cached;

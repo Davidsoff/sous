@@ -3,7 +3,7 @@ import { parseRecipe } from '../server/cooklang/parse';
 import {
 	askNotificationPermission,
 	beep,
-	browserAlarmEnv,
+	browserAlarmEnv as browserAlarmEnvironment,
 	clampStep,
 	exitUrl,
 	keepScreenOn,
@@ -13,10 +13,10 @@ import {
 	stepKey,
 	timerName,
 	vibrate,
-	type AlarmEnv,
+	type AlarmEnv as AlarmEnvironment,
 	type NotificationApi,
 	type Permission,
-	type WakeLockEnv
+	type WakeLockEnv as WakeLockEnvironment
 } from './cook';
 import { allSteps, ingredientRows } from './recipe-view';
 
@@ -47,8 +47,8 @@ describe('stepKey', () => {
 	});
 
 	it('ignores keys with a modifier or already handled', () => {
-		for (const mod of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey', 'defaultPrevented']) {
-			expect(stepKey({ key: 'ArrowRight', [mod]: true }), mod).toBeNull();
+		for (const module_ of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey', 'defaultPrevented']) {
+			expect(stepKey({ key: 'ArrowRight', [module_]: true }), module_).toBeNull();
 		}
 	});
 
@@ -94,7 +94,7 @@ describe('timerName', () => {
 });
 
 function notificationApi(permission: Permission, answer: Permission | Error = 'granted') {
-	const shown: Array<{ title: string; options?: unknown }> = [];
+	const shown: { title: string; options?: unknown }[] = [];
 	const Api = function (this: unknown, title: string, options?: unknown) {
 		shown.push({ title, options });
 	} as unknown as NotificationApi & { mock: typeof shown };
@@ -112,7 +112,7 @@ describe('askNotificationPermission', () => {
 	});
 
 	it('asks only while undecided', async () => {
-		const { Api } = notificationApi('default', 'granted');
+		const { Api } = notificationApi('default');
 		expect(await askNotificationPermission({ Notification: Api })).toBe('granted');
 		expect(Api.requestPermission).toHaveBeenCalledTimes(1);
 
@@ -190,7 +190,7 @@ describe('beep', () => {
 				throw new Error('no audio device');
 			}
 		}
-		expect(beep({ AudioContext: Broken as unknown as AlarmEnv['AudioContext'] })).toBe(false);
+		expect(beep({ AudioContext: Broken as unknown as AlarmEnvironment['AudioContext'] })).toBe(false);
 	});
 });
 
@@ -234,7 +234,7 @@ describe('browserAlarmEnv', () => {
 		vi.stubGlobal('AudioContext', Context);
 		vi.stubGlobal('navigator', { vibrate: buzz });
 		try {
-			const env = browserAlarmEnv();
+			const env = browserAlarmEnvironment();
 			expect(env.Notification).toBe(Api);
 			expect(env.AudioContext).toBe(Context);
 			expect(env.vibrate?.([1])).toBe(true);
@@ -251,7 +251,7 @@ describe('browserAlarmEnv', () => {
 		vi.stubGlobal('webkitAudioContext', Context);
 		vi.stubGlobal('navigator', {});
 		try {
-			expect(browserAlarmEnv()).toEqual({ Notification: undefined, AudioContext: Context, vibrate: undefined });
+			expect(browserAlarmEnvironment()).toEqual({ Notification: undefined, AudioContext: Context, vibrate: undefined });
 		} finally {
 			vi.unstubAllGlobals();
 		}
@@ -260,7 +260,7 @@ describe('browserAlarmEnv', () => {
 	it('works without a navigator', () => {
 		vi.stubGlobal('navigator', undefined);
 		try {
-			expect(browserAlarmEnv().vibrate).toBeUndefined();
+			expect(browserAlarmEnvironment().vibrate).toBeUndefined();
 		} finally {
 			vi.unstubAllGlobals();
 		}
@@ -268,7 +268,7 @@ describe('browserAlarmEnv', () => {
 });
 
 function wakeLock(fail = 0) {
-	const sentinels: Array<{ released: boolean; release: ReturnType<typeof vi.fn> }> = [];
+	const sentinels: { released: boolean; release: ReturnType<typeof vi.fn> }[] = [];
 	let failures = fail;
 	const request = vi.fn(async () => {
 		if (failures > 0) {
@@ -287,11 +287,15 @@ function wakeLock(fail = 0) {
 	const listeners = new Set<() => void>();
 	const document = {
 		visibilityState: 'visible' as DocumentVisibilityState,
-		addEventListener: vi.fn((type: string, fn: () => void) => type === 'visibilitychange' && listeners.add(fn)),
-		removeEventListener: vi.fn((type: string, fn: () => void) => type === 'visibilitychange' && listeners.delete(fn))
+		addEventListener: vi.fn((type: string, function_: () => void) => type === 'visibilitychange' && listeners.add(function_)),
+		removeEventListener: vi.fn((type: string, function_: () => void) => type === 'visibilitychange' && listeners.delete(function_))
 	};
-	const env = { wakeLock: { request }, document } as unknown as WakeLockEnv;
-	const fire = () => listeners.forEach((fn) => fn());
+	const env = { wakeLock: { request }, document } as unknown as WakeLockEnvironment;
+	const fire = () => {
+		listeners.forEach((function_) => {
+			function_();
+		});
+	};
 	return { env, request, sentinels, document, listeners, fire };
 }
 
@@ -300,12 +304,14 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 describe('keepScreenOn', () => {
 	it('does nothing where the browser has no wake lock', () => {
 		const release = keepScreenOn({});
-		expect(() => release()).not.toThrow();
+		expect(() => {
+			release();
+		}).not.toThrow();
 	});
 
 	it('does not watch the page where the browser has no wake lock', () => {
 		const { document } = wakeLock();
-		const release = keepScreenOn({ document } as unknown as WakeLockEnv);
+		const release = keepScreenOn({ document });
 		release();
 		expect(document.addEventListener).not.toHaveBeenCalled();
 	});
@@ -366,7 +372,7 @@ describe('keepScreenOn', () => {
 
 	it('works without a document to watch', async () => {
 		const { request } = wakeLock();
-		const release = keepScreenOn({ wakeLock: { request } } as unknown as WakeLockEnv);
+		const release = keepScreenOn({ wakeLock: { request } });
 		await flush();
 		expect(request).toHaveBeenCalled();
 		release();

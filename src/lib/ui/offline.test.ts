@@ -185,7 +185,7 @@ describe('watchOnline', () => {
 		const target = new EventTarget();
 		const navigator = { onLine: false };
 		const seen: boolean[] = [];
-		const stop = watchOnline({ navigator, window: target as unknown as Window }, (online) => seen.push(online));
+		const stop = watchOnline({ navigator, window: target }, (online) => seen.push(online));
 		expect(seen).toEqual([false]);
 		navigator.onLine = true;
 		target.dispatchEvent(new Event('online'));

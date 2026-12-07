@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_RUNTIME_ENTRIES } from './offline';
-import { cacheFirst, networkFirst, remember, type RuntimeCache, type WorkerEnv } from './offline-worker';
+import { cacheFirst, networkFirst, remember, type RuntimeCache, type WorkerEnv as WorkerEnvironment } from './offline-worker';
 
 const url = 'https://sous.example/api/recipes/Soup';
 
@@ -30,7 +30,7 @@ function respond(body: string, { status = 200, type = 'basic', redirected = fals
 function setup(fetch: (request: Request) => Promise<Response>, max = 3) {
 	const cache = new FakeCache();
 	const work: Promise<unknown>[] = [];
-	const env: WorkerEnv = { fetch: vi.fn(fetch), open: async () => cache, waitUntil: (promise) => work.push(promise), max };
+	const env: WorkerEnvironment = { fetch: vi.fn(fetch), open: async () => cache, waitUntil: (promise) => work.push(promise), max };
 	return { cache, env, settle: () => Promise.all(work) };
 }
 
@@ -119,7 +119,7 @@ describe('networkFirst', () => {
 	});
 
 	it('repeats other requests that were redirected the way the browser would send them', async () => {
-		const followed = respond('sign in', { status: 200, type: 'cors', redirected: true });
+		const followed = respond('sign in', { type: 'cors', redirected: true });
 		const { cache, env } = setup(async (request) =>
 			request.redirect === 'manual' ? respond('', { status: 0, type: 'opaqueredirect' }) : followed
 		);
@@ -148,7 +148,7 @@ describe('networkFirst', () => {
 		await networkFirst(navigation('https://sous.example/'), env);
 		await settle();
 		vi.mocked(env.fetch).mockImplementation(async (request) => respond(`page ${request.url}`));
-		for (let i = 0; i < MAX_RUNTIME_ENTRIES; i++) await networkFirst(navigation(`https://sous.example/recipes/R${i}`), env);
+		for (let index = 0; index < MAX_RUNTIME_ENTRIES; index++) await networkFirst(navigation(`https://sous.example/recipes/R${index}`), env);
 		await settle();
 		expect(cache.entries.size).toBe(MAX_RUNTIME_ENTRIES + 1);
 

@@ -52,7 +52,7 @@ export function rowNotes(row: ShoppingRow): string[] {
 	if (optional) notes.push(`${optional} optional`);
 	else if (row.optionalOnly) notes.push('Optional');
 	const recipes = row.sources.filter((source) => source !== ADDED_BY_HAND);
-	if (recipes.length) notes.push(`For ${recipes.join(', ')}`);
+	if (recipes.length > 0) notes.push(`For ${recipes.join(', ')}`);
 	if (recipes.length < row.sources.length) notes.push(ADDED_BY_HAND);
 	if (row.pantry) notes.push(`In pantry: ${row.pantry}`);
 	return notes;
@@ -106,23 +106,23 @@ export interface AutoRefreshOptions {
 }
 
 export function startAutoRefresh(options: AutoRefreshOptions): () => void {
-	const target = options.target ?? window;
-	const doc = options.document ?? document;
-	let running = false;
+	const target = options.target ?? globalThis;
+	const document_ = options.document ?? document;
+	let isRunning = false;
 	const tick = () => {
-		if (running || doc.visibilityState !== 'visible' || options.busy()) return;
-		running = true;
+		if (isRunning || document_.visibilityState !== 'visible' || options.busy()) return;
+		isRunning = true;
 		options
 			.refresh()
 			.catch(options.onError)
-			.finally(() => (running = false));
+			.finally(() => (isRunning = false));
 	};
 	const timer = setInterval(tick, options.interval ?? 30_000);
 	target.addEventListener('focus', tick);
-	doc.addEventListener('visibilitychange', tick);
+	document_.addEventListener('visibilitychange', tick);
 	return () => {
 		clearInterval(timer);
 		target.removeEventListener('focus', tick);
-		doc.removeEventListener('visibilitychange', tick);
+		document_.removeEventListener('visibilitychange', tick);
 	};
 }

@@ -286,8 +286,8 @@ describe('buildShoppingList', () => {
 		{ name: 'milk', quantity: parseQuantity('1%l'), optional: false, source: 'A' }
 	];
 	// Built inside each test so Stryker's active mutant applies to it.
-	const build = () =>
-		buildShoppingList(
+	const build = () => {
+		return buildShoppingList(
 			needs,
 			aisle,
 			pantry,
@@ -296,6 +296,7 @@ describe('buildShoppingList', () => {
 				['tomato', false]
 			])
 		);
+	};
 
 	it('groups by aisle in file order, with Other last', () => {
 		const groups = build();

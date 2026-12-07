@@ -52,12 +52,12 @@ function pageData(source = text, servings: number | null = null): PageProps['dat
 			hasErrors: false
 		},
 		servings
-	} as PageProps['data'];
+	};
 }
 
 function show(data = pageData()) {
 	render(OverlayHost);
-	return render(Page, { data, params: { path: data.path }, form: undefined } as unknown as PageProps);
+	return render(Page, { data, params: { path: data.path }, form: undefined });
 }
 
 const stage = () => within(screen.getByRole('region', { name: 'Current step' }));
@@ -156,20 +156,20 @@ describe('cook page', () => {
 
 	it('moves between steps with the arrow keys', async () => {
 		show();
-		await fireEvent.keyDown(window, { key: 'ArrowRight' });
+		await fireEvent.keyDown(globalThis.window, { key: 'ArrowRight' });
 		expect(stepLabel()).toBe('Step 2 of 4');
-		await fireEvent.keyDown(window, { key: 'ArrowRight' });
-		await fireEvent.keyDown(window, { key: 'ArrowRight' });
-		await fireEvent.keyDown(window, { key: 'ArrowRight' });
+		await fireEvent.keyDown(globalThis.window, { key: 'ArrowRight' });
+		await fireEvent.keyDown(globalThis.window, { key: 'ArrowRight' });
+		await fireEvent.keyDown(globalThis.window, { key: 'ArrowRight' });
 		expect(stepLabel()).toBe('Step 4 of 4');
-		await fireEvent.keyDown(window, { key: 'ArrowLeft' });
+		await fireEvent.keyDown(globalThis.window, { key: 'ArrowLeft' });
 		expect(stepLabel()).toBe('Step 3 of 4');
-		await fireEvent.keyDown(window, { key: 'ArrowLeft', ctrlKey: true });
-		await fireEvent.keyDown(window, { key: 'Enter' });
+		await fireEvent.keyDown(globalThis.window, { key: 'ArrowLeft', ctrlKey: true });
+		await fireEvent.keyDown(globalThis.window, { key: 'Enter' });
 		expect(stepLabel()).toBe('Step 3 of 4');
-		await fireEvent.keyDown(window, { key: 'ArrowLeft' });
-		await fireEvent.keyDown(window, { key: 'ArrowLeft' });
-		await fireEvent.keyDown(window, { key: 'ArrowLeft' });
+		await fireEvent.keyDown(globalThis.window, { key: 'ArrowLeft' });
+		await fireEvent.keyDown(globalThis.window, { key: 'ArrowLeft' });
+		await fireEvent.keyDown(globalThis.window, { key: 'ArrowLeft' });
 		expect(stepLabel()).toBe('Step 1 of 4');
 	});
 
@@ -213,7 +213,9 @@ describe('cook page', () => {
 
 	it('keeps the screen on while cooking and lets go on leave', async () => {
 		const { unmount } = show();
-		await vi.waitFor(() => expect(browser.wake.request).toHaveBeenCalledWith('screen'));
+		await vi.waitFor(() => {
+			expect(browser.wake.request).toHaveBeenCalledWith('screen');
+		});
 		unmount();
 		expect(browser.wake.sentinel.release).toHaveBeenCalled();
 	});

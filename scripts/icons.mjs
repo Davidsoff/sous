@@ -30,10 +30,10 @@ const browser = await playwright.chromium.launch();
 try {
 	for (const { file, size, logo } of icons) {
 		const page = await browser.newPage({ viewport: { width: size, height: size } });
-		const src = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+		const source = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
 		await page.setContent(
 			`<body style="margin:0;width:${size}px;height:${size}px;display:grid;place-items:center;background:${background}">` +
-				`<img src="${src}" style="width:${size * logo}px;height:${size * logo}px;object-fit:contain"></body>`
+				`<img src="${source}" style="width:${size * logo}px;height:${size * logo}px;object-fit:contain"></body>`
 		);
 		await page.locator('img').evaluate((img) => img.decode());
 		await page.screenshot({ path: join(root, 'static/icons', file), omitBackground: false });

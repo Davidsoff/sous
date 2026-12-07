@@ -19,7 +19,9 @@ beforeEach(() => {
 	followed = [];
 	document.addEventListener('click', follow);
 });
-afterEach(() => document.removeEventListener('click', follow));
+afterEach(() => {
+	document.removeEventListener('click', follow);
+});
 
 test('an agent can read the navigation and go to another section', async () => {
 	render(AppShell, {

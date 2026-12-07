@@ -59,7 +59,7 @@ describe('parseRecipe', () => {
 	});
 
 	it('reads ingredients with modifiers, notes and references', () => {
-		const byName = (name: string) => parsed.ingredients.find((i) => i.name === name && !i.isReference);
+		const byName = (name: string) => parsed.ingredients.find((index) => index.name === name && !index.isReference);
 		expect(byName('flour')).toMatchObject({
 			note: 'sifted',
 			quantity: { value: { kind: 'number', value: 1.5 }, unit: 'cups', scalable: true }
@@ -68,7 +68,7 @@ describe('parseRecipe', () => {
 		expect(byName('butter')?.quantity?.scalable).toBe(false);
 		expect(byName('secret')?.hidden).toBe(true);
 		expect(byName('Berry Sauce')?.reference).toBe('sauces/Berry Sauce');
-		expect(parsed.ingredients.find((i) => i.isReference)?.name).toBe('flour');
+		expect(parsed.ingredients.find((index) => index.isReference)?.name).toBe('flour');
 	});
 
 	it('reads cookware and timers', () => {
@@ -93,8 +93,8 @@ describe('parseRecipe', () => {
 		expect(step?.number).toBe(1);
 		expect(step?.items[0]).toEqual({ type: 'text', value: 'Whisk ' });
 		expect(step?.items[1]).toEqual({ type: 'ingredient', index: 0 });
-		expect(step?.items.some((i) => i.type === 'cookware')).toBe(true);
-		expect(step?.items.some((i) => i.type === 'timer')).toBe(true);
+		expect(step?.items.some((index) => index.type === 'cookware')).toBe(true);
+		expect(step?.items.some((index) => index.type === 'timer')).toBe(true);
 		expect(parsed.warnings).toEqual(expect.arrayContaining([expect.stringContaining('servings')]));
 	});
 

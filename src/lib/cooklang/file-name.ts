@@ -1,9 +1,9 @@
 export function fileNameFor(title: string): string {
 	const name = title
 		.normalize('NFC')
-		.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, ' ')
+		.replaceAll(/[\x00-\x1F"*/:<?\\>|\x7F]/g, ' ')
 		.replace(/^\.+/, '')
-		.replace(/\s+/g, ' ')
+		.replaceAll(/\s+/g, ' ')
 		.trim()
 		.slice(0, 120)
 		.trim();

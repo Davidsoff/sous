@@ -14,7 +14,7 @@
 
 	let { units = $bindable('original'), label = 'Units', description }: Props = $props();
 
-	const storage = () => globalThis.localStorage;
+	const storage = () => localStorage;
 
 	onMount(() => {
 		units = loadUnitSystem(storage);

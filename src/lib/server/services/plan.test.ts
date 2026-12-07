@@ -241,7 +241,7 @@ describe('dinner servings', () => {
 		);
 		let week = await readWeek(store, 'Plans', '2026-W50');
 		expect(week.dinnerServings).toBe(3);
-		expect(week.days.map((d) => d.dinner)).toEqual(Array(7).fill({ servings: 3, changed: false }));
+		expect(week.days.map((d) => d.dinner)).toEqual(new Array(7).fill({ servings: 3, changed: false }));
 
 		await setDinnerServings(store, alice, 'Plans', '2026-W50', '2026-12-11', 6);
 		await setDinnerServings(store, alice, 'Plans', '2026-W50', '2026-12-09', 1);
@@ -289,7 +289,7 @@ describe('dinner servings', () => {
 				"Use the week's dinner servings on Wednesday 2026-12-09",
 				'Remove the dinner servings for Week 50, 2026'
 			]
-				.filter((m, i, all) => all.indexOf(m) === i)
+				.filter((m, index, all) => all.indexOf(m) === index)
 				.join('; ')
 		);
 	});

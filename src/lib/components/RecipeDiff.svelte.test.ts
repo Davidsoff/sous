@@ -8,7 +8,7 @@ test('lists every line and says which were added or removed', () => {
 	expect(screen.getByText(/1 line added/).textContent).toBe('1 line added');
 	expect(screen.getByText(/1 line removed/).textContent).toBe('1 line removed');
 	const lines = within(screen.getByRole('list', { name: 'Changes' })).getAllByRole('listitem');
-	expect(lines.map((line) => [line.dataset.kind, line.textContent?.replace(/\s+/g, ' ').trim()])).toEqual([
+	expect(lines.map((line) => [line.dataset.kind, line.textContent?.replaceAll(/\s+/g, ' ').trim()])).toEqual([
 		['same', 'Boil @water{}.'],
 		['removed', '− Removed: Add @salt{}.'],
 		['added', '+ Added: Add @pepper{}.'],

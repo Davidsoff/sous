@@ -4,16 +4,16 @@ import { dirname, join, posix } from 'node:path';
 import type { ParsedRecipe, RecipeSummary } from '../cooklang/types';
 import { parseRecipe } from './cooklang/parse';
 import { messageFor } from './errors';
-import { GitRepo, type Author, type LogEntry } from './git';
+import { GitRepo as GitRepository, type Author, type LogEntry } from './git';
 import { baseName, folderOf, IMAGE_EXTENSIONS, recipeFile, recipePath, SHOPPING_CHECKED, type ImageExtension } from './paths';
 import { encodePath, summarize } from './summary';
 
 export class Mutex {
 	private last: Promise<unknown> = Promise.resolve();
 
-	run<T>(fn: () => Promise<T>): Promise<T> {
-		const result = this.last.then(fn);
-		this.last = result.catch(() => undefined);
+	run<T>(function_: () => Promise<T>): Promise<T> {
+		const result = this.last.then(function_);
+		this.last = result.catch(() => {});
 		return result;
 	}
 }
@@ -79,7 +79,7 @@ export class RecipeStore {
 	private status: SyncStatus;
 
 	constructor(
-		readonly repo: GitRepo,
+		readonly repo: GitRepository,
 		readonly options: StoreOptions
 	) {
 		this.status = { remote: repo.options.remote !== null, lastSync: null, lastError: null, pendingChanges: 0, syncing: false };
@@ -96,10 +96,12 @@ export class RecipeStore {
 		});
 		await this.syncNow();
 		await this.reindex();
-		if (this.options.syncIntervalMs > 0 && this.status.remote) {
-			this.interval = setInterval(() => void this.syncNow(), this.options.syncIntervalMs);
-			this.interval.unref();
+		if (!(this.options.syncIntervalMs > 0 && this.status.remote)) {
+			return;
 		}
+
+		this.interval = setInterval(() => void this.syncNow(), this.options.syncIntervalMs);
+		this.interval.unref();
 	}
 
 	async stop(): Promise<void> {
@@ -186,14 +188,14 @@ export class RecipeStore {
 		siblings?: Set<string>
 	): Promise<{ ext: ImageExtension; path: string; file: string; mtimeMs: number } | null> {
 		const name = baseName(path);
-		for (const ext of IMAGE_EXTENSIONS) {
-			for (const candidate of [`${name}.${ext}`, `${name}.${ext.toUpperCase()}`]) {
+		for (const extension of IMAGE_EXTENSIONS) {
+			for (const candidate of [`${name}.${extension}`, `${name}.${extension.toUpperCase()}`]) {
 				if (siblings && !siblings.has(candidate)) continue;
 				const relative = posix.join(folderOf(path), candidate);
 				const file = join(this.root, relative);
 				try {
 					const info = await stat(file);
-					return { ext, path: relative, file, mtimeMs: info.mtimeMs };
+					return { ext: extension, path: relative, file, mtimeMs: info.mtimeMs };
 				} catch {
 					// Not there: try the next name.
 				}
@@ -221,8 +223,9 @@ export class RecipeStore {
 	async get(path: string): Promise<{ text: string; parsed: ParsedRecipe; summary: RecipeSummary } | null> {
 		const clean = recipePath(path);
 		const entry = await this.indexFile(clean);
-		if (!entry) return null;
-		return { text: await readFile(join(this.root, recipeFile(clean)), 'utf8'), parsed: entry.parsed, summary: entry.summary };
+		return entry
+			? { text: await readFile(join(this.root, recipeFile(clean)), 'utf8'), parsed: entry.parsed, summary: entry.summary }
+			: null;
 	}
 
 	async parsed(path: string): Promise<ParsedRecipe | null> {
@@ -249,14 +252,14 @@ export class RecipeStore {
 		const previous = options.previousPath ? recipePath(options.previousPath) : null;
 		return this.lock.run(async () => {
 			const targetFile = recipeFile(target);
-			const renaming = previous !== null && previous !== target;
-			if ((previous === null || renaming) && this.exists(target)) throw new StoreError(`A recipe called ${target} already exists`, 409);
+			const isRenaming = previous !== null && previous !== target;
+			if ((previous === null || isRenaming) && this.exists(target)) throw new StoreError(`A recipe called ${target} already exists`, 409);
 			if (previous !== null && !this.exists(previous)) throw new StoreError(`${previous} does not exist`, 404);
 			await mkdir(dirname(join(this.root, targetFile)), { recursive: true });
 			const paths = [targetFile];
-			if (renaming) paths.push(...(await this.moveRecipe(previous, target)));
+			if (isRenaming) paths.push(...(await this.moveRecipe(previous, target)));
 			await writeFile(join(this.root, targetFile), text.endsWith('\n') ? text : `${text}\n`);
-			const verb = previous === null ? 'Add' : renaming ? 'Rename' : 'Update';
+			const verb = previous === null ? 'Add' : isRenaming ? 'Rename' : 'Update';
 			await this.repo.commit(options.message ?? `${verb} ${target}`, author, paths);
 			this.scheduleSync();
 			return (await this.indexFile(target))!.summary;
@@ -294,13 +297,13 @@ export class RecipeStore {
 		});
 	}
 
-	async saveImage(path: string, data: Uint8Array, ext: ImageExtension, author: Author): Promise<RecipeSummary> {
+	async saveImage(path: string, data: Uint8Array, extension: ImageExtension, author: Author): Promise<RecipeSummary> {
 		const clean = recipePath(path);
 		return this.lock.run(async () => {
 			if (!this.exists(clean)) throw new StoreError(`${clean} does not exist`, 404);
 			const existing = await this.findImage(clean);
 			if (existing) await rm(existing.file);
-			const file = `${clean}.${ext}`;
+			const file = `${clean}.${extension}`;
 			await writeFile(join(this.root, file), data);
 			await this.repo.commit(`Update photo of ${clean}`, author, existing ? [existing.path, file] : [file]);
 			this.scheduleSync();
@@ -412,7 +415,13 @@ export class RecipeStore {
 	private scheduleCommit(): void {
 		clearTimeout(this.commitTimer);
 		// A failed flush keeps its changes pending, so the timer tries again.
-		this.commitTimer = setTimeout(() => void this.flush().catch(() => this.scheduleCommit()), this.options.commitDelayMs);
+		this.commitTimer = setTimeout(
+			() =>
+				void this.flush().catch(() => {
+					this.scheduleCommit();
+				}),
+			this.options.commitDelayMs
+		);
 		this.commitTimer.unref();
 	}
 
@@ -422,7 +431,7 @@ export class RecipeStore {
 		this.scheduleSync();
 	}
 
-	// Clears the batch only after git accepts it, so a failed commit can try again.
+	// Clears the batch only after Git accepts it, so a failed commit can try again.
 	private async flushLocked(): Promise<void> {
 		if (!this.pending) return;
 		const { paths, messages, author } = this.pending;

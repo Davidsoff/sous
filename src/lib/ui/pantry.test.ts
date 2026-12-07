@@ -154,7 +154,7 @@ describe('typed amounts', () => {
 
 	it('reads amounts the way people type them', () => {
 		expect(amount('')).toBeNull();
-		expect(amount('   ')).toBeNull();
+		expect(amount(' '.repeat(3))).toBeNull();
 		expect(amount('2')).toBe('2');
 		expect(amount(' 2   kg ')).toBe('2%kg');
 		expect(amount('500g')).toBe('500%g');

@@ -22,16 +22,20 @@ import {
 } from './quantity';
 import type { Quantity } from './types';
 
-const q = (value: number, unit: string | null = null, scalable = true): Quantity => ({
-	value: { kind: 'number', value },
-	unit,
-	scalable
-});
-const r = (start: number, end: number, unit: string | null = null): Quantity => ({
-	value: { kind: 'range', start, end },
-	unit,
-	scalable: true
-});
+const q = (value: number, unit: string | null = null, scalable = true): Quantity => {
+	return {
+		value: { kind: 'number', value },
+		unit,
+		scalable
+	};
+};
+const r = (start: number, end: number, unit: string | null = null): Quantity => {
+	return {
+		value: { kind: 'range', start, end },
+		unit,
+		scalable: true
+	};
+};
 
 describe('roundDecimal / formatDecimal', () => {
 	it.each([
@@ -140,7 +144,7 @@ describe('parseQuantity / quantityToCooklang', () => {
 	});
 	it('returns null for nothing', () => {
 		expect(parseQuantity('')).toBeNull();
-		expect(parseQuantity('   ')).toBeNull();
+		expect(parseQuantity(' '.repeat(3))).toBeNull();
 		expect(parseQuantity(null)).toBeNull();
 		expect(parseQuantity(undefined)).toBeNull();
 		expect(parseQuantity('%g')).toBeNull();
@@ -373,7 +377,7 @@ describe('formatDuration', () => {
 		[null, null],
 		[0, null],
 		[-5, null],
-		[Number.NaN, null],
+		[NaN, null],
 		[45, '45 min'],
 		[60, '1 h'],
 		[90, '1 h 30 min']

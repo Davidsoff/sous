@@ -20,7 +20,7 @@ Fry @noodles{200%g}.
 `);
 
 function facts() {
-	return [...document.querySelectorAll('.fact')].map((f) => f.textContent?.trim().replace(/\s+/g, ' '));
+	return [...document.querySelectorAll('.fact')].map((f) => f.textContent?.trim().replaceAll(/\s+/g, ' '));
 }
 
 describe('RecipeMeta', () => {

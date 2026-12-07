@@ -53,7 +53,7 @@
 
 	function reset(open: boolean) {
 		if (!open) return;
-		kind = recipes.length ? 'recipe' : 'item';
+		kind = recipes.length > 0 ? 'recipe' : 'item';
 		recipe = null;
 		name = '';
 		servings = null;

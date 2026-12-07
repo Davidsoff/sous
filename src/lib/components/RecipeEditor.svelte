@@ -52,11 +52,13 @@
 		onSaved
 	}: Props = $props();
 
-	const start = untrack(() => ({
-		text: initialText,
-		imageUrl,
-		...(path === null ? { folder: '', name: '' } : splitPath(path))
-	}));
+	const start = untrack(() => {
+		return {
+			text: initialText,
+			imageUrl,
+			...(path === null ? { folder: '', name: '' } : splitPath(path))
+		};
+	});
 	const isNew = $derived(path === null);
 
 	let text = $state(start.text);
@@ -69,12 +71,12 @@
 	let remotePhoto = $state(start.imageUrl);
 
 	let errors = $state<Partial<Record<ErrorField | 'photo', string>>>({});
-	let saving = $state(false);
-	let leaving = false;
+	let isSaving = $state(false);
+	let isLeaving = false;
 	const confirmLeave = createConfirmDialog();
 
 	const folderValue = $derived(cleanFolder(folderQuery || folder || ''));
-	const dirty = $derived(
+	const isDirty = $derived(
 		startDirty || text !== start.text || photos.length > 0 || (!isNew && (name.trim() !== start.name || folderValue !== start.folder))
 	);
 	const pageTitle = $derived(isNew ? 'New recipe' : `Edit ${frontMatterTitle(start.text) ?? start.name}`);
@@ -92,7 +94,7 @@
 	}
 
 	async function save() {
-		if (saving) return;
+		if (isSaving) return;
 		errors = {};
 		if (!text.trim()) {
 			errors.text = 'Write the recipe before saving it.';
@@ -103,19 +105,19 @@
 			return;
 		}
 		const request = saveRequest({ path, text, title, folder: folderValue, name, message });
-		saving = true;
+		isSaving = true;
 		let summary: RecipeSummary;
 		try {
 			summary = await api<RecipeSummary>(request.url, { method: request.method, json: request.json });
 		} catch (error) {
-			saving = false;
+			isSaving = false;
 			const status = error instanceof ApiError ? error.status : 0;
 			const field = errorField(status, { isNew, renaming: 'path' in request.json, hasFolder: folderValue !== '' });
 			errors[field] = errorMessage(error);
 			return;
 		}
 		const photoProblem = await savePhoto(summary.path, photos[0], remotePhoto);
-		leaving = true;
+		isLeaving = true;
 		onSaved?.(summary);
 		const renamed = isNew ? renamedNotice(summary.path, title) : null;
 		if (photoProblem)
@@ -137,13 +139,13 @@
 	}
 
 	function beforeUnload(event: BeforeUnloadEvent) {
-		if (!dirty || leaving) return;
+		if (!isDirty || isLeaving) return;
 		event.preventDefault();
 		event.returnValue = '';
 	}
 
 	beforeNavigate((navigation) => {
-		if (!dirty || leaving || navigation.type === 'leave' || !navigation.to) return;
+		if (!isDirty || isLeaving || navigation.type === 'leave' || !navigation.to) return;
 		const to = navigation.to.url;
 		navigation.cancel();
 		void (async () => {
@@ -155,7 +157,7 @@
 				agentConfirm: 'Leaves the editor and throws away the unsaved changes'
 			});
 			if (!yes) return;
-			leaving = true;
+			isLeaving = true;
 			await navigate(to);
 		})();
 	});
@@ -170,17 +172,17 @@
 				<a {...props} href={path ? recipeUrl(path) : '/'}>Cancel</a>
 			{/snippet}
 		</Button>
-		<Button data-variant="solid" onclick={save} disabled={saving} aria-keyshortcuts="Control+S Meta+S">
-			{saving ? 'Saving…' : 'Save recipe'}
+		<Button data-variant="solid" onclick={save} disabled={isSaving} aria-keyshortcuts="Control+S Meta+S">
+			{isSaving ? 'Saving…' : 'Save recipe'}
 		</Button>
 	{/snippet}
 </PageHeader>
 
-{#if warnings.length}
+{#if warnings.length > 0}
 	<div class="notice" role="note" aria-label="Import warnings">
 		<p class="notice-title">Check these parts of the imported recipe</p>
 		<ul>
-			{#each warnings as warning, i (i)}
+			{#each warnings as warning, index (index)}
 				<li>{warning}</li>
 			{/each}
 		</ul>

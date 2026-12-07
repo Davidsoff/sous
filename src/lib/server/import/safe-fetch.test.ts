@@ -61,7 +61,11 @@ describe('checkUrl', () => {
 
 describe('guardedLookup', () => {
 	const lookup = (allowPrivate: boolean, hostname: string, all: boolean) =>
-		new Promise<unknown[]>((resolve) => guardedLookup(allowPrivate)(hostname, { all }, (...args) => resolve(args)));
+		new Promise<unknown[]>((resolve) => {
+			guardedLookup(allowPrivate)(hostname, { all }, (...arguments_) => {
+				resolve(arguments_);
+			});
+		});
 
 	it('refuses names that point at private addresses', async () => {
 		const [error, address] = await lookup(false, 'localhost', true);
@@ -77,7 +81,7 @@ describe('guardedLookup', () => {
 			expect.arrayContaining([expect.objectContaining({ address: expect.any(String), family: expect.any(Number) })])
 		);
 		const [, address, family] = await lookup(true, 'localhost', false);
-		expect(address).toBe((addresses as Array<{ address: string }>)[0].address);
+		expect(address).toBe((addresses as { address: string }[])[0].address);
 		expect([4, 6]).toContain(family);
 	});
 
@@ -95,75 +99,124 @@ describe('safeFetch', () => {
 	const big = Buffer.alloc(32 * 1024 * 1024, 'x');
 	// Resolves when the server is done with the response: it sent everything, or the client hung up.
 	const serverDone = (path: string) =>
-		Promise.race([closed.get(path), new Promise((_, reject) => setTimeout(() => reject(new Error(`${path} is still open`)), 2000))]);
+		Promise.race([
+			closed.get(path),
+			new Promise((_, reject) =>
+				setTimeout(() => {
+					reject(new Error(`${path} is still open`));
+				}, 2000)
+			)
+		]);
 	beforeAll(async () => {
-		server = createServer((req, res) => {
-			closed.set(req.url ?? '', new Promise((resolve) => res.on('close', resolve)));
+		server = createServer((request, res) => {
+			closed.set(request.url ?? '', new Promise((resolve) => res.on('close', resolve)));
 			const send = (status: number, headers: Record<string, string>, body: Buffer | string = '') => {
 				res.writeHead(status, headers);
 				res.end(body);
 			};
-			switch (req.url) {
-				case '/page':
-					return send(200, { 'content-type': 'text/html' }, `<p>${req.headers['user-agent']}</p>`);
-				case '/gzip':
-					return send(200, { 'content-encoding': 'gzip' }, gzipSync('zipped'));
-				case '/x-gzip':
-					return send(200, { 'content-encoding': 'X-Gzip' }, gzipSync('old zipped'));
-				case '/br':
-					return send(200, { 'content-encoding': 'br' }, brotliCompressSync('brotli'));
-				case '/deflate':
-					return send(200, { 'content-encoding': 'deflate' }, deflateSync('deflated'));
-				case '/redirect':
-					return send(302, { location: '/page' });
-				case '/loop':
-					return send(302, { location: '/loop' });
-				case '/nowhere':
-					return send(301, {});
-				case '/outside':
-					return send(302, { location: 'file:///etc/passwd' });
-				case '/big':
-					return send(200, {}, 'x'.repeat(2000));
-				case '/big-declared':
+			switch (request.url) {
+				case '/page': {
+					send(200, { 'content-type': 'text/html' }, `<p>${request.headers['user-agent']}</p>`);
+					return;
+				}
+				case '/gzip': {
+					send(200, { 'content-encoding': 'gzip' }, gzipSync('zipped'));
+					return;
+				}
+				case '/x-gzip': {
+					send(200, { 'content-encoding': 'X-Gzip' }, gzipSync('old zipped'));
+					return;
+				}
+				case '/br': {
+					send(200, { 'content-encoding': 'br' }, brotliCompressSync('brotli'));
+					return;
+				}
+				case '/deflate': {
+					send(200, { 'content-encoding': 'deflate' }, deflateSync('deflated'));
+					return;
+				}
+				case '/redirect': {
+					send(302, { location: '/page' });
+					return;
+				}
+				case '/loop': {
+					send(302, { location: '/loop' });
+					return;
+				}
+				case '/nowhere': {
+					send(301, {});
+					return;
+				}
+				case '/outside': {
+					send(302, { location: 'file:///etc/passwd' });
+					return;
+				}
+				case '/big': {
+					send(200, {}, 'x'.repeat(2000));
+					return;
+				}
+				case '/big-declared': {
 					res.writeHead(200, { 'content-length': '5000' });
 					return res.end('x'.repeat(5000));
-				case '/exact':
+				}
+				case '/exact': {
 					res.writeHead(200, { 'content-length': '1000' });
 					return res.end('x'.repeat(1000));
-				case '/lying':
+				}
+				case '/lying': {
 					res.writeHead(200, { 'content-length': '5000' });
 					return res.write('x'.repeat(10));
-				case '/multiple':
-					return send(300, { location: '/page' });
-				case '/bad':
-					return send(400, {});
-				case '/headers':
-					return send(200, { 'content-type': 'application/json' }, JSON.stringify(req.headers));
-				case '/redirect-big':
-					return send(302, { location: '/page' }, big);
-				case '/bad-big':
-					return send(500, {}, big);
+				}
+				case '/multiple': {
+					send(300, { location: '/page' });
+					return;
+				}
+				case '/bad': {
+					send(400, {});
+					return;
+				}
+				case '/headers': {
+					send(200, { 'content-type': 'application/json' }, JSON.stringify(request.headers));
+					return;
+				}
+				case '/redirect-big': {
+					send(302, { location: '/page' }, big);
+					return;
+				}
+				case '/bad-big': {
+					send(500, {}, big);
+					return;
+				}
 				case '/gzip-open': {
 					res.writeHead(200, { 'content-encoding': 'gzip' });
 					const zip = createGzip();
 					zip.pipe(res);
-					return zip.write('x'.repeat(5000), () => zip.flush());
+					return zip.write('x'.repeat(5000), () => {
+						zip.flush();
+					});
 				}
 				case '/gzip-cut':
 				case '/deflate-cut':
 				case '/plain-cut': {
-					const kind = req.url.slice(1, -4);
+					const kind = request.url.slice(1, -4);
 					const text = Buffer.from('x'.repeat(200) + 'y'.repeat(200));
 					const full = kind === 'gzip' ? gzipSync(text) : kind === 'deflate' ? deflateSync(text) : text;
 					res.writeHead(200, kind === 'plain' ? {} : { 'content-encoding': kind });
 					return res.write(full.subarray(0, full.length >> 1), () => res.destroy());
 				}
-				case '/broken-gzip':
-					return send(200, { 'content-encoding': 'gzip' }, 'not gzip at all');
-				case '/slow':
-					return setTimeout(() => send(200, {}, 'late'), 500);
-				default:
-					return send(404, {});
+				case '/broken-gzip': {
+					send(200, { 'content-encoding': 'gzip' }, 'not gzip at all');
+					return;
+				}
+				case '/slow': {
+					return setTimeout(() => {
+						send(200, {}, 'late');
+					}, 500);
+				}
+				default: {
+					send(404, {});
+					return;
+				}
 			}
 		});
 		await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));

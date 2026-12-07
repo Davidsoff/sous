@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { insertSnippet, NEW_RECIPE } from './editor';
 
 function apply(text: string, selection: string | null, kind: Parameters<typeof insertSnippet>[3]) {
-	const start = selection === null ? text.indexOf('|') : text.indexOf(selection);
+	const start = text.indexOf(selection === null ? '|' : selection);
 	const clean = selection === null ? text.replace('|', '') : text;
 	const end = selection === null ? start : start + selection.length;
 	const edit = insertSnippet(clean, start, end, kind);

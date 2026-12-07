@@ -128,7 +128,7 @@
 	{/each}
 </div>
 
-{#if view.other.length}
+{#if view.other.length > 0}
 	<section class="other" aria-labelledby="other-days">
 		<h2 id="other-days">Other days in this plan</h2>
 		<p class="hint">These days in {view.file} aren't in {title}. Edit the file to change them.</p>

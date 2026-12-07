@@ -33,10 +33,14 @@
 		error = undefined;
 	}
 
-	const previewSource = (file: File) => (img: HTMLImageElement) => {
-		const url = URL.createObjectURL(file);
-		img.src = url;
-		return () => URL.revokeObjectURL(url);
+	const previewSource = (file: File) => {
+		return (img: HTMLImageElement) => {
+			const url = URL.createObjectURL(file);
+			img.src = url;
+			return () => {
+				URL.revokeObjectURL(url);
+			};
+		};
 	};
 </script>
 
@@ -59,7 +63,7 @@
 					{/snippet}
 				</FileInputItem>
 			</FileInputList>
-			<FileInputTrigger>{photos.length || image ? 'Replace photo' : 'Choose a photo'}</FileInputTrigger>
+			<FileInputTrigger>{photos.length > 0 || image ? 'Replace photo' : 'Choose a photo'}</FileInputTrigger>
 		</FileInput>
 	</div>
 	<FieldDescription>JPEG, PNG, WebP or HEIC up to {formatFileSize(maxImageBytes)}. Large photos are scaled to 2000 px.</FieldDescription>

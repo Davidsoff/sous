@@ -16,21 +16,23 @@
 	let online = $state(true);
 	const status = $derived(syncIndicator(current, online));
 
-	$effect(() => watchOnline({ navigator, window }, (next) => (online = next)));
+	$effect(() => watchOnline({ navigator, window: globalThis }, (next) => (online = next)));
 
-	$effect(() =>
-		watchSync(
+	$effect(() => {
+		return watchSync(
 			{
 				document,
-				window,
+				window: globalThis,
 				load: () => api<SyncState>('/api/sync'),
 				setTimeout: (run, ms) => globalThis.setTimeout(run, ms),
-				clearTimeout: (handle) => globalThis.clearTimeout(handle as number)
+				clearTimeout: (handle) => {
+					globalThis.clearTimeout(handle as number);
+				}
 			},
 			sync,
 			(next) => (current = next)
-		)
-	);
+		);
+	});
 	const icons: Record<SyncTone, IconName> = { offline: 'offline', error: 'alert', busy: 'sync', pending: 'sync', done: 'check' };
 </script>
 

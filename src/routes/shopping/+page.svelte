@@ -40,28 +40,30 @@
 	const overrides = new SvelteMap<string, boolean>();
 	let saving = 0;
 	let latest = 0;
-	let hideChecked = $state(false);
+	let isHideChecked = $state(false);
 	let newItems = $state('');
 	let moving = $state<ShoppingRow | null>(null);
-	let moveOpen = $state(false);
+	let isMoveOpen = $state(false);
 	const ask = createConfirmDialog();
 
-	const groups = $derived(arrangeGroups(view.groups, overrides, hideChecked));
+	const groups = $derived(arrangeGroups(view.groups, overrides, isHideChecked));
 	const counts = $derived(countRows(view.groups, overrides));
 	const listed = $derived(view.entries.filter((entry) => entry.kind !== 'item'));
-	const empty = $derived(view.entries.length === 0);
-	const description = $derived(empty ? undefined : `${counts.total - counts.checked} of ${counts.total} left to buy`);
+	const isEmpty = $derived(view.entries.length === 0);
+	const description = $derived(isEmpty ? undefined : `${counts.total - counts.checked} of ${counts.total} left to buy`);
 
-	onMount(() =>
-		startAutoRefresh({
+	onMount(() => {
+		return startAutoRefresh({
 			refresh,
 			busy: () => saving > 0 || overrides.size > 0,
-			onError: (error) => console.warn('Could not refresh the shopping list', error)
-		})
-	);
+			onError: (error) => {
+				console.warn('Could not refresh the shopping list', error);
+			}
+		});
+	});
 
 	async function send(body: Record<string, unknown>, failure: string, success?: string): Promise<boolean> {
-		const alone = saving === 0;
+		const isAlone = saving === 0;
 		const id = ++latest;
 		saving++;
 		try {
@@ -70,7 +72,7 @@
 				success,
 				after: (result) => {
 					// The server builds each view outside the lock, so a send that overlapped another can return an old list.
-					if (!alone || id !== latest || saving > 1) return refresh();
+					if (!isAlone || id !== latest || saving > 1) return refresh();
 					view = result;
 					return refreshSync();
 				}
@@ -83,24 +85,23 @@
 	async function check(row: ShoppingRow, checked: boolean) {
 		overrides.set(row.key, checked);
 		// Unchecking sends every synonym, since another client may have checked it under one.
-		const sent = await send(
+		const isSent = await send(
 			{ action: 'check', names: checked ? [row.name] : row.names, checked },
 			`Couldn’t ${checked ? 'check off' : 'uncheck'} ${row.name}`
 		);
 		if (overrides.get(row.key) === checked) overrides.delete(row.key);
-		if (!sent) await refresh();
+		if (!isSent) await refresh();
 	}
 
 	async function addItems(event: SubmitEvent) {
 		event.preventDefault();
 		const items = splitItems(newItems);
-		if (!items.length) return;
+		if (items.length === 0) return;
 		if (await send({ action: 'add-items', items }, 'Couldn’t add the items')) newItems = '';
 	}
 
 	async function setServings(entry: ListEntry, servings: number | null) {
-		if (servings === null || servings <= 0) return;
-		if (servings === listServings(entry.quantity, data.servings[entry.path ?? ''] ?? null)) return;
+		if (servings === null || servings <= 0 || servings === listServings(entry.quantity, data.servings[entry.path ?? ''] ?? null)) return;
 		await send(
 			{ action: 'update', index: entry.index, quantity: servingsQuantity(servings) },
 			`Couldn’t change the servings of ${entry.label}`
@@ -153,7 +154,7 @@
 
 	function startMove(row: ShoppingRow) {
 		moving = row;
-		moveOpen = true;
+		isMoveOpen = true;
 	}
 
 	async function moveTo(aisle: string) {
@@ -174,7 +175,7 @@
 
 <PageHeader title="Shopping list" {description}>
 	{#snippet actions()}
-		{#if !empty}
+		{#if !isEmpty}
 			<Button disabled={counts.checked === 0} onclick={() => void removeChecked()}>Remove checked</Button>
 			<Button onclick={() => void clearList()}>Clear list</Button>
 		{/if}
@@ -190,7 +191,7 @@
 	<Button type="submit" data-variant="solid">Add to list</Button>
 </form>
 
-{#if view.missing.length || view.warnings.length}
+{#if view.missing.length > 0 || view.warnings.length > 0}
 	<section class="notice" aria-label="Problems with this list">
 		<ul>
 			{#each view.missing as path (path)}
@@ -203,7 +204,7 @@
 	</section>
 {/if}
 
-{#if empty}
+{#if isEmpty}
 	<EmptyState
 		icon="shopping"
 		title="Your shopping list is empty"
@@ -221,15 +222,15 @@
 		<div class="groups">
 			<div class="bar" data-print-hide>
 				<Field class="switch-field">
-					<Switch bind:checked={hideChecked}>
+					<Switch bind:checked={isHideChecked}>
 						<SwitchThumb />
 					</Switch>
 					<FieldLabel>Hide checked</FieldLabel>
 				</Field>
 			</div>
-			{#each groups as group, i (group.name)}
-				<section class="group" aria-labelledby={`aisle-${i}`}>
-					<h2 id={`aisle-${i}`}>{group.name}</h2>
+			{#each groups as group, index (group.name)}
+				<section class="group" aria-labelledby={`aisle-${index}`}>
+					<h2 id={`aisle-${index}`}>{group.name}</h2>
 					<ul>
 						{#each group.rows as row (row.key)}
 							<ShoppingItem {row} onCheckedChange={check} onMove={startMove} onRemove={removeItem} />
@@ -241,7 +242,7 @@
 			{/each}
 		</div>
 
-		{#if listed.length}
+		{#if listed.length > 0}
 			<section class="listed" aria-labelledby="on-this-list">
 				<h2 id="on-this-list">On this list</h2>
 				<ul>
@@ -291,7 +292,7 @@
 {/if}
 
 <MoveToAisleDialog
-	bind:open={moveOpen}
+	bind:open={isMoveOpen}
 	item={moving?.name ?? ''}
 	current={moving ? aisleOf(view.groups, moving.key) : null}
 	aisles={aisleOptions(data.aisles, view.groups)}

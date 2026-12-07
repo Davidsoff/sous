@@ -3,7 +3,7 @@ import { isServingsUnit } from './dinner';
 import type { Menu } from './menu';
 import { findPantryItem, type PantryItem } from './pantry';
 import { addQuantities, firstNumber, parseQuantity, quantityText, scaleQuantity } from './quantity';
-import type { ShoppingEntry, ShoppingRef } from './shopping';
+import type { ShoppingEntry, ShoppingRef as ShoppingReference } from './shopping';
 import type { ParsedRecipe, Quantity } from './types';
 import { amountInBase, unitKey } from './units';
 
@@ -42,8 +42,7 @@ export function referenceFactor(
 	defaultServings: number | null = null
 ): { factor: number; warning: string | null } {
 	if (!quantity) {
-		if (defaultServings === null) return { factor: 1, warning: null };
-		return { factor: defaultServings / (recipe.meta.servings ?? 1), warning: null };
+		return { factor: defaultServings === null ? 1 : defaultServings / (recipe.meta.servings ?? 1), warning: null };
 	}
 	const amount = firstNumber(quantity.value);
 	if (amount === null) return { factor: 1, warning: null };
@@ -51,10 +50,9 @@ export function referenceFactor(
 	if (isServingsUnit(quantity.unit)) return { factor: amount / (recipe.meta.servings ?? 1), warning: null };
 	const match = yields(recipe).find((y) => unitKey(y.unit) === unitKey(quantity.unit));
 	const yieldAmount = match ? firstNumber(match.value) : null;
-	if (!match || !yieldAmount) {
-		return { factor: 1, warning: `No yield in ${quantity.unit} to scale ${recipe.meta.title ?? 'a recipe'} by` };
-	}
-	return { factor: amountInBase(amount, quantity.unit) / amountInBase(yieldAmount, match.unit), warning: null };
+	return match && yieldAmount
+		? { factor: amountInBase(amount, quantity.unit) / amountInBase(yieldAmount, match.unit), warning: null }
+		: { factor: 1, warning: `No yield in ${quantity.unit} to scale ${recipe.meta.title ?? 'a recipe'} by` };
 }
 
 // A plain number multiplies the whole menu; `%servings` replaces the menu's default
@@ -115,7 +113,7 @@ export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoa
 	};
 
 	// Only optional children are expanded, so a ref's own flag says whether it is optional.
-	const expandRef = async (ref: ShoppingRef) => {
+	const expandReference = async (ref: ShoppingReference) => {
 		const isOptional = ref.optional;
 		const menu = await loader.menu(ref.path);
 		if (menu) {
@@ -142,7 +140,7 @@ export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoa
 			result.needs.push({ name: selection.name, quantity: selection.quantity, optional: true, source });
 		}
 		for (const child of ref.children) {
-			if (child.optional) await expandRef(child);
+			if (child.optional) await expandReference(child);
 		}
 	};
 
@@ -150,7 +148,7 @@ export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoa
 		if (entry.kind === 'item') {
 			result.needs.push({ name: entry.name, quantity: entry.quantity, optional: false, source: ADDED_BY_HAND });
 		} else {
-			await expandRef(entry);
+			await expandReference(entry);
 		}
 	}
 	return result;
@@ -179,8 +177,8 @@ interface Building {
 	name: string;
 	sources: string[];
 	optionalOnly: boolean;
-	required: Array<Quantity | null>;
-	optional: Array<Quantity | null>;
+	required: (Quantity | null)[];
+	optional: (Quantity | null)[];
 	categoryIndex: number;
 	itemIndex: number;
 	category: string;
@@ -217,7 +215,7 @@ export function buildShoppingList(needs: Need[], aisle: AisleIndex, pantry: Pant
 		if (!building.sources.includes(need.source)) building.sources.push(need.source);
 	}
 
-	const groups = new Map<string, { index: number; rows: Array<{ itemIndex: number; row: ShoppingRow }> }>();
+	const groups = new Map<string, { index: number; rows: { itemIndex: number; row: ShoppingRow }[] }>();
 	for (const building of rows.values()) {
 		const { key, name, sources, optionalOnly } = building;
 		const names = [...new Set([key, ...building.names])];
@@ -238,10 +236,12 @@ export function buildShoppingList(needs: Need[], aisle: AisleIndex, pantry: Pant
 		groups.set(building.category, group);
 	}
 
-	return [...groups.entries()]
+	return [...groups]
 		.sort(([a, ga], [b, gb]) => ga.index - gb.index || a.localeCompare(b))
-		.map(([name, group]) => ({
-			name,
-			rows: group.rows.sort((a, b) => a.itemIndex - b.itemIndex || a.row.name.localeCompare(b.row.name)).map((b) => b.row)
-		}));
+		.map(([name, group]) => {
+			return {
+				name,
+				rows: group.rows.sort((a, b) => a.itemIndex - b.itemIndex || a.row.name.localeCompare(b.row.name)).map((b) => b.row)
+			};
+		});
 }

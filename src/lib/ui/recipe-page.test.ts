@@ -59,7 +59,7 @@ describe('unit system choice', () => {
 	it('reads the saved choice and falls back when storage is missing or throws', () => {
 		expect(loadUnitSystem(() => memory({ [UNIT_STORAGE_KEY]: 'imperial' }))).toBe('imperial');
 		expect(loadUnitSystem(() => memory({ other: 'metric' }))).toBe('original');
-		expect(loadUnitSystem(() => undefined)).toBe('original');
+		expect(loadUnitSystem(() => {})).toBe('original');
 		expect(
 			loadUnitSystem(() => {
 				throw new Error('blocked');
@@ -78,7 +78,7 @@ describe('unit system choice', () => {
 		const store = memory();
 		expect(saveUnitSystem(() => store, 'metric')).toBe(true);
 		expect(store.values.get(UNIT_STORAGE_KEY)).toBe('metric');
-		expect(saveUnitSystem(() => undefined, 'metric')).toBe(false);
+		expect(saveUnitSystem(() => {}, 'metric')).toBe(false);
 		const full = {
 			getItem: () => null,
 			setItem: () => {
@@ -179,9 +179,39 @@ describe('sharing', () => {
 
 	it('treats a closed share sheet as cancelled and passes other errors on', async () => {
 		const abort = Object.assign(new Error('closed'), { name: 'AbortError' });
-		expect(await shareLink({ share: async () => Promise.reject(abort) }, 'Soup', 'u')).toBe('cancelled');
-		await expect(shareLink({ share: async () => Promise.reject(new Error('nope')) }, 'Soup', 'u')).rejects.toThrow('nope');
-		await expect(shareLink({ share: async () => Promise.reject('odd') }, 'Soup', 'u')).rejects.toBe('odd');
+		expect(
+			await shareLink(
+				{
+					share: async () => {
+						throw abort;
+					}
+				},
+				'Soup',
+				'u'
+			)
+		).toBe('cancelled');
+		await expect(
+			shareLink(
+				{
+					share: async () => {
+						throw new Error('nope');
+					}
+				},
+				'Soup',
+				'u'
+			)
+		).rejects.toThrow('nope');
+		await expect(
+			shareLink(
+				{
+					share: async () => {
+						throw 'odd';
+					}
+				},
+				'Soup',
+				'u'
+			)
+		).rejects.toBe('odd');
 	});
 
 	it('copies the link without a share sheet', async () => {

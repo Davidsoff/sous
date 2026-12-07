@@ -20,8 +20,8 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-let approve = false;
-const agent = createAgent({ allow: (step) => !step.confirm || approve });
+let isApprove = false;
+const agent = createAgent({ allow: (step) => !step.confirm || isApprove });
 
 function lastBody(): unknown {
 	const [, init] = fetch.mock.calls.at(-1) as [string, RequestInit];
@@ -62,7 +62,9 @@ test('an agent can plan a recipe for a day', async () => {
 	expect(result.ok, result.error?.message).toBe(true);
 	expect(fetch).toHaveBeenCalledWith('/api/plan', expect.objectContaining({ method: 'POST' }));
 	expect(lastBody()).toEqual({ action: 'add', date: '2026-12-01', label: 'Lunch', path: 'Soup', quantity: '6%servings' });
-	await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+	await waitFor(() => {
+		expect(kit.refresh).toHaveBeenCalled();
+	});
 });
 
 test('an agent can move a meal, and removing one needs the person', async () => {
@@ -78,7 +80,9 @@ test('an agent can move a meal, and removing one needs the person', async () => 
 	});
 	expect(move.ok, move.error?.message).toBe(true);
 	expect(lastBody()).toEqual({ action: 'move', date: '2026-12-01', meal: 0, entry: 0, toDate: '2026-12-04', toLabel: 'Dinner' });
-	await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Move Pasta' })).toBeNull());
+	await waitFor(() => {
+		expect(screen.queryByRole('dialog', { name: 'Move Pasta' })).toBeNull();
+	});
 
 	fetch.mockClear();
 	const remove = await agent.act({ steps: [{ ref: 'Actions for Bread on Tuesday', action: 'press', args: ['Remove'] }] });
@@ -86,10 +90,12 @@ test('an agent can move a meal, and removing one needs the person', async () => 
 	const confirm = { steps: [{ ref: 'Remove from plan', action: 'press' }] };
 	expect((await agent.act(confirm)).ok).toBe(false);
 	expect(fetch).not.toHaveBeenCalled();
-	approve = true;
+	isApprove = true;
 	const confirmed = await agent.act(confirm);
 	expect(confirmed.ok, confirmed.error?.message).toBe(true);
-	await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+	await waitFor(() => {
+		expect(fetch).toHaveBeenCalledTimes(1);
+	});
 	expect(lastBody()).toEqual({ action: 'remove', date: '2026-12-01', meal: 1, entry: 0 });
 });
 
@@ -99,7 +105,9 @@ test('an agent can set the dinner servings for the week and for one day', async 
 
 	const week = await agent.act({ steps: [{ ref: 'Dinner servings for this week', action: 'setValue', args: [3] }] });
 	expect(week.ok, week.error?.message).toBe(true);
-	await waitFor(() => expect(lastBody()).toEqual({ action: 'set-dinner-servings', week: '2026-W49', servings: 3 }));
+	await waitFor(() => {
+		expect(lastBody()).toEqual({ action: 'set-dinner-servings', week: '2026-W49', servings: 3 });
+	});
 
 	const day = await agent.act({
 		steps: [
@@ -108,7 +116,9 @@ test('an agent can set the dinner servings for the week and for one day', async 
 		]
 	});
 	expect(day.ok, day.error?.message).toBe(true);
-	await waitFor(() => expect(lastBody()).toEqual({ action: 'set-dinner-servings', week: '2026-W49', date: '2026-12-03', servings: 6 }));
+	await waitFor(() => {
+		expect(lastBody()).toEqual({ action: 'set-dinner-servings', week: '2026-W49', date: '2026-12-03', servings: 6 });
+	});
 
 	const reset = await agent.act({
 		steps: [
@@ -117,5 +127,7 @@ test('an agent can set the dinner servings for the week and for one day', async 
 		]
 	});
 	expect(reset.ok, reset.error?.message).toBe(true);
-	await waitFor(() => expect(lastBody()).toEqual({ action: 'set-dinner-servings', week: '2026-W49', date: '2026-12-04', servings: null }));
+	await waitFor(() => {
+		expect(lastBody()).toEqual({ action: 'set-dinner-servings', week: '2026-W49', date: '2026-12-04', servings: null });
+	});
 });

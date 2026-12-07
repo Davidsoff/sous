@@ -19,8 +19,11 @@ export function aisleProblems(text: string): string[] {
 			}
 			const key = normalizeName(name);
 			const first = categories.get(key);
-			if (first !== undefined) problems.push(`${at}: [${name}] is already on line ${first}.`);
-			else categories.set(key, index + 1);
+			if (first === undefined) {
+				categories.set(key, index + 1);
+			} else {
+				problems.push(`${at}: [${name}] is already on line ${first}.`);
+			}
 			current = name;
 			continue;
 		}

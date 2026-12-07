@@ -173,7 +173,7 @@ describe('toCooklang', () => {
 			'---\ntitle: Pancakes\nservings: 4\n---\n\nGet ready: @butter(for frying).\n\nWhisk the @flour{200%g}, @eggs{2} and @milk{300%ml}.\n\nRest for ~{30%minutes}.\n\n== Fry cook ==\n\nFry in a pan.\n'
 		);
 		const parsed = parseRecipe(text);
-		expect(parsed.ingredients.map((i) => i.name)).toEqual(['butter', 'flour', 'eggs', 'milk']);
+		expect(parsed.ingredients.map((index) => index.name)).toEqual(['butter', 'flour', 'eggs', 'milk']);
 		expect(parsed.timers[0].seconds).toBe(1800);
 		expect(parsed.warnings).toEqual([]);
 	});

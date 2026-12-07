@@ -72,9 +72,9 @@ describe('AppShell', () => {
 
 	it('leaves the app chrome out of print', () => {
 		renderShell();
-		expect(screen.getByRole('banner').hasAttribute('data-print-hide')).toBe(true);
-		expect(screen.getByRole('link', { name: 'Skip to content' }).hasAttribute('data-print-hide')).toBe(true);
-		expect(screen.getByRole('main').hasAttribute('data-print-hide')).toBe(false);
+		expect(Object.hasOwn(screen.getByRole('banner').dataset, 'printHide')).toBe(true);
+		expect(Object.hasOwn(screen.getByRole('link', { name: 'Skip to content' }).dataset, 'printHide')).toBe(true);
+		expect(Object.hasOwn(screen.getByRole('main').dataset, 'printHide')).toBe(false);
 	});
 
 	it('shows pending changes and sync errors, linking to settings', async () => {
@@ -104,11 +104,11 @@ describe('AppShell', () => {
 		expect(screen.queryByRole('banner')).toBeNull();
 		expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
 		expect(screen.queryByRole('link', { name: 'Skip to content' })).toBeNull();
-		expect(screen.getByRole('main').hasAttribute('data-bare')).toBe(true);
+		expect(Object.hasOwn(screen.getByRole('main').dataset, 'bare')).toBe(true);
 		expect(within(screen.getByRole('main')).getByText('Page content')).toBeTruthy();
 
 		await view.rerender({ pathname: '/recipes/Pasta' });
 		expect(screen.getByRole('banner')).toBeTruthy();
-		expect(screen.getByRole('main').hasAttribute('data-bare')).toBe(false);
+		expect(Object.hasOwn(screen.getByRole('main').dataset, 'bare')).toBe(false);
 	});
 });

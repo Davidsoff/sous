@@ -46,13 +46,13 @@ export function groupPantry(items: PantryItem[], filter: string): PantrySection[
 	const query = filter.trim().toLowerCase();
 	const sections = new Map<string, PantryItem[]>();
 	for (const item of items) {
-		const sectionMatches = item.section.toLowerCase().includes(query);
-		if (query && !sectionMatches && !item.name.toLowerCase().includes(query)) continue;
+		const isSectionMatches = item.section.toLowerCase().includes(query);
+		if (query && !isSectionMatches && !item.name.toLowerCase().includes(query)) continue;
 		const list = sections.get(item.section) ?? [];
 		list.push(item);
 		sections.set(item.section, list);
 	}
-	return [...sections.entries()].map(([name, list]) => ({ name, items: list }));
+	return [...sections].map(([name, list]) => ({ name, items: list }));
 }
 
 export function expiryBadge(days: number | null): PantryBadge | null {
@@ -130,7 +130,7 @@ export function pantryBody(form: PantryForm): PantryItemBody {
 export function formProblem(form: PantryForm): string | null {
 	if (!form.name.trim()) return 'Name the item.';
 	if (!form.section.trim()) return 'Pick a section or type a new one.';
-	if (/[{}\n]/.test(form.quantity + form.low)) return 'Amounts can’t contain { or }.';
+	if (/[\n{}]/.test(form.quantity + form.low)) return 'Amounts can’t contain { or }.';
 	return null;
 }
 

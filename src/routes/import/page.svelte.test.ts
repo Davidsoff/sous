@@ -25,7 +25,7 @@ afterEach(() => {
 
 function show(data = pageData()) {
 	render(OverlayHost);
-	render(Page, { data, params: {}, form: undefined } as unknown as PageProps);
+	render(Page, { data, params: {}, form: undefined });
 }
 
 function answer(response: () => Response) {
@@ -36,12 +36,13 @@ function answer(response: () => Response) {
 
 // Resolves only when the request is aborted, like a real fetch.
 function hang() {
-	const fetch = vi.fn(
-		(_url: string, init?: RequestInit) =>
-			new Promise<Response>((_resolve, reject) => {
-				init?.signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')));
-			})
-	);
+	const fetch = vi.fn((_url: string, init?: RequestInit) => {
+		return new Promise<Response>((_resolve, reject) => {
+			init?.signal?.addEventListener('abort', () => {
+				reject(new DOMException('The operation was aborted.', 'AbortError'));
+			});
+		});
+	});
 	vi.stubGlobal('fetch', fetch);
 	return fetch;
 }
@@ -49,7 +50,9 @@ function hang() {
 const jsonBody = (fetch: ReturnType<typeof answer>, call = 0) => JSON.parse(String(fetch.mock.calls[call][1]?.body));
 
 async function expectDraftOpened(replaceState = false) {
-	await waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/new?draft=1', { replaceState }));
+	await waitFor(() => {
+		expect(kit.navigate).toHaveBeenCalledWith('/new?draft=1', { replaceState });
+	});
 	expect(JSON.parse(sessionStorage.getItem('sous:import-draft') ?? 'null')).toEqual(draft);
 }
 
@@ -137,14 +140,16 @@ describe('web page', () => {
 		const progress = await screen.findByRole('progressbar', { name: 'Importing…' });
 		expect(progress.hasAttribute('aria-valuenow')).toBe(false);
 		expect(field.disabled).toBe(true);
-		expect(screen.getByRole('switch', { name: 'Use AI' }).hasAttribute('data-disabled')).toBe(true);
+		expect(Object.hasOwn(screen.getByRole('switch', { name: 'Use AI' }).dataset, 'disabled')).toBe(true);
 		expect((screen.getByRole('button', { name: 'Import page' }) as HTMLButtonElement).disabled).toBe(true);
-		expect(screen.getByRole('tab', { name: 'Text' }).hasAttribute('data-disabled')).toBe(true);
-		const signal = fetch.mock.calls[0][1]?.signal as AbortSignal;
+		expect(Object.hasOwn(screen.getByRole('tab', { name: 'Text' }).dataset, 'disabled')).toBe(true);
+		const signal = fetch.mock.calls[0][1]?.signal!;
 
 		await user.click(screen.getByRole('button', { name: 'Cancel import' }));
 		expect(signal.aborted).toBe(true);
-		await waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull());
+		await waitFor(() => {
+			expect(screen.queryByRole('progressbar')).toBeNull();
+		});
 		expect(field.disabled).toBe(false);
 		expect(screen.queryByRole('alert')).toBeNull();
 		expect(kit.navigate).not.toHaveBeenCalled();
@@ -254,7 +259,7 @@ describe('photos', () => {
 
 	it('leaves out photos past the limit and says so', async () => {
 		show();
-		await choose(Array.from({ length: 9 }, (_, i) => photo(`p${i}.png`)));
+		await choose(Array.from({ length: 9 }, (_, index) => photo(`p${index}.png`)));
 		expect(await screen.findByText('Add at most 8 photos. Left out: p8.png')).toBeTruthy();
 		expect(screen.getByText('8 of 8 photos', { exact: false })).toBeTruthy();
 	});
@@ -270,13 +275,23 @@ describe('photos', () => {
 	it('cancels while photos are being resized', async () => {
 		const fetch = answer(() => Response.json(draft));
 		let finish = () => {};
-		resize.resizeImage.mockImplementationOnce((file: Blob) => new Promise((resolve) => (finish = () => resolve(file))));
+		resize.resizeImage.mockImplementationOnce(
+			(file: Blob) =>
+				new Promise(
+					(resolve) =>
+						(finish = () => {
+							resolve(file);
+						})
+				)
+		);
 		show();
 		const user = await choose([photo('page.png')]);
 		await user.click(screen.getByRole('button', { name: 'Import photos' }));
 		await user.click(await screen.findByRole('button', { name: 'Cancel import' }));
 		finish();
-		await waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull());
+		await waitFor(() => {
+			expect(screen.queryByRole('progressbar')).toBeNull();
+		});
 		expect(fetch).not.toHaveBeenCalled();
 		expect(screen.queryByRole('alert')).toBeNull();
 	});

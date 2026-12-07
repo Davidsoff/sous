@@ -9,11 +9,13 @@ const kit = vi.hoisted(() => ({ navigate: vi.fn(async (_href: string, _options?:
 vi.mock('#lib/ui/kit.ts', () => kit);
 
 const nav = $state({ url: new URL('http://localhost/') });
-vi.mock('$app/state', () => ({
-	get page() {
-		return nav;
-	}
-}));
+vi.mock('$app/state', () => {
+	return {
+		get page() {
+			return nav;
+		}
+	};
+});
 
 // jsdom can't navigate, so record where a followed link would go instead.
 let followed: string[] = [];
@@ -31,7 +33,9 @@ beforeEach(() => {
 	});
 	document.addEventListener('click', follow);
 });
-afterEach(() => document.removeEventListener('click', follow));
+afterEach(() => {
+	document.removeEventListener('click', follow);
+});
 
 function recipe(path: string, title: string, extra: Partial<RecipeSummary> = {}): RecipeSummary {
 	const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
@@ -60,7 +64,7 @@ function pageData(recipes: RecipeSummary[], folders: string[]): PageProps['data'
 		sync: { remote: true, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
 		recipes,
 		folders
-	} as PageProps['data'];
+	};
 }
 
 const library = [
@@ -83,7 +87,7 @@ function shownTitles() {
 }
 
 test('an agent can search, filter, sort and open a recipe', async () => {
-	render(Page, { data: pageData(library, ['Mains', 'Mains/Pasta', 'Soups']), params: {}, form: undefined } as unknown as PageProps);
+	render(Page, { data: pageData(library, ['Mains', 'Mains/Pasta', 'Soups']), params: {}, form: undefined });
 
 	const labels = names();
 	for (const label of ['Search recipes', 'Folder', 'Tag', 'Sort by', 'Carbonara', 'Gazpacho']) {
@@ -109,7 +113,7 @@ test('an agent can search, filter, sort and open a recipe', async () => {
 
 test('an agent can clear filters that match nothing', async () => {
 	nav.url = new URL('http://localhost/?q=tofu&sort=time');
-	render(Page, { data: pageData(library, ['Mains', 'Mains/Pasta', 'Soups']), params: {}, form: undefined } as unknown as PageProps);
+	render(Page, { data: pageData(library, ['Mains', 'Mains/Pasta', 'Soups']), params: {}, form: undefined });
 	expect(screen.getByRole('heading', { level: 2, name: 'No recipes match' })).toBeTruthy();
 	expect(names()).toContain('Clear filters');
 
@@ -120,7 +124,7 @@ test('an agent can clear filters that match nothing', async () => {
 });
 
 test('an agent can start a library from the empty state', async () => {
-	render(Page, { data: pageData([], []), params: {}, form: undefined } as unknown as PageProps);
+	render(Page, { data: pageData([], []), params: {}, form: undefined });
 	const labels = names();
 	for (const label of ['Write a recipe', 'Import a recipe']) expect(labels).toContain(label);
 

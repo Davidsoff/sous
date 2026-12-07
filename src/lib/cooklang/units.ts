@@ -13,7 +13,7 @@ export interface UnitDef {
 	fractions: boolean;
 }
 
-const defs: Array<[UnitDef, string[]]> = [
+const defs: [UnitDef, string[]][] = [
 	[
 		{ id: 'mg', dimension: 'mass', toBase: 0.001, system: 'metric', singular: 'mg', plural: 'mg', fractions: false },
 		['mg', 'milligram', 'milligrams', 'milligramme', 'milligrammes']
@@ -91,7 +91,7 @@ const defs: Array<[UnitDef, string[]]> = [
 		['h', 'hr', 'hrs', 'hour', 'hours', 'uur', 'uren']
 	],
 	[
-		{ id: 'd', dimension: 'time', toBase: 86400, system: 'both', singular: 'day', plural: 'days', fractions: true },
+		{ id: 'd', dimension: 'time', toBase: 86_400, system: 'both', singular: 'day', plural: 'days', fractions: true },
 		['d', 'day', 'days', 'dag', 'dagen']
 	],
 	[
@@ -130,8 +130,7 @@ export function findUnit(unit: string | null | undefined): UnitDef | null {
 	if (!unit) return null;
 	const trimmed = unit.trim();
 	const exact = caseSensitive[trimmed];
-	if (exact) return byId.get(exact) ?? null;
-	return byAlias.get(trimmed.toLowerCase()) ?? null;
+	return exact ? (byId.get(exact) ?? null) : (byAlias.get(trimmed.toLowerCase()) ?? null);
 }
 
 // Amounts with the same key can be compared: a known unit gives its dimension, any other unit its own text.
@@ -171,30 +170,34 @@ export function convertTemperature(value: number, from: UnitDef, to: UnitDef): n
 export function bestUnit(base: number, dimension: Dimension, system: 'metric' | 'imperial'): UnitDef {
 	const magnitude = Math.abs(base);
 	switch (dimension) {
-		case 'mass':
+		case 'mass': {
 			if (system === 'metric') return unitById(magnitude >= 1000 ? 'kg' : 'g');
 			return unitById(magnitude >= 453.59237 ? 'lb' : 'oz');
-		case 'volume':
+		}
+		case 'volume': {
 			if (system === 'metric') return unitById(magnitude >= 1000 ? 'l' : 'ml');
 			if (magnitude < 14.5) return unitById('tsp');
 			if (magnitude < 59) return unitById('tbsp');
 			if (magnitude <= 1893) return unitById('cup');
 			return unitById('quart');
-		case 'time':
-			if (magnitude >= 86400) return unitById('d');
+		}
+		case 'time': {
+			if (magnitude >= 86_400) return unitById('d');
 			if (magnitude >= 3600) return unitById('h');
 			if (magnitude >= 60) return unitById('min');
 			return unitById('s');
-		case 'temperature':
+		}
+		case 'temperature': {
 			return unitById(system === 'metric' ? '°C' : '°F');
-		case 'length':
+		}
+		case 'length': {
 			if (system === 'imperial') return unitById('in');
 			return unitById(magnitude >= 10 ? 'cm' : 'mm');
+		}
 	}
 }
 
 export function toSeconds(value: number, unit: string | null): number | null {
 	const def = findUnit(unit);
-	if (!def || def.dimension !== 'time') return null;
-	return value * def.toBase;
+	return def && def.dimension === 'time' ? value * def.toBase : null;
 }

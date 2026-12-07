@@ -31,8 +31,8 @@ let objectUrls = 0;
 URL.createObjectURL = () => `blob:test/${++objectUrls}`;
 URL.revokeObjectURL = () => {};
 
-window.matchMedia = (query: string) =>
-	({
+globalThis.matchMedia = (query: string) => {
+	return {
 		matches: false,
 		media: query,
 		onchange: null,
@@ -41,7 +41,8 @@ window.matchMedia = (query: string) =>
 		addListener() {},
 		removeListener() {},
 		dispatchEvent: () => false
-	}) as MediaQueryList;
+	} as MediaQueryList;
+};
 
 // Tests render OverlayHost per test, but the toaster checks for a host once, a second after its
 // first toast, which can land between two tests. A standing host count keeps that check quiet.

@@ -18,9 +18,11 @@ import {
 	splitPath
 } from './recipe-editor';
 
-const resize = vi.hoisted(() => ({
-	resizeImage: vi.fn(async (file: Blob) => new Blob([file], { type: file.type === 'image/heic' ? '' : 'image/jpeg' }))
-}));
+const resize = vi.hoisted(() => {
+	return {
+		resizeImage: vi.fn(async (file: Blob) => new Blob([file], { type: file.type === 'image/heic' ? '' : 'image/jpeg' }))
+	};
+});
 vi.mock('./resize', () => resize);
 afterEach(() => vi.unstubAllGlobals());
 

@@ -190,13 +190,23 @@ describe('startAutoRefresh', () => {
 	function setup(busy = false) {
 		vi.useFakeTimers();
 		const target = new EventTarget();
-		const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' as DocumentVisibilityState });
+		const document_ = Object.assign(new EventTarget(), { visibilityState: 'visible' as DocumentVisibilityState });
 		let resolve: () => void = () => {};
 		const refresh = vi.fn(() => new Promise<void>((r) => (resolve = r)));
 		const onError = vi.fn();
 		const state = { busy };
-		const stop = startAutoRefresh({ refresh, busy: () => state.busy, onError, interval: 1000, target, document: doc });
-		return { target, doc, refresh, onError, stop, state, finish: () => resolve() };
+		const stop = startAutoRefresh({ refresh, busy: () => state.busy, onError, interval: 1000, target, document: document_ });
+		return {
+			target,
+			doc: document_,
+			refresh,
+			onError,
+			stop,
+			state,
+			finish: () => {
+				resolve();
+			}
+		};
 	}
 
 	it('refreshes on an interval, on focus and when the page becomes visible', async () => {
@@ -241,13 +251,13 @@ describe('startAutoRefresh', () => {
 	it('reports a failed refresh and tries again later', async () => {
 		vi.useFakeTimers();
 		const target = new EventTarget();
-		const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' as DocumentVisibilityState });
+		const document_ = Object.assign(new EventTarget(), { visibilityState: 'visible' as DocumentVisibilityState });
 		const error = new Error('offline');
 		const refresh = vi.fn(async () => {
 			throw error;
 		});
 		const onError = vi.fn();
-		const stop = startAutoRefresh({ refresh, busy: () => false, onError, target, document: doc });
+		const stop = startAutoRefresh({ refresh, busy: () => false, onError, target, document: document_ });
 		await vi.advanceTimersByTimeAsync(29_999);
 		expect(refresh).not.toHaveBeenCalled();
 		await vi.advanceTimersByTimeAsync(1);

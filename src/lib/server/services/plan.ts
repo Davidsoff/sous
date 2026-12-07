@@ -50,7 +50,7 @@ export interface WeekView {
 	dinnerServings: number | null;
 	days: PlanDay[];
 	// Days in the file that aren't in this week, kept so nothing written by hand gets lost.
-	other: Array<{ name: string | null; date: string | null; meals: PlanMeal[] }>;
+	other: { name: string | null; date: string | null; meals: PlanMeal[] }[];
 }
 
 const WEEK_FILE_RE = /^\d{4}-W\d{2}\.menu$/;
@@ -87,7 +87,7 @@ function weekTitle(week: string): string {
 }
 
 function titled(meta: Record<string, unknown>, week: string): Record<string, unknown> {
-	return Object.keys(meta).length ? meta : { title: weekTitle(week) };
+	return Object.keys(meta).length > 0 ? meta : { title: weekTitle(week) };
 }
 
 export async function inheritedDinnerServings(store: RecipeStore, plansDir: string, week: string): Promise<number | null> {
@@ -132,32 +132,44 @@ function servingsKnown(store: RecipeStore): (path: string) => boolean {
 export async function readWeek(store: RecipeStore, plansDir: string, week: string): Promise<WeekView> {
 	const { file, menu, exists } = await readWeekMenu(store, plansDir, week);
 	const recipes = new Map(store.list().map((s) => [s.path, s]));
-	const viewMeal = (meal: Menu['days'][number]['meals'][number]): PlanMeal => ({
-		label: meal.label,
-		entries: meal.entries.map((entry): PlanEntry => {
-			if (entry.kind === 'ingredient') {
-				return { kind: 'ingredient', path: null, name: entry.name, title: entry.name, image: null, quantity: entry.quantity, found: true };
-			}
-			const summary = recipes.get(entry.path);
-			return {
-				kind: 'recipe',
-				path: entry.path,
-				name: baseName(entry.path),
-				title: summary?.title ?? baseName(entry.path),
-				image: summary?.image ?? null,
-				quantity: entry.quantity,
-				found: summary !== undefined
-			};
-		})
-	});
+	const viewMeal = (meal: Menu['days'][number]['meals'][number]): PlanMeal => {
+		return {
+			label: meal.label,
+			entries: meal.entries.map((entry): PlanEntry => {
+				if (entry.kind === 'ingredient') {
+					return {
+						kind: 'ingredient',
+						path: null,
+						name: entry.name,
+						title: entry.name,
+						image: null,
+						quantity: entry.quantity,
+						found: true
+					};
+				}
+				const summary = recipes.get(entry.path);
+				return {
+					kind: 'recipe',
+					path: entry.path,
+					name: baseName(entry.path),
+					title: summary?.title ?? baseName(entry.path),
+					image: summary?.image ?? null,
+					quantity: entry.quantity,
+					found: summary !== undefined
+				};
+			})
+		};
+	};
 	const dates = weekDates(week);
 	const dinner = dinnerServings(menu.meta);
-	const days = dates.map((date) => ({
-		date,
-		name: weekdayName(date),
-		meals: menu.days.filter((d) => d.date === date).flatMap((d) => d.meals.map(viewMeal)),
-		dinner: { servings: resolveDinner(dinner, date), changed: date in dinner.days }
-	}));
+	const days = dates.map((date) => {
+		return {
+			date,
+			name: weekdayName(date),
+			meals: menu.days.filter((d) => d.date === date).flatMap((d) => d.meals.map(viewMeal)),
+			dinner: { servings: resolveDinner(dinner, date), changed: date in dinner.days }
+		};
+	});
 	const other = menu.days
 		.filter((d) => !d.date || !dates.includes(d.date))
 		.map((d) => ({ name: d.name, date: d.date, meals: d.meals.map(viewMeal) }));
@@ -257,11 +269,11 @@ export async function moveInPlan(
 		const source = await readWeekMenu(store, plansDir, fromWeek);
 		const removed = withoutEntry(source.menu, from.date, from.meal, from.entry);
 		const entry = checkEntry(store, removed.entry);
-		const sameWeek = fromWeek === toWeek;
-		const target = sameWeek ? { file: source.file, menu: removed.menu } : await readWeekMenu(store, plansDir, toWeek);
+		const isSameWeek = fromWeek === toWeek;
+		const target = isSameWeek ? { file: source.file, menu: removed.menu } : await readWeekMenu(store, plansDir, toWeek);
 		const message = `Move ${entryName(entry)} to ${weekdayName(to.date)} ${to.date}`;
 		await tx.write(target.file, serializeMenu(withEntry(store, target.menu, toWeek, to.date, to.label, entry)), message);
-		if (!sameWeek) await tx.write(source.file, serializeMenu(removed.menu), message);
+		if (!isSameWeek) await tx.write(source.file, serializeMenu(removed.menu), message);
 	});
 }
 
@@ -290,7 +302,7 @@ export async function setDinnerServings(
 		const current = dinnerServings(menu.meta);
 		const days = Object.fromEntries(Object.entries(current.days).filter(([day]) => day !== date));
 		if (date !== null && servings !== null) days[date] = servings;
-		const next: DinnerServings = date === null ? { week: servings, days } : { week: current.week, days };
+		const next: DinnerServings = { week: date === null ? servings : current.week, days };
 		const meta = withDinnerServings(titled(menu.meta, week), next);
 		const updated = applyDinnerServings({ ...menu, meta }, date === null ? dates : [date], servingsKnown(store));
 		await tx.write(file, serializeMenu(updated), dinnerMessage(week, date, servings));

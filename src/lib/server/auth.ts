@@ -14,7 +14,7 @@ export type AuthResult = { ok: true; user: User } | { ok: false; status: 401 | 4
 export function proxyList(entries: string[]): BlockList {
 	const list = new BlockList();
 	for (const entry of entries) {
-		const [address, prefix] = entry.split('/');
+		const [address, prefix] = entry.split('/', 2);
 		const type = isIP(address) === 6 ? 'ipv6' : 'ipv4';
 		if (isIP(address) === 0) throw new Error(`Not an IP address or range: ${entry}`);
 		if (prefix === undefined) list.addAddress(address, type);
@@ -29,8 +29,9 @@ export function isTrusted(list: BlockList, address: string): boolean {
 }
 
 export function trustWarning(config: AuthConfig): string | null {
-	if (config.mode !== 'forward-auth' || config.trustedProxies.length > 0) return null;
-	return "AUTH_TRUSTED_PROXIES is not set, so sign-in headers are trusted from any address. Set it to the forward-auth proxy's addresses unless only that proxy can reach the app.";
+	return config.mode !== 'forward-auth' || config.trustedProxies.length > 0
+		? null
+		: "AUTH_TRUSTED_PROXIES is not set, so sign-in headers are trusted from any address. Set it to the forward-auth proxy's addresses unless only that proxy can reach the app.";
 }
 
 // Only trust these headers when the app can't be reached except through the forward-auth proxy.
@@ -52,7 +53,7 @@ export function authenticate(headers: Headers, clientAddress: string, config: Au
 		.split(',')
 		.map((g) => g.trim())
 		.filter(Boolean);
-	if (config.allowedGroups.length > 0 && !groups.some((g) => config.allowedGroups.includes(g))) {
+	if (config.allowedGroups.length > 0 && groups.every((g) => !config.allowedGroups.includes(g))) {
 		return { ok: false, status: 403, message: `Your account is not in a group allowed to use this app.` };
 	}
 	return {

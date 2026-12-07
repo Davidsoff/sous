@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { GitRepo, type Author } from './git';
+import { GitRepo as GitRepository, type Author } from './git';
 import type { RecipeStore } from './store';
 
 export const committer: Author = { name: 'Sous', email: 'sous@test' };
@@ -10,11 +10,16 @@ export const alice: Author = { name: 'Alice', email: 'alice@test' };
 
 export function tempDir(prefix = 'sous-'): { dir: string; cleanup: () => void } {
 	const dir = mkdtempSync(join(tmpdir(), prefix));
-	return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+	return {
+		dir,
+		cleanup: () => {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	};
 }
 
-export function git(dir: string, ...args: string[]): string {
-	return execFileSync('git', args, {
+export function git(dir: string, ...arguments_: string[]): string {
+	return execFileSync('git', arguments_, {
 		cwd: dir,
 		encoding: 'utf8',
 		env: {
@@ -44,8 +49,8 @@ export function remoteWithRecipes(root: string, files: Record<string, string>): 
 	return remote;
 }
 
-export function repoAt(dir: string, remote: string | null, branch = 'main'): GitRepo {
-	return new GitRepo({ dir, remote, branch, committer });
+export function repoAt(dir: string, remote: string | null, branch = 'main'): GitRepository {
+	return new GitRepository({ dir, remote, branch, committer });
 }
 
 export function writeData(

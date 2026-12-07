@@ -28,7 +28,7 @@ export interface IngredientRow {
 
 // Hidden ingredients are left out; repeats of one ingredient are added up.
 export function ingredientRows(recipe: ParsedRecipe, factor: number, system: UnitSystem): IngredientRow[] {
-	const rows = new Map<string, { row: IngredientRow; quantities: Array<Quantity | null> }>();
+	const rows = new Map<string, { row: IngredientRow; quantities: (Quantity | null)[] }>();
 	for (const ingredient of recipe.ingredients) {
 		if (ingredient.hidden || ingredient.isReference) continue;
 		const key = ingredientKey(ingredient);
@@ -47,7 +47,7 @@ export function ingredientRows(recipe: ParsedRecipe, factor: number, system: Uni
 		// Adding picks the clearest unit, which would turn a single 1500 ml into 1.5 l.
 		const present = quantities.filter((q): q is Quantity => q !== null);
 		const amounts = (present.length > 1 ? addQuantities(present) : present).map((q) => displayAmount(q, 1, 'original'));
-		return { ...row, amount: amounts.length ? amounts.join(' + ') : null };
+		return { ...row, amount: amounts.length > 0 ? amounts.join(' + ') : null };
 	});
 }
 
@@ -61,8 +61,9 @@ export type StepPiece =
 export function stepPieces(recipe: ParsedRecipe, step: Step, factor: number, system: UnitSystem): StepPiece[] {
 	return step.items.map((item): StepPiece => {
 		switch (item.type) {
-			case 'text':
+			case 'text': {
 				return { kind: 'text', text: item.value };
+			}
 			case 'ingredient': {
 				const ingredient = recipe.ingredients[item.index];
 				return {
@@ -73,16 +74,18 @@ export function stepPieces(recipe: ParsedRecipe, step: Step, factor: number, sys
 					note: ingredient.note
 				};
 			}
-			case 'cookware':
+			case 'cookware': {
 				return { kind: 'cookware', name: recipe.cookware[item.index].name };
+			}
 			case 'timer': {
 				const timer = recipe.timers[item.index];
 				const label = (timer.quantity && quantityText(timer.quantity)) ?? timer.name ?? 'timer';
 				return { kind: 'timer', index: item.index, label, name: timer.name, seconds: timer.seconds };
 			}
 			// Inline amounts such as oven temperatures don't scale with servings.
-			case 'quantity':
+			case 'quantity': {
 				return { kind: 'quantity', text: displayAmount(item.quantity, 1, system)! };
+			}
 		}
 	});
 }
@@ -115,13 +118,16 @@ export function stepText(pieces: StepPiece[]): string {
 		.map((piece) => {
 			switch (piece.kind) {
 				case 'text':
-				case 'quantity':
+				case 'quantity': {
 					return piece.text;
+				}
 				case 'ingredient':
-				case 'cookware':
+				case 'cookware': {
 					return piece.name;
-				case 'timer':
+				}
+				case 'timer': {
 					return piece.label;
+				}
 			}
 		})
 		.join('');

@@ -48,24 +48,31 @@ export async function shoppingAction(store: RecipeStore, author: Author, body: B
 			});
 			return addReferences(store, author, refs);
 		}
-		case 'add-items':
+		case 'add-items': {
 			return addItems(
 				store,
 				author,
 				textList(body, 'items', 200).map((item) => item.slice(0, 300))
 			);
-		case 'update':
+		}
+		case 'update': {
 			return updateEntry(store, author, integer(body, 'index'), quantity(body, 'quantity'));
-		case 'remove':
+		}
+		case 'remove': {
 			return removeEntry(store, author, integer(body, 'index'));
-		case 'remove-items':
-			return removeItems(store, author, textList(body, 'names', 500));
-		case 'check':
-			return setChecked(store, author, textList(body, 'names', 500), flag(body, 'checked'));
-		case 'clear':
+		}
+		case 'remove-items': {
+			return removeItems(store, author, textList(body, 'names'));
+		}
+		case 'check': {
+			return setChecked(store, author, textList(body, 'names'), flag(body, 'checked'));
+		}
+		case 'clear': {
 			return clearList(store, author);
-		case 'remove-checked':
+		}
+		case 'remove-checked': {
 			return removeChecked(store, author);
+		}
 	}
 }
 
@@ -97,13 +104,13 @@ export async function planAction(store: RecipeStore, author: Author, plansDir: s
 				: {
 						kind: 'ingredient' as const,
 						name: text(body, 'name', { max: 200 })
-							.replace(/[@{}\n,]/g, ' ')
+							.replaceAll(/[\n,@{}]/g, ' ')
 							.trim(),
 						quantity: amount
 					};
 			return addToPlan(store, author, plansDir, date, label, entry);
 		}
-		case 'remove':
+		case 'remove': {
 			await removeFromPlan(
 				store,
 				author,
@@ -113,6 +120,7 @@ export async function planAction(store: RecipeStore, author: Author, plansDir: s
 				integer(body, 'entry')
 			);
 			return;
+		}
 		case 'move': {
 			const from = { date: checkDate(text(body, 'date', { max: 10 })), meal: integer(body, 'meal'), entry: integer(body, 'entry') };
 			const to = { date: checkDate(text(body, 'toDate', { max: 10 }), 'toDate'), label: mealLabel(body, 'toLabel') };
@@ -131,8 +139,9 @@ const PANTRY_ACTIONS = ['save', 'delete', 'aisles', 'set-aisle'] as const;
 function pantryItem(body: Body): PantryItem {
 	const date = (key: string) => {
 		const value = optionalText(body, key, { max: 20 });
-		const valid = value === null || (/^(\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4})$/.test(value.trim()) && parsePantryDate(value) !== null);
-		if (!valid) throw new InputError(`"${key}" must be a real date like 2026-12-04 or 04.12.2026`);
+		const isValid =
+			value === null || (/^(\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4})$/.test(value.trim()) && parsePantryDate(value) !== null);
+		if (!isValid) throw new InputError(`"${key}" must be a real date like 2026-12-04 or 04.12.2026`);
 		return value?.trim() ?? null;
 	};
 	return {
@@ -153,14 +162,18 @@ function original(body: Body): { name: string; section: string } | null {
 
 export async function pantryAction(store: RecipeStore, author: Author, body: Body): Promise<void> {
 	switch (oneOf(body, 'action', PANTRY_ACTIONS)) {
-		case 'save':
+		case 'save': {
 			return savePantryItem(store, author, pantryItem(body.item === undefined ? {} : asObject(body.item, '"item"')), original(body));
-		case 'delete':
+		}
+		case 'delete': {
 			return deletePantryItem(store, author, { name: text(body, 'name', { max: 200 }), section: text(body, 'section', { max: 100 }) });
-		case 'aisles':
+		}
+		case 'aisles': {
 			await saveAisleText(store, author, text(body, 'text', { max: 200_000, allowEmpty: true }));
 			return;
-		case 'set-aisle':
+		}
+		case 'set-aisle': {
 			return setAisle(store, author, text(body, 'ingredient', { max: 200 }), text(body, 'aisle', { max: 100 }));
+		}
 	}
 }

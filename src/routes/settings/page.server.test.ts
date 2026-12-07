@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import pkg from '../../../package.json' with { type: 'json' };
+import package_ from '../../../package.json' with { type: 'json' };
 import { load } from './+page.server';
 
 type Event = Parameters<typeof load>[0];
@@ -12,6 +12,6 @@ it('loads the aisle file, the AI model, the recipe count and the app version', a
 		aisles: { text: '[produce]\ntomato\n', categories: [{ name: 'produce', items: [['tomato']] }] },
 		aiModel: 'openai:gpt-5',
 		recipeCount: 2,
-		version: pkg.version
+		version: package_.version
 	});
 });

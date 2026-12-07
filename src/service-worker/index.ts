@@ -3,7 +3,7 @@ import { version } from '$app/env';
 import { cacheNames, cacheStrategy, MAX_RUNTIME_ENTRIES, precachePaths, staleCaches } from '#lib/ui/offline.ts';
 import { cacheFirst, networkFirst } from '#lib/ui/offline-worker.ts';
 
-const sw = self as unknown as ServiceWorkerGlobalScope;
+const sw = globalThis as unknown as ServiceWorkerGlobalScope;
 const names = cacheNames(version);
 const shell = precachePaths([...immutable, ...assets].map((file) => file.path));
 const precached = new Set(shell);
@@ -33,7 +33,9 @@ sw.addEventListener('fetch', (event) => {
 			networkFirst(request, {
 				fetch: send,
 				open: () => caches.open(names.runtime),
-				waitUntil: (work) => event.waitUntil(work),
+				waitUntil: (work) => {
+					event.waitUntil(work);
+				},
 				max: MAX_RUNTIME_ENTRIES
 			})
 		);

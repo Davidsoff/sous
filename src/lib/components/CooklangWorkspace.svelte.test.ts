@@ -82,7 +82,9 @@ describe('CooklangWorkspace', () => {
 		const { texts } = server();
 		setup();
 		expect(preview().textContent).toContain('Loading the preview…');
-		await waitFor(() => expect(preview().textContent).toContain('Mix the flour'));
+		await waitFor(() => {
+			expect(preview().textContent).toContain('Mix the flour');
+		});
 		expect(texts()).toEqual(['Mix @flour{}.']);
 		expect(preview().textContent).toContain('Preview');
 		expect(screen.getByRole('tablist', { name: 'Editor view' })).toBeTruthy();
@@ -103,7 +105,9 @@ describe('CooklangWorkspace', () => {
 		const props = setup({ title: 'Tea', parsed: parsed(null) });
 		expect(preview().textContent).toContain('Tea');
 		props.title = '';
-		await waitFor(() => expect(preview().textContent).toContain('Untitled recipe'));
+		await waitFor(() => {
+			expect(preview().textContent).toContain('Untitled recipe');
+		});
 	});
 
 	it('updates the preview once, a moment after the text stops changing', async () => {
@@ -113,21 +117,33 @@ describe('CooklangWorkspace', () => {
 		await user.type(source(), 'bc');
 		expect(props.onTextChange).toHaveBeenLastCalledWith('abc', expect.anything());
 		expect(texts()).toEqual([]);
-		await waitFor(() => expect(texts()).toEqual(['abc']));
-		await waitFor(() => expect(preview().textContent).toContain('abc flour'));
+		await waitFor(() => {
+			expect(texts()).toEqual(['abc']);
+		});
+		await waitFor(() => {
+			expect(preview().textContent).toContain('abc flour');
+		});
 		props.text = 'from the title';
-		await waitFor(() => expect(texts()).toEqual(['abc', 'from the title']));
+		await waitFor(() => {
+			expect(texts()).toEqual(['abc', 'from the title']);
+		});
 	});
 
 	it('keeps only the newest preview when answers come back out of order', async () => {
 		const answers: ((response: Response) => void)[] = [];
 		server(() => new Promise<Response>((resolve) => answers.push(resolve)));
 		const props = setup({ text: 'old' });
-		await waitFor(() => expect(answers).toHaveLength(1));
+		await waitFor(() => {
+			expect(answers).toHaveLength(1);
+		});
 		props.text = 'new';
-		await waitFor(() => expect(answers).toHaveLength(2));
+		await waitFor(() => {
+			expect(answers).toHaveLength(2);
+		});
 		answers[1](Response.json(parsed('New')));
-		await waitFor(() => expect(preview().textContent).toContain('New'));
+		await waitFor(() => {
+			expect(preview().textContent).toContain('New');
+		});
 		answers[0](Response.json(parsed('Old')));
 		await new Promise((resolve) => setTimeout(resolve, 10));
 		expect(preview().textContent).not.toContain('Old');
@@ -137,25 +153,33 @@ describe('CooklangWorkspace', () => {
 		const answers: ((response: Response) => void)[] = [];
 		server(() => new Promise<Response>((resolve) => answers.push(resolve)));
 		const props = setup({ text: 'old' });
-		await waitFor(() => expect(answers).toHaveLength(1));
+		await waitFor(() => {
+			expect(answers).toHaveLength(1);
+		});
 		props.text = 'new';
-		await waitFor(() => expect(answers).toHaveLength(2));
+		await waitFor(() => {
+			expect(answers).toHaveLength(2);
+		});
 		answers[0](Response.json({ message: 'Parser crashed' }, { status: 500 }));
 		answers[1](Response.json(parsed('New')));
-		await waitFor(() => expect(preview().textContent).toContain('New'));
+		await waitFor(() => {
+			expect(preview().textContent).toContain('New');
+		});
 		expect(screen.queryByRole('status', { hidden: true })).toBeNull();
 	});
 
 	it('says when the preview fails, keeps the last good one and clears the problem later', async () => {
-		let fail = true;
-		server(() => (fail ? Response.json({ message: 'Parser crashed' }, { status: 500 }) : Response.json(parsed('Soup 2'))));
+		let isFail = true;
+		server(() => (isFail ? Response.json({ message: 'Parser crashed' }, { status: 500 }) : Response.json(parsed('Soup 2'))));
 		const props = setup({ parsed: parsed('Soup') });
 		props.text = 'x';
 		expect((await screen.findByRole('status', { hidden: true })).textContent).toBe('The preview couldn’t be updated: Parser crashed');
 		expect(preview().textContent).toContain('Soup');
-		fail = false;
+		isFail = false;
 		props.text = 'y';
-		await waitFor(() => expect(preview().textContent).toContain('Soup 2'));
+		await waitFor(() => {
+			expect(preview().textContent).toContain('Soup 2');
+		});
 		expect(screen.queryByRole('status', { hidden: true })).toBeNull();
 	});
 

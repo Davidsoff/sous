@@ -21,7 +21,7 @@ test('an agent can import a web page with AI, and paste text', async () => {
 	const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(draft));
 	vi.stubGlobal('fetch', fetch);
 	render(OverlayHost);
-	render(Page, { data: pageData(), params: {}, form: undefined } as unknown as PageProps);
+	render(Page, { data: pageData(), params: {}, form: undefined });
 
 	// "closed" is the bridge's note that lists the closed tabs (Text, Photos); it never has a label.
 	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more' && entry.component !== 'closed');
@@ -39,7 +39,9 @@ test('an agent can import a web page with AI, and paste text', async () => {
 		]
 	});
 	expect(page.ok, page.error?.message).toBe(true);
-	await vi.waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/new?draft=1', { replaceState: false }));
+	await vi.waitFor(() => {
+		expect(kit.navigate).toHaveBeenCalledWith('/new?draft=1', { replaceState: false });
+	});
 	expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({ url: 'https://recipes.example/pie', ai: true });
 	expect(JSON.parse(sessionStorage.getItem('sous:import-draft') ?? 'null')).toEqual(draft);
 
@@ -51,6 +53,8 @@ test('an agent can import a web page with AI, and paste text', async () => {
 		]
 	});
 	expect(text.ok, text.error?.message).toBe(true);
-	await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+	await vi.waitFor(() => {
+		expect(fetch).toHaveBeenCalledTimes(2);
+	});
 	expect(JSON.parse(String(fetch.mock.calls[1][1]?.body))).toEqual({ text: 'Apple pie. 3 apples.' });
 });

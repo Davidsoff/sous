@@ -23,7 +23,7 @@ export interface Menu {
 }
 
 export function splitFrontMatter(text: string): { meta: Record<string, unknown>; body: string } {
-	const match = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text);
+	const match = /^---[\t ]*\r?\n([\s\S]*?)\r?\n---[\t ]*(?:\r?\n|$)/.exec(text);
 	if (!match) return { meta: {}, body: text };
 	let meta: unknown;
 	try {
@@ -46,15 +46,15 @@ export function joinFrontMatter(meta: Record<string, unknown>, body: string): st
 }
 
 export function stripComments(text: string): string {
-	return text.replace(/\[-[\s\S]*?-\]/g, '').replace(/--.*/g, '');
+	return text.replaceAll(/\[-[\s\S]*?-\]/g, '').replaceAll(/--.*/g, '');
 }
 
-const COMPONENT = /@(\?)?(?:([^@#~{}\n]+?)\{([^}]*)\}|([^\s@#~{}]+))/gu;
+const COMPONENT = /@(\?)?(?:([^\n#@{}~]+)\{([^}]*)\}|([^\s#@{}~]+))/gu;
 
 export function parseComponents(text: string): MenuEntry[] {
 	const entries: MenuEntry[] = [];
 	for (const match of text.matchAll(COMPONENT)) {
-		const rawName = (match[2] ?? match[4] ?? '').trim().replace(/[.,;:!?)]+$/, '');
+		const rawName = (match[2] ?? match[4] ?? '').trim().replace(/[!),.:;?]+$/, '');
 		if (!rawName) continue;
 		const quantity = parseQuantity(match[3]);
 		if (rawName.startsWith('./')) {
@@ -74,9 +74,9 @@ export function mealLabelProblem(label: string | null): string | null {
 	if (label === null) return null;
 	const name = label.trim();
 	if (name.length > MAX_MEAL_LABEL) return `The meal name is longer than ${MAX_MEAL_LABEL} characters.`;
-	if (/[\u0000-\u001f\u007f]/.test(name)) return 'The meal name must be one line of text.';
-	if (/[@:]/.test(name)) return 'The meal name cannot contain @ or :.';
-	if (/^[=-]/.test(name)) return 'The meal name cannot start with = or -.';
+	if (/[\x00-\x1F\x7F]/.test(name)) return 'The meal name must be one line of text.';
+	if (/[:@]/.test(name)) return 'The meal name cannot contain @ or :.';
+	if (/^[-=]/.test(name)) return 'The meal name cannot start with = or -.';
 	if (/--|\[-|-\]/.test(name)) return 'The meal name cannot contain --, [- or -].';
 	return null;
 }
@@ -90,7 +90,7 @@ function parseMeal(paragraph: string): MenuMeal | null {
 }
 
 export function parseSectionHeader(line: string): { name: string | null; date: string | null } | null {
-	const match = /^\s*=+\s*(.*?)\s*=*\s*$/.exec(line);
+	const match = /^\s*=+\s*(.*?)\s*(?:=+\s*)?$/.exec(line);
 	if (!match) return null;
 	const name = match[1];
 	const date = /\b(\d{4}-\d{2}-\d{2})\b/.exec(name);
@@ -177,7 +177,7 @@ export function removeFromMenu(menu: Menu, date: string, mealIndex: number, entr
 		.map((d) => {
 			if (d.date !== date) return d;
 			const meals = d.meals
-				.map((m, i) => (i === mealIndex ? { ...m, entries: m.entries.filter((_, j) => j !== entryIndex) } : m))
+				.map((m, index) => (index === mealIndex ? { ...m, entries: m.entries.filter((_, index) => index !== entryIndex) } : m))
 				.filter((m) => m.entries.length > 0);
 			return { ...d, meals };
 		})
@@ -185,10 +185,10 @@ export function removeFromMenu(menu: Menu, date: string, mealIndex: number, entr
 	return { ...menu, days };
 }
 
-export function menuRecipes(menu: Menu): Array<{ path: string; quantity: Quantity | null }> {
-	return menu.days.flatMap((day) =>
-		day.meals.flatMap((meal) =>
+export function menuRecipes(menu: Menu): { path: string; quantity: Quantity | null }[] {
+	return menu.days.flatMap((day) => {
+		return day.meals.flatMap((meal) =>
 			meal.entries.flatMap((entry) => (entry.kind === 'recipe' ? [{ path: entry.path, quantity: entry.quantity }] : []))
-		)
-	);
+		);
+	});
 }

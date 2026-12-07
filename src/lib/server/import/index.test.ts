@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { downloadImage, importPhotos, importText, importUrl, type ImportDeps } from './index';
+import { downloadImage, importPhotos, importText, importUrl, type ImportDeps as ImportDependencies } from './index';
 import type { FetchedPage } from './safe-fetch';
 import { fakeModel } from './test-model';
 
@@ -14,11 +14,11 @@ const plainPage =
 	'<html><head><meta property="og:image" content="https://x/og.jpg"></head><body><h1>Gran\'s soup</h1><p>Boil water.</p></body></html>';
 const good = '```cooklang\n---\ntitle: Gran soup\n---\nBoil @water.\n```';
 
-function deps(
+function dependencies(
 	pages: Record<string, Partial<FetchedPage>>,
 	text = fakeModel(good),
 	vision: ReturnType<typeof fakeModel> | null = text
-): ImportDeps & { asked: string[] } {
+): ImportDependencies & { asked: string[] } {
 	const asked: string[] = [];
 	return {
 		asked,
@@ -36,7 +36,7 @@ function deps(
 
 describe('importUrl', () => {
 	it('uses structured data without AI', async () => {
-		const d = deps({ 'https://x/r': { body: Buffer.from(recipePage) } });
+		const d = dependencies({ 'https://x/r': { body: Buffer.from(recipePage) } });
 		const draft = await importUrl('https://x/r', d);
 		expect(draft).toEqual({
 			text: '---\ntitle: Soup\nsource: https://x/r\n---\n\nBoil the @water{1%l}.\n',
@@ -50,7 +50,7 @@ describe('importUrl', () => {
 	});
 
 	it('can ask AI to convert structured data', async () => {
-		const d = deps({ 'https://x/r': { body: Buffer.from(recipePage) } });
+		const d = dependencies({ 'https://x/r': { body: Buffer.from(recipePage) } });
 		const draft = await importUrl('https://x/r', d, true);
 		expect(draft).toMatchObject({ title: 'Gran soup', imageUrl: 'https://x/soup.jpg', method: 'ai' });
 		expect(JSON.stringify((d.textModel as ReturnType<typeof fakeModel>).doGenerateCalls[0].prompt)).toContain(
@@ -59,7 +59,7 @@ describe('importUrl', () => {
 	});
 
 	it('reads pages without recipe data through AI', async () => {
-		const d = deps({ 'https://x/p': { body: Buffer.from(plainPage) } });
+		const d = dependencies({ 'https://x/p': { body: Buffer.from(plainPage) } });
 		expect(await importUrl('https://x/p', d)).toEqual({
 			text: '---\ntitle: Gran soup\n---\nBoil @water.\n',
 			title: 'Gran soup',
@@ -73,7 +73,7 @@ describe('importUrl', () => {
 	});
 
 	it('sends at most 60000 characters of page text', async () => {
-		const d = deps({ 'https://x/long': { body: Buffer.from(`<p>${'a'.repeat(60_000)}TAIL</p>`) } });
+		const d = dependencies({ 'https://x/long': { body: Buffer.from(`<p>${'a'.repeat(60_000)}TAIL</p>`) } });
 		await importUrl('https://x/long', d);
 		const prompt = JSON.stringify((d.textModel as ReturnType<typeof fakeModel>).doGenerateCalls[0].prompt);
 		expect(prompt).toContain('a'.repeat(60_000));
@@ -81,33 +81,33 @@ describe('importUrl', () => {
 	});
 
 	it('explains what is missing', async () => {
-		await expect(importUrl('https://x/p', deps({ 'https://x/p': { body: Buffer.from(plainPage) } }, null as never, null))).rejects.toThrow(
-			'Set LLM_MODEL to import pages like this'
-		);
+		await expect(
+			importUrl('https://x/p', dependencies({ 'https://x/p': { body: Buffer.from(plainPage) } }, null as never, null))
+		).rejects.toThrow('Set LLM_MODEL to import pages like this');
 		const ldWithoutIngredients = `<script type="application/ld+json">{"@type":"Recipe","name":"x"}</script>`;
 		await expect(
-			importUrl('https://x/e', deps({ 'https://x/e': { body: Buffer.from(ldWithoutIngredients) } }, null as never, null))
+			importUrl('https://x/e', dependencies({ 'https://x/e': { body: Buffer.from(ldWithoutIngredients) } }, null as never, null))
 		).rejects.toThrow('LLM_MODEL');
-		await expect(importUrl('https://x/i', deps({ 'https://x/i': { contentType: 'image/png' } }))).rejects.toMatchObject({
+		await expect(importUrl('https://x/i', dependencies({ 'https://x/i': { contentType: 'image/png' } }))).rejects.toMatchObject({
 			status: 415,
 			message: 'That address is not a web page'
 		});
-		expect((await importUrl('https://x/n', deps({ 'https://x/n': { contentType: '', body: Buffer.from(recipePage) } }))).method).toBe(
-			'structured'
-		);
+		expect(
+			(await importUrl('https://x/n', dependencies({ 'https://x/n': { contentType: '', body: Buffer.from(recipePage) } }))).method
+		).toBe('structured');
 	});
 });
 
 describe('importText and importPhotos', () => {
 	it('turns text into a recipe', async () => {
 		const model = fakeModel(good);
-		expect(await importText('Boil water', deps({}, model))).toMatchObject({ title: 'Gran soup', method: 'ai', imageUrl: null });
+		expect(await importText('Boil water', dependencies({}, model))).toMatchObject({ title: 'Gran soup', method: 'ai', imageUrl: null });
 		expect(JSON.stringify(model.doGenerateCalls[0].prompt)).toContain('Boil water');
-		await importText(`${'b'.repeat(60_000)}TAIL`, deps({}, model));
+		await importText(`${'b'.repeat(60_000)}TAIL`, dependencies({}, model));
 		const prompt = JSON.stringify(model.doGenerateCalls[1].prompt);
 		expect(prompt).toContain('b'.repeat(60_000));
 		expect(prompt).not.toContain('TAIL');
-		await expect(importText('x', deps({}, null as never, null))).rejects.toMatchObject({
+		await expect(importText('x', dependencies({}, null as never, null))).rejects.toMatchObject({
 			status: 501,
 			message: 'Set LLM_MODEL to turn pasted text into a recipe'
 		});
@@ -117,7 +117,10 @@ describe('importText and importPhotos', () => {
 		const text = fakeModel('unused');
 		const vision = fakeModel(good);
 		const photo = { data: new Uint8Array([0xff, 0xd8, 0xff]), mediaType: 'image/jpeg' };
-		expect(await importPhotos([photo, photo], 'It serves 4.', deps({}, text, vision))).toMatchObject({ title: 'Gran soup', method: 'ai' });
+		expect(await importPhotos([photo, photo], 'It serves 4.', dependencies({}, text, vision))).toMatchObject({
+			title: 'Gran soup',
+			method: 'ai'
+		});
 		expect(text.doGenerateCalls).toHaveLength(0);
 		const prompt = vision.doGenerateCalls[0].prompt;
 		const user = prompt.find((m) => m.role === 'user');
@@ -127,19 +130,22 @@ describe('importText and importPhotos', () => {
 			expect.objectContaining({ type: 'file', mediaType: 'image/jpeg' }),
 			expect.objectContaining({ type: 'file', mediaType: 'image/jpeg' })
 		]);
-		await expect(importPhotos([], null, deps({}))).rejects.toMatchObject({ status: 400, message: 'Add at least one photo' });
-		await expect(importPhotos([photo], null, deps({}, null as never, null))).rejects.toMatchObject({
+		await expect(importPhotos([], null, dependencies({}))).rejects.toMatchObject({ status: 400, message: 'Add at least one photo' });
+		await expect(importPhotos([photo], null, dependencies({}, null as never, null))).rejects.toMatchObject({
 			status: 501,
 			message: 'Set LLM_MODEL (or LLM_VISION_MODEL) to a model that reads images to import photos'
 		});
-		await importPhotos([photo], null, deps({}, text, vision));
+		await importPhotos([photo], null, dependencies({}, text, vision));
 		expect(JSON.stringify(vision.doGenerateCalls[1].prompt)).toContain('in order."');
 	});
 });
 
 describe('downloadImage', () => {
 	it('downloads photos and checks they are photos', async () => {
-		const d = deps({ 'https://x/a.jpg': { body: Buffer.from([0xff, 0xd8, 0xff, 1]) }, 'https://x/b.gif': { body: Buffer.from('GIF89a') } });
+		const d = dependencies({
+			'https://x/a.jpg': { body: Buffer.from([0xff, 0xd8, 0xff, 1]) },
+			'https://x/b.gif': { body: Buffer.from('GIF89a') }
+		});
 		expect(await downloadImage('https://x/a.jpg', d, 100)).toEqual({ data: new Uint8Array([0xff, 0xd8, 0xff, 1]), ext: 'jpg' });
 		expect(d.asked[0]).toMatch(/^image\//);
 		await expect(downloadImage('https://x/b.gif', d, 100)).rejects.toMatchObject({

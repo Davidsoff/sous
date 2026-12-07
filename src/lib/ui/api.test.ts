@@ -32,7 +32,7 @@ describe('api', () => {
 	});
 
 	it('throws the server message', async () => {
-		const error = await api('/a', { fetch: fakeFetch(409, '{"message":"Already exists"}') }).catch((e) => e);
+		const error = await api('/a', { fetch: fakeFetch(409, '{"message":"Already exists"}') }).catch((error_) => error_);
 		expect(error).toBeInstanceOf(ApiError);
 		expect(error).toMatchObject({ message: 'Already exists', status: 409, name: 'ApiError' });
 		await expect(api('/a', { fetch: fakeFetch(500, 'oops', 'text/plain') })).rejects.toThrow('Request failed (500)');
@@ -41,10 +41,12 @@ describe('api', () => {
 	});
 
 	it('explains a network failure, depending on whether the browser is offline', async () => {
-		const down = vi.fn(async () => Promise.reject(new TypeError('Failed to fetch')));
+		const down = vi.fn(async () => {
+			throw new TypeError('Failed to fetch');
+		});
 		vi.stubGlobal('navigator', { onLine: false });
 		try {
-			const error = await api('/a', { json: {}, fetch: down }).catch((e) => e);
+			const error = await api('/a', { json: {}, fetch: down }).catch((error_) => error_);
 			expect(error).toBeInstanceOf(ApiError);
 			expect(error).toMatchObject({ message: 'You’re offline. Reconnect and try again.', status: 0 });
 			vi.stubGlobal('navigator', { onLine: true });
@@ -60,11 +62,17 @@ describe('api', () => {
 
 	it('passes other failures on, like an aborted request', async () => {
 		const abort = new DOMException('The operation was aborted.', 'AbortError');
-		await expect(api('/a', { fetch: vi.fn(async () => Promise.reject(abort)) })).rejects.toBe(abort);
+		await expect(
+			api('/a', {
+				fetch: vi.fn(async () => {
+					throw abort;
+				})
+			})
+		).rejects.toBe(abort);
 	});
 
 	it('uses the global fetch by default', async () => {
-		const original = globalThis.fetch;
+		const original = fetch;
 		globalThis.fetch = fakeFetch(200, '1');
 		try {
 			expect(await api('/a')).toBe(1);

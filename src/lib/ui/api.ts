@@ -43,8 +43,7 @@ export async function api<T>(url: string, options: RequestOptions = {}): Promise
 		}
 		throw new ApiError(message, response.status);
 	}
-	if (response.status === 204) return undefined as T;
-	return (await response.json()) as T;
+	return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
 }
 
 export function errorMessage(error: unknown): string {

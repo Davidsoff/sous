@@ -35,26 +35,26 @@ describe('mutate', () => {
 	});
 
 	test('runs after with the result instead of refresh, and waits for it', async () => {
-		let done = false;
+		let isDone = false;
 		const after = vi.fn(async () => {
 			await Promise.resolve();
-			done = true;
+			isDone = true;
 		});
 		await mutate(async () => 'value', { failure: 'Couldn’t save', after });
 		expect(after).toHaveBeenCalledWith('value');
-		expect(done).toBe(true);
+		expect(isDone).toBe(true);
 		expect(kit.refresh).not.toHaveBeenCalled();
 	});
 
 	test('shows the failure with the error as its description and returns false', async () => {
 		const after = vi.fn();
-		const failed = await mutate(
+		const isFailed = await mutate(
 			async () => {
 				throw new Error('Disk full');
 			},
 			{ failure: 'Couldn’t save', success: 'Saved', after }
 		);
-		expect(failed).toBe(false);
+		expect(isFailed).toBe(false);
 		expect(toast.error).toHaveBeenCalledWith('Couldn’t save', { description: 'Disk full' });
 		expect(toast.success).not.toHaveBeenCalled();
 		expect(after).not.toHaveBeenCalled();

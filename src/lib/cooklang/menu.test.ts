@@ -207,7 +207,7 @@ describe('serializeMenu', () => {
 		expect(mealLabelProblem('A'.repeat(101))).toBe('The meal name is longer than 100 characters.');
 		expect(mealLabelProblem('Tea\nlate')).toBe('The meal name must be one line of text.');
 		expect(mealLabelProblem('Tea\tlate')).toBe('The meal name must be one line of text.');
-		expect(mealLabelProblem('Tea\u007flate')).toBe('The meal name must be one line of text.');
+		expect(mealLabelProblem('Tea\u{7F}late')).toBe('The meal name must be one line of text.');
 		expect(mealLabelProblem('Tea: late')).toBe('The meal name cannot contain @ or :.');
 		expect(mealLabelProblem('Tea @ home')).toBe('The meal name cannot contain @ or :.');
 		expect(mealLabelProblem('= Tea')).toBe('The meal name cannot start with = or -.');

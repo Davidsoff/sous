@@ -17,5 +17,7 @@ test('an agent can confirm a dialog with its footer', async () => {
 	const result = await agent.act({ steps: [{ ref: 'Rename the meal', action: 'press', args: ['Rename'] }] });
 	expect(result.ok, result.error?.message).toBe(true);
 	expect(action).toHaveBeenCalledTimes(1);
-	await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+	await waitFor(() => {
+		expect(screen.queryByRole('dialog')).toBeNull();
+	});
 });

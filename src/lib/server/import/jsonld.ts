@@ -66,8 +66,7 @@ function first(value: unknown): string | null {
 		}
 		return null;
 	}
-	if (isNode(value)) return text(value.name) ?? text(value.url) ?? text(value['@id']);
-	return text(value);
+	return isNode(value) ? (text(value.name) ?? text(value.url) ?? text(value['@id'])) : text(value);
 }
 
 function list(value: unknown): string[] {
@@ -100,14 +99,13 @@ function imageUrl(value: unknown): string | null {
 		}
 		return null;
 	}
-	if (isNode(value)) return imageUrl(value.url ?? value.contentUrl ?? value['@id']);
-	return null;
+	return isNode(value) ? imageUrl(value.url ?? value.contentUrl ?? value['@id']) : null;
 }
 
 // ISO 8601 durations like `PT1H30M` or `P0DT0H20M`.
 export function isoMinutes(value: unknown): number | null {
 	if (typeof value !== 'string') return null;
-	const match = /^P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i.exec(value.trim());
+	const match = /^p(?:(\d+(?:\.\d+)?)d)?(?:t(?:(\d+(?:\.\d+)?)h)?(?:(\d+(?:\.\d+)?)m)?(?:(\d+(?:\.\d+)?)s)?)?$/i.exec(value.trim());
 	if (!match) return null;
 	const [, days, hours, minutes, seconds] = match.map((m) => Number(m ?? 0));
 	const total = days * 1440 + hours * 60 + minutes + seconds / 60;

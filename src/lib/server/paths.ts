@@ -7,9 +7,9 @@ export class PathError extends Error {
 	}
 }
 
-const FORBIDDEN = /[\\:*?"<>|\u0000-\u001f\u007f]/;
+const FORBIDDEN = /[\x00-\x1F"*:<>?\\|\x7F]/;
 
-// Refuses anything that could leave the collection or touch git's own files.
+// Refuses anything that could leave the collection or touch Git's own files.
 export function cleanPath(input: string): string {
 	const trimmed = input.trim().replace(/^\/+/, '').replace(/\/+$/, '');
 	if (!trimmed) throw new PathError('Path is empty');

@@ -51,14 +51,14 @@ export class ConfigError extends Error {
 	}
 }
 
-type Env = Record<string, string | undefined>;
+type Environment = Record<string, string | undefined>;
 
-function text(env: Env, key: string): string | null {
+function text(env: Environment, key: string): string | null {
 	const value = env[key]?.trim();
 	return value ? value : null;
 }
 
-function number(env: Env, key: string, fallback: number): number {
+function number(env: Environment, key: string, fallback: number): number {
 	const value = text(env, key);
 	if (value === null) return fallback;
 	const parsed = Number(value);
@@ -66,23 +66,23 @@ function number(env: Env, key: string, fallback: number): number {
 	return parsed;
 }
 
-function list(env: Env, key: string): string[] {
+function list(env: Environment, key: string): string[] {
 	return (text(env, key) ?? '')
 		.split(',')
 		.map((v) => v.trim())
 		.filter(Boolean);
 }
 
-function bool(env: Env, key: string): boolean {
-	return /^(1|true|yes|on)$/i.test(text(env, key) ?? '');
+function bool(env: Environment, key: string): boolean {
+	return /^(1|on|true|yes)$/i.test(text(env, key) ?? '');
 }
 
-export function loadConfig(env: Env): AppConfig {
+export function loadConfig(env: Environment): AppConfig {
 	const mode = (text(env, 'AUTH_MODE') ?? 'forward-auth') as AuthMode;
 	if (mode !== 'forward-auth' && mode !== 'none') {
 		throw new ConfigError('AUTH_MODE must be "forward-auth" or "none"');
 	}
-	const devId = text(env, 'DEV_USER') ?? 'cook';
+	const developmentId = text(env, 'DEV_USER') ?? 'cook';
 	return {
 		git: {
 			dir: text(env, 'RECIPES_DIR') ?? './data/recipes',
@@ -106,9 +106,9 @@ export function loadConfig(env: Env): AppConfig {
 			allowedGroups: list(env, 'AUTH_ALLOWED_GROUPS'),
 			trustedProxies: list(env, 'AUTH_TRUSTED_PROXIES'),
 			devUser: {
-				id: devId,
-				name: text(env, 'DEV_USER_NAME') ?? devId,
-				email: text(env, 'DEV_USER_EMAIL') ?? `${devId}@localhost`
+				id: developmentId,
+				name: text(env, 'DEV_USER_NAME') ?? developmentId,
+				email: text(env, 'DEV_USER_EMAIL') ?? `${developmentId}@localhost`
 			}
 		},
 		llm: {
@@ -116,7 +116,7 @@ export function loadConfig(env: Env): AppConfig {
 			visionModel: text(env, 'LLM_VISION_MODEL'),
 			baseUrl: text(env, 'LLM_BASE_URL'),
 			apiKey: text(env, 'LLM_API_KEY'),
-			maxOutputTokens: number(env, 'LLM_MAX_OUTPUT_TOKENS', 16000)
+			maxOutputTokens: number(env, 'LLM_MAX_OUTPUT_TOKENS', 16_000)
 		},
 		plansDir: text(env, 'PLANS_DIR') ?? 'Plans',
 		commitDelayMs: number(env, 'COMMIT_DELAY_SECONDS', 20) * 1000,

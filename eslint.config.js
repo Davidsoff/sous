@@ -128,6 +128,9 @@ export default defineConfig(
 			'unicorn/no-keyword-prefix': ['error', { disallowedPrefixes: ['new'] }],
 			// Node 22 and the supported browsers have no Temporal.
 			'unicorn/prefer-temporal': 'off',
+			// Node 22 (the runtime in the Dockerfile) has no Error.isError and no RegExp.escape.
+			'unicorn/prefer-error-is-error': 'off',
+			'unicorn/prefer-regexp-escape': 'off',
 			// TypeScript noUnusedParameters also ignores names that start with "_".
 			'@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'all' }],
 			// regexp/require-unicode-sets-regexp asks for the stricter v flag, which replaces u.

@@ -13,7 +13,7 @@ import {
 } from './pantry';
 import { parseQuantity } from './quantity';
 
-const conf = `[freezer]
+const config = `[freezer]
 ice_cream = "1%L"
 spinach = { bought = "05.05.2024", expire = "05.06.2024", quantity = "1%kg" }
 
@@ -26,24 +26,26 @@ olive_oil = { quantity = "1%L", low = "250%ml" }
 salt = "1%kg"
 `;
 
-const item = (overrides: Partial<PantryItem>): PantryItem => ({
-	name: 'x',
-	section: 'pantry',
-	quantity: null,
-	low: null,
-	expire: null,
-	bought: null,
-	...overrides
-});
+const item = (overrides: Partial<PantryItem>): PantryItem => {
+	return {
+		name: 'x',
+		section: 'pantry',
+		quantity: null,
+		low: null,
+		expire: null,
+		bought: null,
+		...overrides
+	};
+};
 
 describe('parsePantry', () => {
 	let items: PantryItem[];
 	beforeEach(() => {
-		items = parsePantry(conf);
+		items = parsePantry(config);
 	});
 
 	it('reads simple and detailed items', () => {
-		expect(items.map((i) => [i.section, i.name])).toEqual([
+		expect(items.map((index) => [index.section, index.name])).toEqual([
 			['freezer', 'ice cream'],
 			['freezer', 'spinach'],
 			['fridge', 'milk'],
@@ -74,7 +76,7 @@ describe('parsePantry', () => {
 
 describe('serializePantry', () => {
 	it('round trips', () => {
-		const items = parsePantry(conf);
+		const items = parsePantry(config);
 		expect(parsePantry(serializePantry(items))).toEqual(items);
 	});
 
@@ -96,7 +98,7 @@ describe('names', () => {
 	});
 
 	it('finds items loosely', () => {
-		const items = parsePantry(conf);
+		const items = parsePantry(config);
 		expect(findPantryItem(items, 'Olive Oil')?.section).toBe('pantry');
 		expect(findPantryItem(items, 'olive_oil')?.name).toBe('olive oil');
 		expect(findPantryItem(items, 'saffron')).toBeNull();
@@ -161,6 +163,6 @@ describe('serializePantry layout', () => {
 		expect(text).toBe(
 			'[pantry]\nolive_oil = { quantity = "1%l", low = "250%ml" }\n\n["fridge door"]\n"crème_fraîche" = { bought = "01.01.2025" }\n'
 		);
-		expect(parsePantry(text).map((i) => i.name)).toEqual(['olive oil', 'crème fraîche']);
+		expect(parsePantry(text).map((index) => index.name)).toEqual(['olive oil', 'crème fraîche']);
 	});
 });

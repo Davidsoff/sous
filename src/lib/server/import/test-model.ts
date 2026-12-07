@@ -1,6 +1,6 @@
 import { MockLanguageModelV4 } from 'ai/test';
 
-export function fakeModel(...replies: Array<string | Error>): MockLanguageModelV4 {
+export function fakeModel(...replies: (string | Error)[]): MockLanguageModelV4 {
 	let call = 0;
 	return new MockLanguageModelV4({
 		doGenerate: async () => {

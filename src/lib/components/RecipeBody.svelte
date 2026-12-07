@@ -27,7 +27,7 @@
 <div class="recipe-body">
 	<section class="ingredients" aria-labelledby="{uid}-ingredients">
 		<h2 id="{uid}-ingredients">Ingredients</h2>
-		{#if rows.length}
+		{#if rows.length > 0}
 			<ul class="ingredient-list">
 				{#each rows as row (row.key)}
 					<li>
@@ -43,7 +43,7 @@
 								{row.name}
 							{/if}
 							{#if row.optional}<span class="optional">optional</span>{/if}
-							{#if row.notes.length}<span class="notes">{row.notes.join('; ')}</span>{/if}
+							{#if row.notes.length > 0}<span class="notes">{row.notes.join('; ')}</span>{/if}
 						</span>
 					</li>
 				{/each}
@@ -52,7 +52,7 @@
 			<p class="empty">No ingredients listed.</p>
 		{/if}
 
-		{#if cookware.length}
+		{#if cookware.length > 0}
 			<h3>Cookware</h3>
 			<ul class="cookware-list">
 				{#each cookware as item (item.name)}
@@ -71,7 +71,7 @@
 			<ol class="step-list" start={group.start}>
 				{#each group.steps as item (item.number)}
 					<li class="step">
-						{#each item.notes as note, i (i)}
+						{#each item.notes as note, index (index)}
 							<p class="note">{note}</p>
 						{/each}
 						<span class="number" aria-hidden="true">{item.number}</span>

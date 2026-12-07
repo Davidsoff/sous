@@ -48,7 +48,7 @@
 	}
 
 	async function add() {
-		if (typeof date !== 'string') throw new Error('Choose a date.');
+		if (typeof date !== 'string') throw new TypeError('Choose a date.');
 		const label = chosenLabel(choice, custom);
 		const invalid = mealLabelProblem(label);
 		if (invalid) throw new Error(invalid);

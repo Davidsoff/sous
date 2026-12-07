@@ -11,7 +11,7 @@ export function pageData(overrides: Partial<Data> = {}): Data {
 		sharedUrl: null,
 		origin: 'https://sous.example',
 		...overrides
-	} as Data;
+	};
 }
 
 export const draft: Draft = {

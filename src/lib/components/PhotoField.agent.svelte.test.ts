@@ -10,7 +10,7 @@ test('an agent can choose a photo in place of the imported one', async () => {
 		image: null,
 		maxImageBytes: 2 * 1024 * 1024,
 		photos: [] as File[],
-		remotePhoto: 'https://example.com/tea.jpg' as string | null
+		remotePhoto: 'https://example.com/tea.jpg'
 	});
 	render(PhotoField, props);
 

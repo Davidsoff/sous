@@ -23,7 +23,7 @@ afterEach(() => {
 
 function show(data = pageData()) {
 	render(OverlayHost);
-	return render(Page, { data, params: { path: data.path }, form: undefined } as unknown as PageProps);
+	return render(Page, { data, params: { path: data.path }, form: undefined });
 }
 
 const option = (name: RegExp) => screen.getByRole('option', { name });
@@ -60,13 +60,13 @@ describe('history page', () => {
 			expect.objectContaining({ method: 'GET' })
 		);
 		expect(await screen.findByRole('heading', { level: 2, name: 'Add Pancakes' })).toBeTruthy();
-		expect(screen.getByText(/Version bbbbbbb by Bob/)).toBeTruthy();
+		expect(screen.getByText(/Version b{7} by Bob/)).toBeTruthy();
 		const changes = within(screen.getByRole('list', { name: 'Changes since version bbbbbbb' })).getAllByRole('listitem');
 		expect(
 			changes.filter((li) => li.dataset.kind !== 'same').map((li) => li.dataset.kind + ' ' + li.querySelector('code')?.textContent)
 		).toEqual(['removed Whisk @flour{200%g} with @milk{250%ml}.', 'added Whisk @flour{200%g} with @milk{300%ml}.']);
 		const ingredients = within(screen.getByRole('region', { name: 'Ingredients' })).getAllByRole('listitem');
-		expect(ingredients.map((li) => li.textContent?.replace(/\s+/g, ' ').trim())).toContain('250 ml milk');
+		expect(ingredients.map((li) => li.textContent?.replaceAll(/\s+/g, ' ').trim())).toContain('250 ml milk');
 		expect(screen.getByRole('button', { name: 'Restore this version' })).toBeTruthy();
 	});
 
@@ -135,7 +135,9 @@ describe('history page', () => {
 		const confirm = within(dialog).getByRole('button', { name: 'Yes, restore' });
 		expect(confirm.getAttribute('data-agent-confirm')).toBe('Replaces the recipe Pancakes with version bbbbbbb');
 		await user.click(confirm);
-		await waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/recipes/Breakfast/Pancakes'));
+		await waitFor(() => {
+			expect(kit.navigate).toHaveBeenCalledWith('/recipes/Breakfast/Pancakes');
+		});
 		const put = fetch.mock.calls.find(([, init]) => init?.method === 'PUT') as [string, RequestInit];
 		expect(put[0]).toBe('/api/recipes/Breakfast/Pancakes');
 		expect(JSON.parse(put[1].body as string)).toEqual({ text: older, message: 'Restore Breakfast/Pancakes to bbbbbbb' });
@@ -148,7 +150,9 @@ describe('history page', () => {
 		await user.click(option(/Add Pancakes/));
 		await user.click(await screen.findByRole('button', { name: 'Restore this version' }));
 		await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
-		await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+		await waitFor(() => {
+			expect(screen.queryByRole('alertdialog')).toBeNull();
+		});
 		expect(fetch.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
 		expect(kit.navigate).not.toHaveBeenCalled();
 	});

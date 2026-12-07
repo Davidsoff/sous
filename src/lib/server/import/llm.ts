@@ -33,12 +33,15 @@ export function createModel(spec: string, config: LlmConfig): LanguageModel {
 	const apiKey = config.apiKey ?? undefined;
 	const baseURL = config.baseUrl ?? undefined;
 	switch (provider) {
-		case 'anthropic':
+		case 'anthropic': {
 			return createAnthropic({ apiKey, baseURL })(modelId);
-		case 'openai':
+		}
+		case 'openai': {
 			return createOpenAI({ apiKey, baseURL })(modelId);
-		case 'google':
+		}
+		case 'google': {
 			return createGoogle({ apiKey, baseURL })(modelId);
+		}
 		default: {
 			const url = baseURL ?? COMPATIBLE_DEFAULTS[provider];
 			if (!url) {
@@ -79,7 +82,7 @@ Cooklang rules:
 If the input contains no recipe, reply with exactly: NOT_A_RECIPE`;
 
 export function extractCooklang(reply: string): string {
-	const fenced = /```(?:cooklang|cook)?[^\n]*\n([\s\S]*?)```/i.exec(reply);
+	const fenced = /```[^\n]*\n([\s\S]*?)```/.exec(reply);
 	const body = (fenced ? fenced[1] : reply).trim();
 	return body ? `${body}\n` : '';
 }
@@ -87,13 +90,13 @@ export function extractCooklang(reply: string): string {
 export function problems(cooklang: string): string[] {
 	const parsed = parseRecipe(cooklang);
 	const issues = parserErrors(parsed);
-	const steps = parsed.sections.some((section) => section.content.some((c) => c.type === 'step'));
+	const isSteps = parsed.sections.some((section) => section.content.some((c) => c.type === 'step'));
 	if (parsed.ingredients.length === 0) issues.push('No ingredients are marked with @.');
-	if (!steps) issues.push('There are no steps.');
+	if (!isSteps) issues.push('There are no steps.');
 	return issues;
 }
 
-export type UserContent = Array<{ type: 'text'; text: string } | { type: 'file'; data: Uint8Array; mediaType: string }>;
+export type UserContent = ({ type: 'text'; text: string } | { type: 'file'; data: Uint8Array; mediaType: string })[];
 
 export async function askForCooklang(
 	model: LanguageModel,

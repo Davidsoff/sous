@@ -18,7 +18,7 @@ describe('SyncIndicator', () => {
 		render(SyncIndicator, { sync: { ...clean, pendingChanges: 2 } });
 		expect(screen.getByRole('link', { name: '2 changes pending' })).toBeTruthy();
 
-		await vi.advanceTimersByTimeAsync(5_000);
+		await vi.advanceTimersByTimeAsync(5000);
 		expect(fetch).toHaveBeenCalledTimes(1);
 		expect(fetch).toHaveBeenCalledWith('/api/sync', expect.objectContaining({ method: 'GET' }));
 		expect(await screen.findByRole('link', { name: 'Synced' })).toBeTruthy();
@@ -26,7 +26,7 @@ describe('SyncIndicator', () => {
 
 		await vi.advanceTimersByTimeAsync(59_000);
 		expect(fetch).toHaveBeenCalledTimes(1);
-		await vi.advanceTimersByTimeAsync(1_000);
+		await vi.advanceTimersByTimeAsync(1000);
 		expect(fetch).toHaveBeenCalledTimes(2);
 	});
 
@@ -34,7 +34,7 @@ describe('SyncIndicator', () => {
 		const fetch = vi.fn(async () => Response.json({ ...clean, lastError: 'Push rejected' }));
 		vi.stubGlobal('fetch', fetch);
 		const view = render(SyncIndicator, { sync: clean });
-		window.dispatchEvent(new Event('focus'));
+		globalThis.dispatchEvent(new Event('focus'));
 		expect(await screen.findByRole('link', { name: 'Sync failed' })).toBeTruthy();
 
 		await view.rerender({ sync: { ...clean, pendingChanges: 1 } });
@@ -53,7 +53,7 @@ describe('SyncIndicator', () => {
 			expect(link.dataset.tone).toBe('offline');
 			expect(link.title).toBe('Changes can’t be saved until you’re back online.');
 			onLine.mockReturnValue(true);
-			window.dispatchEvent(new Event('online'));
+			globalThis.dispatchEvent(new Event('online'));
 			await vi.advanceTimersByTimeAsync(0);
 			expect(screen.queryByRole('link', { name: 'Offline' })).toBeNull();
 		} finally {
@@ -67,7 +67,7 @@ describe('SyncIndicator', () => {
 		const view = render(SyncIndicator, { sync: clean });
 		view.unmount();
 		await vi.advanceTimersByTimeAsync(120_000);
-		window.dispatchEvent(new Event('focus'));
+		globalThis.dispatchEvent(new Event('focus'));
 		expect(fetch).not.toHaveBeenCalled();
 	});
 });

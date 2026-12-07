@@ -26,7 +26,7 @@
 	let previewError = $state('');
 	let editorArea: HTMLDivElement | undefined = $state();
 	let previewRun = 0;
-	let first = true;
+	let isFirst = true;
 
 	async function updatePreview(source: string) {
 		const run = ++previewRun;
@@ -35,21 +35,23 @@
 			if (run !== previewRun) return;
 			preview = result;
 			previewError = '';
-		} catch (failure) {
-			if (run === previewRun) previewError = `The preview couldn’t be updated: ${errorMessage(failure)}`;
+		} catch (error_) {
+			if (run === previewRun) previewError = `The preview couldn’t be updated: ${errorMessage(error_)}`;
 		}
 	}
 
 	// The first run previews at once unless the page already has a parsed recipe.
 	$effect(() => {
 		const source = text;
-		if (first) {
-			first = false;
+		if (isFirst) {
+			isFirst = false;
 			if (!untrack(() => preview)) void updatePreview(source);
 			return;
 		}
 		const timer = setTimeout(() => void updatePreview(source), PREVIEW_DELAY);
-		return () => clearTimeout(timer);
+		return () => {
+			clearTimeout(timer);
+		};
 	});
 
 	async function insert(kind: SnippetKind) {

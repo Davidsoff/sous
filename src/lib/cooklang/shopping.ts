@@ -27,13 +27,12 @@ export type ShoppingEntry = ShoppingRef | ShoppingFree;
 
 function splitNameQuantity(text: string): { name: string; quantity: Quantity | null } {
 	const match = /^(.*?)\{([^}]*)\}$/.exec(text);
-	if (!match) return { name: text, quantity: null };
-	return { name: match[1].trim(), quantity: parseQuantity(match[2]) };
+	return match ? { name: match[1].trim(), quantity: parseQuantity(match[2]) } : { name: text, quantity: null };
 }
 
 function indentLevel(line: string): number {
 	const leading = line.slice(0, line.length - line.trimStart().length);
-	return Math.floor(leading.replace(/\t/g, '  ').length / 2);
+	return Math.floor(leading.replaceAll('\t', '  ').length / 2);
 }
 
 export function parseShoppingList(text: string): ShoppingEntry[] {
@@ -69,25 +68,25 @@ function braces(quantity: Quantity | null): string {
 	return text ? `{${text}}` : '';
 }
 
-function serializeRef(ref: ShoppingRef, level: number, lines: string[]) {
+function serializeReference(ref: ShoppingRef, level: number, lines: string[]) {
 	const indent = '  '.repeat(level);
 	lines.push(`${indent}${ref.optional ? '? ' : ''}./${ref.path}${braces(ref.quantity)}`);
 	for (const selection of ref.selections) {
 		lines.push(`${indent}  ? ${selection.name}${braces(selection.quantity)}`);
 	}
-	for (const child of ref.children) serializeRef(child, level + 1, lines);
+	for (const child of ref.children) serializeReference(child, level + 1, lines);
 }
 
 export function serializeShoppingList(entries: ShoppingEntry[]): string {
 	const lines: string[] = [];
 	for (const entry of entries) {
 		if (entry.kind === 'ref') {
-			serializeRef(entry, 0, lines);
+			serializeReference(entry, 0, lines);
 		} else {
 			lines.push(`${entry.name}${braces(entry.quantity)}`);
 		}
 	}
-	return lines.length ? lines.join('\n') + '\n' : '';
+	return lines.length > 0 ? lines.join('\n') + '\n' : '';
 }
 
 // The log is append-only, so the last `+`/`-` line for a name wins.
@@ -106,6 +105,6 @@ export function checkLine(name: string, checked: boolean): string {
 
 export function compactChecked(state: Map<string, boolean>, current: Iterable<string>): string {
 	const keep = new Set([...current].map(normalizeName));
-	const lines = [...state.entries()].filter(([name, checked]) => checked && keep.has(name)).map(([name]) => checkLine(name, true));
+	const lines = [...state].filter(([name, checked]) => checked && keep.has(name)).map(([name]) => checkLine(name, true));
 	return lines.join('');
 }

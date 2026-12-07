@@ -30,14 +30,18 @@ export function insertSnippet(text: string, start: number, end: number, kind: Sn
 			const at = before.length + token.length;
 			return { text: `${before}${token}}${after}`, selectionStart: at, selectionEnd: at };
 		}
-		case 'cookware':
+		case 'cookware': {
 			return place('#', selected || 'pan', '{}');
-		case 'timer':
+		}
+		case 'timer': {
 			return place('~{', /^\d/.test(selected) ? selected : '10', '%minutes}');
-		case 'section':
+		}
+		case 'section': {
 			return onOwnLine(text, start, end, `== ${selected || 'Section'} ==`);
-		case 'note':
+		}
+		case 'note': {
 			return onOwnLine(text, start, end, `> ${selected || 'Note'}`);
+		}
 	}
 }
 

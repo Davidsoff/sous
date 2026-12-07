@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const navigation = vi.hoisted(() => ({
-	goto: vi.fn(async () => {}),
-	invalidate: vi.fn(async () => {}),
-	invalidateAll: vi.fn(async () => {})
-}));
+const navigation = vi.hoisted(() => {
+	return {
+		goto: vi.fn(async () => {}),
+		invalidate: vi.fn(async () => {}),
+		invalidateAll: vi.fn(async () => {})
+	};
+});
 vi.mock('$app/navigation', () => navigation);
 
 const { navigate, refresh, refreshSync } = await import('./kit');

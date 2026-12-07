@@ -37,7 +37,7 @@ for (const [network, prefix] of [
 	privateRanges.addSubnet(network, prefix, 'ipv6');
 }
 
-const unbracket = (address: string) => address.replace(/^\[|\]$/g, '');
+const unbracket = (address: string) => address.replaceAll(/^\[|\]$/g, '');
 
 export function isPublicAddress(address: string): boolean {
 	const plain = unbracket(address);
@@ -61,15 +61,18 @@ export interface FetchedPage {
 	body: Buffer;
 }
 
-type LookupCallback = (error: NodeJS.ErrnoException | null, address?: string | LookupAddress[], family?: number) => void;
-
 export function guardedLookup(allowPrivate: boolean) {
+	type LookupCallback = (error: NodeJS.ErrnoException | null, address?: string | LookupAddress[], family?: number) => void;
 	return (hostname: string, options: { all?: boolean }, callback: LookupCallback) => {
 		dnsLookup(hostname, { all: true }, (error, addresses) => {
-			if (error) return callback(error);
+			if (error) {
+				callback(error);
+				return;
+			}
 			const bad = addresses.find((a) => !isPublicAddress(a.address));
 			if (!allowPrivate && bad) {
-				return callback(new ImportError(`${hostname} is on a private network, so it can't be imported from`, 403));
+				callback(new ImportError(`${hostname} is on a private network, so it can't be imported from`, 403));
+				return;
 			}
 			if (options.all) callback(null, addresses);
 			else callback(null, addresses[0].address, addresses[0].family);
@@ -80,21 +83,25 @@ export function guardedLookup(allowPrivate: boolean) {
 function decoder(encoding: string | undefined) {
 	switch (encoding?.toLowerCase()) {
 		case 'gzip':
-		case 'x-gzip':
+		case 'x-gzip': {
 			return createGunzip();
-		case 'deflate':
+		}
+		case 'deflate': {
 			return createInflate();
-		case 'br':
+		}
+		case 'br': {
 			return createBrotliDecompress();
-		default:
+		}
+		default: {
 			return null;
+		}
 	}
 }
 
 // pipeline() passes a dropped connection on to the decoder; pipe() would leave it waiting.
 function decode(response: IncomingMessage): Readable {
 	const unpack = decoder(response.headers['content-encoding']);
-	return unpack ? pipeline(response, unpack, () => undefined) : response;
+	return unpack ? pipeline(response, unpack, () => {}) : response;
 }
 
 function once(
@@ -119,16 +126,19 @@ function once(
 				const status = response.statusCode ?? 0;
 				if (status >= 300 && status < 400) {
 					response.resume();
-					return resolve({ status, location: response.headers.location ?? null, page: null });
+					resolve({ status, location: response.headers.location ?? null, page: null });
+					return;
 				}
 				if (status < 200 || status >= 400) {
 					response.resume();
-					return reject(new ImportError(`The site answered with HTTP ${status}`, 502));
+					reject(new ImportError(`The site answered with HTTP ${status}`, 502));
+					return;
 				}
 				const declared = Number(response.headers['content-length'] ?? 0);
 				if (declared > options.maxBytes) {
 					response.destroy();
-					return reject(new ImportError('That download is too large', 413));
+					reject(new ImportError('That download is too large', 413));
+					return;
 				}
 				const chunks: Buffer[] = [];
 				let size = 0;
@@ -143,19 +153,21 @@ function once(
 					}
 					chunks.push(chunk);
 				});
-				body.on('error', (error) => reject(new ImportError(`Could not load ${url.hostname}: ${error.message}`, 502)));
-				body.on('end', () =>
+				body.on('error', (error) => {
+					reject(new ImportError(`Could not load ${url.hostname}: ${error.message}`, 502));
+				});
+				body.on('end', () => {
 					resolve({
 						status,
 						location: null,
 						page: { url: url.href, contentType: response.headers['content-type'] ?? '', body: Buffer.concat(chunks) }
-					})
-				);
+					});
+				});
 			}
 		);
-		request.on('error', (error) =>
-			reject(error instanceof ImportError ? error : new ImportError(`Could not load ${url.hostname}: ${error.message}`, 502))
-		);
+		request.on('error', (error) => {
+			reject(error instanceof ImportError ? error : new ImportError(`Could not load ${url.hostname}: ${error.message}`, 502));
+		});
 		request.end();
 	});
 }

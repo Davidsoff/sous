@@ -3,8 +3,8 @@ import { createAgent } from '@ui-sdk/svelte/agent';
 import { expect, test } from 'vitest';
 import ConfirmDialog, { createConfirmDialog } from './ConfirmDialog.svelte';
 
-let approve = false;
-const agent = createAgent({ allow: (step) => !step.confirm || approve });
+let isApprove = false;
+const agent = createAgent({ allow: (step) => !step.confirm || isApprove });
 
 test('an agent needs a person to press the confirm button, but not to cancel', async () => {
 	const ask = createConfirmDialog();
@@ -33,7 +33,7 @@ test('an agent needs a person to press the confirm button, but not to cancel', a
 	expect(refused.error?.message).toMatch(/person/i);
 	expect(screen.getByRole('alertdialog')).toBeTruthy();
 
-	approve = true;
+	isApprove = true;
 	const result = await agent.act(press);
 	expect(result.ok, result.error?.message).toBe(true);
 	expect(await confirmed).toBe(true);

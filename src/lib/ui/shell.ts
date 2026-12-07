@@ -31,7 +31,7 @@ export function initials(name: string): string {
 	const words: string[] = name.match(/\S+/g) ?? [];
 	if (words.length === 0) return '?';
 	const first = words[0][0];
-	const last = words.length > 1 ? words[words.length - 1][0] : '';
+	const last = words.length > 1 ? (words.at(-1)?.[0] ?? '') : '';
 	return (first + last).toUpperCase();
 }
 
@@ -63,8 +63,7 @@ export function syncIndicator(sync: SyncState, online = true): SyncIndicator | n
 			detail: sync.remote ? 'Your latest edits will be committed and pushed shortly.' : 'Your latest edits will be committed shortly.'
 		};
 	}
-	if (sync.remote) return { tone: 'done', text: 'Synced', detail: null };
-	return null;
+	return sync.remote ? { tone: 'done', text: 'Synced', detail: null } : null;
 }
 
 // Cook mode fills the screen; the page carries its own way back.
@@ -72,7 +71,7 @@ export function hidesChrome(pathname: string): boolean {
 	return within(pathname, '/cook');
 }
 
-export const SYNC_POLL_BUSY_MS = 5_000;
+export const SYNC_POLL_BUSY_MS = 5000;
 export const SYNC_POLL_IDLE_MS = 60_000;
 
 export function syncPollDelay(sync: SyncState): number {
@@ -93,7 +92,7 @@ export function watchSync(env: SyncWatchEnv, initial: SyncState, onChange: (sync
 	let last = initial;
 	let timer: unknown = null;
 	let loading = false;
-	let stopped = false;
+	let isStopped = false;
 
 	function clear() {
 		env.clearTimeout(timer);
@@ -102,17 +101,17 @@ export function watchSync(env: SyncWatchEnv, initial: SyncState, onChange: (sync
 
 	// Every caller runs after clear(), so no timer is pending here.
 	function schedule() {
-		if (stopped || env.document.visibilityState !== 'visible') return;
+		if (isStopped || env.document.visibilityState !== 'visible') return;
 		timer = env.setTimeout(check, syncPollDelay(last));
 	}
 
 	async function check() {
-		if (stopped || loading) return;
+		if (isStopped || loading) return;
 		clear();
 		loading = true;
 		try {
 			last = await env.load();
-			if (!stopped) onChange(last);
+			if (!isStopped) onChange(last);
 		} catch {
 			// A failed status check keeps the last known state; the next poll tries again.
 		} finally {
@@ -130,7 +129,7 @@ export function watchSync(env: SyncWatchEnv, initial: SyncState, onChange: (sync
 	env.window.addEventListener('focus', wake);
 	schedule();
 	return () => {
-		stopped = true;
+		isStopped = true;
 		clear();
 		env.document.removeEventListener('visibilitychange', wake);
 		env.window.removeEventListener('focus', wake);

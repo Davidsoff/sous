@@ -1,4 +1,4 @@
-import { isIsoWeek, isoWeek, parseIsoDate, weekDates } from '../cooklang/calendar';
+import { isoWeek, parseIsoDate, weekDates } from '../cooklang/calendar';
 import { isServingsUnit, servingsAmount, servingsLabel } from '../cooklang/dinner';
 import { firstNumber, quantityText, quantityToCooklang } from '../cooklang/quantity';
 import type { Quantity, RecipeSummary } from '../cooklang/types';
@@ -18,8 +18,6 @@ export function localIsoDate(date: Date = new Date()): string {
 export function currentWeek(date: Date = new Date()): string {
 	return isoWeek(localIsoDate(date));
 }
-
-export const isPlanWeek = isIsoWeek;
 
 export function planUrl(week: string): string {
 	return `/plan/${week}`;
@@ -52,10 +50,10 @@ function sameText(a: string, b: string): boolean {
 	return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
-export function mealLabels(used: Array<string | null>): string[] {
+export function mealLabels(used: (string | null)[]): string[] {
 	const labels = [...MEAL_LABELS];
 	for (const label of used) {
-		if (label?.trim() && !labels.some((known) => sameText(known, label))) labels.push(label.trim());
+		if (label?.trim() && labels.every((known) => !sameText(known, label))) labels.push(label.trim());
 	}
 	return labels;
 }
@@ -64,16 +62,16 @@ export function mealHeading(label: string | null): string {
 	return label?.trim() || 'Meal';
 }
 
-export function recipeOptions(recipes: PlanRecipe[]): Array<{ value: string; label: string; keywords: string[] }> {
+export function recipeOptions(recipes: PlanRecipe[]): { value: string; label: string; keywords: string[] }[] {
 	const counts = new Map<string, number>();
 	for (const recipe of recipes) counts.set(recipe.title.toLowerCase(), (counts.get(recipe.title.toLowerCase()) ?? 0) + 1);
 	return recipes
 		.map((recipe) => {
-			const shared = (counts.get(recipe.title.toLowerCase()) ?? 0) > 1;
+			const isShared = (counts.get(recipe.title.toLowerCase()) ?? 0) > 1;
 			const where = recipe.folder || 'top folder';
 			return {
 				value: recipe.path,
-				label: shared ? `${recipe.title} (${where})` : recipe.title,
+				label: isShared ? `${recipe.title} (${where})` : recipe.title,
 				keywords: [...recipe.tags, ...recipe.ingredients, recipe.folder].filter(Boolean)
 			};
 		})
@@ -83,8 +81,7 @@ export function recipeOptions(recipes: PlanRecipe[]): Array<{ value: string; lab
 // A recipe without its own servings (base null or 0) cannot scale to a number of servings.
 export function servingsQuantity(servings: number | null, base: number | null = 1): string | null {
 	const count = servings ?? 0;
-	if (!base || count <= 0) return null;
-	return quantityToCooklang(servingsAmount(count));
+	return !base || count <= 0 ? null : quantityToCooklang(servingsAmount(count));
 }
 
 export function entryServings(quantity: Quantity | null, recipeServings: number | null): number | null {
@@ -115,9 +112,9 @@ export interface AddMeal {
 
 export function addMealBody(meal: AddMeal): Record<string, unknown> {
 	const label = meal.label?.trim() || null;
-	if (meal.recipe)
-		return { action: 'add', date: meal.date, label, path: meal.recipe, quantity: servingsQuantity(meal.servings, meal.baseServings) };
-	return { action: 'add', date: meal.date, label, name: meal.name.trim() };
+	return meal.recipe
+		? { action: 'add', date: meal.date, label, path: meal.recipe, quantity: servingsQuantity(meal.servings, meal.baseServings) }
+		: { action: 'add', date: meal.date, label, name: meal.name.trim() };
 }
 
 export interface EntryRef {
@@ -135,8 +132,7 @@ export function moveBody(ref: EntryRef, toDate: string, toLabel: string | null):
 }
 
 export function chosenLabel(choice: string | null, custom: string): string | null {
-	if (choice === CUSTOM_LABEL) return custom.trim() || null;
-	return choice?.trim() || null;
+	return choice === CUSTOM_LABEL ? custom.trim() || null : choice?.trim() || null;
 }
 
 export function labelChoice(label: string | null, labels: string[]): { choice: string; custom: string } {
@@ -145,7 +141,7 @@ export function labelChoice(label: string | null, labels: string[]): { choice: s
 	return known ? { choice: known, custom: '' } : { choice: CUSTOM_LABEL, custom: label.trim() };
 }
 
-export function plannedCount(days: Array<{ meals: Array<{ entries: unknown[] }> }>): number {
+export function plannedCount(days: { meals: { entries: unknown[] }[] }[]): number {
 	return days.reduce((sum, day) => sum + day.meals.reduce((n, meal) => n + meal.entries.length, 0), 0);
 }
 
@@ -157,3 +153,5 @@ export function dinnerText(dinner: { servings: number | null; changed: boolean }
 export function dinnerServingsBody(week: string, date: string | null, servings: number | null): Record<string, unknown> {
 	return date === null ? { action: 'set-dinner-servings', week, servings } : { action: 'set-dinner-servings', week, date, servings };
 }
+
+export { isIsoWeek as isPlanWeek } from '../cooklang/calendar';

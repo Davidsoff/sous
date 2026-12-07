@@ -24,10 +24,10 @@ describe('loadConfig', () => {
 				trustedProxies: [],
 				devUser: { id: 'cook', name: 'cook', email: 'cook@localhost' }
 			},
-			llm: { model: null, visionModel: null, baseUrl: null, apiKey: null, maxOutputTokens: 16000 },
+			llm: { model: null, visionModel: null, baseUrl: null, apiKey: null, maxOutputTokens: 16_000 },
 			plansDir: 'Plans',
 			commitDelayMs: 20_000,
-			syncDelayMs: 3_000,
+			syncDelayMs: 3000,
 			syncIntervalMs: 60_000,
 			maxImageBytes: 15 * 1024 * 1024,
 			allowPrivateImportHosts: false

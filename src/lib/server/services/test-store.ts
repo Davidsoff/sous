@@ -2,11 +2,11 @@ import { vi } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { RecipeStore } from '../store';
-import { committer, repoAt, tempDir } from '../test-helpers';
+import { committer, repoAt as repositoryAt, tempDir } from '../test-helpers';
 
 export async function seededStore(files: Record<string, string>): Promise<{ store: RecipeStore; cleanup: () => Promise<void> }> {
 	const root = tempDir();
-	const store = new RecipeStore(repoAt(join(root.dir, 'repo'), null), {
+	const store = new RecipeStore(repositoryAt(join(root.dir, 'repo'), null), {
 		commitDelayMs: 60_000,
 		syncDelayMs: 60_000,
 		syncIntervalMs: 0,
@@ -35,11 +35,11 @@ export function holdFirstRead(store: RecipeStore, file: string): { reached: Prom
 	const gate = new Promise<void>((resolve) => (release = resolve));
 	const reached = new Promise<void>((resolve) => (reach = resolve));
 	const read = store.readData.bind(store);
-	let held = false;
+	let isHeld = false;
 	vi.spyOn(store, 'readData').mockImplementation(async (name) => {
 		const text = await read(name);
-		if (name === file && !held) {
-			held = true;
+		if (name === file && !isHeld) {
+			isHeld = true;
 			reach();
 			await gate;
 		}

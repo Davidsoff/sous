@@ -59,9 +59,9 @@ describe('CookTimers', () => {
 		const timers = new CookTimers({ onFinish, tickMs: 1000 });
 		const short = timers.start('Toast', 5);
 		timers.start('Stew', 600);
-		vi.advanceTimersByTime(4_000);
+		vi.advanceTimersByTime(4000);
 		expect(onFinish).not.toHaveBeenCalled();
-		vi.advanceTimersByTime(1_000);
+		vi.advanceTimersByTime(1000);
 		expect(onFinish).toHaveBeenCalledTimes(1);
 		expect(onFinish).toHaveBeenCalledWith(expect.objectContaining({ id: short, label: 'Toast' }));
 		vi.advanceTimersByTime(10_000);

@@ -46,7 +46,7 @@
 	const highlighted = $derived(step ? stepIngredientKeys(data.parsed, step.step) : new Set<string>());
 	let ready = $state<Record<string, boolean>>({});
 
-	let askedPermission = false;
+	let isAskedPermission = false;
 	const timers = new CookTimers({
 		onFinish(timer) {
 			toast.warning(`${timer.label} is done`, { description: title, priority: 'assertive' });
@@ -56,7 +56,7 @@
 	setCookTimers(timers);
 
 	onMount(() => {
-		units = loadUnitSystem(() => globalThis.localStorage);
+		units = loadUnitSystem(() => localStorage);
 		const release = keepScreenOn({ wakeLock: (navigator as WakeLockEnv).wakeLock, document });
 		return () => {
 			release();
@@ -76,8 +76,8 @@
 	}
 
 	function startTimer(piece: Extract<StepPiece, { kind: 'timer' }>) {
-		if (!askedPermission) {
-			askedPermission = true;
+		if (!isAskedPermission) {
+			isAskedPermission = true;
 			void askNotificationPermission(browserAlarmEnv());
 		}
 		const label = timerName(piece.name, piece.label, current + 1);
@@ -98,7 +98,7 @@
 <div class="cook">
 	<PageHeader {title}>
 		{#snippet actions()}
-			{#if steps.length}
+			{#if steps.length > 0}
 				<Dialog>
 					<DialogTrigger>All steps</DialogTrigger>
 					<DialogBackdrop />
@@ -112,7 +112,9 @@
 										<DialogClose
 											class="overview-step"
 											aria-current={item.number - 1 === current ? 'step' : undefined}
-											onclick={() => go(item.number - 1)}
+											onclick={() => {
+												go(item.number - 1);
+											}}
 										>
 											<span class="overview-number">Step {item.number}</span>
 											<span class="overview-text">{preview(item)}</span>
@@ -143,14 +145,21 @@
 					</ProgressTrack>
 				</Progress>
 				{#if step.section}<p class="section">{step.section}</p>{/if}
-				{#each step.notes as note, i (i)}
+				{#each step.notes as note, index_ (index_)}
 					<p class="note">{note}</p>
 				{/each}
 				<p class="step-text" aria-live="polite">
 					<StepText {pieces}>
 						{#snippet timer(piece)}
 							{#if piece.seconds}
-								<Button class="timer-button" onclick={() => startTimer(piece)}>Start {piece.label}</Button>
+								<Button
+									class="timer-button"
+									onclick={() => {
+										startTimer(piece);
+									}}
+								>
+									Start {piece.label}
+								</Button>
 							{:else}
 								<span class="timer-label">{piece.label}</span>
 							{/if}
@@ -158,19 +167,39 @@
 					</StepText>
 				</p>
 				<div class="step-nav">
-					<Button disabled={current === 0} onclick={() => go(current - 1)}>Previous</Button>
-					<Button data-variant="solid" disabled={current === steps.length - 1} onclick={() => go(current + 1)}>Next</Button>
+					<Button
+						disabled={current === 0}
+						onclick={() => {
+							go(current - 1);
+						}}
+					>
+						Previous
+					</Button>
+					<Button
+						data-variant="solid"
+						disabled={current === steps.length - 1}
+						onclick={() => {
+							go(current + 1);
+						}}
+					>
+						Next
+					</Button>
 				</div>
 			</section>
 
 			<section class="ingredients" aria-labelledby="cook-ingredients">
 				<h2 id="cook-ingredients">Ingredients</h2>
-				{#if rows.length}
+				{#if rows.length > 0}
 					<ul>
 						{#each rows as row (row.key)}
 							<li data-current={highlighted.has(row.key) || undefined} data-ready={ready[row.key] || undefined}>
 								<label>
-									<Checkbox checked={ready[row.key] ?? false} onCheckedChange={(checked) => setReady(row.key, checked)}>
+									<Checkbox
+										checked={ready[row.key] ?? false}
+										onCheckedChange={(checked) => {
+											setReady(row.key, checked);
+										}}
+									>
 										<CheckboxIndicator>
 											<Icon name="check" class="check-icon" />
 										</CheckboxIndicator>
@@ -179,7 +208,7 @@
 										{#if row.amount}<span class="amount">{row.amount}</span>{/if}
 										<span class="name">{row.name}</span>
 										{#if row.optional}<span class="muted">optional</span>{/if}
-										{#if row.notes.length}<span class="muted">{row.notes.join('; ')}</span>{/if}
+										{#if row.notes.length > 0}<span class="muted">{row.notes.join('; ')}</span>{/if}
 									</span>
 								</label>
 								{#if highlighted.has(row.key)}<span class="in-step">This step</span>{/if}

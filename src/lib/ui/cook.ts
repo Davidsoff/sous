@@ -8,8 +8,7 @@ export function exitUrl(path: string, servings: number | null): string {
 }
 
 export function clampStep(index: number, count: number): number {
-	if (count <= 0) return 0;
-	return Math.min(count - 1, Math.max(0, index));
+	return count <= 0 ? 0 : Math.min(count - 1, Math.max(0, index));
 }
 
 export type StepKey = 'previous' | 'next' | null;
@@ -26,13 +25,11 @@ export interface KeyLike {
 
 function isEditable(target: EventTarget | null | undefined): boolean {
 	const element = target as { tagName?: string; isContentEditable?: boolean } | null | undefined;
-	if (!element?.tagName) return false;
-	return element.isContentEditable === true || ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName);
+	return element?.tagName ? element.isContentEditable === true || ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName) : false;
 }
 
 export function stepKey(event: KeyLike): StepKey {
-	if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null;
-	if (isEditable(event.target)) return null;
+	if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isEditable(event.target)) return null;
 	if (event.key === 'ArrowLeft') return 'previous';
 	if (event.key === 'ArrowRight') return 'next';
 	return null;
@@ -168,13 +165,13 @@ export function keepScreenOn(env: WakeLockEnv): () => void {
 	const { wakeLock, document } = env;
 	if (!wakeLock) return () => {};
 	let sentinel: WakeLockSentinelLike | null = null;
-	let active = true;
+	let isActive = true;
 
 	const acquire = async () => {
-		if (!active || (sentinel && !sentinel.released)) return;
+		if (!isActive || (sentinel && !sentinel.released)) return;
 		try {
 			const next = await wakeLock.request('screen');
-			if (active) sentinel = next;
+			if (isActive) sentinel = next;
 			else await next.release();
 		} catch {
 			// The browser refuses while the page is hidden or on low battery; the next visibility change retries.
@@ -187,7 +184,7 @@ export function keepScreenOn(env: WakeLockEnv): () => void {
 	void acquire();
 	document?.addEventListener('visibilitychange', onVisibility);
 	return () => {
-		active = false;
+		isActive = false;
 		document?.removeEventListener('visibilitychange', onVisibility);
 		if (sentinel && !sentinel.released) void sentinel.release().catch(() => {});
 		sentinel = null;

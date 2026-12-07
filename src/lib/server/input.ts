@@ -37,8 +37,7 @@ export function text(body: Body, key: string, options: { max?: number; allowEmpt
 
 export function optionalText(body: Body, key: string, options: { max?: number } = {}): string | null {
 	const value = body[key];
-	if (value === undefined || value === null || value === '') return null;
-	return text(body, key, { ...options, allowEmpty: true });
+	return value === undefined || value === null || value === '' ? null : text(body, key, { ...options, allowEmpty: true });
 }
 
 export function integer(body: Body, key: string, min = 0): number {
@@ -66,7 +65,7 @@ export function quantity(body: Body, key: string): Quantity | null {
 	if (value === undefined || value === null) return null;
 	if (Number.isFinite(value) && (value as number) > 0)
 		return { value: { kind: 'number', value: value as number }, unit: null, scalable: true };
-	if (typeof value === 'string' && value.length <= 100 && !/[{}\n]/.test(value)) return parseQuantity(value);
+	if (typeof value === 'string' && value.length <= 100 && !/[\n{}]/.test(value)) return parseQuantity(value);
 	throw new InputError(`"${key}" must be an amount like 2 or 2%kg`);
 }
 

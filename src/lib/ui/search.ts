@@ -10,7 +10,7 @@ export interface LibraryFilter {
 }
 
 function fold(text: string): string {
-	return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+	return text.normalize('NFD').replaceAll(/\p{M}/gv, '').toLowerCase();
 }
 
 export interface SearchEntry {
@@ -21,13 +21,15 @@ export interface SearchEntry {
 
 // join() writes null fields as empty strings.
 export function searchIndex(recipes: RecipeSummary[]): SearchEntry[] {
-	return recipes.map((recipe) => ({
-		recipe,
-		text: fold(
-			[recipe.title, recipe.description, recipe.folder, recipe.course, recipe.cuisine, ...recipe.tags, ...recipe.ingredients].join('\n')
-		),
-		tags: recipe.tags.map(fold)
-	}));
+	return recipes.map((recipe) => {
+		return {
+			recipe,
+			text: fold(
+				[recipe.title, recipe.description, recipe.folder, recipe.course, recipe.cuisine, ...recipe.tags, ...recipe.ingredients].join('\n')
+			),
+			tags: recipe.tags.map(fold)
+		};
+	});
 }
 
 export function filterRecipes(index: SearchEntry[], filter: LibraryFilter): RecipeSummary[] {
@@ -43,12 +45,15 @@ export function filterRecipes(index: SearchEntry[], filter: LibraryFilter): Reci
 		.map(({ recipe }) => recipe);
 	const byTitle = (a: RecipeSummary, b: RecipeSummary) => a.title.localeCompare(b.title);
 	switch (filter.sort) {
-		case 'time':
+		case 'time': {
 			return matches.sort((a, b) => (a.totalTime ?? Infinity) - (b.totalTime ?? Infinity) || byTitle(a, b));
-		case 'folder':
+		}
+		case 'folder': {
 			return matches.sort((a, b) => a.folder.localeCompare(b.folder) || byTitle(a, b));
-		default:
+		}
+		default: {
 			return matches.sort(byTitle);
+		}
 	}
 }
 

@@ -26,7 +26,7 @@ afterEach(() => {
 
 function show(data = pantryData()) {
 	render(OverlayHost);
-	return render(Page, { data, params: {}, form: undefined } as unknown as PageProps);
+	return render(Page, { data, params: {}, form: undefined });
 }
 
 function posted(call = 0) {
@@ -34,10 +34,11 @@ function posted(call = 0) {
 	return { url, method: init.method, body: JSON.parse(init.body) };
 }
 
-const rowText = (region: HTMLElement) =>
-	within(region)
+const rowText = (region: HTMLElement) => {
+	return within(region)
 		.getAllByRole('listitem')
-		.map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
+		.map((li) => li.textContent?.replaceAll(/\s+/g, ' ').trim());
+};
 
 describe('pantry page', () => {
 	it('groups items by section with quantities, dates and badges', () => {
@@ -60,7 +61,9 @@ describe('pantry page', () => {
 		vi.setSystemTime(new Date(2026, 11, 6, 0, 30));
 		show();
 		const fridge = screen.getByRole('region', { name: 'fridge' });
-		await waitFor(() => expect(within(fridge).getByText('Expires tomorrow')).toBeTruthy());
+		await waitFor(() => {
+			expect(within(fridge).getByText('Expires tomorrow')).toBeTruthy();
+		});
 		expect(within(fridge).queryByText('Expires in 2 days')).toBeNull();
 	});
 
@@ -98,7 +101,9 @@ describe('pantry page', () => {
 			}
 		});
 		expect(kit.refresh).toHaveBeenCalled();
-		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+		await waitFor(() => {
+			expect(screen.queryByRole('dialog')).toBeNull();
+		});
 	});
 
 	it('edits an item from its menu, renaming it and moving it to another section', async () => {
@@ -161,7 +166,9 @@ describe('pantry page', () => {
 		await user.click(screen.getByRole('button', { name: 'Actions for Rice' }));
 		await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
 		await user.click(await screen.findByRole('button', { name: 'Keep it' }));
-		await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+		await waitFor(() => {
+			expect(screen.queryByRole('alertdialog')).toBeNull();
+		});
 		expect(fetch).not.toHaveBeenCalled();
 	});
 

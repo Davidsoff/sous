@@ -10,9 +10,8 @@ export const GET: RequestHandler = async ({ locals, params }) => {
 	return json(recipe);
 };
 
-export const PUT: RequestHandler = async ({ locals, params, request }) => {
-	return json(await updateRecipe(locals.app.store, authorOf(locals.user), params.path, await readJson(request)));
-};
+export const PUT: RequestHandler = async ({ locals, params, request }) =>
+	json(await updateRecipe(locals.app.store, authorOf(locals.user), params.path, await readJson(request)));
 
 export const DELETE: RequestHandler = async ({ locals, params }) => {
 	await locals.app.store.delete(params.path, authorOf(locals.user));

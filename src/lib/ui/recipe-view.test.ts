@@ -34,7 +34,7 @@ describe('servingsFactor', () => {
 
 describe('displayAmount', () => {
 	it('scales and converts', () => {
-		const milk = recipe.ingredients.find((i) => i.name === 'milk')!.quantity;
+		const milk = recipe.ingredients.find((index) => index.name === 'milk')!.quantity;
 		expect(displayAmount(milk, 2, 'original')).toBe('500 ml');
 		expect(displayAmount(milk, 1, 'imperial')).toMatch(/cup/);
 		expect(displayAmount(null, 2, 'original')).toBeNull();
