@@ -1,6 +1,6 @@
 import { parseRecipe } from '../cooklang/parse';
 import type { Author } from '../git';
-import { asObject, flag, integer, InputError, oneOf, optionalText, quantity, text, textList, type Body } from '../input';
+import { asObject, hasFlag, integer, InputError, oneOf, optionalText, quantity, text, textList, type Body } from '../input';
 import { fileNameFor, recipePath } from '../paths';
 import type { RecipeStore } from '../store';
 import { addToPlan, checkDate, moveInPlan, removeFromPlan, setDinnerServings } from '../services/plan';
@@ -16,7 +16,8 @@ export function freePath(store: RecipeStore, folder: string | null, title: strin
 	const base = fileNameFor(title);
 	const prefix = folder?.trim() ? `${recipePath(folder)}/` : '';
 	for (let n = 1; ; n++) {
-		const path = recipePath(`${prefix}${n === 1 ? base : `${base} ${n}`}`);
+		const name = n === 1 ? base : `${base} ${String(n)}`;
+		const path = recipePath(`${prefix}${name}`);
 		if (!store.exists(path)) return path;
 	}
 }
@@ -26,13 +27,13 @@ export async function createRecipe(store: RecipeStore, author: Author, body: Bod
 	const explicit = optionalText(body, 'path', { max: 1000 });
 	const title = optionalText(body, 'title', { max: 300 }) ?? parseRecipe(content).meta.title ?? '';
 	const path = explicit ? recipePath(explicit) : freePath(store, optionalText(body, 'folder', { max: 800 }), title);
-	return store.save(path, content, author, { message: optionalText(body, 'message', { max: 500 }) ?? undefined });
+	return store.save(path, content, author, { message: optionalText(body, 'message', { max: 500 }) });
 }
 
 export async function updateRecipe(store: RecipeStore, author: Author, path: string, body: Body) {
 	const content = text(body, 'text', { max: MAX_RECIPE });
 	const target = optionalText(body, 'path', { max: 1000 }) ?? path;
-	return store.save(target, content, author, { previousPath: path, message: optionalText(body, 'message', { max: 500 }) ?? undefined });
+	return store.save(target, content, author, { previousPath: path, message: optionalText(body, 'message', { max: 500 }) });
 }
 
 const SHOPPING_ACTIONS = ['add-recipes', 'add-items', 'update', 'remove', 'remove-items', 'check', 'clear', 'remove-checked'] as const;
@@ -40,7 +41,7 @@ const SHOPPING_ACTIONS = ['add-recipes', 'add-items', 'update', 'remove', 'remov
 export async function shoppingAction(store: RecipeStore, author: Author, body: Body): Promise<void> {
 	switch (oneOf(body, 'action', SHOPPING_ACTIONS)) {
 		case 'add-recipes': {
-			const list = body.recipes;
+			const { recipes: list } = body;
 			if (!Array.isArray(list) || list.length === 0 || list.length > 100) throw new InputError('"recipes" must list 1 to 100 recipes');
 			const refs = list.map((item) => {
 				const ref = asObject(item, 'Each recipe');
@@ -65,7 +66,7 @@ export async function shoppingAction(store: RecipeStore, author: Author, body: B
 			return removeItems(store, author, textList(body, 'names'));
 		}
 		case 'check': {
-			return setChecked(store, author, textList(body, 'names'), flag(body, 'checked'));
+			return setChecked(store, author, textList(body, 'names'), hasFlag(body, 'checked'));
 		}
 		case 'clear': {
 			return clearList(store, author);
@@ -79,9 +80,10 @@ export async function shoppingAction(store: RecipeStore, author: Author, body: B
 const PLAN_ACTIONS = ['add', 'remove', 'move', 'set-dinner-servings'] as const;
 
 function optionalServings(body: Body): number | null {
-	if (body.servings === undefined || body.servings === null) return null;
+	const { servings: given } = body;
+	if (given === undefined || given === null) return null;
 	const servings = integer(body, 'servings', 1);
-	if (servings > MAX_SERVINGS) throw new InputError(`"servings" must be ${MAX_SERVINGS} or less`);
+	if (servings > MAX_SERVINGS) throw new InputError(`"servings" must be ${String(MAX_SERVINGS)} or less`);
 	return servings;
 }
 
@@ -92,7 +94,7 @@ function mealLabel(body: Body, key: string): string | null {
 	return label;
 }
 
-export async function planAction(store: RecipeStore, author: Author, plansDir: string, body: Body): Promise<void> {
+export async function planAction(store: RecipeStore, author: Author, plansDirectory: string, body: Body): Promise<void> {
 	switch (oneOf(body, 'action', PLAN_ACTIONS)) {
 		case 'add': {
 			const date = checkDate(text(body, 'date', { max: 10 }));
@@ -104,17 +106,17 @@ export async function planAction(store: RecipeStore, author: Author, plansDir: s
 				: {
 						kind: 'ingredient' as const,
 						name: text(body, 'name', { max: 200 })
-							.replaceAll(/[\n,@{}]/g, ' ')
+							.replaceAll(/[\n,@\{\}]/gv, ' ')
 							.trim(),
 						quantity: amount
 					};
-			return addToPlan(store, author, plansDir, date, label, entry);
+			return addToPlan(store, author, plansDirectory, date, label, entry);
 		}
 		case 'remove': {
 			await removeFromPlan(
 				store,
 				author,
-				plansDir,
+				plansDirectory,
 				checkDate(text(body, 'date', { max: 10 })),
 				integer(body, 'meal'),
 				integer(body, 'entry')
@@ -124,12 +126,12 @@ export async function planAction(store: RecipeStore, author: Author, plansDir: s
 		case 'move': {
 			const from = { date: checkDate(text(body, 'date', { max: 10 })), meal: integer(body, 'meal'), entry: integer(body, 'entry') };
 			const to = { date: checkDate(text(body, 'toDate', { max: 10 }), 'toDate'), label: mealLabel(body, 'toLabel') };
-			return moveInPlan(store, author, plansDir, from, to);
+			return moveInPlan(store, author, plansDirectory, from, to);
 		}
 		case 'set-dinner-servings': {
 			const week = text(body, 'week', { max: 8 });
 			const date = optionalText(body, 'date', { max: 10 });
-			return setDinnerServings(store, author, plansDir, week, date === null ? null : checkDate(date), optionalServings(body));
+			return setDinnerServings(store, author, plansDirectory, week, date === null ? null : checkDate(date), optionalServings(body));
 		}
 	}
 }
@@ -140,7 +142,7 @@ function pantryItem(body: Body): PantryItem {
 	const date = (key: string) => {
 		const value = optionalText(body, key, { max: 20 });
 		const isValid =
-			value === null || (/^(\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4})$/.test(value.trim()) && parsePantryDate(value) !== null);
+			value === null || (/^(?:\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4})$/v.test(value.trim()) && parsePantryDate(value) !== null);
 		if (!isValid) throw new InputError(`"${key}" must be a real date like 2026-12-04 or 04.12.2026`);
 		return value?.trim() ?? null;
 	};
@@ -155,15 +157,17 @@ function pantryItem(body: Body): PantryItem {
 }
 
 function original(body: Body): { name: string; section: string } | null {
-	if (body.original === undefined || body.original === null) return null;
-	const value = asObject(body.original, '"original"');
+	const { original: given } = body;
+	if (given === undefined || given === null) return null;
+	const value = asObject(given, '"original"');
 	return { name: text(value, 'name', { max: 200 }), section: text(value, 'section', { max: 100 }) };
 }
 
 export async function pantryAction(store: RecipeStore, author: Author, body: Body): Promise<void> {
 	switch (oneOf(body, 'action', PANTRY_ACTIONS)) {
 		case 'save': {
-			return savePantryItem(store, author, pantryItem(body.item === undefined ? {} : asObject(body.item, '"item"')), original(body));
+			const { item } = body;
+			return savePantryItem(store, author, pantryItem(item === undefined ? {} : asObject(item, '"item"')), original(body));
 		}
 		case 'delete': {
 			return deletePantryItem(store, author, { name: text(body, 'name', { max: 200 }), section: text(body, 'section', { max: 100 }) });

@@ -14,7 +14,8 @@ describe('errors', () => {
 		expect(statusFor(new GitError('x', [], ''))).toBe(502);
 		expect(statusFor(new StoreError('x', 399))).toBeNull();
 		expect(statusFor(new StoreError('x', 600))).toBeNull();
-		expect(statusFor(Object.assign(new Error('x'), { status: '404' }))).toBeNull();
+		const textStatus = Object.assign(new Error('x'), { status: '404' });
+		expect(statusFor(textStatus)).toBeNull();
 		expect(statusFor(new Error('x'))).toBeNull();
 		expect(statusFor({ status: 404 })).toBeNull();
 	});

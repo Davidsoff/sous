@@ -9,13 +9,25 @@ const good = '```cooklang\n---\ntitle: Soup\n---\nBoil @water{1%l}.\n```';
 
 afterEach(() => vi.unstubAllGlobals());
 
+// The pattern that extractCooklang replaces, as [source, flags].
+const OLD_FENCE = [String.raw`\`\`\`[^\n]*\n([\s\S]*?)\`\`\``, ''] as const;
+
 // Sends one request through the provider and returns where it went and with which headers.
 async function firstRequest(spec: string, extra = {}): Promise<{ url: string; headers: Headers }> {
 	const fetch = vi.fn(async () => new Response('{}', { status: 500 }));
 	vi.stubGlobal('fetch', fetch);
-	await generateText({ model: createModel(spec, { ...config, ...extra }), prompt: 'x', maxRetries: 0 }).catch(() => {});
+	try {
+		await generateText({ model: createModel(spec, { ...config, ...extra }), prompt: 'x', maxRetries: 0 });
+	} catch {
+		// The stub answers with HTTP 500. Only the request matters.
+	}
 	const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
 	return { url: url, headers: new Headers(init.headers) };
+}
+
+function ids(spec: string, extra = {}): string[] {
+	const model = createModel(spec, { ...config, ...extra }) as { provider: string; modelId: string };
+	return [model.provider, model.modelId];
 }
 
 describe('models', () => {
@@ -30,17 +42,13 @@ describe('models', () => {
 	});
 
 	it('builds models for every provider', () => {
-		const ids = (spec: string, extra = {}) => {
-			const model = createModel(spec, { ...config, ...extra }) as { provider: string; modelId: string };
-			return [model.provider, model.modelId];
-		};
 		expect(ids('anthropic:claude-opus-5-5')).toEqual(['anthropic.messages', 'claude-opus-5-5']);
 		expect(ids('openai:gpt-5')[1]).toBe('gpt-5');
-		expect(ids('openai:gpt-5')[0]).toMatch(/^openai\./);
+		expect(ids('openai:gpt-5')[0]).toMatch(/^openai\./v);
 		expect(ids('google:gemini-3-pro')[1]).toBe('gemini-3-pro');
 		expect(ids('ollama:llama3.2')).toEqual(['ollama.chat', 'llama3.2']);
 		expect(ids('openrouter:meta/llama')).toEqual(['openrouter.chat', 'meta/llama']);
-		expect(ids('vllm:qwen', { baseUrl: 'http://vllm:8000/v1' })).toEqual(['vllm.chat', 'qwen']);
+		expect(ids('vllm:qwen', { baseUrl: 'https://vllm:8000/v1' })).toEqual(['vllm.chat', 'qwen']);
 		expect(() => createModel('vllm:qwen', config)).toThrow(
 			'Unknown LLM provider "vllm". Use one of anthropic, openai, google, openai-compatible, ollama,'
 		);
@@ -48,13 +56,13 @@ describe('models', () => {
 
 	it('sends the API key to the configured address', async () => {
 		const anthropic = await firstRequest('anthropic:claude-opus-5-5', { baseUrl: 'https://llm.example/anthropic' });
-		expect(anthropic.url).toMatch(/^https:\/\/llm\.example\/anthropic\//);
+		expect(anthropic.url).toMatch(/^https:\/\/llm\.example\/anthropic\//v);
 		expect(anthropic.headers.get('x-api-key')).toBe('k');
 		const openai = await firstRequest('openai:gpt-5', { baseUrl: 'https://llm.example/openai' });
-		expect(openai.url).toMatch(/^https:\/\/llm\.example\/openai\//);
+		expect(openai.url).toMatch(/^https:\/\/llm\.example\/openai\//v);
 		expect(openai.headers.get('authorization')).toBe('Bearer k');
 		const google = await firstRequest('google:gemini-3-pro', { baseUrl: 'https://llm.example/google' });
-		expect(google.url).toMatch(/^https:\/\/llm\.example\/google\//);
+		expect(google.url).toMatch(/^https:\/\/llm\.example\/google\//v);
 		expect(google.headers.get('x-goog-api-key')).toBe('k');
 		const ollama = await firstRequest('ollama:llama3.2');
 		expect(ollama.url).toBe('http://localhost:11434/v1/chat/completions');
@@ -82,6 +90,28 @@ describe('extractCooklang', () => {
 		expect(extractCooklang('  ')).toBe('');
 		expect(extractCooklang('```Cooklang soup.cook\nBoil @water.\n```')).toBe('Boil @water.\n');
 	});
+
+	it('finds the same code block as the old pattern', () => {
+		const old = new RegExp(...OLD_FENCE);
+		const pieces = ['```', '`', '\n', 'a', ' '];
+		let state = 3;
+		for (let round = 0; round < 2000; round++) {
+			const reply = Array.from({ length: round % 12 }, () => {
+				state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
+				return pieces[state % pieces.length];
+			}).join('');
+			const match = old.exec(reply);
+			expect(extractCooklang(reply), JSON.stringify(reply)).toBe(extractCooklang(match ? (match.at(1) ?? '') : reply));
+		}
+		expect(extractCooklang('```\n```')).toBe('');
+		expect(extractCooklang('a```b\nc```d```')).toBe('c\n');
+	});
+
+	it('reads 50,000 backticks in under 100 ms', () => {
+		const start = performance.now();
+		extractCooklang('`'.repeat(50_000));
+		expect(performance.now() - start).toBeLessThan(100);
+	});
 });
 
 describe('problems', () => {
@@ -91,7 +121,7 @@ describe('problems', () => {
 		expect(problems('---\ntitle: x\n---\n')).toEqual(['No ingredients are marked with @.', 'There are no steps.']);
 		expect(problems('Add @a{1%cup} and @a{=2%l}.').some((p) => p.includes('Error'))).toBe(false);
 		expect(problems('Boil @water{1%}.')).toEqual([]);
-		expect(problems('Add @&missing{1}.')).toEqual([expect.stringMatching(/^Error: Reference not found: missing/)]);
+		expect(problems('Add @&missing{1}.')).toEqual([expect.stringMatching(/^Error: Reference not found: missing/v)]);
 		expect(problems('> A tip.\n\nBoil @water.')).toEqual([]);
 		expect(problems('> Only a note.')).toEqual(['No ingredients are marked with @.', 'There are no steps.']);
 	});
@@ -105,20 +135,21 @@ describe('askForCooklang', () => {
 			warnings: []
 		});
 		expect(model.doGenerateCalls).toHaveLength(1);
-		const call = model.doGenerateCalls[0];
-		expect(call.maxOutputTokens).toBe(500);
-		expect(JSON.stringify(call.prompt)).toContain('Cooklang');
-		expect(JSON.stringify(call.prompt)).toContain('soup recipe');
+		const call = model.doGenerateCalls.at(0);
+		expect(call?.maxOutputTokens).toBe(500);
+		expect(JSON.stringify(call?.prompt)).toContain('Cooklang');
+		expect(JSON.stringify(call?.prompt)).toContain('soup recipe');
 	});
 
 	it('asks again when the answer does not parse', async () => {
 		const model = fakeModel('Boil water.', good);
-		expect((await askForCooklang(model, [{ type: 'text', text: 'x' }], 500)).warnings).toEqual([]);
+		const result = await askForCooklang(model, [{ type: 'text', text: 'x' }], 500);
+		expect(result.warnings).toEqual([]);
 		expect(model.doGenerateCalls).toHaveLength(2);
-		expect(JSON.stringify(model.doGenerateCalls[1].prompt)).toContain('No ingredients are marked with @.');
+		expect(JSON.stringify(model.doGenerateCalls.at(1)?.prompt)).toContain('No ingredients are marked with @.');
 		const twice = fakeModel('---\ntitle: x\n---\n', good);
 		await askForCooklang(twice, [{ type: 'text', text: 'x' }], 500);
-		expect(JSON.stringify(twice.doGenerateCalls[1].prompt)).toContain('- No ingredients are marked with @.\\n- There are no steps.');
+		expect(JSON.stringify(twice.doGenerateCalls.at(1)?.prompt)).toContain('- No ingredients are marked with @.\\n- There are no steps.');
 	});
 
 	it('passes the abort signal, or a timeout, to the model', async () => {
@@ -152,9 +183,9 @@ describe('askForCooklang', () => {
 			status: 422,
 			message: 'No recipe was found in that'
 		});
-		await expect(askForCooklang(fakeModel(new Error('quota')), [{ type: 'text', text: 'x' }], 500)).rejects.toMatchObject({
-			status: 502,
-			message: expect.stringContaining('The AI model could not be reached')
-		});
+		const quota = new Error('quota');
+		const unreachable = () => askForCooklang(fakeModel(quota), [{ type: 'text', text: 'x' }], 500);
+		await expect(unreachable()).rejects.toMatchObject({ status: 502, cause: quota });
+		await expect(unreachable()).rejects.toThrow('The AI model could not be reached: quota');
 	});
 });

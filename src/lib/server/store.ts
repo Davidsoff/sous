@@ -1,19 +1,32 @@
 import { existsSync } from 'node:fs';
 import { appendFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, join, posix } from 'node:path';
+import nodePath from 'node:path';
 import type { ParsedRecipe, RecipeSummary } from '../cooklang/types';
 import { parseRecipe } from './cooklang/parse';
 import { messageFor } from './errors';
-import { GitRepo as GitRepository, type Author, type LogEntry } from './git';
+import { GitRepository, type Author, type LogEntry } from './git';
 import { baseName, folderOf, IMAGE_EXTENSIONS, recipeFile, recipePath, SHOPPING_CHECKED, type ImageExtension } from './paths';
 import { encodePath, summarize } from './summary';
+
+async function runAfter<T>(previous: Promise<unknown>, function_: () => Promise<T>): Promise<T> {
+	await previous;
+	return function_();
+}
+
+async function settle(promise: Promise<unknown>): Promise<void> {
+	try {
+		await promise;
+	} catch {
+		// The caller of run() gets the error. The next task runs all the same.
+	}
+}
 
 export class Mutex {
 	private last: Promise<unknown> = Promise.resolve();
 
 	run<T>(function_: () => Promise<T>): Promise<T> {
-		const result = this.last.then(function_);
-		this.last = result.catch(() => {});
+		const result = runAfter(this.last, function_);
+		this.last = settle(result);
 		return result;
 	}
 }
@@ -21,9 +34,10 @@ export class Mutex {
 export class StoreError extends Error {
 	constructor(
 		message: string,
-		readonly status: number
+		readonly status: number,
+		options?: ErrorOptions
 	) {
-		super(message);
+		super(message, options);
 		this.name = 'StoreError';
 	}
 }
@@ -58,8 +72,18 @@ interface Pending {
 	author: Author;
 }
 
-function sameAuthor(a: Author, b: Author): boolean {
+function isSameAuthor(a: Author, b: Author): boolean {
 	return a.name === b.name && a.email === b.email;
+}
+
+function saveVerb(isNew: boolean, isRenaming: boolean): string {
+	if (isNew) return 'Add';
+	return isRenaming ? 'Rename' : 'Update';
+}
+
+async function putBack(target: string, content: Buffer | null): Promise<void> {
+	if (content === null) await rm(target, { force: true });
+	else await writeFile(target, content);
 }
 
 interface Entry {
@@ -77,12 +101,168 @@ export class RecipeStore {
 	private syncTimer?: ReturnType<typeof setTimeout>;
 	private interval?: ReturnType<typeof setInterval>;
 	private status: SyncStatus;
+	readonly repo: GitRepository;
 
 	constructor(
-		readonly repo: GitRepository,
+		repository: GitRepository,
 		readonly options: StoreOptions
 	) {
-		this.status = { remote: repo.options.remote !== null, lastSync: null, lastError: null, pendingChanges: 0, syncing: false };
+		this.repo = repository;
+		this.status = { remote: repository.options.remote !== null, lastSync: null, lastError: null, pendingChanges: 0, syncing: false };
+	}
+
+	private async ensureAttributes(): Promise<void> {
+		const file = nodePath.join(this.root, '.gitattributes');
+		const line = `${SHOPPING_CHECKED} merge=union`;
+		const current = existsSync(file) ? await readFile(file, 'utf8') : '';
+		if (current.split(/\r?\n/v).some((l) => l.trim() === line)) return;
+		const prefix = current && !current.endsWith('\n') ? '\n' : '';
+		await writeFile(file, `${current}${prefix}${line}\n`);
+		await this.repo.commit('Merge shopping check-offs from every device', this.options.appAuthor, ['.gitattributes']);
+	}
+
+	// Runs under the lock, so a save or delete cannot fall between the walk and the clean-up.
+	private async reindexLocked(): Promise<void> {
+		const seen = new Set<string>();
+		const walk = async (directory: string, prefix: string) => {
+			let entries;
+			try {
+				entries = await readdir(directory, { withFileTypes: true });
+			} catch {
+				return;
+			}
+			const files = new Set(entries.filter((e) => e.isFile()).map((e) => e.name));
+			for (const entry of entries) {
+				if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
+				const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name;
+				if (entry.isDirectory()) {
+					await walk(nodePath.join(directory, entry.name), relativePath);
+				} else if (entry.isFile() && entry.name.endsWith('.cook')) {
+					const path = relativePath.slice(0, -5);
+					seen.add(path);
+					await this.indexFile(path, files);
+				}
+			}
+		};
+		await walk(this.root, '');
+		for (const path of this.index.keys()) {
+			if (!seen.has(path)) this.index.delete(path);
+		}
+	}
+
+	private async summaryOf(path: string): Promise<RecipeSummary> {
+		const entry = await this.indexFile(path);
+		if (!entry) throw new StoreError(`${path} disappeared before Sous could read it`, 409);
+		return entry.summary;
+	}
+
+	private async indexFile(path: string, siblings?: Set<string>): Promise<Entry | null> {
+		const file = nodePath.join(this.root, recipeFile(path));
+		let info;
+		try {
+			info = await stat(file);
+		} catch {
+			this.index.delete(path);
+			return null;
+		}
+		const existing = this.index.get(path);
+		const image = await this.findImage(path, siblings);
+		const imageUrl = image ? `/images/${encodePath(image.path)}?v=${String(Math.round(image.mtimeMs))}` : null;
+		if (existing?.mtimeMs === info.mtimeMs) {
+			existing.summary = summarize(path, existing.parsed, imageUrl);
+			return existing;
+		}
+		const parsed = parseRecipe(await readFile(file, 'utf8'));
+		const entry = { parsed, mtimeMs: info.mtimeMs, summary: summarize(path, parsed, imageUrl) };
+		this.index.set(path, entry);
+		return entry;
+	}
+
+	// Renames the .cook file and its photo; returns the changed paths besides the new .cook file.
+	private async moveRecipe(from: string, to: string): Promise<string[]> {
+		await rename(nodePath.join(this.root, recipeFile(from)), nodePath.join(this.root, recipeFile(to)));
+		const paths = [recipeFile(from)];
+		const image = await this.findImage(from);
+		if (image) {
+			const imageTarget = `${to}${nodePath.posix.extname(image.path)}`;
+			await rename(image.file, nodePath.join(this.root, imageTarget));
+			paths.push(image.path, imageTarget);
+		}
+		this.index.delete(from);
+		return paths;
+	}
+
+	private async restore(originals: Map<string, Buffer | null>): Promise<void> {
+		for (const [file, content] of originals) {
+			const target = nodePath.join(this.root, file);
+			try {
+				await putBack(target, content);
+			} catch (error) {
+				console.error(`Sous could not restore ${file} after a failed change:`, error);
+			}
+		}
+	}
+
+	// Commits the other person's pending changes first, so each commit keeps its real author.
+	private async authorBoundary(author: Author): Promise<void> {
+		const earlier = this.pending?.author;
+		if (!earlier || isSameAuthor(earlier, author)) return;
+		try {
+			await this.flushLocked();
+		} catch (error) {
+			throw new StoreError(
+				`Sous could not commit the earlier changes by ${earlier.name}, so it did not make this change. ${messageFor(error)}`,
+				503
+			);
+		}
+	}
+
+	private async flushOrRetry(): Promise<void> {
+		try {
+			await this.flush();
+		} catch {
+			this.scheduleCommit();
+		}
+	}
+
+	// A failed commit stays pending and shows in syncStatus(); the change itself is on disk.
+	private async commitNow(): Promise<'sync' | 'commit'> {
+		try {
+			await this.flushLocked();
+			return 'sync';
+		} catch {
+			return 'commit';
+		}
+	}
+
+	private scheduleCommit(): void {
+		clearTimeout(this.commitTimer);
+		// A failed flush keeps its changes pending, so the timer tries again.
+		this.commitTimer = setTimeout(() => {
+			void this.flushOrRetry();
+		}, this.options.commitDelayMs);
+		this.commitTimer.unref();
+	}
+
+	// Clears the batch only after Git accepts it, so a failed commit can try again.
+	private async flushLocked(): Promise<void> {
+		if (!this.pending) return;
+		const { paths, messages, author } = this.pending;
+		try {
+			await this.repo.commit([...messages].join('; '), author, [...paths]);
+		} catch (error) {
+			this.commitError = `Sous could not commit ${[...paths].join(', ')}: ${messageFor(error)}`;
+			console.error(this.commitError);
+			throw error;
+		}
+		this.pending = null;
+		this.commitError = null;
+	}
+
+	private scheduleSync(): void {
+		clearTimeout(this.syncTimer);
+		this.syncTimer = setTimeout(() => void this.syncNow(), this.options.syncDelayMs);
+		this.syncTimer.unref();
 	}
 
 	get root(): string {
@@ -112,16 +292,6 @@ export class RecipeStore {
 		await this.syncNow();
 	}
 
-	private async ensureAttributes(): Promise<void> {
-		const file = join(this.root, '.gitattributes');
-		const line = `${SHOPPING_CHECKED} merge=union`;
-		const current = existsSync(file) ? await readFile(file, 'utf8') : '';
-		if (current.split(/\r?\n/).some((l) => l.trim() === line)) return;
-		const prefix = current && !current.endsWith('\n') ? '\n' : '';
-		await writeFile(file, `${current}${prefix}${line}\n`);
-		await this.repo.commit('Merge shopping check-offs from every device', this.options.appAuthor, ['.gitattributes']);
-	}
-
 	syncStatus(): SyncStatus {
 		return { ...this.status, lastError: this.commitError ?? this.status.lastError, pendingChanges: this.pending?.paths.size ?? 0 };
 	}
@@ -129,57 +299,6 @@ export class RecipeStore {
 	// Cheap enough to run after every pull.
 	reindex(): Promise<void> {
 		return this.lock.run(() => this.reindexLocked());
-	}
-
-	// Runs under the lock, so a save or delete cannot fall between the walk and the clean-up.
-	private async reindexLocked(): Promise<void> {
-		const seen = new Set<string>();
-		const walk = async (dir: string, prefix: string) => {
-			let entries;
-			try {
-				entries = await readdir(dir, { withFileTypes: true });
-			} catch {
-				return;
-			}
-			const files = new Set(entries.filter((e) => e.isFile()).map((e) => e.name));
-			for (const entry of entries) {
-				if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
-				const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
-				if (entry.isDirectory()) {
-					await walk(join(dir, entry.name), rel);
-				} else if (entry.isFile() && entry.name.endsWith('.cook')) {
-					const path = rel.slice(0, -5);
-					seen.add(path);
-					await this.indexFile(path, files);
-				}
-			}
-		};
-		await walk(this.root, '');
-		for (const path of [...this.index.keys()]) {
-			if (!seen.has(path)) this.index.delete(path);
-		}
-	}
-
-	private async indexFile(path: string, siblings?: Set<string>): Promise<Entry | null> {
-		const file = join(this.root, recipeFile(path));
-		let info;
-		try {
-			info = await stat(file);
-		} catch {
-			this.index.delete(path);
-			return null;
-		}
-		const existing = this.index.get(path);
-		const image = await this.findImage(path, siblings);
-		const imageUrl = image ? `/images/${encodePath(image.path)}?v=${Math.round(image.mtimeMs)}` : null;
-		if (existing && existing.mtimeMs === info.mtimeMs) {
-			existing.summary = summarize(path, existing.parsed, imageUrl);
-			return existing;
-		}
-		const parsed = parseRecipe(await readFile(file, 'utf8'));
-		const entry = { parsed, mtimeMs: info.mtimeMs, summary: summarize(path, parsed, imageUrl) };
-		this.index.set(path, entry);
-		return entry;
 	}
 
 	// path is the photo as named on disk; ext is only for format decisions.
@@ -191,8 +310,8 @@ export class RecipeStore {
 		for (const extension of IMAGE_EXTENSIONS) {
 			for (const candidate of [`${name}.${extension}`, `${name}.${extension.toUpperCase()}`]) {
 				if (siblings && !siblings.has(candidate)) continue;
-				const relative = posix.join(folderOf(path), candidate);
-				const file = join(this.root, relative);
+				const relative = nodePath.posix.join(folderOf(path), candidate);
+				const file = nodePath.join(this.root, relative);
 				try {
 					const info = await stat(file);
 					return { ext: extension, path: relative, file, mtimeMs: info.mtimeMs };
@@ -205,7 +324,7 @@ export class RecipeStore {
 	}
 
 	list(): RecipeSummary[] {
-		return [...this.index.values()].map((e) => e.summary).sort((a, b) => a.title.localeCompare(b.title));
+		return Array.from(this.index.values(), (e) => e.summary).toSorted((a, b) => a.title.localeCompare(b.title));
 	}
 
 	folders(): string[] {
@@ -217,14 +336,14 @@ export class RecipeStore {
 				folder = folderOf(folder);
 			}
 		}
-		return [...folders].sort((a, b) => a.localeCompare(b));
+		return [...folders].toSorted((a, b) => a.localeCompare(b));
 	}
 
 	async get(path: string): Promise<{ text: string; parsed: ParsedRecipe; summary: RecipeSummary } | null> {
 		const clean = recipePath(path);
 		const entry = await this.indexFile(clean);
 		return entry
-			? { text: await readFile(join(this.root, recipeFile(clean)), 'utf8'), parsed: entry.parsed, summary: entry.summary }
+			? { text: await readFile(nodePath.join(this.root, recipeFile(clean)), 'utf8'), parsed: entry.parsed, summary: entry.summary }
 			: null;
 	}
 
@@ -239,14 +358,14 @@ export class RecipeStore {
 	}
 
 	exists(path: string): boolean {
-		return existsSync(join(this.root, recipeFile(path)));
+		return existsSync(nodePath.join(this.root, recipeFile(path)));
 	}
 
 	async save(
 		path: string,
 		text: string,
 		author: Author,
-		options: { previousPath?: string | null; message?: string } = {}
+		options: { previousPath?: string | null; message?: string | null } = {}
 	): Promise<RecipeSummary> {
 		const target = recipePath(path);
 		const previous = options.previousPath ? recipePath(options.previousPath) : null;
@@ -255,29 +374,15 @@ export class RecipeStore {
 			const isRenaming = previous !== null && previous !== target;
 			if ((previous === null || isRenaming) && this.exists(target)) throw new StoreError(`A recipe called ${target} already exists`, 409);
 			if (previous !== null && !this.exists(previous)) throw new StoreError(`${previous} does not exist`, 404);
-			await mkdir(dirname(join(this.root, targetFile)), { recursive: true });
+			await mkdir(nodePath.dirname(nodePath.join(this.root, targetFile)), { recursive: true });
 			const paths = [targetFile];
 			if (isRenaming) paths.push(...(await this.moveRecipe(previous, target)));
-			await writeFile(join(this.root, targetFile), text.endsWith('\n') ? text : `${text}\n`);
-			const verb = previous === null ? 'Add' : isRenaming ? 'Rename' : 'Update';
+			await writeFile(nodePath.join(this.root, targetFile), text.endsWith('\n') ? text : `${text}\n`);
+			const verb = saveVerb(previous === null, isRenaming);
 			await this.repo.commit(options.message ?? `${verb} ${target}`, author, paths);
 			this.scheduleSync();
-			return (await this.indexFile(target))!.summary;
+			return this.summaryOf(target);
 		});
-	}
-
-	// Renames the .cook file and its photo; returns the changed paths besides the new .cook file.
-	private async moveRecipe(from: string, to: string): Promise<string[]> {
-		await rename(join(this.root, recipeFile(from)), join(this.root, recipeFile(to)));
-		const paths = [recipeFile(from)];
-		const image = await this.findImage(from);
-		if (image) {
-			const imageTarget = `${to}${posix.extname(image.path)}`;
-			await rename(image.file, join(this.root, imageTarget));
-			paths.push(image.path, imageTarget);
-		}
-		this.index.delete(from);
-		return paths;
 	}
 
 	async delete(path: string, author: Author): Promise<void> {
@@ -285,7 +390,7 @@ export class RecipeStore {
 		await this.lock.run(async () => {
 			if (!this.exists(clean)) throw new StoreError(`${clean} does not exist`, 404);
 			const paths = [recipeFile(clean)];
-			await rm(join(this.root, recipeFile(clean)));
+			await rm(nodePath.join(this.root, recipeFile(clean)));
 			const image = await this.findImage(clean);
 			if (image) {
 				await rm(image.file);
@@ -304,11 +409,10 @@ export class RecipeStore {
 			const existing = await this.findImage(clean);
 			if (existing) await rm(existing.file);
 			const file = `${clean}.${extension}`;
-			await writeFile(join(this.root, file), data);
+			await writeFile(nodePath.join(this.root, file), data);
 			await this.repo.commit(`Update photo of ${clean}`, author, existing ? [existing.path, file] : [file]);
 			this.scheduleSync();
-			const entry = await this.indexFile(clean);
-			return entry!.summary;
+			return this.summaryOf(clean);
 		});
 	}
 
@@ -322,14 +426,14 @@ export class RecipeStore {
 
 	async readData(file: string): Promise<string> {
 		try {
-			return await readFile(join(this.root, file), 'utf8');
+			return await readFile(nodePath.join(this.root, file), 'utf8');
 		} catch {
 			return '';
 		}
 	}
 
 	dataExists(file: string): boolean {
-		return existsSync(join(this.root, file));
+		return existsSync(nodePath.join(this.root, file));
 	}
 
 	// Runs a whole read-modify-write under the store lock and puts every touched file back if it fails.
@@ -340,24 +444,24 @@ export class RecipeStore {
 			const originals = new Map<string, Buffer | null>();
 			const messages: string[] = [];
 			const touch = async (file: string, message: string) => {
-				if (!originals.has(file)) originals.set(file, this.dataExists(file) ? await readFile(join(this.root, file)) : null);
+				if (!originals.has(file)) originals.set(file, this.dataExists(file) ? await readFile(nodePath.join(this.root, file)) : null);
 				messages.push(message);
-				await mkdir(dirname(join(this.root, file)), { recursive: true });
+				await mkdir(nodePath.dirname(nodePath.join(this.root, file)), { recursive: true });
 			};
 			const tx: DataEdit = {
 				read: (file) => this.readData(file),
 				exists: (file) => this.dataExists(file),
 				write: async (file, content, message) => {
 					await touch(file, message);
-					await writeFile(join(this.root, file), content);
+					await writeFile(nodePath.join(this.root, file), content);
 				},
 				append: async (file, content, message) => {
 					await touch(file, message);
-					await appendFile(join(this.root, file), content);
+					await appendFile(nodePath.join(this.root, file), content);
 				},
 				remove: async (file, message) => {
 					await touch(file, message);
-					await rm(join(this.root, file), { force: true });
+					await rm(nodePath.join(this.root, file), { force: true });
 				}
 			};
 			let result: T;
@@ -371,14 +475,7 @@ export class RecipeStore {
 			this.pending ??= { paths: new Set(), messages: new Set(), author };
 			for (const file of originals.keys()) this.pending.paths.add(file);
 			for (const message of messages) this.pending.messages.add(message);
-			// A failed commit stays pending and shows in syncStatus(); the change itself is on disk.
-			const next =
-				mode === 'now'
-					? await this.flushLocked().then(
-							() => 'sync' as const,
-							() => 'commit' as const
-						)
-					: 'commit';
+			const next = mode === 'now' ? await this.commitNow() : 'commit';
 			return { result, next };
 		});
 		if (next === 'sync') this.scheduleSync();
@@ -386,70 +483,10 @@ export class RecipeStore {
 		return result;
 	}
 
-	private async restore(originals: Map<string, Buffer | null>): Promise<void> {
-		for (const [file, content] of originals) {
-			const target = join(this.root, file);
-			try {
-				if (content === null) await rm(target, { force: true });
-				else await writeFile(target, content);
-			} catch (error) {
-				console.error(`Sous could not restore ${file} after a failed change:`, error);
-			}
-		}
-	}
-
-	// Commits the other person's pending changes first, so each commit keeps its real author.
-	private async authorBoundary(author: Author): Promise<void> {
-		const earlier = this.pending?.author;
-		if (!earlier || sameAuthor(earlier, author)) return;
-		try {
-			await this.flushLocked();
-		} catch (error) {
-			throw new StoreError(
-				`Sous could not commit the earlier changes by ${earlier.name}, so it did not make this change. ${messageFor(error)}`,
-				503
-			);
-		}
-	}
-
-	private scheduleCommit(): void {
-		clearTimeout(this.commitTimer);
-		// A failed flush keeps its changes pending, so the timer tries again.
-		this.commitTimer = setTimeout(
-			() =>
-				void this.flush().catch(() => {
-					this.scheduleCommit();
-				}),
-			this.options.commitDelayMs
-		);
-		this.commitTimer.unref();
-	}
-
 	async flush(): Promise<void> {
 		clearTimeout(this.commitTimer);
 		await this.lock.run(() => this.flushLocked());
 		this.scheduleSync();
-	}
-
-	// Clears the batch only after Git accepts it, so a failed commit can try again.
-	private async flushLocked(): Promise<void> {
-		if (!this.pending) return;
-		const { paths, messages, author } = this.pending;
-		try {
-			await this.repo.commit([...messages].join('; '), author, [...paths]);
-		} catch (error) {
-			this.commitError = `Sous could not commit ${[...paths].join(', ')}: ${messageFor(error)}`;
-			console.error(this.commitError);
-			throw error;
-		}
-		this.pending = null;
-		this.commitError = null;
-	}
-
-	private scheduleSync(): void {
-		clearTimeout(this.syncTimer);
-		this.syncTimer = setTimeout(() => void this.syncNow(), this.options.syncDelayMs);
-		this.syncTimer.unref();
 	}
 
 	async syncNow(): Promise<SyncStatus> {
@@ -466,7 +503,8 @@ export class RecipeStore {
 					if ((await this.repo.head()) !== before) await this.reindexLocked();
 				}
 			});
-			this.status.lastSync = new Date().toISOString();
+			const now = new Date();
+			this.status.lastSync = now.toISOString();
 			this.status.lastError = null;
 		} catch (error) {
 			this.status.lastError = error instanceof Error ? error.message : String(error);

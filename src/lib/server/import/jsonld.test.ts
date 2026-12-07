@@ -40,6 +40,15 @@ describe('findRecipeNode', () => {
 		expect(findRecipeNode({ '@type': 'ItemList', itemListElement: [{ item: recipe }] })).toBe(recipe);
 		expect(findRecipeNode({ '@type': 'https://schema.org/Recipe' })).toEqual({ '@type': 'https://schema.org/Recipe' });
 		expect(findRecipeNode({ '@type': 'schema:Recipe' })).toEqual({ '@type': 'schema:Recipe' });
+		// Like the old `.replace(/.*[/:]/, '')`, only the first line with a `/` or `:` loses its prefix.
+		for (const type of ['a\nschema.org/Recipe', 'schema.org/Recipe\n', 'x/y\nz/Recipe', '\nRecipe']) {
+			expect(findRecipeNode({ '@type': type }), type).toBeNull();
+		}
+		expect(findRecipeNode({ '@type': 'a/b:Recipe' })).toEqual({ '@type': 'a/b:Recipe' });
+		expect(findRecipeNode({ '@type': 'a:b/Recipe' })).toEqual({ '@type': 'a:b/Recipe' });
+		const start = performance.now();
+		findRecipeNode({ '@type': 'a'.repeat(50_000) });
+		expect(performance.now() - start).toBeLessThan(100);
 		expect(findRecipeNode({ '@type': 'RecipeCollection' })).toBeNull();
 		expect(findRecipeNode('Recipe')).toBeNull();
 		expect(findRecipeNode({ '@type': 'WebPage', mainEntityOfPage: recipe })).toBe(recipe);
@@ -150,14 +159,14 @@ describe('findRecipe', () => {
 		});
 		expect(
 			findRecipe(
-				page({ '@type': 'Recipe', image: ['', { url: 'https://x/a.jpg' }], recipeYield: 'Some', url: 'http://[bad' }),
+				page({ '@type': 'Recipe', image: ['', { url: 'https://x/a.jpg' }], recipeYield: 'Some', url: 'https://[bad' }),
 				'https://x/'
 			)
 		).toMatchObject({ image: 'https://x/a.jpg', servings: 'Some', sourceUrl: 'https://x/' });
 		expect(
 			findRecipe(page({ '@type': 'Recipe', image: 5, url: 'javascript:alert(1)', author: [null, { url: 'https://x/me' }] }), 'https://x/')
 		).toMatchObject({ image: null, sourceUrl: 'https://x/', author: 'https://x/me', servings: null, title: null });
-		expect(findRecipe(page({ '@type': 'Recipe', image: 'http://[bad', url: 'http://[bad' }), 'https://x/')).toMatchObject({
+		expect(findRecipe(page({ '@type': 'Recipe', image: 'https://[bad', url: 'https://[bad' }), 'https://x/')).toMatchObject({
 			image: null,
 			sourceUrl: 'https://x/'
 		});

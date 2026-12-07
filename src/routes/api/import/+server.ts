@@ -1,7 +1,7 @@
 import { error, json } from '@sveltejs/kit';
 import { importPhotos, importText, importUrl } from '#lib/server/import/index.ts';
 import { checkImage, checkImageSize } from '#lib/server/images.ts';
-import { flag, optionalText, readJson, text } from '#lib/server/input.ts';
+import { hasFlag, optionalText, readJson, text } from '#lib/server/input.ts';
 import { IMAGE_TYPES } from '#lib/server/paths.ts';
 import type { RequestHandler } from './$types';
 
@@ -25,5 +25,5 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 	}
 	const body = await readJson(request);
 	const url = optionalText(body, 'url', { max: 4000 });
-	return json(url ? await importUrl(url, importer, flag(body, 'ai')) : await importText(text(body, 'text', { max: 200_000 }), importer));
+	return json(url ? await importUrl(url, importer, hasFlag(body, 'ai')) : await importText(text(body, 'text', { max: 200_000 }), importer));
 };

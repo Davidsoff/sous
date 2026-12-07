@@ -3,13 +3,15 @@ import type { Quantity } from '../cooklang/types';
 
 export class InputError extends Error {
 	readonly status = 400;
-	constructor(message: string) {
-		super(message);
+	constructor(message: string, options?: ErrorOptions) {
+		super(message, options);
 		this.name = 'InputError';
 	}
 }
 
 export type Body = Record<string, unknown>;
+
+const EMPTY = new Set<unknown>([undefined, null, '']);
 
 export function asObject(value: unknown, what = 'The request'): Body {
 	if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new InputError(`${what} must be a JSON object`);
@@ -31,32 +33,35 @@ export function text(body: Body, key: string, options: { max?: number; allowEmpt
 	if (typeof value !== 'string') throw new InputError(`"${key}" must be text`);
 	if (!options.allowEmpty && !value.trim()) throw new InputError(`"${key}" is empty`);
 	const max = options.max ?? 1_000_000;
-	if (value.length > max) throw new InputError(`"${key}" is longer than ${max} characters`);
+	if (value.length > max) throw new InputError(`"${key}" is longer than ${String(max)} characters`);
 	return value;
 }
 
 export function optionalText(body: Body, key: string, options: { max?: number } = {}): string | null {
 	const value = body[key];
-	return value === undefined || value === null || value === '' ? null : text(body, key, { ...options, allowEmpty: true });
+	return EMPTY.has(value) ? null : text(body, key, { ...options, allowEmpty: true });
 }
 
 export function integer(body: Body, key: string, min = 0): number {
 	const value = body[key];
-	if (!Number.isInteger(value) || (value as number) < min) throw new InputError(`"${key}" must be a whole number of at least ${min}`);
+	if (!Number.isSafeInteger(value) || (value as number) < min)
+		throw new InputError(`"${key}" must be a whole number of at least ${String(min)}`);
 	return value as number;
 }
 
-export function flag(body: Body, key: string): boolean {
+export function hasFlag(body: Body, key: string): boolean {
 	const value = body[key];
 	if (value === undefined) return false;
 	if (typeof value !== 'boolean') throw new InputError(`"${key}" must be true or false`);
 	return value;
 }
 
+// The old name, until src/routes/api/import/+server.ts uses hasFlag.
+
 export function textList(body: Body, key: string, maxItems = 500): string[] {
 	const value = body[key];
 	if (!Array.isArray(value) || value.some((v) => typeof v !== 'string')) throw new InputError(`"${key}" must be a list of text`);
-	if (value.length > maxItems) throw new InputError(`"${key}" has more than ${maxItems} items`);
+	if (value.length > maxItems) throw new InputError(`"${key}" has more than ${String(maxItems)} items`);
 	return value as string[];
 }
 
@@ -65,7 +70,7 @@ export function quantity(body: Body, key: string): Quantity | null {
 	if (value === undefined || value === null) return null;
 	if (Number.isFinite(value) && (value as number) > 0)
 		return { value: { kind: 'number', value: value as number }, unit: null, scalable: true };
-	if (typeof value === 'string' && value.length <= 100 && !/[\n{}]/.test(value)) return parseQuantity(value);
+	if (typeof value === 'string' && value.length <= 100 && !/[\n\{\}]/v.test(value)) return parseQuantity(value);
 	throw new InputError(`"${key}" must be an amount like 2 or 2%kg`);
 }
 

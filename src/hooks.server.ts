@@ -22,9 +22,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 	return resolve(event);
 };
 
-export const handleError: HandleServerError = ({ kind, error }) => {
-	if (kind !== 'unknown') return;
+export const handleError: HandleServerError = ({ kind, error }): App.Error | undefined => {
+	if (kind !== 'unknown') return undefined;
 	const status = statusFor(error);
 	if (status !== null) return { status, message: messageFor(error) };
 	console.error(error);
+	return undefined;
 };

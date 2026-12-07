@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { RecipeStore } from '#lib/server/store.ts';
-import { alice, committer, repoAt, tempDir } from '#lib/server/test-helpers.ts';
+import { alice, committer, repositoryAt, temporaryDirectory } from '#lib/server/test-helpers.ts';
 import { GET } from './+server';
 
 type Event = Parameters<typeof GET>[0];
@@ -11,8 +11,8 @@ let root: { dir: string; cleanup: () => void };
 let store: RecipeStore;
 
 beforeEach(async () => {
-	root = tempDir();
-	store = new RecipeStore(repoAt(join(root.dir, 'local'), null), {
+	root = temporaryDirectory();
+	store = new RecipeStore(repositoryAt(join(root.dir, 'local'), null), {
 		commitDelayMs: 10_000,
 		syncDelayMs: 10_000,
 		syncIntervalMs: 0,

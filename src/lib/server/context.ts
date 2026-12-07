@@ -1,11 +1,11 @@
 import type { BlockList } from 'node:net';
-import { resolve } from 'node:path';
+import nodePath from 'node:path';
 import { proxyList, trustWarning } from './auth';
 import { loadConfig, type AppConfig } from './config';
-import { GitRepo as GitRepository, remoteAuthEnv as remoteAuthEnvironment } from './git';
+import { GitRepository, remoteAuthEnvironment } from './git';
 import { createModels } from './import/llm';
 import { safeFetch } from './import/safe-fetch';
-import type { ImportDeps as ImportDependencies } from './import';
+import type { ImportDependencies } from './import';
 import { RecipeStore } from './store';
 
 export interface AppContext {
@@ -15,7 +15,7 @@ export interface AppContext {
 	importer: ImportDependencies;
 }
 
-let current: Promise<AppContext> | null = null;
+const cache: { context: Promise<AppContext> | null } = { context: null };
 
 async function create(): Promise<AppContext> {
 	const config = loadConfig(process.env);
@@ -23,7 +23,7 @@ async function create(): Promise<AppContext> {
 	if (warning) console.warn(warning);
 	const proxies = config.auth.trustedProxies.length > 0 ? proxyList(config.auth.trustedProxies) : undefined;
 	const repository = new GitRepository({
-		dir: resolve(config.git.dir),
+		dir: nodePath.resolve(config.git.dir),
 		remote: config.git.remote,
 		branch: config.git.branch,
 		committer: config.git.committer,
@@ -46,16 +46,28 @@ async function create(): Promise<AppContext> {
 	return { config, store, proxies, importer };
 }
 
-export function appContext(): Promise<AppContext> {
-	current ??= create().catch((error) => {
-		current = null;
+// A failed start is not cached, so the next request tries again.
+async function createOrForget(): Promise<AppContext> {
+	try {
+		return await create();
+	} catch (error) {
+		cache.context = null;
 		throw error;
-	});
-	return current;
+	}
+}
+
+export function appContext(): Promise<AppContext> {
+	cache.context ??= createOrForget();
+	return cache.context;
 }
 
 export async function shutdown(): Promise<void> {
-	if (!current) return;
-	const context = await current.catch(() => null);
-	await context?.store.stop();
+	if (!cache.context) return;
+	let context: AppContext;
+	try {
+		context = await cache.context;
+	} catch {
+		return;
+	}
+	await context.store.stop();
 }

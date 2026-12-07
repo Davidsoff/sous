@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RecipeStore } from '../store';
 import { alice, git, writeData } from '../test-helpers';
@@ -105,7 +105,8 @@ describe('plan service', () => {
 			['2026-12-05', 'Saturday', 0],
 			['2026-12-06', 'Sunday', 0]
 		]);
-		expect((await readWeek(store, 'Plans', '2027-W01')).previous).toBe('2026-W53');
+		const week2 = await readWeek(store, 'Plans', '2027-W01');
+		expect(week2.previous).toBe('2026-W53');
 	});
 
 	it('plans, moves and removes meals', async () => {
@@ -122,7 +123,7 @@ describe('plan service', () => {
 		);
 		let week = await readWeek(store, 'Plans', '2026-W49');
 		expect(week.exists).toBe(true);
-		expect(week.days[4].meals).toEqual([
+		expect(week.days.at(4)?.meals).toEqual([
 			{
 				label: 'Dinner',
 				entries: [
@@ -142,10 +143,14 @@ describe('plan service', () => {
 
 		await moveInPlan(store, alice, 'Plans', { date: '2026-12-04', meal: 0, entry: 0 }, { date: '2026-12-07', label: 'Lunch' });
 		week = await readWeek(store, 'Plans', '2026-W49');
-		expect(week.days[4].meals[0].entries.map((e) => e.name)).toEqual(['baguette']);
-		expect((await readWeek(store, 'Plans', '2026-W50')).days[0].meals).toMatchObject([
-			{ label: 'Lunch', entries: [{ path: 'Mains/Pasta' }] }
-		]);
+		expect(
+			week.days
+				.at(4)
+				?.meals.at(0)
+				?.entries.map((e) => e.name)
+		).toEqual(['baguette']);
+		const week2 = await readWeek(store, 'Plans', '2026-W50');
+		expect(week2.days.at(0)?.meals).toMatchObject([{ label: 'Lunch', entries: [{ path: 'Mains/Pasta' }] }]);
 
 		const removed = await removeFromPlan(store, alice, 'Plans', '2026-12-04', 0, 0);
 		expect(removed).toEqual({ kind: 'ingredient', name: 'baguette', quantity: null });
@@ -164,7 +169,7 @@ describe('plan service', () => {
 		await addToPlan(store, alice, 'Plans', '2026-12-01', ' Lunch ', { kind: 'ingredient', name: 'rice', quantity: null });
 		await addToPlan(store, alice, 'Plans', '2026-12-02', ' ', { kind: 'ingredient', name: 'beans', quantity: null });
 		const week = await readWeek(store, 'Plans', '2026-W49');
-		expect(week.days[0].meals[0].entries[0].image).toMatch(/^\/images\/Soup\.jpg\?v=\d+$/);
+		expect(week.days.at(0)?.meals.at(0)?.entries.at(0)?.image).toMatch(/^\/images\/Soup\.jpg\?v=\d+$/v);
 		expect(week.other).toEqual([
 			{ name: 'Monday', date: '2026-12-07', meals: [{ label: null, entries: [expect.objectContaining({ name: 'cake' })] }] }
 		]);
@@ -205,8 +210,8 @@ describe('plan service', () => {
 				'---\nservings: 2\n---\n== Monday ==\nDinner: @./Soup\n\n== Friday (2026-12-04) ==\n@./Gone{}\n\n== Friday (2026-12-04) ==\nLunch: @./Mains/Pasta{}\n\n== Party ==\n@cake{1}\n'
 		});
 		const week = await readWeek(store, 'Plans', '2026-W49');
-		expect(week.days[0].meals[0].entries[0]).toMatchObject({ title: 'Soup', found: true });
-		expect(week.days[4].meals.map((m) => [m.label, m.entries[0].title, m.entries[0].found])).toEqual([
+		expect(week.days.at(0)?.meals.at(0)?.entries.at(0)).toMatchObject({ title: 'Soup', found: true });
+		expect(week.days.at(4)?.meals.map((m) => [m.label, m.entries.at(0)?.title, m.entries.at(0)?.found])).toEqual([
 			[null, 'Gone', false],
 			['Lunch', 'Pasta Carbonara', true]
 		]);
@@ -222,8 +227,9 @@ describe('plan service', () => {
 	});
 });
 
+const twoServings = { value: { kind: 'number' as const, value: 2 }, unit: 'servings', scalable: true };
+
 describe('dinner servings', () => {
-	const servings = (n: number) => ({ value: { kind: 'number' as const, value: n }, unit: 'servings', scalable: true });
 	const recipes = {
 		'Stew.cook': '---\nservings: 4\n---\nCook @beef{500%g}.\n',
 		'Curry.cook': '---\nservings: 2\n---\nCook @rice{200%g}.\n'
@@ -241,7 +247,7 @@ describe('dinner servings', () => {
 		);
 		let week = await readWeek(store, 'Plans', '2026-W50');
 		expect(week.dinnerServings).toBe(3);
-		expect(week.days.map((d) => d.dinner)).toEqual(new Array(7).fill({ servings: 3, changed: false }));
+		expect(week.days.map((d) => d.dinner)).toEqual(Array.from({ length: 7 }, () => ({ servings: 3, changed: false })));
 
 		await setDinnerServings(store, alice, 'Plans', '2026-W50', '2026-12-11', 6);
 		await setDinnerServings(store, alice, 'Plans', '2026-W50', '2026-12-09', 1);
@@ -250,12 +256,12 @@ describe('dinner servings', () => {
 		);
 		expect(await store.readData('Plans/2026-W50.menu')).toContain('dinner: @./Curry{6%servings}');
 		week = await readWeek(store, 'Plans', '2026-W50');
-		expect(week.days[2].dinner).toEqual({ servings: 1, changed: true });
-		expect(week.days[4].dinner).toEqual({ servings: 6, changed: true });
-		expect(week.days[0].dinner).toEqual({ servings: 3, changed: false });
+		expect(week.days.at(2)?.dinner).toEqual({ servings: 1, changed: true });
+		expect(week.days.at(4)?.dinner).toEqual({ servings: 6, changed: true });
+		expect(week.days.at(0)?.dinner).toEqual({ servings: 3, changed: false });
 
-		await addToPlan(store, alice, 'Plans', '2026-12-11', 'Dinner', { kind: 'recipe', path: 'Stew', quantity: servings(2) });
-		await addToPlan(store, alice, 'Plans', '2026-12-11', 'Lunch', { kind: 'recipe', path: 'Stew', quantity: servings(2) });
+		await addToPlan(store, alice, 'Plans', '2026-12-11', 'Dinner', { kind: 'recipe', path: 'Stew', quantity: twoServings });
+		await addToPlan(store, alice, 'Plans', '2026-12-11', 'Lunch', { kind: 'recipe', path: 'Stew', quantity: twoServings });
 		await addToPlan(store, alice, 'Plans', '2026-12-10', ' dinner ', { kind: 'recipe', path: 'Soup', quantity: null });
 		await addToPlan(store, alice, 'Plans', '2026-12-10', 'Dinner', { kind: 'recipe', path: 'Curry', quantity: null });
 		let text = await store.readData('Plans/2026-W50.menu');
@@ -273,7 +279,8 @@ describe('dinner servings', () => {
 		expect(text.startsWith('---\ntitle: Week 50\n---\n')).toBe(true);
 		expect(text).toContain('Dinner: @./Stew{}, @./Soup{2}, @bread{}');
 		expect(text).toContain('dinner: @./Curry{}, @./Stew{}');
-		expect((await readWeek(store, 'Plans', '2026-W50')).days[4].dinner).toEqual({ servings: null, changed: false });
+		const week2 = await readWeek(store, 'Plans', '2026-W50');
+		expect(week2.days.at(4)?.dinner).toEqual({ servings: null, changed: false });
 
 		await store.flush();
 		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe(
@@ -302,8 +309,8 @@ describe('dinner servings', () => {
 		);
 		const week = await readWeek(store, 'Plans', '2026-W50');
 		expect(week.dinnerServings).toBeNull();
-		expect(week.days[4].dinner).toEqual({ servings: 6, changed: true });
-		expect(week.days[3].dinner).toEqual({ servings: null, changed: false });
+		expect(week.days.at(4)?.dinner).toEqual({ servings: 6, changed: true });
+		expect(week.days.at(3)?.dinner).toEqual({ servings: null, changed: false });
 	});
 
 	it('adds a title to a menu without front matter', async () => {
@@ -314,7 +321,7 @@ describe('dinner servings', () => {
 		);
 		await writeData(store, 'Plans/2026-W51.menu', '== Monday ==\nLunch: @./Stew\n', alice, 'Write by hand');
 		await addToPlan(store, alice, 'Plans', '2026-12-15', 'Lunch', { kind: 'recipe', path: 'Curry', quantity: null });
-		expect(await store.readData('Plans/2026-W51.menu')).toMatch(/^---\ntitle: Week 51, 2026\n---\n/);
+		expect(await store.readData('Plans/2026-W51.menu')).toMatch(/^---\ntitle: Week 51, 2026\n---\n/v);
 	});
 
 	it('rewrites only the day that gets an override', async () => {
@@ -367,9 +374,10 @@ describe('dinner servings', () => {
 
 		const view = await readWeek(store, 'Plans', '2026-W50');
 		expect(view).toMatchObject({ exists: false, dinnerServings: 4 });
-		expect(view.days[0].dinner).toEqual({ servings: 4, changed: false });
+		expect(view.days.at(0)?.dinner).toEqual({ servings: 4, changed: false });
 		expect(store.dataExists('Plans/2026-W50.menu')).toBe(false);
-		expect((await readWeek(store, 'Plans', '2026-W48')).dinnerServings).toBeNull();
+		const week = await readWeek(store, 'Plans', '2026-W48');
+		expect(week.dinnerServings).toBeNull();
 
 		await addToPlan(store, alice, 'Plans', '2026-12-08', 'Dinner', { kind: 'recipe', path: 'Stew', quantity: null });
 		expect(await store.readData('Plans/2026-W50.menu')).toBe(
@@ -390,7 +398,8 @@ describe('dinner servings', () => {
 		await setDinnerServings(store, alice, 'Plans', '2026-W50', '2026-12-11', 6);
 		await addReferences(store, alice, [{ path: 'Plans/2026-W50.menu', quantity: null }]);
 		// 500 g serves 4: Monday cooks 2 (250 g), Friday cooks 6 (750 g).
-		const beef = (await shoppingView(store)).groups.flatMap((g) => g.rows).find((row) => row.name === 'beef');
+		const view = await shoppingView(store);
+		const beef = view.groups.flatMap((g) => g.rows).find((row) => row.name === 'beef');
 		expect(beef?.quantities).toEqual([{ value: { kind: 'number', value: 1 }, unit: 'kg', scalable: true }]);
 	});
 
@@ -424,7 +433,7 @@ describe('moving meals', () => {
 
 	it('keeps the meal when its recipe is gone', async () => {
 		const store = await setup({ 'Plans/2026-W49.menu': planned });
-		rmSync(join(store.root, 'Soup.cook'));
+		rmSync(path.join(store.root, 'Soup.cook'));
 		await expect(
 			moveInPlan(store, alice, 'Plans', { date: '2026-12-04', meal: 0, entry: 1 }, { date: '2026-12-10', label: null })
 		).rejects.toMatchObject({ status: 404 });
@@ -436,7 +445,7 @@ describe('moving meals', () => {
 
 	it('keeps the meal when the destination cannot be written', async () => {
 		const store = await setup({ 'Plans/2026-W49.menu': planned });
-		mkdirSync(join(store.root, 'Plans/2026-W50.menu'));
+		mkdirSync(path.join(store.root, 'Plans/2026-W50.menu'));
 		await expect(
 			moveInPlan(store, alice, 'Plans', { date: '2026-12-04', meal: 0, entry: 0 }, { date: '2026-12-10', label: null })
 		).rejects.toThrow();

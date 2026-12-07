@@ -68,7 +68,11 @@ describe('authenticate', () => {
 	});
 
 	it('requires the user header', () => {
-		expect(authenticate(headers({}), '', forward)).toMatchObject({ ok: false, status: 401, message: expect.stringContaining('Authelia') });
+		expect(authenticate(headers({}), '', forward)).toMatchObject({
+			ok: false,
+			status: 401,
+			message: expect.stringContaining('Authelia') as string
+		});
 		expect(authenticate(headers({ 'Remote-User': '  ' }), '', forward)).toMatchObject({ ok: false, status: 401 });
 		expect(authenticate(headers({ 'Remote-User': '\u{A0}' }), '', forward)).toMatchObject({ ok: false, status: 401 });
 	});

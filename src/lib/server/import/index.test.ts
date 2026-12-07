@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { downloadImage, importPhotos, importText, importUrl, type ImportDeps as ImportDependencies } from './index';
+import { downloadImage, importPhotos, importText, importUrl, type ImportDependencies } from './index';
 import type { FetchedPage } from './safe-fetch';
 import { fakeModel } from './test-model';
 
@@ -15,7 +15,7 @@ const plainPage =
 const good = '```cooklang\n---\ntitle: Gran soup\n---\nBoil @water.\n```';
 
 function dependencies(
-	pages: Record<string, Partial<FetchedPage>>,
+	pages: Partial<Record<string, Partial<FetchedPage>>>,
 	text = fakeModel(good),
 	vision: ReturnType<typeof fakeModel> | null = text
 ): ImportDependencies & { asked: string[] } {
@@ -45,7 +45,7 @@ describe('importUrl', () => {
 			warnings: [],
 			method: 'structured'
 		});
-		expect(d.asked[0]).toMatch(/^text\/html/);
+		expect(d.asked.at(0)).toMatch(/^text\/html/v);
 		expect((d.textModel as ReturnType<typeof fakeModel>).doGenerateCalls).toHaveLength(0);
 	});
 
@@ -53,7 +53,7 @@ describe('importUrl', () => {
 		const d = dependencies({ 'https://x/r': { body: Buffer.from(recipePage) } });
 		const draft = await importUrl('https://x/r', d, true);
 		expect(draft).toMatchObject({ title: 'Gran soup', imageUrl: 'https://x/soup.jpg', method: 'ai' });
-		expect(JSON.stringify((d.textModel as ReturnType<typeof fakeModel>).doGenerateCalls[0].prompt)).toContain(
+		expect(JSON.stringify((d.textModel as ReturnType<typeof fakeModel>).doGenerateCalls.at(0)?.prompt)).toContain(
 			'Structured recipe data from https://x/r'
 		);
 	});
@@ -67,7 +67,7 @@ describe('importUrl', () => {
 			warnings: [],
 			method: 'ai'
 		});
-		const prompt = JSON.stringify((d.textModel as ReturnType<typeof fakeModel>).doGenerateCalls[0].prompt);
+		const prompt = JSON.stringify((d.textModel as ReturnType<typeof fakeModel>).doGenerateCalls.at(0)?.prompt);
 		expect(prompt).toContain("Gran's soup");
 		expect(prompt).toContain('Use https://x/p as the source.');
 	});
@@ -75,26 +75,23 @@ describe('importUrl', () => {
 	it('sends at most 60000 characters of page text', async () => {
 		const d = dependencies({ 'https://x/long': { body: Buffer.from(`<p>${'a'.repeat(60_000)}TAIL</p>`) } });
 		await importUrl('https://x/long', d);
-		const prompt = JSON.stringify((d.textModel as ReturnType<typeof fakeModel>).doGenerateCalls[0].prompt);
+		const prompt = JSON.stringify((d.textModel as ReturnType<typeof fakeModel>).doGenerateCalls.at(0)?.prompt);
 		expect(prompt).toContain('a'.repeat(60_000));
 		expect(prompt).not.toContain('TAIL');
 	});
 
 	it('explains what is missing', async () => {
-		await expect(
-			importUrl('https://x/p', dependencies({ 'https://x/p': { body: Buffer.from(plainPage) } }, null as never, null))
-		).rejects.toThrow('Set LLM_MODEL to import pages like this');
+		const withoutAi = (url: string, html: string) => dependencies({ [url]: { body: Buffer.from(html) } }, null as never, null);
+		await expect(importUrl('https://x/p', withoutAi('https://x/p', plainPage))).rejects.toThrow('Set LLM_MODEL to import pages like this');
 		const ldWithoutIngredients = `<script type="application/ld+json">{"@type":"Recipe","name":"x"}</script>`;
-		await expect(
-			importUrl('https://x/e', dependencies({ 'https://x/e': { body: Buffer.from(ldWithoutIngredients) } }, null as never, null))
-		).rejects.toThrow('LLM_MODEL');
+		await expect(importUrl('https://x/e', withoutAi('https://x/e', ldWithoutIngredients))).rejects.toThrow('LLM_MODEL');
 		await expect(importUrl('https://x/i', dependencies({ 'https://x/i': { contentType: 'image/png' } }))).rejects.toMatchObject({
 			status: 415,
 			message: 'That address is not a web page'
 		});
-		expect(
-			(await importUrl('https://x/n', dependencies({ 'https://x/n': { contentType: '', body: Buffer.from(recipePage) } }))).method
-		).toBe('structured');
+		const untyped = dependencies({ 'https://x/n': { contentType: '', body: Buffer.from(recipePage) } });
+		const draft = await importUrl('https://x/n', untyped);
+		expect(draft.method).toBe('structured');
 	});
 });
 
@@ -102,9 +99,9 @@ describe('importText and importPhotos', () => {
 	it('turns text into a recipe', async () => {
 		const model = fakeModel(good);
 		expect(await importText('Boil water', dependencies({}, model))).toMatchObject({ title: 'Gran soup', method: 'ai', imageUrl: null });
-		expect(JSON.stringify(model.doGenerateCalls[0].prompt)).toContain('Boil water');
+		expect(JSON.stringify(model.doGenerateCalls.at(0)?.prompt)).toContain('Boil water');
 		await importText(`${'b'.repeat(60_000)}TAIL`, dependencies({}, model));
-		const prompt = JSON.stringify(model.doGenerateCalls[1].prompt);
+		const prompt = JSON.stringify(model.doGenerateCalls.at(1)?.prompt);
 		expect(prompt).toContain('b'.repeat(60_000));
 		expect(prompt).not.toContain('TAIL');
 		await expect(importText('x', dependencies({}, null as never, null))).rejects.toMatchObject({
@@ -122,8 +119,8 @@ describe('importText and importPhotos', () => {
 			method: 'ai'
 		});
 		expect(text.doGenerateCalls).toHaveLength(0);
-		const prompt = vision.doGenerateCalls[0].prompt;
-		const user = prompt.find((m) => m.role === 'user');
+		const prompt = vision.doGenerateCalls.at(0)?.prompt;
+		const user = prompt?.find((m) => m.role === 'user');
 		expect(JSON.stringify(user)).toContain('These photos show one recipe, in order. It serves 4.');
 		expect(user?.content).toEqual([
 			{ type: 'text', text: 'These photos show one recipe, in order. It serves 4.' },
@@ -136,7 +133,7 @@ describe('importText and importPhotos', () => {
 			message: 'Set LLM_MODEL (or LLM_VISION_MODEL) to a model that reads images to import photos'
 		});
 		await importPhotos([photo], null, dependencies({}, text, vision));
-		expect(JSON.stringify(vision.doGenerateCalls[1].prompt)).toContain('in order."');
+		expect(JSON.stringify(vision.doGenerateCalls.at(1)?.prompt)).toContain('in order."');
 	});
 });
 
@@ -147,7 +144,7 @@ describe('downloadImage', () => {
 			'https://x/b.gif': { body: Buffer.from('GIF89a') }
 		});
 		expect(await downloadImage('https://x/a.jpg', d, 100)).toEqual({ data: new Uint8Array([0xff, 0xd8, 0xff, 1]), ext: 'jpg' });
-		expect(d.asked[0]).toMatch(/^image\//);
+		expect(d.asked.at(0)).toMatch(/^image\//v);
 		await expect(downloadImage('https://x/b.gif', d, 100)).rejects.toMatchObject({
 			status: 415,
 			message: 'The photo is not a JPEG, PNG, WebP or HEIC image'

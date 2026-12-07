@@ -1,19 +1,22 @@
-import { posix } from 'node:path';
+import nodePath from 'node:path';
 
 export class PathError extends Error {
-	constructor(message: string) {
-		super(message);
+	constructor(message: string, options?: ErrorOptions) {
+		super(message, options);
 		this.name = 'PathError';
 	}
 }
 
-const FORBIDDEN = /[\x00-\x1F"*:<>?\\|\x7F]/;
+// The characters that Windows forbids, and the ASCII control characters (U+0000 to U+001F and U+007F).
+const FORBIDDEN = /["*:<>?\\\|[\p{Cc}&&\p{ASCII}]]/v;
 
 // Refuses anything that could leave the collection or touch Git's own files.
 export function cleanPath(input: string): string {
-	const trimmed = input.trim().replace(/^\/+/, '').replace(/\/+$/, '');
-	if (!trimmed) throw new PathError('Path is empty');
-	const parts = trimmed.split('/').map((part) => part.trim());
+	const names = input.trim().split('/');
+	const first = names.findIndex((name) => name !== '');
+	if (first === -1) throw new PathError('Path is empty');
+	const last = names.findLastIndex((name) => name !== '');
+	const parts = names.slice(first, last + 1).map((part) => part.trim());
 	for (const part of parts) {
 		if (!part) throw new PathError('Path has an empty folder name');
 		if (part === '.' || part === '..') throw new PathError('Path may not contain . or ..');
@@ -21,11 +24,11 @@ export function cleanPath(input: string): string {
 		if (FORBIDDEN.test(part)) throw new PathError(`"${part}" contains characters that are not allowed`);
 		if (part.length > 200) throw new PathError('Name is too long');
 	}
-	return posix.join(...parts);
+	return nodePath.posix.join(...parts);
 }
 
 export function recipePath(input: string): string {
-	return cleanPath(input.replace(/\.cook$/i, ''));
+	return cleanPath(input.replace(/\.cook$/iv, ''));
 }
 
 export function recipeFile(path: string): string {

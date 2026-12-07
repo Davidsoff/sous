@@ -1,12 +1,12 @@
 import { vi } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import path from 'node:path';
 import { RecipeStore } from '../store';
-import { committer, repoAt as repositoryAt, tempDir } from '../test-helpers';
+import { committer, repositoryAt, temporaryDirectory } from '../test-helpers';
 
 export async function seededStore(files: Record<string, string>): Promise<{ store: RecipeStore; cleanup: () => Promise<void> }> {
-	const root = tempDir();
-	const store = new RecipeStore(repositoryAt(join(root.dir, 'repo'), null), {
+	const root = temporaryDirectory();
+	const store = new RecipeStore(repositoryAt(path.join(root.dir, 'repo'), null), {
 		commitDelayMs: 60_000,
 		syncDelayMs: 60_000,
 		syncIntervalMs: 0,
@@ -14,8 +14,8 @@ export async function seededStore(files: Record<string, string>): Promise<{ stor
 	});
 	await store.repo.init();
 	for (const [file, content] of Object.entries(files)) {
-		const target = join(store.root, file);
-		mkdirSync(dirname(target), { recursive: true });
+		const target = path.join(store.root, file);
+		mkdirSync(path.dirname(target), { recursive: true });
 		writeFileSync(target, content);
 	}
 	await store.start();

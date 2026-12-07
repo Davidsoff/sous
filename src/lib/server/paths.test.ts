@@ -34,7 +34,8 @@ describe('cleanPath', () => {
 		expect(cleanPath('x'.repeat(200))).toHaveLength(200);
 	});
 	it('names its error', () => {
-		expect(new PathError('x').name).toBe('PathError');
+		const error = new PathError('x');
+		expect(error.name).toBe('PathError');
 	});
 });
 

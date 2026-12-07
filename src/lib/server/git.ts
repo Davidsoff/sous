@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import nodePath from 'node:path';
 import { InputError } from './input';
 
 export interface Author {
@@ -30,36 +30,46 @@ export interface LogEntry {
 }
 
 export class GitError extends Error {
+	readonly args: string[];
+
 	constructor(
 		message: string,
-		readonly args: string[],
-		readonly stderr: string
+		gitArguments: string[],
+		readonly stderr: string,
+		options?: ErrorOptions
 	) {
-		super(message);
+		super(message, options);
 		this.name = 'GitError';
+		this.args = gitArguments;
 	}
 }
 
 const SEP = '\u{1F}';
 const REC = '\u{1E}';
+// Git revision syntax, not a template placeholder.
+const COMMIT = '^{commit}';
 
 // Passed through the environment so tokens never land in `.git/config` or argv.
-export function gitConfigEnv(entries: [string, string][]): Record<string, string> {
+export function gitConfigEnvironment(entries: [string, string][]): Record<string, string> {
 	const env: Record<string, string> = { GIT_CONFIG_COUNT: String(entries.length) };
 	for (const [index, [key, value]] of entries.entries()) {
-		env[`GIT_CONFIG_KEY_${index}`] = key;
-		env[`GIT_CONFIG_VALUE_${index}`] = value;
+		env[`GIT_CONFIG_KEY_${String(index)}`] = key;
+		env[`GIT_CONFIG_VALUE_${String(index)}`] = value;
 	}
 	return env;
 }
 
-export function tokenAuthEnv(username: string, token: string): Record<string, string> {
+export function tokenAuthEnvironment(username: string, token: string): Record<string, string> {
 	const basic = Buffer.from(`${username}:${token}`).toString('base64');
-	return gitConfigEnv([['http.extraHeader', `Authorization: Basic ${basic}`]]);
+	return gitConfigEnvironment([['http.extraHeader', `Authorization: Basic ${basic}`]]);
 }
 
-export function sshEnv(keyFile: string, knownHostsFile: string | null): Record<string, string> {
-	const quote = (path: string) => `'${path.replaceAll("'", `'\\''`)}'`;
+function quote(path: string): string {
+	const escaped = path.replaceAll("'", String.raw`'\''`);
+	return `'${escaped}'`;
+}
+
+export function sshEnvironment(keyFile: string, knownHostsFile: string | null): Record<string, string> {
 	const hosts = knownHostsFile
 		? `-o UserKnownHostsFile=${quote(knownHostsFile)} -o StrictHostKeyChecking=yes`
 		: '-o StrictHostKeyChecking=accept-new';
@@ -74,13 +84,50 @@ export function parseLog(output: string): LogEntry[] {
 		.map((record) => record.trim())
 		.filter(Boolean)
 		.map((record) => {
-			const [hash, author, email, date, message] = record.split(SEP);
-			return { hash, author, email, date, message: message ?? '' };
+			const [hash = '', author = '', email = '', date = '', message = ''] = record.split(SEP);
+			return { hash, author, email, date, message };
 		});
 }
 
-export class GitRepo {
+export class GitRepository {
 	constructor(readonly options: GitOptions) {}
+
+	private network(arguments_: string[]): Promise<string> {
+		return this.run(arguments_, {}, this.options.networkTimeoutMs ?? NETWORK_TIMEOUT_MS);
+	}
+
+	private async tryRun(arguments_: string[]): Promise<string | null> {
+		try {
+			return await this.run(arguments_);
+		} catch {
+			return null;
+		}
+	}
+
+	private async create(): Promise<void> {
+		const entries = await readdir(this.dir);
+		const { remote, branch } = this.options;
+		if (remote && entries.length === 0) await this.clone(remote, branch);
+		else await this.run(['init', '--initial-branch', branch]);
+	}
+
+	private async clone(remote: string, branch: string): Promise<void> {
+		try {
+			await this.network(['clone', '--branch', branch, '--', remote, '.']);
+		} catch (error) {
+			if (!(error instanceof GitError) || !/could not find remote branch|not found/iv.test(error.stderr)) throw error;
+			await this.network(['clone', '--', remote, '.']);
+			await this.run(['checkout', '-B', branch]);
+		}
+	}
+
+	// `git add` refuses paths that are neither on disk nor in the index, like a never-committed file that was deleted.
+	private async existingOrTracked(paths: string[]): Promise<string[]> {
+		const unique = [...new Set(paths)];
+		const listed = await this.run(['ls-files', '-z', '--', ...unique]);
+		const tracked = new Set(listed.split('\0'));
+		return unique.filter((path) => tracked.has(path) || existsSync(nodePath.join(this.dir, path)));
+	}
 
 	get dir(): string {
 		return this.options.dir;
@@ -111,7 +158,7 @@ export class GitRepo {
 				},
 				(error, stdout, stderr) => {
 					if (error?.killed) {
-						reject(new GitError(`git ${arguments_[0]} took longer than ${timeoutMs / 1000} s`, arguments_, stderr));
+						reject(new GitError(`git ${arguments_[0]} took longer than ${String(timeoutMs / 1000)} s`, arguments_, stderr));
 					} else if (error) {
 						const detail = stderr.trim() || error.message;
 						reject(new GitError(`git ${arguments_[0]} failed: ${detail}`, arguments_, stderr));
@@ -123,41 +170,19 @@ export class GitRepo {
 		});
 	}
 
-	private network(arguments_: string[]): Promise<string> {
-		return this.run(arguments_, {}, this.options.networkTimeoutMs ?? NETWORK_TIMEOUT_MS);
-	}
-
 	async init(): Promise<void> {
 		await mkdir(this.dir, { recursive: true });
-		const hasGit = existsSync(join(this.dir, '.git'));
-		if (!hasGit) {
-			const entries = await readdir(this.dir);
-			if (this.options.remote && entries.length === 0) {
-				await this.network(['clone', '--branch', this.options.branch, '--', this.options.remote, '.']).catch(async (error) => {
-					if (!(error instanceof GitError) || !/could not find remote branch|not found/i.test(error.stderr)) throw error;
-					await this.network(['clone', '--', this.options.remote!, '.']);
-					await this.run(['checkout', '-B', this.options.branch]);
-				});
-			} else {
-				await this.run(['init', '--initial-branch', this.options.branch]);
-			}
-		}
-		if (this.options.remote) {
-			const current = (await this.run(['remote'])).split('\n');
-			if (current.includes('origin')) {
-				await this.run(['remote', 'set-url', 'origin', this.options.remote]);
-			} else {
-				await this.run(['remote', 'add', 'origin', this.options.remote]);
-			}
-		}
+		if (!existsSync(nodePath.join(this.dir, '.git'))) await this.create();
+		const { remote } = this.options;
+		if (!remote) return;
+		const remotes = await this.run(['remote']);
+		const action = remotes.split('\n').includes('origin') ? 'set-url' : 'add';
+		await this.run(['remote', action, 'origin', remote]);
 	}
 
 	async head(): Promise<string | null> {
-		try {
-			return (await this.run(['rev-parse', '--verify', '--quiet', 'HEAD'])).trim() || null;
-		} catch {
-			return null;
-		}
+		const output = await this.tryRun(['rev-parse', '--verify', '--quiet', 'HEAD']);
+		return output?.trim() ?? null;
 	}
 
 	async commit(message: string, author: Author, paths: string[] | null = null): Promise<string | null> {
@@ -173,13 +198,6 @@ export class GitRepo {
 		return this.head();
 	}
 
-	// `git add` refuses paths that are neither on disk nor in the index, like a never-committed file that was deleted.
-	private async existingOrTracked(paths: string[]): Promise<string[]> {
-		const unique = [...new Set(paths)];
-		const tracked = new Set((await this.run(['ls-files', '-z', '--', ...unique])).split('\0'));
-		return unique.filter((path) => tracked.has(path) || existsSync(join(this.dir, path)));
-	}
-
 	// On conflicting lines the local change wins; the remote version stays in history.
 	async sync(): Promise<{ pushed: boolean }> {
 		if (!this.options.remote) return { pushed: false };
@@ -187,7 +205,7 @@ export class GitRepo {
 		const before = await this.head();
 		await this.network(['fetch', '--quiet', '--prune', 'origin']);
 		const remote = `refs/remotes/origin/${branch}`;
-		const remoteHash = await this.run(['rev-parse', '--verify', '--quiet', remote]).catch(() => '');
+		const remoteHash = await this.tryRun(['rev-parse', '--verify', '--quiet', remote]);
 		if (!remoteHash) {
 			if (!before) return { pushed: false };
 			await this.network(['push', '--quiet', '-u', 'origin', `HEAD:${branch}`]);
@@ -200,7 +218,7 @@ export class GitRepo {
 		try {
 			await this.run(['rebase', '--quiet', '-X', 'theirs', remote]);
 		} catch (error) {
-			await this.run(['rebase', '--abort']).catch(() => {});
+			await this.tryRun(['rebase', '--abort']);
 			throw error;
 		}
 		const ahead = Number(await this.run(['rev-list', '--count', `${remote}..HEAD`]));
@@ -210,7 +228,7 @@ export class GitRepo {
 
 	async log(path: string | null, limit = 50): Promise<LogEntry[]> {
 		const format = ['%H', '%an', '%ae', '%aI', '%s'].join(SEP) + REC;
-		const arguments_ = ['log', `--max-count=${limit}`, `--format=${format}`];
+		const arguments_ = ['log', `--max-count=${String(limit)}`, `--format=${format}`];
 		if (path) arguments_.push('--follow', '--', path);
 		try {
 			return parseLog(await this.run(arguments_));
@@ -222,33 +240,27 @@ export class GitRepo {
 
 	// Follows renames by asking for the path at that commit.
 	async show(hash: string, path: string): Promise<string> {
-		if (!/^[0-9a-f]{7,64}$/i.test(hash)) throw new InputError('That is not a version hash');
+		if (!/^[0-9a-f]{7,64}$/iv.test(hash)) throw new InputError('That is not a version hash');
 		const names = await this.run(['log', '--follow', '--name-only', '--format=%H', '--', path]);
-		let found = path;
 		const lines = names.split('\n').filter(Boolean);
-		for (let index = 0; index < lines.length - 1; index++) {
-			if (lines[index].startsWith(hash)) {
-				found = lines[index + 1];
-				break;
-			}
-		}
-		const object = `${hash}^{commit}:${found}`;
+		const at = lines.findIndex((line) => line.startsWith(hash));
+		const renamed = at === -1 ? undefined : lines[at + 1];
+		const object = `${hash}${COMMIT}:${renamed ?? path}`;
 		// A hash Git does not know, or a version without this recipe, is the client's mistake: 400, not 502.
-		await this.run(['rev-parse', '--verify', '--quiet', object]).catch(() => {
-			throw new InputError('This version of the recipe does not exist');
-		});
+		const known = await this.tryRun(['rev-parse', '--verify', '--quiet', object]);
+		if (known === null) throw new InputError('This version of the recipe does not exist');
 		return this.run(['show', object]);
 	}
 }
 
 // An SSH key wins over a token.
-export function remoteAuthEnv(config: {
+export function remoteAuthEnvironment(config: {
 	token: string | null;
 	tokenUser: string;
 	sshKeyFile: string | null;
 	knownHostsFile: string | null;
 }): Record<string, string> {
-	if (config.sshKeyFile) return sshEnv(config.sshKeyFile, config.knownHostsFile);
-	if (config.token) return tokenAuthEnv(config.tokenUser, config.token);
+	if (config.sshKeyFile) return sshEnvironment(config.sshKeyFile, config.knownHostsFile);
+	if (config.token) return tokenAuthEnvironment(config.tokenUser, config.token);
 	return {};
 }
