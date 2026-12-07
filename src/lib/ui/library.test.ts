@@ -6,7 +6,7 @@ import {
 	folderOptions,
 	isFiltered,
 	libraryHref,
-	parseLibraryParams as parseLibraryParameters,
+	parseLibraryParameters as parseLibraryParameters,
 	parseSort,
 	SORT_OPTIONS,
 	withCurrent
@@ -34,7 +34,7 @@ describe('parseSort', () => {
 	});
 });
 
-describe('parseLibraryParams', () => {
+describe('parseLibraryParameters', () => {
 	it('reads every filter from the query string', () => {
 		expect(parseLibraryParameters(new URLSearchParams('q=pasta+bake&folder=Mains%2FPasta&tag=quick&sort=time'))).toEqual({
 			query: 'pasta bake',
@@ -65,7 +65,7 @@ describe('libraryHref', () => {
 		expect(libraryHref({ ...none, sort: 'folder' })).toBe('/?sort=folder');
 	});
 
-	it('round-trips through parseLibraryParams', () => {
+	it('round-trips through parseLibraryParameters', () => {
 		const filter: LibraryFilter = { query: 'crème', folder: 'A/B', tag: 'x y', sort: 'folder' };
 		expect(parseLibraryParameters(new URL(libraryHref(filter), 'http://x').searchParams)).toEqual(filter);
 	});

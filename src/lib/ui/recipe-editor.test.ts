@@ -103,6 +103,12 @@ describe('front matter title', () => {
 		expect(setFrontMatterTitle(text, '')).toBe('---\ntitle:\nservings: 2\n---\n\nMix.\n');
 	});
 
+	it('keeps replacement patterns in a title as plain text', () => {
+		const text = '---\ntitle: Old\n---\nMix.';
+		for (const title of ['Costs $& now', 'Pay $1 or $$2', "Tea $` and $'"])
+			expect(setFrontMatterTitle(text, title)).toBe(`---\ntitle: ${title}\n---\nMix.`);
+	});
+
 	it('adds a title line to front matter without one, and front matter to text without it', () => {
 		expect(setFrontMatterTitle('---\nservings: 2\n---\nMix.', 'Tea')).toBe('---\ntitle: Tea\nservings: 2\n---\nMix.');
 		expect(setFrontMatterTitle('---\n---\nMix.', 'Tea')).toBe('---\ntitle: Tea\n---\nMix.');

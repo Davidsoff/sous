@@ -1,4 +1,4 @@
-export const CACHE_PREFIX = 'sous-';
+const CACHE_PREFIX = 'sous-';
 // About 75 recipes: a page or its data and the recipe JSON each take an entry.
 // Photos stay in the HTTP cache (immutable for 1 year), not here.
 export const MAX_RUNTIME_ENTRIES = 150;
@@ -29,7 +29,7 @@ export function staleCaches(keys: readonly string[], version: string): string[] 
 	return keys.filter((key) => key.startsWith(CACHE_PREFIX) && !current.includes(key));
 }
 
-function under(pathname: string, base: string): boolean {
+function isUnder(pathname: string, base: string): boolean {
 	return pathname === base || pathname.startsWith(`${base}/`);
 }
 
@@ -38,9 +38,9 @@ export function cacheStrategy(request: RequestInfo, origin: string, precached: R
 	const url = new URL(request.url);
 	if (url.origin !== origin) return 'none';
 	if (precached.has(url.pathname)) return 'precache';
-	if (NEVER_CACHED.some((base) => under(url.pathname, base))) return 'none';
+	if (NEVER_CACHED.some((base) => isUnder(url.pathname, base))) return 'none';
 	if (request.mode === 'navigate' || url.pathname.endsWith('/__data.json')) return 'network-first';
-	return under(url.pathname, '/api/recipes') ? 'network-first' : 'none';
+	return isUnder(url.pathname, '/api/recipes') ? 'network-first' : 'none';
 }
 
 // Only a plain, same-origin 200 is kept: never a redirect (an expired sign-in) or an error.
@@ -50,7 +50,7 @@ export function isCacheable(response: ResponseInfo): boolean {
 
 // When the server can't be reached (or the proxy says so), a saved copy beats an error page.
 // A 401 or a redirect to sign in is passed on, so it never hides a needed sign-in.
-export function preferCache(response: ResponseInfo | null): boolean {
+export function shouldPreferCache(response: ResponseInfo | null): boolean {
 	return response === null || response.status === 502 || response.status === 503 || response.status === 504;
 }
 
@@ -72,21 +72,28 @@ export interface SavedPage {
 
 // Recipe pages that a full page load can open from the cache, newest first.
 export function savedPages(hrefs: readonly string[]): SavedPage[] {
-	const pages = new Map<string, SavedPage>();
-	for (const href of [...hrefs].reverse()) {
+	const seen = new Set<string>();
+	const pages: SavedPage[] = [];
+	for (const href of hrefs.toReversed()) {
 		const { pathname } = new URL(href);
-		if (!pathname.startsWith('/recipes/') || pathname.endsWith('/__data.json') || pages.has(pathname)) continue;
-		pages.set(pathname, { href: pathname, title: decodeURIComponent(pathname.slice(pathname.lastIndexOf('/') + 1)) });
+		if (!pathname.startsWith('/recipes/') || pathname.endsWith('/__data.json') || seen.has(pathname)) continue;
+		seen.add(pathname);
+		const name = pathname.slice(pathname.lastIndexOf('/') + 1);
+		pages.push({ href: pathname, title: decodeURIComponent(name) });
 	}
-	return [...pages.values()];
+	return pages;
 }
 
-const escapeHtml = (text: string) => text.replaceAll(/["&'<>]/g, (c) => `&#${c.charCodeAt(0)};`);
+const escapeHtml = (text: string) => text.replaceAll(/["&'<>]/gv, (c) => `&#${String(c.codePointAt(0))};`);
+
+function savedItem(page: SavedPage): string {
+	return `<li><a href="${escapeHtml(page.href)}">${escapeHtml(page.title)}</a></li>`;
+}
 
 export function offlinePage(pathname: string, saved: readonly SavedPage[]): string {
 	const list =
 		saved.length > 0
-			? `<p>These recipes are saved on this device:</p>\n<ul>\n${saved.map((page) => `<li><a href="${escapeHtml(page.href)}">${escapeHtml(page.title)}</a></li>`).join('\n')}\n</ul>`
+			? `<p>These recipes are saved on this device:</p>\n<ul>\n${saved.map((page) => savedItem(page)).join('\n')}\n</ul>`
 			: '<p>No recipes are saved on this device yet. Open recipes while you’re online to keep them for offline use.</p>';
 	const home = pathname === '/' ? '' : '\n<p><a href="/">Go to your recipes</a></p>';
 	return `<!doctype html>
@@ -112,7 +119,7 @@ export function networkErrorMessage(online: boolean): string {
 	return online ? UNREACHABLE_MESSAGE : OFFLINE_MESSAGE;
 }
 
-export interface OnlineEnv {
+export interface OnlineEnvironment {
 	navigator: { readonly onLine: boolean };
 	window: {
 		addEventListener(type: 'online' | 'offline', listener: () => void): void;
@@ -121,7 +128,7 @@ export interface OnlineEnv {
 }
 
 // Calls back with the current state right away and on every change; returns a stop function.
-export function watchOnline(env: OnlineEnv, onChange: (online: boolean) => void): () => void {
+export function watchOnline(env: OnlineEnvironment, onChange: (online: boolean) => void): () => void {
 	const update = () => {
 		onChange(env.navigator.onLine);
 	};
@@ -136,5 +143,5 @@ export function watchOnline(env: OnlineEnv, onChange: (online: boolean) => void)
 
 // Build file paths are relative to the site root; turn them into the pathnames requests use.
 export function precachePaths(paths: readonly string[]): string[] {
-	return paths.map((path) => `/${path.replace(/^\/+/, '')}`);
+	return paths.map((path) => `/${path.replace(/^\/+/v, '')}`);
 }

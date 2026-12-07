@@ -3,6 +3,10 @@ import { recipeUrl } from './api';
 import { withServings } from './links';
 import { ingredientKey } from './recipe-view';
 
+function ignore(): void {
+	// Nothing to do: the caller does not need the result.
+}
+
 export function exitUrl(path: string, servings: number | null): string {
 	return withServings(recipeUrl(path), servings);
 }
@@ -25,7 +29,8 @@ export interface KeyLike {
 
 function isEditable(target: EventTarget | null | undefined): boolean {
 	const element = target as { tagName?: string; isContentEditable?: boolean } | null | undefined;
-	return element?.tagName ? element.isContentEditable === true || ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName) : false;
+	const tag = element?.tagName ?? '';
+	return tag !== '' && (element?.isContentEditable === true || ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag));
 }
 
 export function stepKey(event: KeyLike): StepKey {
@@ -38,14 +43,16 @@ export function stepKey(event: KeyLike): StepKey {
 export function stepIngredientKeys(recipe: ParsedRecipe, step: Step): Set<string> {
 	const keys = new Set<string>();
 	for (const item of step.items) {
-		if (item.type === 'ingredient') keys.add(ingredientKey(recipe.ingredients[item.index]));
+		const ingredient = item.type === 'ingredient' ? recipe.ingredients.at(item.index) : undefined;
+		if (ingredient) keys.add(ingredientKey(ingredient));
 	}
 	return keys;
 }
 
 export function timerName(name: string | null, label: string, step: number): string {
 	const trimmed = name?.trim();
-	return trimmed ? `${trimmed} (step ${step})` : `${label} (step ${step})`;
+	const stepText = String(step);
+	return trimmed ? `${trimmed} (step ${stepText})` : `${label} (step ${stepText})`;
 }
 
 export type Permission = 'default' | 'granted' | 'denied';
@@ -56,13 +63,13 @@ export interface NotificationApi {
 	new (title: string, options?: { body?: string; tag?: string }): unknown;
 }
 
-export interface AlarmEnv {
+export interface AlarmEnvironment {
 	Notification?: NotificationApi;
 	AudioContext?: new () => AudioContextLike;
 	vibrate?: (pattern: number[]) => boolean;
 }
 
-export interface AudioContextLike {
+interface AudioContextLike {
 	currentTime: number;
 	destination: unknown;
 	createOscillator(): {
@@ -70,13 +77,13 @@ export interface AudioContextLike {
 		connect(target: unknown): unknown;
 		start(when?: number): void;
 		stop(when?: number): void;
-		onended: (() => void) | null;
+		addEventListener(type: 'ended', listener: () => void): void;
 	};
 	createGain(): { gain: { value: number }; connect(target: unknown): unknown };
 	close(): Promise<void>;
 }
 
-export function browserAlarmEnv(): AlarmEnv {
+export function browserAlarmEnvironment(): AlarmEnvironment {
 	const scope = globalThis as unknown as {
 		Notification?: NotificationApi;
 		AudioContext?: new () => AudioContextLike;
@@ -84,15 +91,16 @@ export function browserAlarmEnv(): AlarmEnv {
 		navigator?: { vibrate?: (pattern: number[]) => boolean };
 	};
 	const nav = scope.navigator;
-	return {
-		Notification: scope.Notification,
-		AudioContext: scope.AudioContext ?? scope.webkitAudioContext,
-		vibrate: typeof nav?.vibrate === 'function' ? (pattern) => nav.vibrate!(pattern) : undefined
-	};
+	const AudioContextClass = scope.AudioContext ?? scope.webkitAudioContext;
+	const env: AlarmEnvironment = {};
+	if (scope.Notification) env.Notification = scope.Notification;
+	if (AudioContextClass) env.AudioContext = AudioContextClass;
+	if (typeof nav?.vibrate === 'function') env.vibrate = nav.vibrate.bind(nav);
+	return env;
 }
 
 // Asking is only allowed after a user gesture, and the answer may be a refusal; neither stops the timer.
-export async function askNotificationPermission(env: AlarmEnv): Promise<Permission | 'unsupported'> {
+export async function askNotificationPermission(env: AlarmEnvironment): Promise<Permission | 'unsupported'> {
 	const api = env.Notification;
 	if (!api) return 'unsupported';
 	if (api.permission !== 'default') return api.permission;
@@ -109,9 +117,9 @@ export interface AlarmResult {
 	vibrated: boolean;
 }
 
-export function notify(env: AlarmEnv, title: string, body: string): boolean {
+export function didNotify(env: AlarmEnvironment, title: string, body: string): boolean {
 	const api = env.Notification;
-	if (!api || api.permission !== 'granted') return false;
+	if (api?.permission !== 'granted') return false;
 	try {
 		new api(title, { body, tag: `sous-timer-${title}` });
 		return true;
@@ -120,17 +128,18 @@ export function notify(env: AlarmEnv, title: string, body: string): boolean {
 	}
 }
 
-export function beep(env: AlarmEnv): boolean {
-	// A missing AudioContext throws in the constructor call and lands in the catch.
+export function didBeep(env: AlarmEnvironment): boolean {
+	const AudioContextClass = env.AudioContext;
+	if (!AudioContextClass) return false;
 	try {
-		const context = new env.AudioContext!();
+		const context = new AudioContextClass();
 		const oscillator = context.createOscillator();
 		const gain = context.createGain();
 		oscillator.frequency.value = 880;
 		gain.gain.value = 0.2;
 		oscillator.connect(gain);
 		gain.connect(context.destination);
-		oscillator.onended = () => void context.close().catch(() => {});
+		oscillator.addEventListener('ended', () => void context.close().catch(ignore));
 		oscillator.start(context.currentTime);
 		oscillator.stop(context.currentTime + 0.6);
 		return true;
@@ -139,46 +148,51 @@ export function beep(env: AlarmEnv): boolean {
 	}
 }
 
-export function vibrate(env: AlarmEnv): boolean {
+export function didVibrate(env: AlarmEnvironment): boolean {
+	const run = env.vibrate;
+	if (!run) return false;
 	try {
-		return env.vibrate!([300, 150, 300]);
+		return run([300, 150, 300]);
 	} catch {
 		return false;
 	}
 }
 
-export function ringAlarm(env: AlarmEnv, title: string, body: string): AlarmResult {
-	return { notified: notify(env, title, body), beeped: beep(env), vibrated: vibrate(env) };
+export function ringAlarm(env: AlarmEnvironment, title: string, body: string): AlarmResult {
+	return { notified: didNotify(env, title, body), beeped: didBeep(env), vibrated: didVibrate(env) };
 }
 
-export interface WakeLockSentinelLike {
+interface WakeLockSentinelLike {
 	released: boolean;
 	release(): Promise<void>;
 }
 
-export interface WakeLockEnv {
+export interface WakeLockEnvironment {
 	wakeLock?: { request(type: 'screen'): Promise<WakeLockSentinelLike> };
 	document?: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'>;
 }
 
-export function keepScreenOn(env: WakeLockEnv): () => void {
+export function keepScreenOn(env: WakeLockEnvironment): () => void {
 	const { wakeLock, document } = env;
-	if (!wakeLock) return () => {};
+	if (!wakeLock) return ignore;
 	let sentinel: WakeLockSentinelLike | null = null;
 	let isActive = true;
 
+	// A lock granted after leave is let go at once.
+	const hold = async (next: WakeLockSentinelLike) => {
+		if (isActive) sentinel = next;
+		else await next.release();
+	};
 	const acquire = async () => {
 		if (!isActive || (sentinel && !sentinel.released)) return;
 		try {
-			const next = await wakeLock.request('screen');
-			if (isActive) sentinel = next;
-			else await next.release();
+			await hold(await wakeLock.request('screen'));
 		} catch {
 			// The browser refuses while the page is hidden or on low battery; the next visibility change retries.
 		}
 	};
 	const onVisibility = () => {
-		if (document!.visibilityState === 'visible') void acquire();
+		if (document?.visibilityState === 'visible') void acquire();
 	};
 
 	void acquire();
@@ -186,7 +200,10 @@ export function keepScreenOn(env: WakeLockEnv): () => void {
 	return () => {
 		isActive = false;
 		document?.removeEventListener('visibilitychange', onVisibility);
-		if (sentinel && !sentinel.released) void sentinel.release().catch(() => {});
+		if (sentinel && !sentinel.released) void sentinel.release().catch(ignore);
 		sentinel = null;
 	};
 }
+
+export { browserAlarmEnvironment as browserAlarmEnv };
+export type { WakeLockEnvironment as WakeLockEnv };

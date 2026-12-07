@@ -10,7 +10,7 @@ import {
 	offlinePage,
 	overflow,
 	precachePaths,
-	preferCache,
+	shouldPreferCache,
 	type RequestInfo,
 	savedPages,
 	staleCaches,
@@ -89,14 +89,14 @@ describe('isCacheable', () => {
 	});
 });
 
-describe('preferCache', () => {
+describe('shouldPreferCache', () => {
 	it('falls back to a saved copy when the server is unreachable', () => {
-		expect(preferCache(null)).toBe(true);
-		for (const status of [502, 503, 504]) expect(preferCache({ status, type: 'basic', redirected: false })).toBe(true);
+		expect(shouldPreferCache(null)).toBe(true);
+		for (const status of [502, 503, 504]) expect(shouldPreferCache({ status, type: 'basic', redirected: false })).toBe(true);
 	});
 
 	it('passes on sign-in prompts and other answers', () => {
-		for (const status of [200, 401, 403, 404, 500, 501]) expect(preferCache({ status, type: 'basic', redirected: false })).toBe(false);
+		for (const status of [200, 401, 403, 404, 500, 501]) expect(shouldPreferCache({ status, type: 'basic', redirected: false })).toBe(false);
 	});
 });
 

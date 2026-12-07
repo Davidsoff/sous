@@ -1,22 +1,22 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseRecipe } from '../server/cooklang/parse';
 import {
 	askNotificationPermission,
-	beep,
-	browserAlarmEnv as browserAlarmEnvironment,
+	didBeep as beep,
+	browserAlarmEnvironment,
 	clampStep,
 	exitUrl,
 	keepScreenOn,
-	notify,
+	didNotify as notify,
 	ringAlarm,
 	stepIngredientKeys,
 	stepKey,
 	timerName,
-	vibrate,
-	type AlarmEnv as AlarmEnvironment,
+	didVibrate as vibrate,
+	type AlarmEnvironment,
 	type NotificationApi,
 	type Permission,
-	type WakeLockEnv as WakeLockEnvironment
+	type WakeLockEnvironment
 } from './cook';
 import { allSteps, ingredientRows } from './recipe-view';
 
@@ -98,12 +98,13 @@ function notificationApi(permission: Permission, answer: Permission | Error = 'g
 	const Api = function (this: unknown, title: string, options?: unknown) {
 		shown.push({ title, options });
 	} as unknown as NotificationApi & { mock: typeof shown };
-	Api.permission = permission;
-	Api.requestPermission = vi.fn(async () => {
+	const requestPermission = vi.fn(async () => {
 		if (answer instanceof Error) throw answer;
 		return answer;
 	});
-	return { Api, shown };
+	Api.permission = permission;
+	Api.requestPermission = requestPermission;
+	return { Api, shown, requestPermission };
 }
 
 describe('askNotificationPermission', () => {
@@ -112,12 +113,12 @@ describe('askNotificationPermission', () => {
 	});
 
 	it('asks only while undecided', async () => {
-		const { Api } = notificationApi('default');
+		const { Api, requestPermission } = notificationApi('default');
 		expect(await askNotificationPermission({ Notification: Api })).toBe('granted');
-		expect(Api.requestPermission).toHaveBeenCalledTimes(1);
+		expect(requestPermission).toHaveBeenCalledTimes(1);
 
-		const denied = notificationApi('denied').Api;
-		expect(await askNotificationPermission({ Notification: denied })).toBe('denied');
+		const denied = notificationApi('denied');
+		expect(await askNotificationPermission({ Notification: denied.Api })).toBe('denied');
 		expect(denied.requestPermission).not.toHaveBeenCalled();
 	});
 
@@ -153,9 +154,16 @@ function audio() {
 	const oscillator = {
 		frequency: { value: 0 },
 		connect: vi.fn(),
-		start: vi.fn((when?: number) => calls.push(`start ${when}`)),
-		stop: vi.fn((when?: number) => calls.push(`stop ${when}`)),
-		onended: null as (() => void) | null
+		start: vi.fn((when = 0) => {
+			calls.push(`start ${String(when)}`);
+		}),
+		stop: vi.fn((when = 0) => {
+			calls.push(`stop ${String(when)}`);
+		}),
+		ended: [] as (() => void)[],
+		addEventListener: vi.fn((type: string, listener: () => void) => {
+			if (type === 'ended') oscillator.ended.push(listener);
+		})
 	};
 	const gain = { gain: { value: 1 }, connect: vi.fn() };
 	const close = vi.fn(async () => {});
@@ -174,31 +182,29 @@ describe('beep', () => {
 		const { Context, oscillator, gain, close, calls } = audio();
 		expect(beep({ AudioContext: Context })).toBe(true);
 		expect(oscillator.frequency.value).toBe(880);
-		expect(gain.gain.value).toBe(0.2);
+		expect(gain.gain.value).toBeCloseTo(0.2);
 		expect(oscillator.connect).toHaveBeenCalledWith(gain);
 		expect(gain.connect).toHaveBeenCalledWith('speakers');
 		expect(calls).toEqual(['start 2', 'stop 2.6']);
 		expect(close).not.toHaveBeenCalled();
-		oscillator.onended?.();
+		for (const listener of oscillator.ended) listener();
 		expect(close).toHaveBeenCalled();
 	});
 
 	it('does nothing without Web Audio, or when it fails', () => {
 		expect(beep({})).toBe(false);
-		class Broken {
-			constructor() {
-				throw new Error('no audio device');
-			}
-		}
-		expect(beep({ AudioContext: Broken as unknown as AlarmEnvironment['AudioContext'] })).toBe(false);
+		const Broken = function () {
+			throw new Error('no audio device');
+		} as unknown as AlarmEnvironment['AudioContext'];
+		expect(beep({ AudioContext: Broken })).toBe(false);
 	});
 });
 
 describe('vibrate', () => {
 	it('vibrates where it can', () => {
-		const buzz = vi.fn(() => true);
-		expect(vibrate({ vibrate: buzz })).toBe(true);
-		expect(buzz).toHaveBeenCalledWith([300, 150, 300]);
+		const canBuzz = vi.fn(() => true);
+		expect(vibrate({ vibrate: canBuzz })).toBe(true);
+		expect(canBuzz).toHaveBeenCalledWith([300, 150, 300]);
 		expect(vibrate({ vibrate: () => false })).toBe(false);
 		expect(vibrate({})).toBe(false);
 		expect(
@@ -225,23 +231,23 @@ describe('ringAlarm', () => {
 	});
 });
 
-describe('browserAlarmEnv', () => {
+describe('browserAlarmEnvironment', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
 	it('reads the browser’s APIs', () => {
 		const { Api } = notificationApi('granted');
 		const { Context } = audio();
-		const buzz = vi.fn(() => true);
+		const canBuzz = vi.fn(() => true);
 		vi.stubGlobal('Notification', Api);
 		vi.stubGlobal('AudioContext', Context);
-		vi.stubGlobal('navigator', { vibrate: buzz });
-		try {
-			const env = browserAlarmEnvironment();
-			expect(env.Notification).toBe(Api);
-			expect(env.AudioContext).toBe(Context);
-			expect(env.vibrate?.([1])).toBe(true);
-			expect(buzz).toHaveBeenCalledWith([1]);
-		} finally {
-			vi.unstubAllGlobals();
-		}
+		vi.stubGlobal('navigator', { vibrate: canBuzz });
+		const env = browserAlarmEnvironment();
+		expect(env.Notification).toBe(Api);
+		expect(env.AudioContext).toBe(Context);
+		expect(env.vibrate?.([1])).toBe(true);
+		expect(canBuzz).toHaveBeenCalledWith([1]);
 	});
 
 	it('falls back to the prefixed audio context and leaves out what is missing', () => {
@@ -250,20 +256,12 @@ describe('browserAlarmEnv', () => {
 		vi.stubGlobal('AudioContext', undefined);
 		vi.stubGlobal('webkitAudioContext', Context);
 		vi.stubGlobal('navigator', {});
-		try {
-			expect(browserAlarmEnvironment()).toEqual({ Notification: undefined, AudioContext: Context, vibrate: undefined });
-		} finally {
-			vi.unstubAllGlobals();
-		}
+		expect(browserAlarmEnvironment()).toStrictEqual({ AudioContext: Context });
 	});
 
 	it('works without a navigator', () => {
 		vi.stubGlobal('navigator', undefined);
-		try {
-			expect(browserAlarmEnvironment().vibrate).toBeUndefined();
-		} finally {
-			vi.unstubAllGlobals();
-		}
+		expect(browserAlarmEnvironment().vibrate).toBeUndefined();
 	});
 });
 

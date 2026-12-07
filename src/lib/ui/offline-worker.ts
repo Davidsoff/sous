@@ -1,4 +1,4 @@
-import { isCacheable, isStartPage, offlinePage, overflow, preferCache, savedPages } from './offline';
+import { isCacheable, isStartPage, offlinePage, overflow, shouldPreferCache, savedPages } from './offline';
 
 export interface RuntimeCache {
 	match(request: Request): Promise<Response | undefined>;
@@ -44,7 +44,7 @@ export async function networkFirst(request: Request, env: WorkerEnv): Promise<Re
 		env.waitUntil(env.open().then((cache) => remember(cache, request, copy, env.max)));
 		return response;
 	}
-	if (!preferCache(response)) return response!;
+	if (!shouldPreferCache(response)) return response!;
 	const cache = await env.open();
 	const cached = await cache.match(request);
 	if (cached) return cached;

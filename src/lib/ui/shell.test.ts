@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-	hidesChrome,
+	isChromeHidden,
 	initials,
 	NAV_ITEMS,
 	navCurrent,
@@ -11,14 +11,14 @@ import {
 	watchSync,
 	type NavItem,
 	type SyncState,
-	type SyncWatchEnv as SyncWatchEnvironment
+	type SyncWatchEnvironment
 } from './shell';
 
 const item = (href: string): NavItem => NAV_ITEMS.find((entry) => entry.href === href)!;
 
 describe('NAV_ITEMS', () => {
 	it('lists the primary sections in order', () => {
-		expect(NAV_ITEMS.map((entry) => [entry.label, entry.href, entry.icon])).toEqual([
+		expect(NAV_ITEMS.map((entry) => [entry.label, entry.href, entry.icon as string])).toEqual([
 			['Recipes', '/', 'recipes'],
 			['Plan', '/plan', 'plan'],
 			['Shopping', '/shopping', 'shopping'],
@@ -125,11 +125,11 @@ describe('syncIndicator', () => {
 	});
 });
 
-describe('hidesChrome', () => {
+describe('isChromeHidden', () => {
 	it('hides the app chrome in cook mode only', () => {
-		expect(hidesChrome('/cook')).toBe(true);
-		expect(hidesChrome('/cook/Mains/Pasta')).toBe(true);
-		for (const path of ['/', '/cookbook', '/recipes/cook', '/recipes/Pasta', '/plan']) expect(hidesChrome(path), path).toBe(false);
+		expect(isChromeHidden('/cook')).toBe(true);
+		expect(isChromeHidden('/cook/Mains/Pasta')).toBe(true);
+		for (const path of ['/', '/cookbook', '/recipes/cook', '/recipes/Pasta', '/plan']) expect(isChromeHidden(path), path).toBe(false);
 	});
 });
 
@@ -146,44 +146,50 @@ describe('syncPollDelay', () => {
 	});
 });
 
-describe('watchSync', () => {
-	function setup(initial: SyncState = idle) {
-		const document_ = new EventTarget() as EventTarget & { visibilityState: DocumentVisibilityState };
-		document_.visibilityState = 'visible';
-		const win = new EventTarget();
-		const timers = new Map<number, { run: () => void; ms: number }>();
-		let next = 0;
-		const responses: (SyncState | Error)[] = [];
-		const load = vi.fn(async () => {
-			const response = responses.shift() ?? idle;
-			if (response instanceof Error) throw response;
-			return response;
-		});
-		const onChange = vi.fn();
-		const env: SyncWatchEnvironment = {
-			document: document_,
-			window: win,
-			load,
-			setTimeout: (run, ms) => {
-				timers.set(++next, { run, ms });
-				return next;
-			},
-			clearTimeout: (handle) => timers.delete(handle as number)
-		};
-		const stop = watchSync(env, initial, onChange);
-		const delays = () => [...timers.values()].map((timer) => timer.ms);
-		const flush = async () => {
-			for (let index = 0; index < 5; index++) await Promise.resolve();
-		};
-		async function tick() {
-			const [id, timer] = [...timers][0];
-			timers.delete(id);
-			timer.run();
-			await flush();
-		}
-		return { doc: document_, win, timers, delays, load, onChange, stop, tick, flush, responses };
-	}
+function flush() {
+	return (async () => {
+		for (let index = 0; index < 5; index++) await Promise.resolve();
+	})();
+}
 
+function setup(initial: SyncState = idle) {
+	const document_ = new EventTarget() as EventTarget & { visibilityState: DocumentVisibilityState };
+	document_.visibilityState = 'visible';
+	const win = new EventTarget();
+	const timers = new Map<number, { run: () => void; ms: number }>();
+	let next = 0;
+	let answered = 0;
+	const responses: (SyncState | Error)[] = [];
+	const load = vi.fn(async () => {
+		const response = responses.at(answered++) ?? idle;
+		if (response instanceof Error) throw response;
+		return response;
+	});
+	const onChange = vi.fn();
+	const env: SyncWatchEnvironment = {
+		document: document_,
+		window: win,
+		load,
+		setTimeout: (run, ms) => {
+			timers.set(++next, { run, ms });
+			return next;
+		},
+		clearTimeout: (handle) => timers.delete(handle as number)
+	};
+	const stop = watchSync(env, initial, onChange);
+	const delays = () => timers.values().map((timer) => timer.ms).toArray();
+	async function tick() {
+		const first = timers.entries().next();
+		if (first.done) throw new Error('No timer is waiting.');
+		const [id, timer] = first.value;
+		timers.delete(id);
+		timer.run();
+		await flush();
+	}
+	return { env, doc: document_, win, timers, delays, load, onChange, stop, tick, flush, responses };
+}
+
+describe('watchSync', () => {
 	it('waits on one timer, sooner while the initial state has pending changes', () => {
 		expect(setup().delays()).toEqual([SYNC_POLL_IDLE_MS]);
 		expect(setup({ ...idle, pendingChanges: 2 }).delays()).toEqual([SYNC_POLL_BUSY_MS]);
@@ -207,6 +213,24 @@ describe('watchSync', () => {
 		await watch.tick();
 		expect(watch.onChange).not.toHaveBeenCalled();
 		expect(watch.delays()).toEqual([SYNC_POLL_BUSY_MS]);
+	});
+
+	it('reports a check that cannot schedule the next one, without an unhandled rejection', async () => {
+		const unhandled = vi.fn();
+		process.on('unhandledRejection', unhandled);
+		const report = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const failure = new Error('no timers');
+		const watch = setup();
+		watch.env.setTimeout = () => {
+			throw failure;
+		};
+		await watch.tick();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		process.off('unhandledRejection', unhandled);
+		expect(unhandled).not.toHaveBeenCalled();
+		expect(report).toHaveBeenCalledWith('Sous could not schedule the next sync status check:', failure);
+		report.mockRestore();
+		expect(watch.onChange).toHaveBeenCalledWith(idle);
 	});
 
 	it('stops polling while the tab is hidden and checks right away when it comes back', async () => {
