@@ -257,3 +257,17 @@ test('an agent can add a recipe to the shopping list', async () => {
 	expect(kit.refresh).toHaveBeenCalled();
 });
 ```
+
+## Agent skills
+
+### Issue tracker
+
+Issues are beads in the local beads database (`bd`), not GitHub Issues. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default role names are the bd label strings. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the root of the code repository. See `docs/agents/domain.md`.
