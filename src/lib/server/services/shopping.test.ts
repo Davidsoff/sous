@@ -59,11 +59,13 @@ describe('shopping service', () => {
 	it('loads recipes and menus', async () => {
 		const store = await setup();
 		const loader = shoppingLoader(store);
-		expect((await loader.recipe('Pasta'))?.meta.title).toBe('Pasta');
+		const loaded = await loader.recipe('Pasta');
+		expect(loaded?.meta.title).toBe('Pasta');
 		expect(await loader.menu('Pasta')).toBeNull();
 		expect(await loader.menu('../x.menu')).toBeNull();
 		expect(await loader.menu('Plans/Nope.menu')).toBeNull();
-		expect((await readMenu(store, 'Plans/2026-W49.menu'))?.days).toHaveLength(1);
+		const menu = await readMenu(store, 'Plans/2026-W49.menu');
+		expect(menu?.days).toHaveLength(1);
 	});
 
 	it('adds recipes, menus and items and groups them by aisle', async () => {
@@ -268,7 +270,8 @@ describe('shopping service', () => {
 		const store = await setup({ 'Plans/x.menu-2.menu': '== Monday (2026-11-30) ==\n@bread{1}\n', '.shopping-list': './Plans/Gone.menu\n' });
 		await addReferences(store, alice, [{ path: 'Plans/x.menu-2.menu', quantity: null }]);
 		expect(await store.readData('.shopping-list')).toBe('./Plans/Gone.menu\n./Plans/x.menu-2.menu\n');
-		expect((await shoppingView(store)).entries.map((e) => [e.label, e.found])).toEqual([
+		const view2 = await shoppingView(store);
+		expect(view2.entries.map((e) => [e.label, e.found])).toEqual([
 			['Gone', false],
 			['x.menu-2', true]
 		]);

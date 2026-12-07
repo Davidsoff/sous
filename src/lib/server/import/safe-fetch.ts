@@ -37,7 +37,7 @@ for (const [network, prefix] of [
 	privateRanges.addSubnet(network, prefix, 'ipv6');
 }
 
-const unbracket = (address: string) => address.replaceAll(/^\[|\]$/g, '');
+const unbracket = (address: string) => address.replaceAll(/^\[|\]$/gv, '');
 
 export function isPublicAddress(address: string): boolean {
 	const plain = unbracket(address);
@@ -61,7 +61,7 @@ export interface FetchedPage {
 	body: Buffer;
 }
 
-export function guardedLookup(allowPrivate: boolean) {
+export function guardedLookup(isPrivateAllowed: boolean) {
 	type LookupCallback = (error: NodeJS.ErrnoException | null, address?: string | LookupAddress[], family?: number) => void;
 	return (hostname: string, options: { all?: boolean }, callback: LookupCallback) => {
 		dnsLookup(hostname, { all: true }, (error, addresses) => {
@@ -69,13 +69,14 @@ export function guardedLookup(allowPrivate: boolean) {
 				callback(error);
 				return;
 			}
-			const bad = addresses.find((a) => !isPublicAddress(a.address));
-			if (!allowPrivate && bad) {
+			const isPrivate = addresses.some((a) => !isPublicAddress(a.address));
+			if (!isPrivateAllowed && isPrivate) {
 				callback(new ImportError(`${hostname} is on a private network, so it can't be imported from`, 403));
 				return;
 			}
+			const first = addresses.at(0);
 			if (options.all) callback(null, addresses);
-			else callback(null, addresses[0].address, addresses[0].family);
+			else callback(null, first?.address, first?.family);
 		});
 	};
 }
@@ -101,7 +102,11 @@ function decoder(encoding: string | undefined) {
 // pipeline() passes a dropped connection on to the decoder; pipe() would leave it waiting.
 function decode(response: IncomingMessage): Readable {
 	const unpack = decoder(response.headers['content-encoding']);
-	return unpack ? pipeline(response, unpack, () => {}) : response;
+	return unpack
+		? pipeline(response, unpack, () => {
+				// The 'error' listener on the decoded stream reports the error.
+			})
+		: response;
 }
 
 function once(
@@ -131,7 +136,7 @@ function once(
 				}
 				if (status < 200 || status >= 400) {
 					response.resume();
-					reject(new ImportError(`The site answered with HTTP ${status}`, 502));
+					reject(new ImportError(`The site answered with HTTP ${String(status)}`, 502));
 					return;
 				}
 				const declared = Number(response.headers['content-length'] ?? 0);
@@ -172,7 +177,7 @@ function once(
 	});
 }
 
-export function checkUrl(input: string, allowPrivate: boolean): URL {
+export function checkUrl(input: string, isPrivateAllowed: boolean): URL {
 	let url: URL;
 	try {
 		url = new URL(input);
@@ -180,7 +185,7 @@ export function checkUrl(input: string, allowPrivate: boolean): URL {
 		throw new ImportError('That is not a web address', 400);
 	}
 	if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new ImportError('Only http and https addresses can be imported', 400);
-	if (!allowPrivate && isIP(unbracket(url.hostname)) !== 0 && !isPublicAddress(url.hostname)) {
+	if (!isPrivateAllowed && isIP(unbracket(url.hostname)) !== 0 && !isPublicAddress(url.hostname)) {
 		throw new ImportError(`${url.hostname} is on a private network, so it can't be imported from`, 403);
 	}
 	url.username = '';
@@ -204,8 +209,9 @@ export async function safeFetch(input: string, options: FetchOptions): Promise<F
 			throw error;
 		}
 		if (result.page) return result.page;
-		if (!result.location) throw new ImportError(`The site answered with HTTP ${result.status} but no new address`, 502);
+		if (!result.location) throw new ImportError(`The site answered with HTTP ${String(result.status)} but no new address`, 502);
 		if (redirects >= maxRedirects) throw new ImportError('The page redirected too many times', 502);
-		url = checkUrl(new URL(result.location, url).href, options.allowPrivate);
+		const next = new URL(result.location, url);
+		url = checkUrl(next.href, options.allowPrivate);
 	}
 }

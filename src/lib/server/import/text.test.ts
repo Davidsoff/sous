@@ -5,7 +5,8 @@ describe('escapeRegex', () => {
 	it('escapes every regex special character', () => {
 		const special = '.*+?^${}()|[]\\';
 		expect(escapeRegex(special)).toBe('\\.\\*\\+\\?\\^\\$\\{\\}\\(\\)\\|\\[\\]\\\\');
-		expect(new RegExp(`^${escapeRegex(special)}$`).test(special)).toBe(true);
+		const exact = new RegExp(`^${escapeRegex(special)}$`, 'v');
+		expect(exact.test(special)).toBe(true);
 		expect(escapeRegex('a-b c')).toBe('a-b c');
 	});
 });

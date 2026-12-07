@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { checkImage, checkImageSize, sniffImage } from './images';
 
 const bytes = (...parts: (string | number[])[]) =>
-	new Uint8Array(parts.flatMap((p) => (typeof p === 'string' ? [...p].map((c) => c.charCodeAt(0)) : p)));
+	new Uint8Array(parts.flatMap((p) => (typeof p === 'string' ? Array.from(p, (c) => c.codePointAt(0) ?? 0) : p)));
 
 describe('sniffImage', () => {
 	it('recognises photos', () => {

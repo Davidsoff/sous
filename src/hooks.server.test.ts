@@ -7,9 +7,6 @@ vi.mock('#lib/server/context.ts', () => ({ appContext: context.appContext, shutd
 
 const { handle, handleError } = await import('./hooks.server');
 
-type HandleInput = Parameters<typeof handle>[0];
-type ErrorInput = Parameters<typeof handleError>[0];
-
 function setApp(env: Record<string, string>) {
 	const app = { config: loadConfig(env), proxies: undefined };
 	context.appContext.mockResolvedValue(app);
@@ -17,6 +14,7 @@ function setApp(env: Record<string, string>) {
 }
 
 async function request(path: string, headers: Record<string, string> = {}) {
+	type HandleInput = Parameters<typeof handle>[0];
 	const event = {
 		url: new URL(path, 'http://sous.test'),
 		request: new Request(new URL(path, 'http://sous.test'), { headers }),
@@ -35,7 +33,7 @@ describe('handle', () => {
 		setApp({});
 		const { response, resolve } = await request('/api/recipes');
 		expect(response.status).toBe(401);
-		expect(response.headers.get('content-type')).toMatch(/^application\/json/);
+		expect(response.headers.get('content-type')).toMatch(/^application\/json/v);
 		expect(await response.json()).toEqual({ message: 'You are not signed in. Open the app through the sign-in proxy (Authelia).' });
 		expect(resolve).not.toHaveBeenCalled();
 	});
@@ -70,12 +68,15 @@ describe('handle', () => {
 			'remote-email': 'ann@example.test'
 		});
 		expect(await response.text()).toBe('page');
-		expect(locals.app).toBe(app);
-		expect(locals.user).toMatchObject({ id: 'ann' });
+		const { app: given, user } = locals;
+		expect(given).toBe(app);
+		expect(user).toMatchObject({ id: 'ann' });
 	});
 });
 
 describe('handleError', () => {
+	type ErrorInput = Parameters<typeof handleError>[0];
+
 	it('maps app errors to their status and message', () => {
 		expect(handleError({ kind: 'unknown', error: new StoreError('No such recipe', 404) } as unknown as ErrorInput)).toEqual({
 			status: 404,

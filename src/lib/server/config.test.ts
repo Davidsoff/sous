@@ -57,7 +57,7 @@ describe('loadConfig', () => {
 			DEV_USER_EMAIL: 'sam@x',
 			LLM_MODEL: 'anthropic:claude-opus-5-5',
 			LLM_VISION_MODEL: 'openai:gpt',
-			LLM_BASE_URL: 'http://ollama:11434/v1',
+			LLM_BASE_URL: 'https://ollama:11434/v1',
 			LLM_API_KEY: 'k',
 			LLM_MAX_OUTPUT_TOKENS: '500',
 			PLANS_DIR: 'Menus',
@@ -90,7 +90,7 @@ describe('loadConfig', () => {
 		expect(config.llm).toEqual({
 			model: 'anthropic:claude-opus-5-5',
 			visionModel: 'openai:gpt',
-			baseUrl: 'http://ollama:11434/v1',
+			baseUrl: 'https://ollama:11434/v1',
 			apiKey: 'k',
 			maxOutputTokens: 500
 		});
@@ -119,6 +119,7 @@ describe('loadConfig', () => {
 		expect(() => loadConfig({ MAX_IMAGE_MB: 'lots' })).toThrow('MAX_IMAGE_MB must be zero or more');
 		expect(() => loadConfig({ SYNC_DELAY_SECONDS: '-1' })).toThrow(ConfigError);
 		expect(() => loadConfig({ SYNC_DELAY_SECONDS: 'Infinity' })).toThrow(ConfigError);
-		expect(new ConfigError('x').name).toBe('ConfigError');
+		const error = new ConfigError('x');
+		expect(error.name).toBe('ConfigError');
 	});
 });

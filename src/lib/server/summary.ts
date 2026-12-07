@@ -4,7 +4,10 @@ import { parserErrors } from './cooklang/parse';
 import { baseName, folderOf } from './paths';
 
 export function encodePath(path: string): string {
-	return path.split('/').map(encodeURIComponent).join('/');
+	return path
+		.split('/')
+		.map((part) => encodeURIComponent(part))
+		.join('/');
 }
 
 export function summarize(path: string, parsed: ParsedRecipe, image: string | null): RecipeSummary {

@@ -1,6 +1,6 @@
 import type { Author } from './git';
 
-export type AuthMode = 'forward-auth' | 'none';
+type AuthMode = 'forward-auth' | 'none';
 
 export interface AuthConfig {
 	mode: AuthMode;
@@ -13,7 +13,7 @@ export interface AuthConfig {
 	devUser: { id: string; name: string; email: string };
 }
 
-export interface GitConfig {
+interface GitConfig {
 	dir: string;
 	remote: string | null;
 	branch: string;
@@ -45,8 +45,8 @@ export interface AppConfig {
 }
 
 export class ConfigError extends Error {
-	constructor(message: string) {
-		super(message);
+	constructor(message: string, options?: ErrorOptions) {
+		super(message, options);
 		this.name = 'ConfigError';
 	}
 }
@@ -54,8 +54,8 @@ export class ConfigError extends Error {
 type Environment = Record<string, string | undefined>;
 
 function text(env: Environment, key: string): string | null {
-	const value = env[key]?.trim();
-	return value ? value : null;
+	const value = env[key]?.trim() ?? '';
+	return value === '' ? null : value;
 }
 
 function number(env: Environment, key: string, fallback: number): number {
@@ -73,12 +73,12 @@ function list(env: Environment, key: string): string[] {
 		.filter(Boolean);
 }
 
-function bool(env: Environment, key: string): boolean {
-	return /^(1|on|true|yes)$/i.test(text(env, key) ?? '');
+function isOn(env: Environment, key: string): boolean {
+	return /^(?:1|on|true|yes)$/iv.test(text(env, key) ?? '');
 }
 
 export function loadConfig(env: Environment): AppConfig {
-	const mode = (text(env, 'AUTH_MODE') ?? 'forward-auth') as AuthMode;
+	const mode = text(env, 'AUTH_MODE') ?? 'forward-auth';
 	if (mode !== 'forward-auth' && mode !== 'none') {
 		throw new ConfigError('AUTH_MODE must be "forward-auth" or "none"');
 	}
@@ -123,6 +123,6 @@ export function loadConfig(env: Environment): AppConfig {
 		syncDelayMs: number(env, 'SYNC_DELAY_SECONDS', 3) * 1000,
 		syncIntervalMs: number(env, 'SYNC_INTERVAL_SECONDS', 60) * 1000,
 		maxImageBytes: number(env, 'MAX_IMAGE_MB', 15) * 1024 * 1024,
-		allowPrivateImportHosts: bool(env, 'IMPORT_ALLOW_PRIVATE_HOSTS')
+		allowPrivateImportHosts: isOn(env, 'IMPORT_ALLOW_PRIVATE_HOSTS')
 	};
 }

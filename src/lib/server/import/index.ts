@@ -17,7 +17,7 @@ export interface Draft {
 	method: 'structured' | 'ai';
 }
 
-export interface ImportDeps {
+export interface ImportDependencies {
 	fetchPage: (url: string, accept: string, maxBytes: number) => Promise<FetchedPage>;
 	textModel: LanguageModel | null;
 	visionModel: LanguageModel | null;
@@ -31,12 +31,12 @@ function titleOf(text: string): string | null {
 	return parseRecipe(text).meta.title;
 }
 
-export async function importUrl(url: string, dependencies: ImportDeps, preferAi = false): Promise<Draft> {
+export async function importUrl(url: string, dependencies: ImportDependencies, shouldPreferAi = false): Promise<Draft> {
 	const page = await dependencies.fetchPage(url, 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5', MAX_PAGE);
-	if (!/html|xml/i.test(page.contentType) && page.contentType) throw new ImportError('That address is not a web page', 415);
+	if (!/html|xml/iv.test(page.contentType) && page.contentType) throw new ImportError('That address is not a web page', 415);
 	const html = decodeHtml(page.body, page.contentType);
 	const recipe = findRecipe(html, page.url);
-	if (recipe && recipe.ingredients.length > 0 && !(preferAi && dependencies.textModel)) {
+	if (recipe && recipe.ingredients.length > 0 && !(shouldPreferAi && dependencies.textModel)) {
 		const text = toCooklang(recipe);
 		return { text, title: recipe.title, imageUrl: recipe.image, warnings: [], method: 'structured' };
 	}
@@ -56,7 +56,7 @@ export async function importUrl(url: string, dependencies: ImportDeps, preferAi 
 	return { text, title: titleOf(text), imageUrl: recipe?.image ?? metaContent(html, 'og:image'), warnings, method: 'ai' };
 }
 
-export async function importText(input: string, dependencies: ImportDeps): Promise<Draft> {
+export async function importText(input: string, dependencies: ImportDependencies): Promise<Draft> {
 	if (!dependencies.textModel) throw new ImportError('Set LLM_MODEL to turn pasted text into a recipe', 501);
 	const { text, warnings } = await askForCooklang(
 		dependencies.textModel,
@@ -69,12 +69,13 @@ export async function importText(input: string, dependencies: ImportDeps): Promi
 export async function importPhotos(
 	photos: { data: Uint8Array; mediaType: string }[],
 	note: string | null,
-	dependencies: ImportDeps
+	dependencies: ImportDependencies
 ): Promise<Draft> {
 	if (!dependencies.visionModel)
 		throw new ImportError('Set LLM_MODEL (or LLM_VISION_MODEL) to a model that reads images to import photos', 501);
 	if (photos.length === 0) throw new ImportError('Add at least one photo', 400);
-	const content: UserContent = [{ type: 'text', text: `These photos show one recipe, in order.${note ? ` ${note}` : ''}` }];
+	const intro = note ? `These photos show one recipe, in order. ${note}` : 'These photos show one recipe, in order.';
+	const content: UserContent = [{ type: 'text', text: intro }];
 	for (const photo of photos) content.push({ type: 'file', data: photo.data, mediaType: photo.mediaType });
 	const { text, warnings } = await askForCooklang(dependencies.visionModel, content, dependencies.maxOutputTokens);
 	return { text, title: titleOf(text), imageUrl: null, warnings, method: 'ai' };
@@ -82,10 +83,12 @@ export async function importPhotos(
 
 export async function downloadImage(
 	url: string,
-	dependencies: ImportDeps,
+	dependencies: ImportDependencies,
 	maxBytes: number
 ): Promise<{ data: Uint8Array; ext: ImageExtension }> {
 	const page = await dependencies.fetchPage(url, 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8', maxBytes);
 	const data = new Uint8Array(page.body);
 	return { data, ext: checkImage(data, maxBytes) };
 }
+
+// The old name. src/lib/server/context.ts still imports it.

@@ -14,7 +14,8 @@ export type AuthResult = { ok: true; user: User } | { ok: false; status: 401 | 4
 export function proxyList(entries: string[]): BlockList {
 	const list = new BlockList();
 	for (const entry of entries) {
-		const [address, prefix] = entry.split('/', 2);
+		const parts: (string | undefined)[] = entry.split('/', 2);
+		const [address = '', prefix] = parts;
 		const type = isIP(address) === 6 ? 'ipv6' : 'ipv4';
 		if (isIP(address) === 0) throw new Error(`Not an IP address or range: ${entry}`);
 		if (prefix === undefined) list.addAddress(address, type);
@@ -34,6 +35,11 @@ export function trustWarning(config: AuthConfig): string | null {
 		: "AUTH_TRUSTED_PROXIES is not set, so sign-in headers are trusted from any address. Set it to the forward-auth proxy's addresses unless only that proxy can reach the app.";
 }
 
+function headerValue(headers: Headers, name: string): string | undefined {
+	const value = headers.get(name)?.trim();
+	return value === '' ? undefined : value;
+}
+
 // Only trust these headers when the app can't be reached except through the forward-auth proxy.
 export function authenticate(headers: Headers, clientAddress: string, config: AuthConfig, proxies?: BlockList): AuthResult {
 	if (config.mode === 'none') {
@@ -45,7 +51,7 @@ export function authenticate(headers: Headers, clientAddress: string, config: Au
 			return { ok: false, status: 403, message: 'This request did not come through the sign-in proxy.' };
 		}
 	}
-	const id = headers.get(config.userHeader)?.trim();
+	const id = headerValue(headers, config.userHeader);
 	if (!id) {
 		return { ok: false, status: 401, message: 'You are not signed in. Open the app through the sign-in proxy (Authelia).' };
 	}
@@ -60,8 +66,8 @@ export function authenticate(headers: Headers, clientAddress: string, config: Au
 		ok: true,
 		user: {
 			id,
-			name: headers.get(config.nameHeader)?.trim() || id,
-			email: headers.get(config.emailHeader)?.trim() || `${id}@users.noreply`,
+			name: headerValue(headers, config.nameHeader) ?? id,
+			email: headerValue(headers, config.emailHeader) ?? `${id}@users.noreply`,
 			groups
 		}
 	};
