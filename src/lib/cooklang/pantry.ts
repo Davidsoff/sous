@@ -1,6 +1,7 @@
 import { parse as parseToml } from 'smol-toml';
 import { normalizeName } from './aisle';
 import { calendarDate, DAY_MS } from './calendar';
+import { NO_GROUPS } from './defined';
 import { firstNumber, parseQuantity, quantityToCooklang } from './quantity';
 import type { Quantity } from './types';
 import { amountInBase, unitKey } from './units';
@@ -19,13 +20,25 @@ export function displayName(key: string): string {
 }
 
 export function itemKey(name: string): string {
-	return name.trim().replaceAll(/\s+/g, '_');
+	return name.trim().replaceAll(/\s+/gv, '_');
 }
 
 function asString(value: unknown): string | null {
-	if (value === undefined) return null;
-	if (value instanceof Date) return value.toISOString().slice(0, 10);
-	return String(value);
+	switch (typeof value) {
+		case 'undefined': {
+			return null;
+		}
+		case 'string': {
+			return value;
+		}
+		case 'object': {
+			// A TOML date, array or table; TOML has no null.
+			return value instanceof Date ? value.toISOString().slice(0, 10) : JSON.stringify(value);
+		}
+		default: {
+			return String(value);
+		}
+	}
 }
 
 export function parsePantry(text: string): PantryItem[] {
@@ -38,14 +51,14 @@ export function parsePantry(text: string): PantryItem[] {
 			if (typeof value === 'string') {
 				items.push({ name, section, quantity: parseQuantity(value), low: null, expire: null, bought: null });
 			} else if (value && typeof value === 'object') {
-				const v = value as Record<string, unknown>;
+				const { quantity, low, expire, bought } = value as Record<string, unknown>;
 				items.push({
 					name,
 					section,
-					quantity: parseQuantity(asString(v.quantity)),
-					low: parseQuantity(asString(v.low)),
-					expire: asString(v.expire),
-					bought: asString(v.bought)
+					quantity: parseQuantity(asString(quantity)),
+					low: parseQuantity(asString(low)),
+					expire: asString(expire),
+					bought: asString(bought)
 				});
 			}
 		}
@@ -54,7 +67,7 @@ export function parsePantry(text: string): PantryItem[] {
 }
 
 function tomlKey(key: string): string {
-	return /^[\w-]+$/.test(key) ? key : JSON.stringify(key);
+	return /^[\w\-]+$/v.test(key) ? key : JSON.stringify(key);
 }
 
 // CookCLI's layout: one table per section, inline tables for detailed items.
@@ -65,7 +78,7 @@ export function serializePantry(items: PantryItem[]): string {
 		sections.set(item.section, lines);
 		const quantity = quantityToCooklang(item.quantity);
 		const key = tomlKey(itemKey(item.name));
-		if (!item.low && !item.expire && !item.bought && quantity) {
+		if (quantity && !item.low && !item.expire && !item.bought) {
 			lines.push(`${key} = ${JSON.stringify(quantity)}`);
 			continue;
 		}
@@ -99,22 +112,27 @@ export function isDepleted(item: PantryItem): boolean {
 	const have = comparable(item.quantity);
 	if (have && have.amount <= 0) return true;
 	const low = comparable(item.low);
-	return have && low && have.key === low.key ? have.amount <= low.amount : false;
+	return have !== null && low !== null && have.key === low.key && have.amount <= low.amount;
 }
 
 // `DD.MM.YYYY` (the CookCLI convention) and ISO `YYYY-MM-DD`.
 export function parsePantryDate(text: string | null): Date | null {
 	if (!text) return null;
-	const dotted = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(text.trim());
-	if (dotted) return calendarDate(Number(dotted[3]), Number(dotted[2]), Number(dotted[1]));
-	const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(text.trim());
-	return iso ? calendarDate(Number(iso[1]), Number(iso[2]), Number(iso[3])) : null;
+	const trimmed = text.trim();
+	const dotted = /^(?<day>\d{1,2})\.(?<month>\d{1,2})\.(?<year>\d{4})$/v.exec(trimmed);
+	if (dotted?.groups) {
+		const { day, month, year } = dotted.groups;
+		return calendarDate(Number(year), Number(month), Number(day));
+	}
+	const { year, month, day } = /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})/v.exec(trimmed)?.groups ?? NO_GROUPS;
+	// Without a match, Number(undefined) is NaN and calendarDate gives null.
+	return calendarDate(Number(year), Number(month), Number(day));
 }
 
 export function formatPantryDate(date: Date): string {
 	const dd = String(date.getUTCDate()).padStart(2, '0');
 	const mm = String(date.getUTCMonth() + 1).padStart(2, '0');
-	return `${dd}.${mm}.${date.getUTCFullYear()}`;
+	return `${dd}.${mm}.${String(date.getUTCFullYear())}`;
 }
 
 export function daysUntilExpiry(item: PantryItem, today: Date): number | null {

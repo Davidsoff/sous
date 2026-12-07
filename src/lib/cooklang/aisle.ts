@@ -1,3 +1,5 @@
+import { defined } from './defined';
+
 export interface AisleCategory {
 	name: string;
 	// The common name first, then its synonyms.
@@ -18,7 +20,7 @@ export function stripComment(line: string): string {
 
 // The text between [ and ], not trimmed, or null when the line is not a header.
 export function aisleHeader(line: string): string | null {
-	return /^\[(.*)\]$/.exec(line)?.[1] ?? null;
+	return /^\[.*\]$/v.test(line) ? line.slice(1, -1) : null;
 }
 
 export function aisleNames(line: string): string[] {
@@ -32,7 +34,7 @@ export function aisleNames(line: string): string[] {
 export function parseAisle(text: string): AisleCategory[] {
 	const categories: AisleCategory[] = [];
 	let current: AisleCategory | null = null;
-	for (const rawLine of text.split(/\r?\n/)) {
+	for (const rawLine of text.split(/\r?\n/v)) {
 		const line = stripComment(rawLine);
 		// An empty `[]` is not a header.
 		const header = aisleHeader(line);
@@ -59,7 +61,7 @@ export function normalizeName(name: string): string {
 	return name
 		.trim()
 		.toLowerCase()
-		.replaceAll(/[\s_]+/g, ' ');
+		.replaceAll(/[\s_]+/gv, ' ');
 }
 
 export type AisleIndex = Map<string, AisleMatch>;
@@ -68,10 +70,12 @@ export function indexAisle(categories: AisleCategory[]): AisleIndex {
 	const index: AisleIndex = new Map();
 	for (const [categoryIndex, category] of categories.entries()) {
 		for (const [itemIndex, names] of category.items.entries()) {
+			// aisleNames never gives an empty list.
+			const commonName = defined(names[0]);
 			for (const name of names) {
 				const key = normalizeName(name);
 				if (!index.has(key)) {
-					index.set(key, { category: category.name, commonName: names[0], categoryIndex, itemIndex });
+					index.set(key, { category: category.name, commonName, categoryIndex, itemIndex });
 				}
 			}
 		}

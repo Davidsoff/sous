@@ -7,7 +7,7 @@ import {
 	parseShoppingList,
 	serializeShoppingList,
 	type ShoppingEntry,
-	type ShoppingRef as ShoppingReference
+	type ShoppingReference
 } from './shopping';
 
 const spec = `./Plans/3 Day Plan I

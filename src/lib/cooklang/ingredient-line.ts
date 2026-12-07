@@ -121,8 +121,8 @@ export function normalizeFractions(text: string): string {
 }
 
 function ingredientUnit(word: string): string | null {
-	const def = findUnit(word);
-	if (def && def.dimension !== 'time' && def.dimension !== 'temperature') return def.id === 'in' ? 'inch' : word;
+	const definition = findUnit(word);
+	if (definition && definition.dimension !== 'time' && definition.dimension !== 'temperature') return definition.id === 'in' ? 'inch' : word;
 	const lower = word.toLowerCase();
 	return COUNT_UNITS.has(lower) ? lower : null;
 }

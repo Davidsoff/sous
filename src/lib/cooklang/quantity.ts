@@ -1,5 +1,5 @@
 import type { Quantity, QuantityValue, UnitSystem } from './types';
-import { bestUnit, convertTemperature, findUnit, fromBase, toBase, unitById, unitKey, unitLabel, type UnitDef } from './units';
+import { bestUnit, convertTemperature, findUnit, fromBase, toBase, unitById, unitKey, unitLabel, type UnitDefinition } from './units';
 
 const FRACTIONS: [number, string][] = [
 	[1 / 8, '⅛'],
@@ -177,8 +177,8 @@ export interface FormattedQuantity {
 	unit: string | null;
 }
 
-function displayUnit(unit: string | null, def: UnitDef | null, amount: number | null): string | null {
-	return def ? unitLabel(def, amount ?? 1) : unit || null;
+function displayUnit(unit: string | null, definition: UnitDefinition | null, amount: number | null): string | null {
+	return definition ? unitLabel(definition, amount ?? 1) : unit || null;
 }
 
 export function formatValue(value: QuantityValue, fractions: boolean): string {
@@ -197,11 +197,11 @@ export function formatValue(value: QuantityValue, fractions: boolean): string {
 
 export function formatQuantity(quantity: Quantity | null): FormattedQuantity | null {
 	if (!quantity) return null;
-	const def = findUnit(quantity.unit);
-	const isFractions = def ? def.fractions : true;
+	const definition = findUnit(quantity.unit);
+	const isFractions = definition ? definition.fractions : true;
 	const amount = formatValue(quantity.value, isFractions);
 	const last = quantity.value.kind === 'range' ? quantity.value.end : firstNumber(quantity.value);
-	return { amount, unit: displayUnit(quantity.unit, def, last) };
+	return { amount, unit: displayUnit(quantity.unit, definition, last) };
 }
 
 export function quantityText(quantity: Quantity | null): string {
@@ -225,19 +225,19 @@ function fromBounds([start, end]: Bounds): QuantityValue {
 interface Bucket {
 	sum: Bounds;
 	unit: string | null;
-	defs: UnitDef[];
+	definitions: UnitDefinition[];
 }
 
 const SPOONS = new Set(['tsp', 'tbsp']);
 
-function sumUnit(defs: UnitDef[], base: number): UnitDef {
-	const [first] = defs;
+function sumUnit(definitions: UnitDefinition[], base: number): UnitDefinition {
+	const [first] = definitions;
 	// A sum of spoons only stays in spoons: the largest spoon, if the sum fills one.
-	if (defs.every((def) => SPOONS.has(def.id))) {
-		const [smallest, largest] = defs.length > 1 ? [unitById('tsp'), unitById('tbsp')] : [first, first];
+	if (definitions.every((definition) => SPOONS.has(definition.id))) {
+		const [smallest, largest] = definitions.length > 1 ? [unitById('tsp'), unitById('tbsp')] : [first, first];
 		return base >= largest.toBase ? largest : smallest;
 	}
-	const system = defs.some((def) => def.system === 'metric') ? 'metric' : 'imperial';
+	const system = definitions.some((definition) => definition.system === 'metric') ? 'metric' : 'imperial';
 	return bestUnit(base, first.dimension, system);
 }
 
@@ -255,26 +255,26 @@ export function addQuantities(quantities: (Quantity | null)[]): Quantity[] {
 			}
 			continue;
 		}
-		const def = findUnit(quantity.unit);
+		const definition = findUnit(quantity.unit);
 		// °C and °F share a dimension but do not add up.
-		const key = def?.dimension === 'temperature' ? def.id : unitKey(quantity.unit);
-		const base: Bounds = def ? [toBase(range[0], def), toBase(range[1], def)] : range;
+		const key = definition?.dimension === 'temperature' ? definition.id : unitKey(quantity.unit);
+		const base: Bounds = definition ? [toBase(range[0], definition), toBase(range[1], definition)] : range;
 		const existing = buckets.get(key);
 		if (existing) {
 			existing.sum = [existing.sum[0] + base[0], existing.sum[1] + base[1]];
-			if (def && !existing.defs.includes(def)) existing.defs.push(def);
+			if (definition && !existing.definitions.includes(definition)) existing.definitions.push(definition);
 		} else {
-			buckets.set(key, { sum: base, unit: quantity.unit, defs: def ? [def] : [] });
+			buckets.set(key, { sum: base, unit: quantity.unit, definitions: definition ? [definition] : [] });
 		}
 	}
 	const result: Quantity[] = [];
 	for (const bucket of buckets.values()) {
-		if (bucket.defs.length === 0) {
+		if (bucket.definitions.length === 0) {
 			result.push({ value: fromBounds(bucket.sum), unit: bucket.unit, scalable: true });
 			continue;
 		}
-		const target = sumUnit(bucket.defs, bucket.sum[0]);
-		const unit = target === bucket.defs[0] ? bucket.unit : target.id;
+		const target = sumUnit(bucket.definitions, bucket.sum[0]);
+		const unit = target === bucket.definitions[0] ? bucket.unit : target.id;
 		result.push({
 			value: fromBounds([fromBase(bucket.sum[0], target), fromBase(bucket.sum[1], target)]),
 			unit,
