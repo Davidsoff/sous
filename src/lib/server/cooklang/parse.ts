@@ -20,6 +20,7 @@ import type {
 	Section,
 	StepItem
 } from '../../cooklang/types';
+import { replaceTags } from '../import/html';
 import { parseRaw, type RawParseResult } from './wasm';
 
 function toNumber(raw: RawNumber): number {
@@ -42,8 +43,12 @@ function toValue(raw: RawValue): QuantityValue {
 	}
 }
 
-function toQuantity(raw: RawQuantity | null): Quantity | null {
-	return raw ? { value: toValue(raw.value), unit: raw.unit, scalable: raw.scalable } : null;
+function toQuantity(raw: RawQuantity): Quantity {
+	return { value: toValue(raw.value), unit: raw.unit, scalable: raw.scalable };
+}
+
+function toOptionalQuantity(raw: RawQuantity | null): Quantity | null {
+	return raw ? toQuantity(raw) : null;
 }
 
 function hasModifier(modifiers: string | undefined, flag: string): boolean {
@@ -57,7 +62,7 @@ export function referencePath(components: string[], name: string): string {
 function toIngredient(raw: RawIngredient): RecipeIngredient {
 	return {
 		name: raw.name,
-		quantity: toQuantity(raw.quantity),
+		quantity: toOptionalQuantity(raw.quantity),
 		note: raw.note,
 		optional: hasModifier(raw.modifiers, 'OPT'),
 		hidden: hasModifier(raw.modifiers, 'HIDDEN'),
@@ -69,14 +74,14 @@ function toIngredient(raw: RawIngredient): RecipeIngredient {
 function toCookware(raw: RawCookware): RecipeCookware {
 	return {
 		name: raw.name,
-		quantity: toQuantity(raw.quantity),
+		quantity: toOptionalQuantity(raw.quantity),
 		note: raw.note,
 		optional: hasModifier(raw.modifiers, 'OPT')
 	};
 }
 
 function toTimer(raw: { name: string | null; quantity: RawQuantity | null }): RecipeTimer {
-	const quantity = toQuantity(raw.quantity);
+	const quantity = toOptionalQuantity(raw.quantity);
 	const amount = quantity ? firstNumber(quantity.value) : null;
 	return {
 		name: raw.name,
@@ -96,25 +101,25 @@ function toItem(raw: RawItem, inline: RawQuantity[]): StepItem {
 			return { type: raw.type, index: raw.index };
 		}
 		case 'inlineQuantity': {
-			return { type: 'quantity', quantity: toQuantity(inline[raw.index])! };
+			const quantity = inline.at(raw.index);
+			if (!quantity) throw new Error(`The recipe parser gave no inline quantity number ${String(raw.index)}.`);
+			return { type: 'quantity', quantity: toQuantity(quantity) };
 		}
 	}
 }
 
 function asText(value: unknown): string | null {
-	// null is an object, so the object check below covers it.
-	if (value === undefined) return null;
 	if (Array.isArray(value)) {
-		const parts = value.map(asText).filter((v): v is string => v !== null);
+		const parts = value.map((item) => asText(item)).filter((v): v is string => v !== null);
 		return parts.length > 0 ? parts.join(', ') : null;
 	}
-	if (typeof value === 'object') return null;
+	if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') return null;
 	const text = String(value).trim();
 	return text === '' ? null : text;
 }
 
 function asList(value: unknown): string[] {
-	if (Array.isArray(value)) return value.map(asText).filter((v): v is string => v !== null);
+	if (Array.isArray(value)) return value.map((item) => asText(item)).filter((v): v is string => v !== null);
 	const text = asText(value);
 	return text
 		? text
@@ -128,16 +133,19 @@ export function parseServings(value: unknown): { servings: number | null; label:
 	if (typeof value === 'number') return { servings: value > 0 ? value : null, label: null };
 	const text = asText(value);
 	if (!text) return { servings: null, label: null };
-	const match = /^(\d+(?:[,.]\d+)?)\s*(.*)$/.exec(text);
-	if (!match) return { servings: null, label: text };
-	const servings = Number(match[1].replace(',', '.'));
-	return { servings: servings > 0 ? servings : null, label: match[2] || null };
+	const amount = /^\d+(?:[,.]\d+)?/v.exec(text)?.[0];
+	if (amount === undefined) return { servings: null, label: text };
+	const label = text.slice(amount.length).trimStart();
+	// Like the old pattern `^(\d+…)\s*(.*)$`, a label with a line break gives no servings.
+	if (/[\n\r\u{2028}\u{2029}]/v.test(label)) return { servings: null, label: text };
+	const servings = Number(amount.replace(',', '.'));
+	return { servings: servings > 0 ? servings : null, label: label || null };
 }
 
 function toMeta(raw: ScaledRecipeWithReport): RecipeMeta {
 	const m = raw.metadata;
-	const map = (raw.recipe.raw_metadata?.map ?? {}) as Record<string, unknown>;
-	const { servings, label } = parseServings(m.servings ?? map.servings ?? map.serves);
+	const { servings: mapServings, serves, image: mapImage, images: mapImages, picture, pictures } = raw.recipe.raw_metadata.map as Record<string, unknown>;
+	const { servings, label } = parseServings(m.servings ?? mapServings ?? serves);
 	let total: number | null = null;
 	let prep: number | null = null;
 	let cook: number | null = null;
@@ -148,8 +156,8 @@ function toMeta(raw: ScaledRecipeWithReport): RecipeMeta {
 		cook = m.time.cook_time ?? null;
 		total = prep === null && cook === null ? null : (prep ?? 0) + (cook ?? 0);
 	}
-	const images = m.images ?? map.image ?? map.images ?? map.picture ?? map.pictures;
-	const image = Array.isArray(images) ? asText(images[0]) : asText(images);
+	const images: unknown = m.images ?? mapImage ?? mapImages ?? picture ?? pictures;
+	const image = asText(Array.isArray(images) ? images.at(0) : images);
 	return {
 		title: asText(m.title),
 		description: asText(m.description),
@@ -166,28 +174,46 @@ function toMeta(raw: ScaledRecipeWithReport): RecipeMeta {
 		time: { total, prep, cook },
 		image,
 		locale: m.locale ? m.locale.filter(Boolean).join('_') : null,
-		custom: (m.custom ?? {}) as Record<string, unknown>
+		custom: m.custom as Record<string, unknown>
 	};
 }
 
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", apos: "'" };
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", apos: "'" } as const;
 
 export function cleanReport(report: string): string[] {
-	const text = report
-		.replaceAll(/<[^>]*>/g, '')
-		.replaceAll(/&(amp|gt|lt|quot|#39|apos);/g, (_, name: string) => ENTITIES[name])
+	const text = replaceTags(report, '')
+		.replaceAll(/&(?<name>amp|gt|lt|quot|#39|apos);/gv, (_, name: keyof typeof ENTITIES) => ENTITIES[name])
 		.trim();
 	return text ? [text] : [];
 }
 
+const MARKUP = new Set(['\n', '#', '@', '{', '}', '~']);
+
 // The parser traps on timers without an amount (`~rest{}`, `~{%min}`, `~rest.`), so those are shown as text.
-const TIMER_WITHOUT_AMOUNT = /~(?![^\n#@{}~]*\{[^\n}]*\d)/g;
+// A timer has an amount when the next markup after `~` is `{`, and a digit follows before `}` or a new line.
+export function hideTimersWithoutAmount(text: string): string {
+	const result: string[] = [];
+	let isDigitAhead = false;
+	let nextMarkup = '';
+	let isAmountAhead = false;
+	for (let index = text.length - 1; index >= 0; index--) {
+		const char = text.charAt(index);
+		result.push(char === '~' && !(nextMarkup === '{' && isAmountAhead) ? '≈' : char);
+		if (MARKUP.has(char)) {
+			nextMarkup = char;
+			isAmountAhead = isDigitAhead;
+		}
+		if (char === '\n' || char === '}') isDigitAhead = false;
+		else if (char >= '0' && char <= '9') isDigitAhead = true;
+	}
+	return result.toReversed().join('');
+}
 
 function parseSafely(text: string): { raw: RawParseResult; warnings: string[] } {
 	const attempts: [string, string[]][] = [
 		[text, []],
 		[
-			text.replaceAll(TIMER_WITHOUT_AMOUNT, '≈'),
+			hideTimersWithoutAmount(text),
 			['Some timers have no amount, so they are shown as text. Write them like ~rest{10%minutes}.']
 		],
 		[text.replaceAll('~', '≈'), ['The recipe parser failed on a timer, so all timers are shown as text.']],
@@ -204,7 +230,7 @@ function parseSafely(text: string): { raw: RawParseResult; warnings: string[] } 
 }
 
 export function parserErrors(parsed: ParsedRecipe): string[] {
-	return parsed.warnings.filter((w) => /\bError\b/.test(w));
+	return parsed.warnings.filter((w) => /\bError\b/v.test(w));
 }
 
 export function parseRecipe(text: string): ParsedRecipe {
@@ -224,9 +250,9 @@ export function parseRecipe(text: string): ParsedRecipe {
 	});
 	return {
 		meta: toMeta(raw),
-		ingredients: raw.recipe.ingredients.map(toIngredient),
-		cookware: raw.recipe.cookware.map(toCookware),
-		timers: raw.recipe.timers.map(toTimer),
+		ingredients: raw.recipe.ingredients.map((ingredient) => toIngredient(ingredient)),
+		cookware: raw.recipe.cookware.map((cookware) => toCookware(cookware)),
+		timers: raw.recipe.timers.map((timer) => toTimer(timer)),
 		sections,
 		warnings: [...warnings, ...cleanReport(raw.report)]
 	};

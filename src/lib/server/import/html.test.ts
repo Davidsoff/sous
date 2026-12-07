@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { decodeEntities, decodeHtml, jsonLdBlocks, metaContent, pageText, plainText } from './html';
+import { decodeEntities, decodeHtml, jsonLdBlocks, metaContent, pageText, plainText, replaceTags } from './html';
+import { escapeRegex } from './text';
 
 describe('html helpers', () => {
 	it('decodes entities', () => {
@@ -55,19 +56,115 @@ break"}</script>
 	});
 
 	it('decodes pages in their charset', () => {
+		const encoder = new TextEncoder();
 		const latin1 = new Uint8Array([0x63, 0x72, 0xe8, 0x6d, 0x65]);
 		expect(decodeHtml(latin1, 'text/html; charset=ISO-8859-1')).toBe('crème');
-		const withMeta = new Uint8Array([...new TextEncoder().encode('<meta charset="windows-1252">'), 0xe9]);
+		const withMeta = new Uint8Array([...encoder.encode('<meta charset="windows-1252">'), 0xe9]);
 		expect(decodeHtml(withMeta, 'text/html')).toBe('<meta charset="windows-1252">é');
-		expect(decodeHtml(new TextEncoder().encode('crème'), 'text/html; charset=nonsense')).toBe('crème');
-		expect(decodeHtml(new TextEncoder().encode('crème'), '')).toBe('crème');
+		expect(decodeHtml(encoder.encode('crème'), 'text/html; charset=nonsense')).toBe('crème');
+		expect(decodeHtml(encoder.encode('crème'), '')).toBe('crème');
 		expect(decodeHtml(latin1, 'text/html; charset = ISO-8859-1')).toBe('crème');
 		const httpEquiv = new Uint8Array([
-			...new TextEncoder().encode('<meta http-equiv="Content-Type" content="text/html; charset = windows-1252">'),
+			...encoder.encode('<meta http-equiv="Content-Type" content="text/html; charset = windows-1252">'),
 			0xe9
 		]);
 		expect(decodeHtml(httpEquiv, 'text/html')).toContain('>é');
-		const unquoted = new Uint8Array([...new TextEncoder().encode('<meta charset=windows-1252>'), 0xe9]);
+		const unquoted = new Uint8Array([...encoder.encode('<meta charset=windows-1252>'), 0xe9]);
 		expect(decodeHtml(unquoted, 'text/html')).toBe('<meta charset=windows-1252>é');
+	});
+});
+
+// The regexes that the linear scans replace, as [source, flags]. The scans must give the same results.
+const OLD = {
+	tag: ['<[^>]*>', 'g'],
+	comment: [String.raw`<!--[\s\S]*?-->`, 'g'],
+	block: [String.raw`<(footer|form|head|iframe|nav|noscript|script|style|svg|template)\b[\s\S]*?<\/\1\s*>`, 'gi'],
+	lineBreak: [String.raw`<(\/article|\/div|\/h[1-6]|\/li|\/p|\/section|\/tr|br|h[1-6]|li)\b[^>]*>`, 'gi'],
+	meta: [String.raw`<meta\b[^>]*>`, 'gi'],
+	content: [String.raw`\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')`, 'i'],
+	jsonLd: [String.raw`<script\b[^>]*type\s*=\s*["']?application\/ld\+json[^>]*>([\s\S]*?)<\/script\s*>`, 'gi']
+} as const;
+
+const old = (name: keyof typeof OLD) => new RegExp(...OLD[name]);
+
+const reference = {
+	replaceTags: (text: string, replacement: string) => text.replaceAll(old('tag'), () => replacement),
+	pageText: (html: string) => {
+		const body = html.replaceAll(old('comment'), '').replaceAll(old('block'), ' ').replaceAll(old('lineBreak'), '\n').replaceAll(old('tag'), ' ');
+		return decodeEntities(body)
+			.split('\n')
+			.map((line) => line.replaceAll(/\s+/gv, ' ').trim())
+			.filter(Boolean)
+			.join('\n');
+	},
+	metaContent: (html: string, name: string) => {
+		const property = new RegExp(String.raw`\b(?:property|name)\s*=\s*["']${escapeRegex(name)}["']`, 'iv');
+		const tags = html.matchAll(old('meta'));
+		for (const [tag] of tags) {
+			if (!property.test(tag)) continue;
+			const content: (string | undefined)[] | null = old('content').exec(tag);
+			if (content) return decodeEntities(content.at(1) ?? content.at(2) ?? '').trim() || null;
+		}
+		return null;
+	},
+	jsonLdScripts: (html: string) => html.matchAll(old('jsonLd')).map((match) => match.at(1) ?? '').toArray()
+};
+
+const PIECES = [
+	'<', '>', '<!--', '-->', '-', '<!--->', '<script', '<SCRIPT', '</script>', '</Script >', '<style', '</style>', '</styles>',
+	'<li', '<LI', '</li>', '<br', '<br/>', '<p>', '</p>', '<h2>', '<hr>', '<nav>', '</nav >', 'x', ' ', '\n', '&amp;', '<meta',
+	' property="og:a"', " name='og:a'", ' content="v1"', " content='v2'", ' content="', ' type="application/ld+json"', ' type=application/ld+json',
+	'{"a":1}', '[2]', '<scripts', '<form', '</form>', '<template>', '</TEMPLATE>'
+];
+
+function randomHtml(seed: number): string {
+	let state = seed;
+	const next = () => {
+		state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
+		return state;
+	};
+	const length = next() % 30;
+	return Array.from({ length }, () => PIECES[next() % PIECES.length]).join('');
+}
+
+describe('linear html scans', () => {
+	it('give the same results as the regexes that they replace', () => {
+		for (let seed = 1; seed <= 3000; seed++) {
+			const html = randomHtml(seed);
+			expect(replaceTags(html, '|'), html).toBe(reference.replaceTags(html, '|'));
+			expect(pageText(html), html).toBe(reference.pageText(html));
+			expect(metaContent(html, 'og:a'), html).toBe(reference.metaContent(html, 'og:a'));
+			const blocks = reference.jsonLdScripts(html).flatMap((raw) => {
+				try {
+					return [JSON.parse(raw.trim()) as unknown];
+				} catch {
+					return [];
+				}
+			});
+			expect(jsonLdBlocks(html), html).toEqual(blocks);
+		}
+	});
+
+	it('keeps the edge cases of comments and blocks', () => {
+		expect(pageText('a<!--->b-->c')).toBe('ac');
+		expect(pageText('a<!-->b-->c')).toBe('ac');
+		expect(pageText('a<script>b<style>c</style>d<script>e</SCRIPT >f')).toBe('a f');
+		expect(pageText('a<script>b<style>c</style>d')).toBe('a b d');
+		expect(pageText('a<li x<b>c')).toBe('a\nc');
+		expect(replaceTags('a<b<c>d<e', '')).toBe('ad<e');
+	});
+
+	it.each([
+		['tags', () => plainText('<'.repeat(50_000))],
+		['line break tags', () => pageText('<li '.repeat(12_500))],
+		['hidden blocks', () => pageText('<script '.repeat(6250))],
+		['comments', () => pageText('<!--'.repeat(12_500))],
+		['meta tags', () => metaContent('<meta '.repeat(8334), 'og:a')],
+		['JSON-LD scripts', () => jsonLdBlocks('<script type=application/ld+json>'.repeat(1516))],
+		['unclosed JSON-LD tags', () => jsonLdBlocks('<script '.repeat(6250))]
+	])('reads 50,000 characters of open %s in under 100 ms', (_, run) => {
+		const start = performance.now();
+		run();
+		expect(performance.now() - start).toBeLessThan(100);
 	});
 });
