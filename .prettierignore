@@ -5,7 +5,9 @@ reports/
 .stryker-tmp*
 .tools/
 .beads/
-.claude/skills/ui-sdk/
+# Skills installed with the skills CLI (skills-lock.json); beads-loop is ours
+.claude/skills/*
+!.claude/skills/beads-loop/
 package-lock.json
 skills-lock.json
 static/
