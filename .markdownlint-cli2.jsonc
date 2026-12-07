@@ -1,0 +1,12 @@
+// markdownlint-cli2 config. Run: markdownlint-cli2 (globs below; exits 1 on a finding).
+{
+	"globs": ["README.md", "CLAUDE.md", "AGENTS.md", "deploy/**/*.md", ".claude/skills/beads-loop/**/*.md"],
+	"ignores": ["node_modules/**", ".beads/**", ".claude/skills/!(beads-loop)/**", "build/**", ".svelte-kit/**", ".tools/**"],
+	"config": {
+		"default": true,
+		// Prettier keeps each paragraph and table row on one line (proseWrap: preserve), so lines are long by design.
+		"MD013": false,
+		// Code blocks hold TypeScript that Prettier indents with tabs; prose must still use spaces.
+		"MD010": { "code_blocks": false }
+	}
+}

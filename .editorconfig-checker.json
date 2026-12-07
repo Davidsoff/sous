@@ -1,0 +1,17 @@
+{
+	"Exclude": [
+		"^node_modules/",
+		"^build/",
+		"^reports/",
+		"^\\.svelte-kit/",
+		"^\\.stryker-tmp",
+		"^\\.tools/",
+		"^\\.beads/",
+		"^\\.claude/skills/([^b]|b[^e]|be[^a])",
+		"^package-lock\\.json$",
+		"^skills-lock\\.json$",
+		"^tools/requirements\\.txt$",
+		"^deploy/k8s/schemas/.*\\.json$",
+		"^tools/schemas/"
+	]
+}

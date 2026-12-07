@@ -1,0 +1,193 @@
+import comments from '@eslint-community/eslint-plugin-eslint-comments/configs';
+import js from '@eslint/js';
+import prettier from 'eslint-config-prettier';
+import regexp from 'eslint-plugin-regexp';
+import sonarjs from 'eslint-plugin-sonarjs';
+import svelte from 'eslint-plugin-svelte';
+import unicorn from 'eslint-plugin-unicorn';
+import { defineConfig, globalIgnores } from 'eslint/config';
+import globals from 'globals';
+import tseslint from 'typescript-eslint';
+
+const sourceFiles = ['**/*.{js,mjs,cjs,ts,mts,cts,svelte}'];
+const testFiles = ['**/*.test.ts', 'src/test/**'];
+const nodeFiles = ['*.{js,mjs,cjs,ts}', 'scripts/**'];
+
+export default defineConfig(
+	globalIgnores([
+		'build/',
+		'.svelte-kit/',
+		'reports/',
+		'.stryker-tmp*',
+		'.tools/',
+		'static/',
+		'.claude/skills/',
+		'.beads/',
+		'node_modules/'
+	]),
+	{
+		// This replaces eslint-comments/no-unused-disable, which reports nothing with flat config.
+		linterOptions: {
+			reportUnusedDisableDirectives: 'error',
+			reportUnusedInlineConfigs: 'error'
+		}
+	},
+	{ files: sourceFiles, extends: [js.configs.recommended] },
+	{ files: sourceFiles, extends: [tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked] },
+	{ files: sourceFiles, extends: [svelte.configs.recommended] },
+	{ files: sourceFiles, extends: [regexp.configs['flat/all']] },
+	{ files: sourceFiles, extends: [sonarjs.configs.recommended] },
+	{ files: sourceFiles, extends: [unicorn.configs.all] },
+	{ files: sourceFiles, extends: [comments.recommended] },
+	{
+		files: sourceFiles,
+		languageOptions: {
+			globals: { ...globals.browser, ...globals.node },
+			parserOptions: {
+				projectService: {
+					allowDefaultProject: ['*.js', '*.mjs', '*.cjs', '.*.cjs', 'scripts/*.mjs']
+				},
+				tsconfigRootDir: import.meta.dirname,
+				extraFileExtensions: ['.svelte']
+			}
+		}
+	},
+	{
+		files: ['**/*.svelte', '**/*.svelte.ts'],
+		languageOptions: {
+			parserOptions: { parser: tseslint.parser }
+		}
+	},
+	{
+		files: ['src/service-worker/**'],
+		languageOptions: { globals: { ...globals.serviceworker } }
+	},
+	{
+		files: sourceFiles,
+		rules: {
+			// CLAUDE.md conventions.
+			'svelte/require-each-key': 'error',
+			'svelte/no-at-html-tags': 'error',
+			'svelte/block-lang': ['error', { enforceScriptPresent: false, script: ['ts'], style: [null] }],
+			'svelte/no-restricted-html-elements': [
+				'error',
+				{ elements: ['button'], message: 'Use Button from @ui-sdk/svelte/button.' },
+				{ elements: ['input'], message: 'Use Input from @ui-sdk/svelte/input (in a Field with a FieldLabel).' },
+				{ elements: ['select'], message: 'Use Select from @ui-sdk/svelte/select.' },
+				{ elements: ['textarea'], message: 'Use Textarea from @ui-sdk/svelte/textarea.' }
+			],
+			'no-restricted-imports': [
+				'error',
+				{
+					paths: [
+						{ name: '$lib', message: '$lib does not exist. Import with #lib/... and a .ts extension.' },
+						{
+							name: '@ui-sdk/svelte/alert-dialog',
+							importNames: ['confirm'],
+							message: 'Use ConfirmDialog and createConfirmDialog from #lib/components/ConfirmDialog.svelte.'
+						}
+					],
+					patterns: [
+						{ group: ['$lib/*'], message: '$lib does not exist. Import with #lib/... and a .ts extension.' },
+						{ group: ['$env/*'], message: '$env does not exist. Server code reads process.env.' }
+					]
+				}
+			],
+			'@eslint-community/eslint-comments/require-description': 'error',
+
+			// Framework and API contracts.
+			// SvelteKit route files start with "+" (+page.svelte, +layout.server.ts).
+			'unicorn/filename-case': ['error', { cases: { kebabCase: true, pascalCase: true }, ignore: [String.raw`^\+`] }],
+			// The JSON bodies, the API types and the Cooklang types use null.
+			'unicorn/no-null': 'off',
+			// SvelteKit names (PageProps, params), the Svelte props rune and the ui-sdk agent refs.
+			'unicorn/name-replacements': [
+				'error',
+				{
+					allowList: {
+						props: true,
+						Props: true,
+						PageProps: true,
+						LayoutProps: true,
+						pageProps: true,
+						params: true,
+						e: true,
+						db: true,
+						env: true,
+						ref: true,
+						refs: true
+					}
+				}
+			],
+			// These names mirror DOM and ui-sdk properties (input.checked, navigator.onLine, Dialog open).
+			'unicorn/consistent-boolean-name': [
+				'error',
+				{ ignore: ['^open$', '^disabled$', '^checked$', '^required$', '^hidden$', '^loading$', '^busy$', '^online$', '^onLine$'] }
+			],
+			// Svelte components receive the class prop as `class: className`, so only "new" is disallowed.
+			'unicorn/no-keyword-prefix': ['error', { disallowedPrefixes: ['new'] }],
+			// Node 22 and the supported browsers have no Temporal.
+			'unicorn/prefer-temporal': 'off',
+			// TypeScript noUnusedParameters also ignores names that start with "_".
+			'@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'all' }],
+			// regexp/require-unicode-sets-regexp asks for the stricter v flag, which replaces u.
+			'regexp/require-unicode-regexp': 'off',
+			// unicorn/escape-case wants upper case escapes; the regexp default (lower case) gives circular fixes.
+			'regexp/letter-case': ['error', { unicodeEscape: 'uppercase', hexadecimalEscape: 'uppercase' }],
+			// @typescript-eslint/no-deprecated reports the same uses with the TypeScript message.
+			'sonarjs/deprecation': 'off'
+		}
+	},
+	{
+		files: ['**/*.svelte'],
+		rules: {
+			// Top-level variables of a component script are per-instance state, not module state.
+			'unicorn/no-top-level-assignment-in-function': 'off'
+		}
+	},
+	{
+		files: ['src/lib/server/import/safe-fetch.ts'],
+		rules: {
+			// The SSRF guard lists the private and reserved IP ranges that it blocks.
+			'sonarjs/no-hardcoded-ip': 'off'
+		}
+	},
+	{
+		files: ['**/*.{js,mjs,cjs}'],
+		rules: {
+			// Plain JavaScript has no type annotations, so many values are `any`.
+			'@typescript-eslint/no-unsafe-argument': 'off',
+			'@typescript-eslint/no-unsafe-assignment': 'off',
+			'@typescript-eslint/no-unsafe-call': 'off',
+			'@typescript-eslint/no-unsafe-member-access': 'off',
+			'@typescript-eslint/no-unsafe-return': 'off'
+		}
+	},
+	{
+		files: testFiles,
+		rules: {
+			'@typescript-eslint/no-non-null-assertion': 'off',
+			'sonarjs/no-duplicate-string': 'off',
+			'max-lines-per-function': 'off',
+			// Mocks such as vi.fn(async () => {}) keep the signature of the API that they replace.
+			'@typescript-eslint/no-empty-function': 'off',
+			'@typescript-eslint/require-await': 'off',
+			// beforeEach and afterEach assign the shared fixtures of a test file.
+			'unicorn/no-top-level-assignment-in-function': 'off',
+			// The SSRF and proxy tests use private IP addresses as input.
+			'sonarjs/no-hardcoded-ip': 'off'
+		}
+	},
+	{
+		files: nodeFiles,
+		languageOptions: { globals: { ...globals.node } }
+	},
+	{
+		files: ['scripts/**'],
+		rules: {
+			// The scripts are command-line programs and set the exit code.
+			'unicorn/no-process-exit': 'off'
+		}
+	},
+	prettier
+);

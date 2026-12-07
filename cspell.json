@@ -1,0 +1,81 @@
+{
+	"$schema": "https://raw.githubusercontent.com/streetsidesoftware/cspell/main/cspell.schema.json",
+	"version": "0.2",
+	"language": "en,en-GB",
+	"enableGlobDot": true,
+	"useGitignore": true,
+	"files": ["**/*.{ts,svelte,js,mjs,cjs,md,yml,yaml,json,jsonc}", "**/Dockerfile"],
+	"ignorePaths": [
+		".git/",
+		"node_modules/",
+		"build/",
+		"reports/",
+		".svelte-kit/",
+		".stryker-tmp*",
+		".tools/",
+		".beads/",
+		".claude/skills/!(beads-loop)/**",
+		"package-lock.json",
+		"skills-lock.json",
+		"static/",
+		".claude/settings*.json",
+		"tools/requirements.txt",
+		"deploy/k8s/schemas/",
+		"tools/schemas/",
+		"cspell.json",
+		"project-words.txt"
+	],
+	"dictionaryDefinitions": [{ "name": "project-words", "path": "./project-words.txt", "addWords": true }],
+	"dictionaries": [
+		"project-words",
+		"typescript",
+		"node",
+		"npm",
+		"html",
+		"css",
+		"svelte",
+		"bash",
+		"docker",
+		"k8s",
+		"software-terms",
+		"fullstack"
+	],
+	"ignoreRegExpList": ["percent-encoding", "base64-strings", "hex-hashes"],
+	"patterns": [
+		{ "name": "percent-encoding", "pattern": "/%[0-9A-Fa-f]{2}/g" },
+		{ "name": "base64-strings", "pattern": "/[A-Za-z0-9+/_-]{40,}={0,2}/g" },
+		{ "name": "hex-hashes", "pattern": "/\\b[0-9a-f]{7,64}\\b/gi" }
+	],
+	"overrides": [
+		{
+			"filename": ["src/lib/cooklang/**", "src/lib/server/import/**", "src/lib/ui/history.test.ts"],
+			"dictionaries": ["nl-nl"]
+		},
+		{
+			"filename": ["**/*.test.ts"],
+			"ignoreWords": [
+				"Boops",
+				"ftyx",
+				"brussel",
+				"damme",
+				"frobnicate",
+				"Keepgoing",
+				"mywww",
+				"Mxyz",
+				"ogtitle",
+				"recipesque",
+				"seriouseats",
+				"shesha",
+				"Slowcooker",
+				"soupa",
+				"truely",
+				"Xtitle"
+			]
+		},
+		{
+			"filename": ["src/lib/server/import/to-cooklang.ts"],
+			"ignoreWords": ["ches", "sses"]
+		}
+	],
+	"import": ["@cspell/dict-nl-nl/cspell-ext.json"]
+}

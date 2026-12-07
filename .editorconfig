@@ -1,0 +1,23 @@
+# Matches what Prettier writes (.prettierrc: useTabs). Prettier also reads this file.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = tab
+
+# YAML does not allow tabs.
+[*.{yml,yaml}]
+indent_style = space
+indent_size = 2
+
+# Prettier indents Markdown lists with spaces, but code blocks keep the tabs of the code.
+[*.md]
+indent_style = unset
+
+# Claude Code writes these files with 2 spaces; Prettier ignores them.
+[.claude/settings*.json]
+indent_style = space
+indent_size = 2

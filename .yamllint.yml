@@ -1,0 +1,16 @@
+# yamllint settings for scripts/lint-infra.sh. It skips the files that Git or Prettier skip.
+extends: default
+ignore-from-file:
+  - .gitignore
+  - .prettierignore
+rules:
+  # Prettier formats YAML: it writes one space before a comment and does not add "---".
+  comments:
+    min-spaces-from-content: 1
+  document-start: disable
+  # The same width as printWidth in .prettierrc.
+  line-length:
+    max: 140
+  # GitHub Actions uses the key "on". Values must still be true or false.
+  truthy:
+    check-keys: false

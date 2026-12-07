@@ -1,0 +1,7 @@
+# checkov settings for scripts/lint-infra.sh. The script sets the framework and the target of each run.
+compact: true
+quiet: true
+skip-download: true
+skip-check:
+  # CKV_K8S_43 asks for an image digest. With a digest, pullPolicy Always only adds a registry call per start.
+  - CKV_K8S_15

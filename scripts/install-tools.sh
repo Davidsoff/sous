@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs the pinned lint and infrastructure tools into .tools/ in the code repository.
 # Python tools (checkov, hadolint, shellcheck, yamllint, zizmor) go into .tools/venv/bin.
-# Go tools (actionlint, kubeconform, kube-linter, kustomize, shfmt) go into .tools/bin.
+# Go tools (actionlint, editorconfig-checker, kubeconform, kube-linter, kustomize, shfmt) go into .tools/bin.
 # Requirements: Python 3.11 or later, Go 1.21 or later, and access to PyPI and proxy.golang.org.
 # The Go tools need a newer Go, so Go downloads the pinned toolchain below (GOTOOLCHAIN).
 set -euo pipefail
@@ -15,6 +15,7 @@ readonly GO_TOOLS=(
 	'golang.stackrox.io/kube-linter/cmd/kube-linter@v0.8.3'
 	'sigs.k8s.io/kustomize/kustomize/v5@v5.8.3'
 	'mvdan.cc/sh/v3/cmd/shfmt@v3.15.0'
+	'github.com/editorconfig-checker/editorconfig-checker/v3/cmd/editorconfig-checker@v3.11.3'
 )
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

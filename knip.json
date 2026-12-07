@@ -1,0 +1,27 @@
+{
+	"$schema": "https://unpkg.com/knip@6/schema.json",
+	// The vitest plugin makes every *.test.ts an entry, so an export that only tests use is allowed.
+	"entry": [
+		// Stryker runs vitest with this config (stryker.config.mjs: vitest.configFile).
+		"vitest.stryker.config.ts",
+		// Developers and package.json scripts run these with node.
+		"scripts/*.mjs"
+	],
+	"project": ["src/**/*.{ts,svelte}", "scripts/**/*.mjs", "*.{js,cjs,mjs,ts}"],
+	// The scripts load Playwright from the project or from the global npm root. It is not a project dependency.
+	"ignoreDependencies": ["playwright"],
+	"vite": true,
+	"vitest": true,
+	"svelte": true,
+	"sveltekit": true,
+	"stryker": true,
+	"eslint": true,
+	"prettier": true,
+	"lefthook": true,
+	"cspell": true,
+	"stylelint": true,
+	"markdownlint": true,
+	"lockfile-lint": true,
+	"dependency-cruiser": true,
+	"github-actions": true
+}

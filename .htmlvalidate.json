@@ -1,0 +1,10 @@
+{
+	"$schema": "https://html-validate.org/schemas/config.json",
+	"root": true,
+	"extends": ["html-validate:recommended"],
+	"elements": ["html5", { "head": { "requiredContent": [] } }],
+	"rules": {
+		"doctype-style": ["error", { "style": "lowercase" }],
+		"void-style": ["error", { "style": "selfclosing" }]
+	}
+}

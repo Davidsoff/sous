@@ -1,0 +1,5 @@
+# hadolint settings for scripts/lint-infra.sh. Every rule is on, and each finding fails the check.
+failure-threshold: style
+# The base images come from Docker Hub only (DL3026).
+trustedRegistries:
+  - docker.io

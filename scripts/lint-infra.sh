@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Runs the infrastructure checks on the Dockerfile, deploy/k8s, the GitHub workflows, YAML and shell scripts.
+# It uses only the pinned tools in .tools/ (npm run tools:install) and no network.
+# It runs every check, prints a summary and exits with 1 if one or more checks failed.
+set -euo pipefail
+
+readonly KUBERNETES_VERSION='1.35.0'
+readonly SCHEMAS='deploy/k8s/schemas'
+readonly TOOLS=(
+	venv/bin/hadolint
+	venv/bin/checkov
+	venv/bin/python
+	venv/bin/shellcheck
+	venv/bin/yamllint
+	venv/bin/zizmor
+	bin/actionlint
+	bin/kube-linter
+	bin/kubeconform
+	bin/kustomize
+	bin/shfmt
+)
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root"
+
+missing=()
+for tool in "${TOOLS[@]}"; do
+	[[ -x ".tools/$tool" ]] || missing+=(".tools/$tool")
+done
+if ((${#missing[@]} > 0)); then
+	printf 'lint-infra: missing tool: %s\n' "${missing[@]}" >&2
+	printf 'lint-infra: Run npm run tools:install.\n' >&2
+	exit 1
+fi
+
+# The pinned tools come first, so actionlint uses the pinned shellcheck and checkov the pinned kustomize.
+export PATH="$root/.tools/venv/bin:$root/.tools/bin:$PATH"
+# checkov: no version check on PyPI and no Prisma Cloud platform (no API key, no policy download).
+export CKV_SKIP_PACKAGE_UPDATE_CHECK=true
+unset BC_API_KEY PRISMA_API_URL
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+# Skip the skills that the skills CLI installs (skills-lock.json); beads-loop is ours.
+mapfile -t shell_files < <(git ls-files --cached --others --exclude-standard -- '*.sh' | grep -vP '^\.claude/skills/(?!beads-loop/)')
+
+names=()
+results=()
+failed=0
+
+run() {
+	local name="$1"
+	shift
+	printf '\n==> %s\n' "$name"
+	if "$@"; then
+		results+=('pass')
+	else
+		results+=('FAIL')
+		failed=1
+	fi
+	names+=("$name")
+}
+
+# checkov exits with 0 when it parses no file, so this also fails when it scanned no resource.
+checkov_run() {
+	local framework="$1" target="$2"
+	local out="$work/checkov-$framework"
+	local status=0
+	mkdir -p "$out"
+	checkov --config-file .checkov.yaml --framework "$framework" "$target" \
+		--output cli --output json --output-file-path "$out/cli.txt,$out/results.json" || status=$?
+	cat "$out/cli.txt"
+	python -I -c '
+import json, sys
+data = json.load(open(sys.argv[1]))
+summary = data.get("summary", data)
+count, errors = summary["resource_count"], summary["parsing_errors"]
+if count == 0 or errors > 0:
+	print("checkov %s: %d resources, %d parse errors." % (sys.argv[2], count, errors))
+	print("checkov skips a file that it cannot parse. Make the file parse, or the check does not run.")
+	sys.exit(1)
+' "$out/results.json" "$framework" || status=1
+	return "$status"
+}
+
+kubeconform_run() {
+	kustomize build deploy/k8s | kubeconform -strict -summary \
+		-kubernetes-version "$KUBERNETES_VERSION" \
+		-schema-location "$SCHEMAS/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json" \
+		-schema-location "$SCHEMAS/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
+		-
+}
+
+run 'hadolint' hadolint --no-color --config .hadolint.yaml Dockerfile
+run 'checkov dockerfile' checkov_run dockerfile --file=Dockerfile
+run 'checkov kustomize' checkov_run kustomize --directory=deploy/k8s
+run 'checkov github_actions' checkov_run github_actions --directory=.github/workflows
+run 'kustomize + kubeconform' kubeconform_run
+run 'kube-linter' kube-linter lint --config .kube-linter.yaml deploy/k8s
+run 'actionlint' actionlint
+run 'zizmor' zizmor --offline --no-progress .github/workflows
+run 'yamllint' yamllint --strict --config-file .yamllint.yml .
+run 'shellcheck' shellcheck "${shell_files[@]}"
+run 'shfmt' shfmt --diff "${shell_files[@]}"
+
+printf '\n==> Summary\n'
+for i in "${!names[@]}"; do
+	printf '%-4s  %s\n' "${results[$i]}" "${names[$i]}"
+done
+if ((failed)); then
+	printf '\nlint-infra: one or more checks failed.\n' >&2
+	exit 1
+fi
+printf '\nlint-infra: all checks passed.\n'

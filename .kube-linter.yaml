@@ -1,0 +1,15 @@
+# kube-linter settings for scripts/lint-infra.sh. All built-in checks are on, except these.
+checks:
+  addAllBuiltIn: true
+  exclude:
+    # One replica on purpose: one git work tree on a ReadWriteOnce volume has one writer.
+    - minimum-three-replicas
+    # Recreate on purpose: a rolling update starts a second writer on the same ReadWriteOnce volume.
+    - no-rolling-update-strategy
+    # Sous has no node requirements; a node affinity only ties the pod to named nodes.
+    - no-node-affinity
+    # The cluster DNS defaults are correct for Sous; it needs no resolver options.
+    - dnsconfig-options
+    # Example checks for an owner registry (owner label, owner email); one household has none.
+    - required-annotation-email
+    - required-label-owner

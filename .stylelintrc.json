@@ -1,0 +1,41 @@
+{
+	"extends": ["stylelint-config-standard"],
+	"reportNeedlessDisables": true,
+	"reportInvalidScopeDisables": true,
+	"reportDescriptionlessDisables": true,
+	"rules": {
+		"custom-property-pattern": [
+			"^((ui|sous|logo)-[a-z0-9]+(-[a-z0-9]+)*|(available|anchor)-(width|height)|transform-origin)$",
+			{
+				"message": "Custom properties must start with --ui-, --sous- or --logo-, or be a ui-sdk popup variable (got \"%s\")"
+			}
+		],
+		"import-notation": [
+			"string",
+			{
+				"message": "Use the string form: ui-sdk documents @import \"@ui-sdk/core/layer.css\""
+			}
+		],
+		"property-no-vendor-prefix": [
+			true,
+			{
+				"ignoreProperties": ["-webkit-text-size-adjust"],
+				"message": "Do not use vendor prefixes (Safari on iOS still needs -webkit-text-size-adjust): \"%s\""
+			}
+		]
+	},
+	"overrides": [
+		{
+			"files": ["**/*.svelte"],
+			"customSyntax": "postcss-html",
+			"rules": {
+				"selector-pseudo-class-no-unknown": [
+					true,
+					{
+						"ignorePseudoClasses": ["global"]
+					}
+				]
+			}
+		}
+	]
+}

@@ -1,0 +1,10 @@
+{
+	"path": "package-lock.json",
+	"type": "npm",
+	"allowed-hosts": ["registry.npmjs.org"],
+	"validate-https": true,
+	"validate-integrity": true,
+	"validate-integrity-strict": true,
+	"validate-package-names": true,
+	"empty-hostname": false
+}

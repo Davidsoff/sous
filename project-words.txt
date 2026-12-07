@@ -1,0 +1,70 @@
+# Project terms for cspell. Add a word only if it is a real term.
+# Products, tools and services
+Authelia
+Cooklang
+depcruise
+cookcli
+davidsoff
+deepseek
+emberstack
+groq
+katex
+kubeconform
+kubernetescrd
+lmstudio
+mittwald
+mvdan
+nologin
+ollama
+openrouter
+qwen
+rhysd
+smol
+stackrox
+thuis
+tini
+vllm
+wbindgen
+websecure
+yannh
+Yoast
+zizmor
+# Web, git, Go and Python terms, and lint config values
+Descriptionless
+selfclosing
+serviceworker
+GOBIN
+GOTOOLCHAIN
+hrefs
+llms
+networkidle
+nosniff
+NOSYSTEM
+PATHSPECS
+precached
+pushurl
+unstub
+venv
+# Image file signatures (magic bytes)
+ftyp
+IHDR
+heix
+RIFX
+WEBPVP
+# Project vocabulary
+evictable
+extensionless
+unbracket
+Unplan
+wordmark
+# Cooking words and unit aliases
+brulee
+brûlée
+esslöffel
+floz
+forno
+fraîche
+overmix
+tbsps
+teelöffel
+tsps
