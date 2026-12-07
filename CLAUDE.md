@@ -81,7 +81,7 @@ npx stryker run                  # mutation testing; break threshold 80%, CI fai
 - `src/lib/server/`: server-only code.
   - `cooklang/parse.ts` wraps the `@cooklang/cooklang` WASM parser into `ParsedRecipe` (`src/lib/cooklang/types.ts`). It recovers from parser traps on timers that have no amount.
   - `git.ts` runs the git CLI. Credentials come only from environment variables, never from URLs, argv or `.git/config`.
-  - `store.ts` (`RecipeStore`) indexes recipes and writes files. It commits as the user and debounces data-file commits. It syncs (pull --rebase, push) on an interval.
+  - `store.ts` (`RecipeStore`) indexes recipes and writes files. It commits as the user and debounces data-file commits. It syncs (fetch, `rebase -X theirs`, push) on an interval.
     - Do each read-modify-write of a data file in one `store.update(author, async (tx) => …)`. It runs under the store lock and puts the files back if the edit throws. Do not call another store writer inside the edit: the lock is not reentrant.
     - Sous makes one commit per author. A failed commit stays pending and shows in `syncStatus().lastError`.
   - `services/` (shopping, plan, pantry) holds the read/modify/write logic. `api/actions.ts` validates JSON bodies (`input.ts`) and dispatches actions.
@@ -93,7 +93,7 @@ npx stryker run                  # mutation testing; break threshold 80%, CI fai
   - `data.user` (`{ name, email }`)
   - `data.aiEnabled` (true when an LLM model is set)
   - `data.sync` (`store.syncStatus()`)
-- Data files in the recipe repository: `*.cook` (+ a `.jpg/.png/.webp` photo with the same name), `.shopping-list`, `.shopping-checked` (append-only, `merge=union`), `config/aisle.conf`, `config/pantry.conf`, `Plans/<YYYY-Www>.menu`.
+- Data files in the recipe repository: `*.cook` (+ a `.jpg/.jpeg/.png/.webp/.heic` photo with the same name), `.shopping-list`, `.shopping-checked` (append-only, `merge=union`), `config/aisle.conf`, `config/pantry.conf`, `Plans/<YYYY-Www>.menu`.
 - Dinner servings in a week menu: the front matter keeps `dinner servings: 3` (the week default) and `dinner servings by day:` (overrides, ISO dates as keys). Sous also writes the result as `%servings` on each dinner recipe entry (`src/lib/cooklang/dinner.ts`). A new week file gets the default of the most recent earlier week file that has one.
 
 ### HTTP API
@@ -113,7 +113,7 @@ All routes use JSON. An error response is `{ message }` with the correct HTTP st
 | `/api/plan`              | POST `{action: add                                                                                                           | remove    | move, ...}`; `{action: 'set-dinner-servings', week, date?, servings: number | null}`sets the dinner servings of the week, or of one day if`date` is given (`null` removes the value) |
 | `/api/pantry`            | GET/POST `{pantry, aisles}`; actions save, delete, aisles, set-aisle                                                         |
 | `/api/sync`              | GET status; POST sync now                                                                                                    |
-| `/api/import`            | POST `{url, ai?}` or `{text}` or multipart `photos` + `note` → `Draft {text, title, imageUrl, warnings, method}` (not saved) |
+| `/api/import`            | POST `{url, ai?}` or `{text}` or multipart `photos` + `note` → `Draft {text, title, imageUrl, warnings, method: 'structured' \| 'ai'}` (not saved) |
 
 Before you call an action, read the request validation in `src/lib/server/api/actions.ts`. It gives the exact body shapes.
 

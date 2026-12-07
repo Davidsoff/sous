@@ -60,7 +60,7 @@ spec:
               cpu: '1'
               # A photo import holds up to 8 x 15 MB in memory, plus its base64 copy for the LLM.
               memory: 1Gi
-          # The server listens only after the first clone of the recipe repo.
+          # The server listens only after the first clone of the recipe repository.
           startupProbe:
             httpGet:
               path: /healthz
