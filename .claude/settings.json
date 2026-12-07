@@ -11,5 +11,27 @@
         "matcher": ""
       }
     ]
+  },
+  "deniedMcpServers": [
+    {
+      "serverName": "Microsoft_365"
+    },
+    {
+      "serverName": "Meetings"
+    },
+    {
+      "serverName": "claude-artifacts"
+    },
+    {
+      "serverName": "Claude_Docs"
+    }
+  ],
+  "permissions": {
+    "deny": [
+      "mcp__Microsoft_365",
+      "mcp__Meetings",
+      "mcp__claude-artifacts",
+      "mcp__Claude_Docs"
+    ]
   }
 }
