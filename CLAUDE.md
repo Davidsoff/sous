@@ -73,7 +73,32 @@ npx vitest run --project client  # only component and agent tests
 npx vitest run src/lib/ui        # one folder
 npm run build                    # adapter-node build into build/
 npx stryker run                  # mutation testing; break threshold 80%, CI fails below it
+npm run verify                   # every check below, then the tests with coverage, then the build
+npm run tools:install            # install the pinned Python and Go lint tools into .tools/
 ```
+
+Run `npm run verify` before handoff. It stops at the first failing step. To run one check, use its script:
+
+| Script                      | Check                                                                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run format:check`      | Prettier                                                                                                                        |
+| `npm run lint`              | ESLint with `--max-warnings 0`                                                                                                  |
+| `npm run lint:deps`         | dependency-cruiser layer rules (see "Conventions & Patterns")                                                                   |
+| `npm run lint:unused`       | knip: unused files, exports and dependencies                                                                                    |
+| `npm run lint:md`           | markdownlint                                                                                                                    |
+| `npm run lint:spell`        | cspell                                                                                                                          |
+| `npm run lint:secrets`      | secretlint                                                                                                                      |
+| `npm run lint:editorconfig` | editorconfig-checker (needs `npm run tools:install`)                                                                            |
+| `npm run lint:css`          | stylelint                                                                                                                       |
+| `npm run lint:html`         | html-validate on `src/app.html`                                                                                                 |
+| `npm run lint:manifest`     | the web app manifest                                                                                                            |
+| `npm run lint:lockfile`     | lockfile-lint                                                                                                                   |
+| `npm run lint:licenses`     | the licenses of the dependencies                                                                                                |
+| `npm run lint:infra`        | hadolint, checkov, kubeconform, kube-linter, actionlint, zizmor, yamllint, shellcheck and shfmt (needs `npm run tools:install`) |
+
+`npm run tools:install` needs Python 3.11 or later, Go 1.21 or later, and network access. It writes to `.tools/`. Lefthook runs a pre-commit hook (`lefthook.yml`) on the staged files. `npm run prepare` installs it. The hook does not replace `npm run verify`.
+
+The vitest coverage thresholds are 97% for statements, functions and lines, and 94% for branches. `vitest run --coverage` fails below them. CI runs the `lint`, `image`, `test` and `mutation` jobs (`.github/workflows/ci.yml`). It sets `LEFTHOOK=0`.
 
 `vite.config.ts` sets `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1` for the tests that use git. To smoke-test the built server, run `AUTH_MODE=none RECIPES_DIR=<tmp dir> ORIGIN=http://localhost:3000 node build`.
 
@@ -146,6 +171,17 @@ Before you call an action, read the request validation in `src/lib/server/api/ac
   - Give every interface a component test (`*.svelte.test.ts`, @testing-library/svelte, jsdom) and an agent test (`createAgent` from `@ui-sdk/svelte/agent`). In the agent test, `snapshot()` has a label for every non-offPage entry, and `act()` drives the main task.
   - Mock `fetch` and `#lib/ui/kit.ts` (navigation) rather than the network.
   - Mutation testing is mandatory. New logic in `src/lib/**/*.ts` must keep the Stryker score at or above 80%.
+- **Disable comments need a reason.** Write `// eslint-disable-next-line rule -- reason`. ESLint fails on a disable comment without a `--` reason or without an effect.
+- **Layer rules** (`.dependency-cruiser.cjs`, run by `npm run lint:deps`). Every rule is an error:
+  - `src/lib/cooklang` does not import `src/lib/server`, `src/lib/ui`, `src/lib/components`, Svelte or `@sveltejs/*`.
+  - `src/lib/ui` and `src/lib/components` do not import `src/lib/server`, except in tests.
+  - Only `src/lib/server`, `*.server.ts`, `+server.ts`, `hooks.server.ts`, `app.d.ts` and tests import `src/lib/server`.
+  - No circular imports and no orphan modules. Entry points and tests are not orphans.
+  - Production code does not import a devDependency. Svelte and `@sveltejs/kit` are the exceptions.
+  - Every import resolves, and every package is in `package.json` once.
+  - No deprecated Node.js core modules and no deprecated npm packages.
+- **ESLint decisions.** `regexp/no-useless-escape` is off. The core `no-useless-escape` allows `\&`, because a `v`-flag class needs it (TS1508). typescript-eslint cannot read named exports of `.svelte` files. For this reason, `createConfirmDialog` is in `confirm-dialog.svelte.ts` and the icon paths are in `icon-paths.ts`.
+- **Regex timing tests.** To test that a regex runs in linear time, call `expectLinear(run, size?, label?)` from `src/test/linear.ts`.
 - **Comments are rare.** Do not write JSDoc blocks on app code. Write a short `//` comment only where the code cannot say it. A comment has two lines or fewer.
 - **Errors:** Throw `StoreError`/`InputError`/`ImportError` with a status. Never swallow errors silently. Write user-facing text in plain, specific English.
 - **Documentation style:** Follow "Writing documentation" below. It applies to every document that you write or change.
@@ -175,13 +211,13 @@ Rules:
 
 - **`PageHeader`** `{ title, description?, actions?: Snippet }`: the only `<h1>` of the page. It sets `<title>` to "`<title>` · Sous". Use it on every page.
 - **`EmptyState`** `{ title, description?, icon?: IconName, children?: Snippet }`: an `<h2>` box for empty lists and placeholders. Put its actions in `children`.
-- **`RecipeImage`** `{ src: string | null | undefined, alt, aspect? = '4 / 3', loading? = 'lazy' }`: a recipe photo (`summary.image`) or a warm placeholder. It also shows the placeholder when the photo fails to load. Pass `alt=""` when the title is next to the image.
+- **`RecipeImage`** `{ src: string | null | undefined, alt, aspect? = '4 / 3', loading? = 'lazy' }`: a recipe photo (`summary.image`) or a warm placeholder. It also shows the placeholder when the photo fails to load. Pass `alt=""` when the title is next to the image. The component sets `--sous-image-aspect` from `aspect`.
 - **`RecipeBody`**, **`RecipeMeta`** and **`StepText`**: reuse these components for previews, history and cook mode.
   - **`RecipeBody`** `{ recipe, factor? = 1, units? = 'original' }`: ingredients + steps.
   - **`RecipeMeta`** `{ recipe, factor? = 1, showServings? = true }`: facts, source, tags, parser warnings.
   - **`StepText`** `{ pieces, timer?: Snippet }`: one step. To make timers clickable, pass `timer`.
 - **`ConfirmDialog`** `{ ask }`: the alert dialog for destructive actions. Use it in this sequence:
-  1. Create `const ask = createConfirmDialog()` (exported from `ConfirmDialog.svelte`).
+  1. Create `const ask = createConfirmDialog()` (exported from `confirm-dialog.svelte.ts`).
   2. Render `<ConfirmDialog {ask} />` once.
   3. Call `if (!(await ask({ title, description?, confirmLabel, cancelLabel? = 'Cancel', agentConfirm })) return;`.
 
@@ -191,8 +227,8 @@ Rules:
 - **`DialogActions`** `{ error (bindable), confirmLabel, action }`: the footer of a form dialog. It shows `error` as an alert, a Cancel button and the confirm button. If `action` throws, the dialog stays open and the error message shows. Throw an `Error` with a plain message for a validation problem.
 - **`ServingsInput`** `{ value (bindable), label?, disabled?, placeholder?, onCommit?, class? }`: a number input for servings (1 to 100) with the "Fewer servings" and "More servings" buttons. Put it in a `Field` with a `FieldLabel`, or give it a `label`. `onCommit` gets the value when the edit ends. `class` goes on the input group.
 - **`UnitsField`** `{ units? (bindable), label? = 'Units', description? }`: the Original, Metric and Imperial choice. It loads the choice from the browser storage and saves each change. If the browser does not keep the choice, it shows a toast.
-- **`Logo`** `{ size?, wordmark? = true }`: the pot mark in `--ui-primary` and the word "Sous" as text. The mark is decorative (`aria-hidden`). `size` is the CSS height of the mark (default `1.75rem`, or the inherited `--logo-size`). The header uses it in the home link. `static/logo.svg` and `static/logo-dark.svg` are standalone copies with the text as paths. The app icon stays `src/lib/assets/favicon.svg`.
-- **`Icon`** `{ name: IconName, class? }`: decorative 24px stroke icons (`aria-hidden`). The names are in `Icon.svelte`. To add an icon, append a path there.
+- **`Logo`** `{ size?, wordmark? = true }`: the pot mark in `--ui-primary` and the word "Sous" as text. The mark is decorative (`aria-hidden`). `size` is the CSS height of the mark (default `1.75rem`, or the inherited `--logo-size`). The component sets `--logo-mark-size` on the mark. The header uses it in the home link. `static/logo.svg` and `static/logo-dark.svg` are standalone copies with the text as paths. The app icon stays `src/lib/assets/favicon.svg`.
+- **`Icon`** `{ name: IconName, class? }`: decorative 24px stroke icons (`aria-hidden`). The names and paths are in `icon-paths.ts`. `Icon.svelte` re-exports `IconName`. To add an icon, append a path to `icon-paths.ts`.
 - **Links an agent should follow**: make each one a `Button` that renders as a link: `<Button>{#snippet render({ props })}<a {...props} href="/new">New recipe</a>{/snippet}</Button>`. `createAgent` cannot see a plain `<a>`. `data-variant="solid"` on the `Button` marks the main action of the page.
 - **Theme** (`src/app.css`): these tokens are available:
   - the `--ui-*` tokens
@@ -203,7 +239,7 @@ Rules:
   - `--sous-page-width` and `--sous-gutter`
   - `--sous-tabbar-height`: keep fixed or sticky UI at the bottom above the phone tab bar
 
-  Phones are `(max-width: 40rem)`. `data-print-hide` removes an element from print. `.visually-hidden` hides text but keeps it for screen readers.
+  Phones are `(width <= 40rem)`. `data-print-hide` removes an element from print. `.visually-hidden` hides text but keeps it for screen readers.
 
 - After a mutation, call `refresh()` from `#lib/ui/kit.ts`. Then the page data and the sync indicator in the header update.
   - If the response already holds the new page data, put it in the page and call `refreshSync()` instead. It reruns only the root layout load (`depends('sous:sync')`). The page data stays the same, and the sync indicator updates. The shopping page does this.

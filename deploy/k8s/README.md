@@ -60,6 +60,31 @@ digest always identifies the same image.
 
 You can use `newTag` instead of `digest`. Then the checks in `npm run lint:infra` fail (checkov `CKV_K8S_43`).
 
+## CI checks
+
+The `lint` job in `.github/workflows/ci.yml` runs `npm run lint:infra`. These tools check the manifests and the build files:
+
+| Tool        | What it checks                                                                         |
+| ----------- | -------------------------------------------------------------------------------------- |
+| kubeconform | The output of `kustomize build deploy/k8s` against the schemas in `deploy/k8s/schemas` |
+| kube-linter | `deploy/k8s` (`.kube-linter.yaml`)                                                     |
+| checkov     | The kustomize output, the `Dockerfile` and the workflows (`.checkov.yaml`)             |
+| hadolint    | The `Dockerfile` (`.hadolint.yaml`)                                                    |
+| actionlint  | The workflows in `.github/workflows`                                                   |
+| zizmor      | The workflows, for security problems                                                   |
+
+The script also runs yamllint, shellcheck and shfmt. It runs every check and prints a summary. It exits with 1 if one check fails.
+
+The `image` job builds the `Dockerfile` and starts the container with `AUTH_MODE=none`. It waits up to 60 seconds for `/healthz`. It fails if the container does not run as uid 10001.
+
+To run the checks on your computer:
+
+1. Install Python 3.11 or later and Go 1.21 or later.
+2. Run `npm run tools:install`. It installs the pinned tools into `.tools/`.
+3. Run `npm run lint:infra`. The script uses no network.
+
+If you change a manifest, run `npm run lint:infra` before you commit. Lefthook runs the same script when you stage a file in `deploy/`, `.github/` or the `Dockerfile`.
+
 ## TLS
 
 This kustomization does not request a certificate (no cert-manager annotation, no `certResolver`).
