@@ -159,8 +159,9 @@ export async function updateEntry(store: RecipeStore, author: Author, index: num
 export async function removeEntry(store: RecipeStore, author: Author, index: number): Promise<void> {
 	await store.update(author, async (tx) => {
 		const entries = await listIn(tx);
-		const entry = entries.splice(index, 1).at(0);
+		const entry = itemAt(entries, index);
 		if (!entry) throw new StoreError('That item is no longer on the list', 404);
+		entries.splice(index, 1);
 		const name = entry.kind === 'item' ? entry.name : entryLabel(entry.path);
 		await writeList(tx, entries, `Remove ${name} from the shopping list`);
 	});
