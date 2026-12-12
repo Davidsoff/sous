@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { expectLinear } from '../../test/linear';
 import { parseQuantity } from './quantity';
 import { checkLine, compactChecked, parseChecked, parseShoppingList, serializeShoppingList, type ShoppingReference } from './shopping';
 
@@ -140,14 +141,6 @@ describe('checked log', () => {
 	});
 });
 
-const LONG = 50_000;
-
-const isFast = (run: () => unknown): boolean => {
-	const start = performance.now();
-	run();
-	return performance.now() - start < 100;
-};
-
 describe('lines with line breaks and white space', () => {
 	it('keeps a name with a line break inside as text', () => {
 		expect(parseShoppingList('a\u{2028}b{1}')).toEqual([{ kind: 'item', name: 'a\u{2028}b{1}', quantity: null }]);
@@ -164,12 +157,12 @@ describe('lines with line breaks and white space', () => {
 
 describe('linear time on long lines', () => {
 	it('splits names and quantities', () => {
-		expect(isFast(() => parseShoppingList(`a${'{'.repeat(LONG)}x`))).toBe(true);
-		expect(isFast(() => parseShoppingList(`a${'{'.repeat(LONG)}}`))).toBe(true);
+		expectLinear((n) => parseShoppingList(`a${'{'.repeat(n)}x`));
+		expectLinear((n) => parseShoppingList(`a${'{'.repeat(n)}}`));
 	});
 	it('reads the check log', () => {
-		expect(isFast(() => parseChecked(`+${' '.repeat(LONG)}\u{2028}`))).toBe(true);
-		expect(isFast(() => parseChecked(`+ a${' '.repeat(LONG)}\u{2028}x`))).toBe(true);
+		expectLinear((n) => parseChecked(`+${' '.repeat(n)}\u{2028}`));
+		expectLinear((n) => parseChecked(`+ a${' '.repeat(n)}\u{2028}x`));
 	});
 });
 

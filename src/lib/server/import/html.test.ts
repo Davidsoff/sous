@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { expectLinear } from '../../../test/linear';
 import { decodeEntities, decodeHtml, jsonLdBlocks, metaContent, pageText, plainText, replaceTags } from './html';
 import { escapeRegex } from './text';
 
@@ -206,16 +207,14 @@ describe('linear html scans', () => {
 	});
 
 	it.each([
-		['tags', () => plainText('<'.repeat(50_000))],
-		['line break tags', () => pageText('<li '.repeat(12_500))],
-		['hidden blocks', () => pageText('<script '.repeat(6250))],
-		['comments', () => pageText('<!--'.repeat(12_500))],
-		['meta tags', () => metaContent('<meta '.repeat(8334), 'og:a')],
-		['JSON-LD scripts', () => jsonLdBlocks('<script type=application/ld+json>'.repeat(1516))],
-		['unclosed JSON-LD tags', () => jsonLdBlocks('<script '.repeat(6250))]
-	])('reads 50,000 characters of open %s in under 100 ms', (_, run) => {
-		const start = performance.now();
-		run();
-		expect(performance.now() - start).toBeLessThan(100);
+		['tags', (size: number) => plainText('<'.repeat(size))],
+		['line break tags', (size: number) => pageText('<li '.repeat(size / 4))],
+		['hidden blocks', (size: number) => pageText('<script '.repeat(size / 8))],
+		['comments', (size: number) => pageText('<!--'.repeat(size / 4))],
+		['meta tags', (size: number) => metaContent('<meta '.repeat(size / 6), 'og:a')],
+		['JSON-LD scripts', (size: number) => jsonLdBlocks('<script type=application/ld+json>'.repeat(size / 33))],
+		['unclosed JSON-LD tags', (size: number) => jsonLdBlocks('<script '.repeat(size / 8))]
+	])('reads 50,000 characters of open %s in linear time', (_, run) => {
+		expectLinear(run);
 	});
 });
