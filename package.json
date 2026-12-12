@@ -10,7 +10,7 @@
 		"dev": "vite dev",
 		"build": "vite build",
 		"preview": "vite preview",
-		"prepare": "svelte-kit sync || echo ''",
+		"prepare": "svelte-kit sync && lefthook install || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsc -p src/service-worker",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"test": "vitest run",
@@ -31,6 +31,7 @@
 		"lint:lockfile": "lockfile-lint",
 		"lint:licenses": "node scripts/check-licenses.mjs",
 		"lint:infra": "bash scripts/lint-infra.sh",
+		"verify": "npm run format:check && npm run lint && npm run lint:deps && npm run lint:unused && npm run lint:md && npm run lint:spell && npm run lint:secrets && npm run lint:editorconfig && npm run lint:css && npm run lint:html && npm run lint:manifest && npm run lint:lockfile && npm run lint:licenses && npm run lint:infra && npm run check && vitest run --coverage && npm run build",
 		"check:strict": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.strict.json --fail-on-warnings && tsc -p src/service-worker/tsconfig.strict.json"
 	},
 	"devDependencies": {
