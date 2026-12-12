@@ -22,7 +22,6 @@ import {
 	servingsQuantity,
 	shortDate,
 	weekRange,
-	weekTitle,
 	type PlanRecipe
 } from './plan';
 
@@ -54,8 +53,6 @@ describe('dates and weeks', () => {
 
 	it('names weeks and their dates', () => {
 		expect(planUrl('2026-W49')).toBe('/plan/2026-W49');
-		expect(weekTitle('2026-W49')).toBe('Week 49, 2026');
-		expect(weekTitle('2026-W02')).toBe('Week 2, 2026');
 		expect(shortDate('2026-12-04')).toBe('4 Dec');
 		expect(shortDate('2026-01-31')).toBe('31 Jan');
 		expect(weekRange('2026-W50')).toBe('7–13 Dec 2026');

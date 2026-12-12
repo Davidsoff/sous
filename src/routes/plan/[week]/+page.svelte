@@ -12,6 +12,7 @@
 	import { servingsLabel } from '#lib/cooklang/dinner.ts';
 	import { api, recipeUrl } from '#lib/ui/api.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
+	import { weekTitle } from '#lib/cooklang/calendar.ts';
 	import {
 		currentWeek,
 		dinnerServingsBody,
@@ -22,8 +23,7 @@
 		planUrl,
 		plannedCount,
 		shortDate,
-		weekRange,
-		weekTitle
+		weekRange
 	} from '#lib/ui/plan.ts';
 	import type { PageProps } from './$types';
 

@@ -12,6 +12,7 @@ import {
 	weekDates,
 	weekdayName,
 	weekStart,
+	weekTitle,
 	WEEKDAYS
 } from './calendar';
 
@@ -109,5 +110,14 @@ describe('dates and weeks', () => {
 		const lateEvening = new Date(Date.UTC(2026, 11, 31, 23, 59));
 		expect(toIsoDate(lateEvening)).toBe('2026-12-31');
 		expect(DAY_MS).toBe(24 * 60 * 60 * 1000);
+	});
+});
+
+describe('weekTitle', () => {
+	it('writes the week number without a leading zero', () => {
+		expect(weekTitle('2026-W49')).toBe('Week 49, 2026');
+		expect(weekTitle('2026-W10')).toBe('Week 10, 2026');
+		expect(weekTitle('2026-W05')).toBe('Week 5, 2026');
+		expect(weekTitle('2026-W01')).toBe('Week 1, 2026');
 	});
 });
