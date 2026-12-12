@@ -37,5 +37,5 @@ The items that the **household** wants to buy, from recipes, **week menus** and 
 _Avoid_: Grocery list
 
 **Check-off**:
-The record that an item on the **shopping list** is bought. A later check-off for the same item replaces an earlier one.
+The record that an item on the **shopping list** is bought, or is no longer bought. A later check-off for the same item replaces an earlier one.
 _Avoid_: Tick, checked state, done
