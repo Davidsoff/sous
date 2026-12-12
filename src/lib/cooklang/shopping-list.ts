@@ -2,6 +2,7 @@ import { matchAisle, normalizeName, type AisleIndex, type AisleMatch } from './a
 import { isServingsUnit } from './dinner';
 import type { Menu } from './menu';
 import { findPantryItem, type PantryItem } from './pantry';
+import { subtractPantry, type PantrySubtractionInput } from './pantry-subtraction';
 import { addQuantities, firstNumber, parseQuantity, quantityText, scaleQuantity } from './quantity';
 import type { ShoppingEntry, ShoppingReference } from './shopping';
 import type { ParsedRecipe, Quantity } from './types';
@@ -173,6 +174,11 @@ export interface ShoppingGroup {
 	rows: ShoppingRow[];
 }
 
+export interface ShoppingList {
+	groups: ShoppingGroup[];
+	atHome: ShoppingRow[];
+}
+
 interface Building {
 	key: string;
 	name: string;
@@ -204,24 +210,41 @@ function emptyBuilding(key: string, need: Need, match: AisleMatch | null): Build
 	};
 }
 
-function toRow(building: Building, pantry: PantryItem[], checked: Map<string, boolean>): ShoppingRow {
+function toRow(
+	building: Building,
+	pantry: PantryItem[],
+	checked: Map<string, boolean>,
+	subtraction: PantrySubtractionInput
+): { row: ShoppingRow; isAtHome: boolean } {
 	const { key, name, sources, optionalOnly } = building;
 	const names = [...new Set([key, ...building.names])];
-	const inPantry = [name, ...building.names].map((n) => findPantryItem(pantry, n)).find(Boolean);
-	return {
+	const inPantry = [name, ...building.names].map((n) => findPantryItem(pantry, n)).find(Boolean) ?? null;
+	const { quantities, optionalQuantities, isAtHome } = subtractPantry(
+		{ quantities: addQuantities(building.required), optionalQuantities: addQuantities(building.optional) },
+		inPantry,
+		subtraction
+	);
+	const row = {
 		key,
 		name,
-		quantities: addQuantities(building.required),
-		optionalQuantities: addQuantities(building.optional),
+		quantities,
+		optionalQuantities,
 		sources,
 		optionalOnly,
 		checked: names.some((n) => checked.get(n) === true),
 		pantry: inPantry ? quantityText(inPantry.quantity) || 'in stock' : null,
 		names
 	};
+	return { row, isAtHome };
 }
 
-export function buildShoppingList(needs: Need[], aisle: AisleIndex, pantry: PantryItem[], checked: Map<string, boolean>): ShoppingGroup[] {
+export function buildShoppingList(
+	needs: Need[],
+	aisle: AisleIndex,
+	pantry: PantryItem[],
+	checked: Map<string, boolean>,
+	subtraction: PantrySubtractionInput
+): ShoppingList {
 	const rows = new Map<string, Building>();
 	for (const need of needs) {
 		const match = matchAisle(aisle, need.name);
@@ -234,19 +257,26 @@ export function buildShoppingList(needs: Need[], aisle: AisleIndex, pantry: Pant
 		if (!building.sources.includes(need.source)) building.sources.push(need.source);
 	}
 
-	const groups = new Map<string, { index: number; rows: { itemIndex: number; row: ShoppingRow }[] }>();
+	const groups = new Map<string, { index: number; rows: { itemIndex: number; row: ShoppingRow; isAtHome: boolean }[] }>();
 	for (const building of rows.values()) {
 		const group = groups.get(building.category) ?? { index: building.categoryIndex, rows: [] };
-		group.rows.push({ itemIndex: building.itemIndex, row: toRow(building, pantry, checked) });
+		group.rows.push({ itemIndex: building.itemIndex, ...toRow(building, pantry, checked, subtraction) });
 		groups.set(building.category, group);
 	}
 
-	return [...groups]
+	const sorted = [...groups]
 		.toSorted(([a, ga], [b, gb]) => ga.index - gb.index || a.localeCompare(b))
 		.map(([name, group]) => {
 			return {
 				name,
-				rows: group.rows.toSorted((a, b) => a.itemIndex - b.itemIndex || a.row.name.localeCompare(b.row.name)).map((b) => b.row)
+				rows: group.rows.toSorted((a, b) => a.itemIndex - b.itemIndex || a.row.name.localeCompare(b.row.name))
 			};
 		});
+	// "Already at home" keeps the aisle order, but it is not an aisle.
+	return {
+		groups: sorted
+			.map(({ name, rows: built }) => ({ name, rows: built.filter((b) => !b.isAtHome).map((b) => b.row) }))
+			.filter((group) => group.rows.length > 0),
+		atHome: sorted.flatMap((group) => group.rows.filter((b) => b.isAtHome).map((b) => b.row))
+	};
 }

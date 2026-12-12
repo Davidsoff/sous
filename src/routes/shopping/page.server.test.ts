@@ -32,6 +32,6 @@ describe('shopping page load', () => {
 
 	it('loads an empty list', async () => {
 		const data = await run({});
-		expect(data).toEqual({ view: { entries: [], groups: [], missing: [], warnings: [] }, aisles: [], servings: {} });
+		expect(data).toEqual({ view: { entries: [], groups: [], atHome: [], missing: [], warnings: [] }, aisles: [], servings: {} });
 	});
 });

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ShoppingView } from '#lib/server/services/shopping.ts';
 import Page from './+page.svelte';
 import type { PageProps } from './$types';
-import { pageData, shoppingView } from './fixtures';
+import { atHomeView, pageData, shoppingView } from './fixtures';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}), refreshSync: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);
@@ -47,6 +47,8 @@ async function cancel(user: ReturnType<typeof userEvent.setup>) {
 		expect(screen.queryByRole('alertdialog')).toBeNull();
 	});
 }
+
+const atHome = () => screen.getByRole('region', { name: 'Already at home' });
 
 const rowNames = (group: string) => {
 	return within(screen.getByRole('region', { name: group }))
@@ -495,5 +497,72 @@ describe('shopping list page', () => {
 			expect(kit.refreshSync).toHaveBeenCalledTimes(1);
 		});
 		expect(kit.refresh).not.toHaveBeenCalled();
+	});
+
+	describe('Already at home', () => {
+		it('shows the shopping items that the pantry covers in a closed group after the aisles', async () => {
+			const user = userEvent.setup();
+			show(atHomeView());
+			const regions = within(screen.getByRole('region', { name: 'Produce' }).parentElement!).getAllByRole('region');
+			expect(regions.map((region) => region.getAttribute('aria-label') ?? region.querySelector('h2')?.textContent)).toEqual([
+				'Produce',
+				'Dairy',
+				'Already at home'
+			]);
+			const toggle = within(atHome()).getByRole('button', { name: 'Already at home' });
+			expect(toggle.getAttribute('aria-expanded')).toBe('false');
+			expect(within(atHome()).getByText('2 items')).toBeTruthy();
+			expect(within(atHome()).queryByRole('checkbox')).toBeNull();
+			expect(screen.getByText('2 of 3 left to buy')).toBeTruthy();
+
+			await user.click(toggle);
+			expect(toggle.getAttribute('aria-expanded')).toBe('true');
+			expect(rowNames('Already at home')).toEqual(['Rice', 'Salt']);
+			expect(within(atHome()).getByText('For Risotto · In pantry: 1 kg')).toBeTruthy();
+			expect(within(atHome()).getByText('For Beef stew, Risotto · In pantry: in stock')).toBeTruthy();
+		});
+
+		it('checks off a shopping item that is already at home, and lets Remove checked remove it', async () => {
+			const user = userEvent.setup();
+			const view = atHomeView();
+			view.groups[0].rows[0].checked = false;
+			const fetch = stubFetch(new Promise<Response>(() => {}));
+			show(view);
+			expect(screen.getByRole('button', { name: 'Remove checked' }).hasAttribute('disabled')).toBe(true);
+			await user.click(within(atHome()).getByRole('button', { name: 'Already at home' }));
+			await user.click(screen.getByRole('checkbox', { name: 'Salt' }));
+			expect(rowNames('Already at home')).toEqual(['Rice', 'Salt+']);
+			expect(sent(fetch).body).toEqual({ action: 'check', names: ['Salt'], checked: true });
+			expect(screen.getByRole('button', { name: 'Remove checked' }).hasAttribute('disabled')).toBe(false);
+			expect(screen.getByText('3 of 3 left to buy')).toBeTruthy();
+
+			await user.click(screen.getByRole('switch', { name: 'Hide checked' }));
+			expect(rowNames('Already at home')).toEqual(['Rice']);
+			await user.click(screen.getByRole('button', { name: 'Remove checked' }));
+			const dialog = await screen.findByRole('alertdialog', { name: 'Remove the checked items?' });
+			expect(within(dialog).getByText('This removes 1 checked item from the list.')).toBeTruthy();
+		});
+
+		it('says when the pantry covers the whole list', () => {
+			show({ ...atHomeView(), groups: [] });
+			expect(screen.getByText('The pantry covers the whole list.')).toBeTruthy();
+			expect(screen.queryByText('Nothing to buy yet.')).toBeNull();
+			expect(within(atHome()).getByText('2 items')).toBeTruthy();
+		});
+
+		it('leaves out the group when the pantry covers nothing', () => {
+			show();
+			expect(screen.queryByRole('region', { name: 'Already at home' })).toBeNull();
+		});
+
+		it('leaves out the group when every shopping item in it is checked and hidden', async () => {
+			const user = userEvent.setup();
+			const view = atHomeView();
+			view.atHome = view.atHome.map((r) => ({ ...r, checked: true }));
+			show(view);
+			expect(screen.getByRole('region', { name: 'Already at home' })).toBeTruthy();
+			await user.click(screen.getByRole('switch', { name: 'Hide checked' }));
+			expect(screen.queryByRole('region', { name: 'Already at home' })).toBeNull();
+		});
 	});
 });

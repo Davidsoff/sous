@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button } from '@ui-sdk/svelte/button';
+	import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/svelte/collapsible';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Input } from '@ui-sdk/svelte/input';
 	import { Switch, SwitchThumb } from '@ui-sdk/svelte/switch';
@@ -8,6 +9,7 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import ConfirmDialog, { createConfirmDialog } from '#lib/components/ConfirmDialog.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import MoveToAisleDialog from '#lib/components/MoveToAisleDialog.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import ServingsInput from '#lib/components/ServingsInput.svelte';
@@ -47,7 +49,14 @@
 	const ask = createConfirmDialog();
 
 	const groups = $derived(arrangeGroups(view.groups, overrides, isHideChecked));
+	const atHome = $derived(arrangeGroups([{ name: 'Already at home', rows: view.atHome }], overrides, isHideChecked).at(0)?.rows ?? []);
+	// "Already at home" is not to buy, but Remove checked still counts it.
 	const counts = $derived(countRows(view.groups, overrides));
+	const checkedCount = $derived(counts.checked + countRows([{ name: 'Already at home', rows: view.atHome }], overrides).checked);
+	const doneText = $derived.by(() => {
+		if (counts.total > 0) return 'Everything is checked off.';
+		return view.atHome.length > 0 ? 'The pantry covers the whole list.' : 'Nothing to buy yet.';
+	});
 	const listed = $derived(view.entries.filter((entry) => entry.kind !== 'item'));
 	const isEmpty = $derived(view.entries.length === 0);
 	const description = $derived(isEmpty ? undefined : `${counts.total - counts.checked} of ${counts.total} left to buy`);
@@ -121,7 +130,7 @@
 	async function removeChecked() {
 		const yes = await ask({
 			title: 'Remove the checked items?',
-			description: `This removes ${counts.checked} checked ${counts.checked === 1 ? 'item' : 'items'} from the list.`,
+			description: `This removes ${checkedCount} checked ${checkedCount === 1 ? 'item' : 'items'} from the list.`,
 			confirmLabel: 'Remove checked items',
 			agentConfirm: 'Removes every checked item from the shopping list'
 		});
@@ -176,7 +185,7 @@
 <PageHeader title="Shopping list" {description}>
 	{#snippet actions()}
 		{#if !isEmpty}
-			<Button disabled={counts.checked === 0} onclick={() => void removeChecked()}>Remove checked</Button>
+			<Button disabled={checkedCount === 0} onclick={() => void removeChecked()}>Remove checked</Button>
 			<Button onclick={() => void clearList()}>Clear list</Button>
 		{/if}
 	{/snippet}
@@ -238,8 +247,28 @@
 					</ul>
 				</section>
 			{:else}
-				<p class="all-done">{counts.total ? 'Everything is checked off.' : 'Nothing to buy yet.'}</p>
+				<p class="all-done">{doneText}</p>
 			{/each}
+			{#if atHome.length > 0}
+				<section class="group at-home" aria-label="Already at home" data-print-hide>
+					<Collapsible>
+						<h2 class="at-home-heading">
+							<CollapsibleTrigger class="at-home-trigger">
+								Already at home
+								<Icon name="chevron-right" class="at-home-icon" />
+							</CollapsibleTrigger>
+							<span class="hint">{atHome.length} {atHome.length === 1 ? 'item' : 'items'}</span>
+						</h2>
+						<CollapsiblePanel>
+							<ul>
+								{#each atHome as row (row.key)}
+									<ShoppingItem {row} onCheckedChange={check} onMove={startMove} onRemove={removeItem} />
+								{/each}
+							</ul>
+						</CollapsiblePanel>
+					</Collapsible>
+				</section>
+			{/if}
 		</div>
 
 		{#if listed.length > 0}
@@ -373,6 +402,29 @@
 	.listed h2 {
 		font-size: 1.125rem;
 		margin-bottom: 0.25rem;
+	}
+
+	.at-home-heading {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.at-home :global(.at-home-trigger) {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+		font: inherit;
+	}
+
+	.at-home :global(.at-home-icon) {
+		width: 1.125rem;
+		height: 1.125rem;
+		transition: rotate 150ms;
+	}
+
+	.at-home :global(.at-home-trigger[data-open] .at-home-icon) {
+		rotate: 90deg;
 	}
 
 	ul {

@@ -11,11 +11,12 @@ import {
 	type ShoppingEntry,
 	type ShoppingFree
 } from '../../cooklang/shopping';
-import { buildShoppingList, collectNeeds, type ShoppingGroup, type ShoppingLoader } from '../../cooklang/shopping-list';
+import { buildShoppingList, collectNeeds, type ShoppingGroup, type ShoppingLoader, type ShoppingRow } from '../../cooklang/shopping-list';
 import type { Quantity } from '../../cooklang/types';
 import type { Author } from '../git';
 import { AISLE_FILE, baseName, cleanPath, PANTRY_FILE, SHOPPING_CHECKED, SHOPPING_LIST } from '../paths';
 import { StoreError, type DataEdit, type RecipeStore } from '../store';
+import { readHouseholdSettings } from './household';
 import { itemAt } from './item-at';
 
 export function entryLabel(path: string): string {
@@ -34,6 +35,7 @@ export interface ListEntry {
 export interface ShoppingView {
 	entries: ListEntry[];
 	groups: ShoppingGroup[];
+	atHome: ShoppingRow[];
 	missing: string[];
 	warnings: string[];
 }
@@ -71,12 +73,13 @@ async function writeList(tx: DataEdit, entries: ShoppingEntry[], message: string
 	await tx.write(SHOPPING_LIST, serializeShoppingList(entries), message);
 }
 
-export async function shoppingView(store: RecipeStore): Promise<ShoppingView> {
+export async function shoppingView(store: RecipeStore, today = new Date()): Promise<ShoppingView> {
 	const entries = await readList(store);
-	const [checkedText, aisleText, pantryText] = await Promise.all([
+	const [checkedText, aisleText, pantryText, household] = await Promise.all([
 		store.readData(SHOPPING_CHECKED),
 		store.readData(AISLE_FILE),
-		store.readData(PANTRY_FILE)
+		store.readData(PANTRY_FILE),
+		readHouseholdSettings(store)
 	]);
 	const { needs, missing, warnings } = await collectNeeds(entries, shoppingLoader(store));
 	let pantry: ReturnType<typeof parsePantry> = [];
@@ -85,7 +88,11 @@ export async function shoppingView(store: RecipeStore): Promise<ShoppingView> {
 	} catch {
 		warnings.push(`${PANTRY_FILE} could not be read, so pantry stock is not shown`);
 	}
-	const groups = buildShoppingList(needs, indexAisle(parseAisle(aisleText)), pantry, parseChecked(checkedText));
+	if (household.error) warnings.push(household.error);
+	const { groups, atHome } = buildShoppingList(needs, indexAisle(parseAisle(aisleText)), pantry, parseChecked(checkedText), {
+		pantrySubtraction: household.settings.pantrySubtraction,
+		today
+	});
 	const titles = new Map(store.list().map((s) => [s.path, s.title]));
 	const view: ListEntry[] = [];
 	for (const [index, entry] of entries.entries()) {
@@ -106,7 +113,7 @@ export async function shoppingView(store: RecipeStore): Promise<ShoppingView> {
 			});
 		}
 	}
-	return { entries: view, groups, missing, warnings };
+	return { entries: view, groups, atHome, missing, warnings };
 }
 
 export async function addReferences(

@@ -5,7 +5,7 @@ import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, expect, test, vi } from 'vitest';
 import Page from './+page.svelte';
 import type { PageProps } from './$types';
-import { pageData, shoppingView } from './fixtures';
+import { atHomeView, pageData, shoppingView } from './fixtures';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}), refreshSync: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);
@@ -70,6 +70,40 @@ test('an agent can check off an item, add one and change servings', async () => 
 		expect(fetch).toHaveBeenCalledTimes(3);
 	});
 	expect(JSON.parse(String(fetch.mock.calls[2][1]?.body))).toEqual({ action: 'update', index: 0, quantity: '8%servings' });
+});
+
+test('an agent can open Already at home and check off a shopping item in it', async () => {
+	const fetch = vi.fn(async (_url: string, _init?: RequestInit) => {
+		const view = atHomeView();
+		view.atHome[0].checked = true;
+		return Response.json(view);
+	});
+	vi.stubGlobal('fetch', fetch);
+	render(OverlayHost);
+	render(Page, { data: pageData(atHomeView()), params: {}, form: undefined });
+
+	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more' && entry.component !== 'closed');
+	for (const entry of entries) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+	const labels = entries.map((entry) => entry.label);
+	expect(labels).toContain('Already at home');
+	expect(labels).not.toContain('Rice');
+
+	const opened = await agent.act({ steps: [{ ref: 'Already at home', action: 'open' }] });
+	expect(opened.ok, opened.error?.message).toBe(true);
+	expect(screen.getByRole('button', { name: 'Already at home' }).getAttribute('aria-expanded')).toBe('true');
+	const inside = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more' && entry.component !== 'closed');
+	for (const entry of inside) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+	expect(inside.map((entry) => entry.label)).toEqual(expect.arrayContaining(['Rice', 'Salt', 'Actions for Rice']));
+
+	const checked = await agent.act({ steps: [{ ref: 'Rice', action: 'setChecked', args: [true] }] });
+	expect(checked.ok, checked.error?.message).toBe(true);
+	await waitFor(() => {
+		expect(fetch).toHaveBeenCalledTimes(1);
+	});
+	expect(fetch).toHaveBeenCalledWith(
+		'/api/shopping',
+		expect.objectContaining({ body: JSON.stringify({ action: 'check', names: ['Rice'], checked: true }) })
+	);
 });
 
 const removals = [
