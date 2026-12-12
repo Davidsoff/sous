@@ -30,24 +30,27 @@
 	.logo {
 		display: inline-flex;
 		align-items: center;
-		--size: var(--logo-size, 1.75rem);
-		gap: calc(var(--size) * 0.22);
+
+		--logo-mark-size: var(--logo-size, 1.75rem);
+
+		gap: calc(var(--logo-mark-size) * 0.22);
 		line-height: 1;
 	}
 
 	.mark {
 		flex: none;
-		width: var(--size);
-		height: var(--size);
+		width: var(--logo-mark-size);
+		height: var(--logo-mark-size);
 		color: var(--ui-primary);
 	}
 
 	.wordmark {
 		color: var(--ui-foreground);
 		font-family: var(--sous-font-display);
-		font-size: calc(var(--size) * 0.86);
+		font-size: calc(var(--logo-mark-size) * 0.86);
 		font-weight: 700;
 		letter-spacing: 0.01em;
+
 		/* Optical nudge: serif caps sit high next to the mark. */
 		translate: 0 0.04em;
 	}

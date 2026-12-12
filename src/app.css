@@ -3,6 +3,7 @@
 /* Warm kitchen palette. Pairs checked: text 4.5:1 and control edges, focus and fills 3:1, in both themes. */
 :root {
 	color-scheme: light;
+
 	--ui-background: #fbf6ee;
 	--ui-foreground: #2b2019;
 	--ui-muted: #f1e7da;
@@ -10,22 +11,21 @@
 	--ui-border: #e4d5c3;
 	--ui-input: #8f7765;
 	--ui-primary: #a8401c;
-	--ui-primary-foreground: #ffffff;
+	--ui-primary-foreground: #fff;
 	--ui-destructive: #b3261e;
 	--ui-ring: #c2562a;
 	--ui-ring-border: #a8401c;
-	--ui-overlay: rgb(43 32 25 / 0.45);
-	--ui-shadow: 0 1px 2px rgb(60 36 20 / 0.08), 0 10px 28px -10px rgb(60 36 20 / 0.28);
+	--ui-overlay: rgb(43 32 25 / 45%);
+	--ui-shadow: 0 1px 2px rgb(60 36 20 / 8%), 0 10px 28px -10px rgb(60 36 20 / 28%);
 	--ui-radius: 0.5rem;
 	--ui-spacing: 0.25rem;
 	--ui-font-size: 0.9375rem;
 	--ui-line-height: 1.5;
-
-	--sous-surface: #ffffff;
+	--sous-surface: #fff;
 	--sous-accent-soft: #f8e3d6;
 	--sous-success: #3d6b29;
 	--sous-warning: #8a5200;
-	--sous-font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, ui-serif, serif;
+	--sous-font-display: 'Iowan Old Style', 'Palatino Linotype', palatino, georgia, ui-serif, serif;
 	--sous-page-width: 72rem;
 	--sous-gutter: 1rem;
 	--sous-tabbar-height: 0px;
@@ -34,6 +34,7 @@
 @media (prefers-color-scheme: dark) {
 	:root {
 		color-scheme: dark;
+
 		--ui-background: #1a1512;
 		--ui-foreground: #f3ebe1;
 		--ui-muted: #2d251f;
@@ -45,9 +46,8 @@
 		--ui-destructive: #ff8f80;
 		--ui-ring: #f08c5e;
 		--ui-ring-border: #f08c5e;
-		--ui-overlay: rgb(0 0 0 / 0.6);
-		--ui-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px -10px rgb(0 0 0 / 0.7);
-
+		--ui-overlay: rgb(0 0 0 / 60%);
+		--ui-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 10px 28px -10px rgb(0 0 0 / 70%);
 		--sous-surface: #231c17;
 		--sous-accent-soft: #3a2418;
 		--sous-success: #9fd07f;
@@ -63,14 +63,14 @@
 	}
 }
 
-@media (min-width: 48rem) {
+@media (width >= 48rem) {
 	:root {
 		--sous-gutter: 2rem;
 	}
 }
 
 /* Matches the phone layout in AppShell: the nav becomes a bottom tab bar. */
-@media (max-width: 40rem) {
+@media (width <= 40rem) {
 	:root {
 		--sous-tabbar-height: calc(4rem + env(safe-area-inset-bottom));
 	}
@@ -143,12 +143,12 @@ video {
 /* Only plain links: a Button rendered as a link keeps its own colors. */
 a:not([data-slot]) {
 	color: var(--ui-primary);
-	text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+	text-decoration-color: color-mix(in oklab, currentcolor 45%, transparent);
 	text-underline-offset: 0.2em;
 }
 
 a:not([data-slot]):hover {
-	text-decoration-color: currentColor;
+	text-decoration-color: currentcolor;
 }
 
 a[data-slot='button'] {
@@ -189,12 +189,13 @@ a[data-slot='button'] {
 @media print {
 	:root {
 		color-scheme: light;
-		--ui-background: #ffffff;
-		--ui-foreground: #000000;
-		--ui-muted-foreground: #333333;
-		--ui-border: #bbbbbb;
-		--ui-primary: #000000;
-		--sous-surface: #ffffff;
+
+		--ui-background: #fff;
+		--ui-foreground: #000;
+		--ui-muted-foreground: #333;
+		--ui-border: #bbb;
+		--ui-primary: #000;
+		--sous-surface: #fff;
 		--sous-tabbar-height: 0px;
 	}
 

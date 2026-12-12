@@ -146,7 +146,7 @@
 		align-items: start;
 	}
 
-	@media (max-width: 40rem) {
+	@media (width <= 40rem) {
 		.layout {
 			grid-template-columns: 1fr;
 		}

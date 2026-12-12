@@ -328,6 +328,12 @@
 		color: var(--sous-warning);
 	}
 
+	ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
 	.notice ul {
 		margin: 0;
 		padding-inline-start: 1.25rem;
@@ -339,7 +345,7 @@
 		align-items: start;
 	}
 
-	@media (min-width: 56rem) {
+	@media (width >= 56rem) {
 		.layout {
 			grid-template-columns: minmax(0, 1fr) 20rem;
 		}
@@ -374,12 +380,6 @@
 	.listed h2 {
 		font-size: 1.125rem;
 		margin-bottom: 0.25rem;
-	}
-
-	ul {
-		margin: 0;
-		padding: 0;
-		list-style: none;
 	}
 
 	.all-done {

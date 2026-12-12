@@ -78,7 +78,7 @@
 		color: var(--sous-success);
 	}
 
-	@media (max-width: 40rem) {
+	@media (width <= 40rem) {
 		.sync {
 			width: calc(var(--ui-spacing) * 9);
 			padding: 0;

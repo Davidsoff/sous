@@ -168,7 +168,7 @@
 		margin-bottom: 2rem;
 	}
 
-	@media (max-width: 40rem) {
+	@media (width <= 40rem) {
 		.overview {
 			grid-template-columns: 1fr;
 		}

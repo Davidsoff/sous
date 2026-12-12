@@ -188,6 +188,11 @@
 		width: 8.5rem;
 	}
 
+	.hint,
+	.amount {
+		color: var(--ui-muted-foreground);
+	}
+
 	.dinner-week .hint {
 		font-size: 0.875rem;
 	}
@@ -198,13 +203,13 @@
 		grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
 	}
 
-	@media (min-width: 72rem) {
+	@media (width >= 72rem) {
 		.week {
 			grid-template-columns: repeat(7, minmax(0, 1fr));
 		}
 	}
 
-	@media (max-width: 40rem) {
+	@media (width <= 40rem) {
 		.week {
 			grid-template-columns: minmax(0, 1fr);
 		}
@@ -214,11 +219,6 @@
 		display: grid;
 		gap: 0.5rem;
 		margin-top: 2rem;
-	}
-
-	.hint,
-	.amount {
-		color: var(--ui-muted-foreground);
 	}
 
 	.other ul {

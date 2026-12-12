@@ -9,13 +9,13 @@ describe('RecipeImage', () => {
 		expect(img.getAttribute('src')).toBe('/images/Pasta.jpg?v=1');
 		expect(img.getAttribute('loading')).toBe('lazy');
 		expect(container.querySelector('[data-placeholder]')).toBeNull();
-		expect((container.firstElementChild as HTMLElement).style.getPropertyValue('--aspect')).toBe('4 / 3');
+		expect((container.firstElementChild as HTMLElement).style.getPropertyValue('--sous-image-aspect')).toBe('4 / 3');
 	});
 
 	it('loads eagerly and takes another shape when asked', () => {
 		const { container } = render(RecipeImage, { src: '/a.jpg', alt: '', loading: 'eager', aspect: '16 / 9' });
 		expect(container.querySelector('img')?.getAttribute('loading')).toBe('eager');
-		expect((container.firstElementChild as HTMLElement).style.getPropertyValue('--aspect')).toBe('16 / 9');
+		expect((container.firstElementChild as HTMLElement).style.getPropertyValue('--sous-image-aspect')).toBe('16 / 9');
 	});
 
 	it('shows a decorative placeholder without a photo', () => {
