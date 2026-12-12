@@ -6,7 +6,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { UNIT_STORAGE_KEY } from '#lib/ui/recipe-page.ts';
 import Page from './+page.svelte';
 import type { PageProps } from './$types';
-import { pageData, pantryView } from './fixtures';
+import { householdView, pageData, pantryView } from './fixtures';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);
@@ -50,5 +50,25 @@ test('an agent can edit and save the aisles, choose default units and sync', asy
 	);
 	expect(fetch).toHaveBeenCalledWith('/api/sync', expect.objectContaining({ method: 'POST' }));
 	expect(localStorage.getItem(UNIT_STORAGE_KEY)).toBe('metric');
+	expect(kit.refresh).toHaveBeenCalled();
+});
+
+test('an agent can turn on pantry subtraction for the household', async () => {
+	const fetch = vi.fn(async () => Response.json(householdView('subtract')));
+	vi.stubGlobal('fetch', fetch);
+	render(OverlayHost);
+	render(Page, { data: pageData(), params: {}, form: undefined });
+
+	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more');
+	for (const entry of entries) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+	expect(entries.map((entry) => entry.label)).toContain('Pantry subtraction');
+
+	const result = await agent.act({ steps: [{ ref: 'Pantry subtraction', action: 'toggle' }] });
+	expect(result.ok, result.error?.message).toBe(true);
+	await screen.findByText('Pantry subtraction is on');
+	expect(fetch).toHaveBeenCalledWith(
+		'/api/settings',
+		expect.objectContaining({ method: 'POST', body: JSON.stringify({ action: 'set-pantry-subtraction', mode: 'subtract' }) })
+	);
 	expect(kit.refresh).toHaveBeenCalled();
 });

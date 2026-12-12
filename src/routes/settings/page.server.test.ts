@@ -4,14 +4,25 @@ import { load } from './+page.server';
 
 type Event = Parameters<typeof load>[0];
 
-it('loads the aisle file, the AI model, the recipe count and the app version', async () => {
-	const files: Record<string, string> = { 'config/aisle.conf': '[produce]\ntomato\n' };
+function event(files: Record<string, string>): Event {
 	const store = { readData: async (path: string) => files[path] ?? '', list: () => [{ path: 'Soup' }, { path: 'Stew' }] };
-	const locals = { app: { store, config: { llm: { model: 'openai:gpt-5' } } } };
-	expect(await load({ locals } as unknown as Event)).toEqual({
+	return { locals: { app: { store, config: { llm: { model: 'openai:gpt-5' } } } } } as unknown as Event;
+}
+
+it('loads the aisle file, pantry subtraction, the AI model, the recipe count and the app version', async () => {
+	const files: Record<string, string> = {
+		'config/aisle.conf': '[produce]\ntomato\n',
+		'config/sous.toml': 'pantry_subtraction = "subtract"\n'
+	};
+	expect(await load(event(files))).toEqual({
 		aisles: { text: '[produce]\ntomato\n', categories: [{ name: 'produce', items: [['tomato']] }] },
+		household: { settings: { pantrySubtraction: 'subtract' }, error: null },
 		aiModel: 'openai:gpt-5',
 		recipeCount: 2,
 		version: package_.version
 	});
+});
+
+it('loads show when the household settings file is missing', async () => {
+	expect(await load(event({}))).toMatchObject({ household: { settings: { pantrySubtraction: 'show' }, error: null } });
 });

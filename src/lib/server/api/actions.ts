@@ -4,9 +4,11 @@ import { asObject, hasFlag, integer, InputError, oneOf, optionalText, quantity, 
 import { fileNameFor, recipePath } from '../paths';
 import type { RecipeStore } from '../store';
 import { addToPlan, checkDate, moveInPlan, removeFromPlan, setDinnerServings } from '../services/plan';
+import { setPantrySubtraction } from '../services/household';
 import { deletePantryItem, saveAisleText, savePantryItem, setAisle } from '../services/pantry';
 import { addItems, addReferences, clearList, removeChecked, removeEntry, removeItems, setChecked, updateEntry } from '../services/shopping';
 import { MAX_SERVINGS } from '../../cooklang/dinner';
+import { PANTRY_SUBTRACTION_MODES } from '../../cooklang/household';
 import { mealLabelProblem } from '../../cooklang/menu';
 import { parsePantryDate, type PantryItem } from '../../cooklang/pantry';
 
@@ -180,4 +182,11 @@ export async function pantryAction(store: RecipeStore, author: Author, body: Bod
 			return setAisle(store, author, text(body, 'ingredient', { max: 200 }), text(body, 'aisle', { max: 100 }));
 		}
 	}
+}
+
+const SETTINGS_ACTIONS = ['set-pantry-subtraction'] as const;
+
+export async function settingsAction(store: RecipeStore, author: Author, body: Body): Promise<void> {
+	oneOf(body, 'action', SETTINGS_ACTIONS);
+	return setPantrySubtraction(store, author, oneOf(body, 'mode', PANTRY_SUBTRACTION_MODES));
 }

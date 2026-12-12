@@ -1,3 +1,4 @@
+import { readHouseholdSettings } from '#lib/server/services/household.ts';
 import { readAisles } from '#lib/server/services/pantry.ts';
 import package_ from '../../../package.json' with { type: 'json' };
 import type { PageServerLoad } from './$types';
@@ -5,6 +6,7 @@ import type { PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals }) => {
 	return {
 		aisles: await readAisles(locals.app.store),
+		household: await readHouseholdSettings(locals.app.store),
 		aiModel: locals.app.config.llm.model,
 		recipeCount: locals.app.store.list().length,
 		version: package_.version

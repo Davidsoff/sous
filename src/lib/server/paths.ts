@@ -48,6 +48,7 @@ export const SHOPPING_LIST = '.shopping-list';
 export const SHOPPING_CHECKED = '.shopping-checked';
 export const AISLE_FILE = 'config/aisle.conf';
 export const PANTRY_FILE = 'config/pantry.conf';
+export const HOUSEHOLD_SETTINGS_FILE = 'config/sous.toml';
 
 export { fileNameFor } from '../cooklang/file-name';
 

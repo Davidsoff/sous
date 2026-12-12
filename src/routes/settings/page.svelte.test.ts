@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UNIT_STORAGE_KEY } from '#lib/ui/recipe-page.ts';
 import Page from './+page.svelte';
 import type { PageProps } from './$types';
-import { pageData, pantryView } from './fixtures';
+import { householdView, pageData, pantryView } from './fixtures';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);
@@ -107,6 +107,66 @@ describe('aisles', () => {
 		expect(screen.getByText('The repository is busy')).toBeTruthy();
 		expect(field.value).toBe('[Produce]\ntomato\nbasil');
 		expect(kit.refresh).not.toHaveBeenCalled();
+	});
+});
+
+function pantrySwitch() {
+	return screen.getByRole('switch', { name: 'Pantry subtraction' });
+}
+
+describe('household', () => {
+	it('says that the setting applies to the whole household and shows the current mode', () => {
+		const view = show();
+		const section = screen.getByRole('region', { name: 'For the whole household' });
+		expect(within(section).getByRole('heading', { level: 2 }).textContent).toBe('For the whole household');
+		expect(within(section).getByText(/every device/v)).toBeTruthy();
+		expect(pantrySwitch().getAttribute('aria-checked')).toBe('false');
+		view.unmount();
+		show(pageData(householdView('subtract')));
+		expect(pantrySwitch().getAttribute('aria-checked')).toBe('true');
+	});
+
+	it('turns pantry subtraction on, then off, and refreshes', async () => {
+		const fetch = vi.fn(async () => Response.json(householdView('subtract')));
+		vi.stubGlobal('fetch', fetch);
+		const view = show();
+		refreshTo(view, householdView('subtract'));
+		const user = userEvent.setup();
+		await user.click(pantrySwitch());
+
+		await screen.findByText('Pantry subtraction is on');
+		expect(fetch).toHaveBeenCalledWith('/api/settings', expect.objectContaining({ method: 'POST' }));
+		expect(body(fetch)).toEqual({ action: 'set-pantry-subtraction', mode: 'subtract' });
+		expect(kit.refresh).toHaveBeenCalledTimes(1);
+		expect(pantrySwitch().getAttribute('aria-checked')).toBe('true');
+
+		fetch.mockImplementation(async () => Response.json(householdView('show')));
+		refreshTo(view, householdView('show'));
+		await user.click(pantrySwitch());
+		await screen.findByText('Pantry subtraction is off');
+		expect(body(fetch, 1)).toEqual({ action: 'set-pantry-subtraction', mode: 'show' });
+		expect(pantrySwitch().getAttribute('aria-checked')).toBe('false');
+	});
+
+	it('says why the change failed and turns the switch back', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => Response.json({ message: 'config/sous.toml is not valid TOML' }, { status: 409 }))
+		);
+		show();
+		await userEvent.setup().click(pantrySwitch());
+		await screen.findByText('Couldn’t change pantry subtraction');
+		expect(screen.getByText('config/sous.toml is not valid TOML')).toBeTruthy();
+		await waitFor(() => {
+			expect(pantrySwitch().getAttribute('aria-checked')).toBe('false');
+		});
+		expect(kit.refresh).not.toHaveBeenCalled();
+	});
+
+	it('shows why the settings file cannot be read', () => {
+		const error = 'config/sous.toml cannot be read, so Sous uses show: pantry_subtraction is "hide"';
+		show(pageData({ household: { settings: { pantrySubtraction: 'show' }, error } }));
+		expect(screen.getByRole('status', { name: 'Problem in the household settings' }).textContent).toContain(error);
 	});
 });
 

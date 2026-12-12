@@ -3,7 +3,7 @@ import type { RecipeStore } from '../store';
 import { seededStore } from '../services/test-store';
 import { alice, git } from '../test-helpers';
 import { parseMenu } from '../../cooklang/menu';
-import { createRecipe, freePath, pantryAction, planAction, shoppingAction, updateRecipe } from './actions';
+import { createRecipe, freePath, pantryAction, planAction, settingsAction, shoppingAction, updateRecipe } from './actions';
 
 let cleanup: (() => Promise<void>) | null = null;
 afterEach(async () => {
@@ -239,6 +239,27 @@ describe('pantry actions', () => {
 			'"original" must be a JSON object'
 		);
 		await expect(pantryAction(store, alice, { action: 'save', item: 'x' })).rejects.toThrow('"item" must be a JSON object');
+	});
+});
+
+describe('settings actions', () => {
+	it('sets pantry subtraction and commits it as the user', async () => {
+		const store = await setup();
+		await settingsAction(store, alice, { action: 'set-pantry-subtraction', mode: 'subtract' });
+		expect(await store.readData('config/sous.toml')).toBe('pantry_subtraction = "subtract"\n');
+		expect(git(store.root, 'log', '-1', '--format=%an|%s').trim()).toBe('Alice|Turn on pantry subtraction');
+	});
+
+	it('rejects a bad mode or action without writing', async () => {
+		const store = await setup();
+		for (const mode of ['hide', '', null, true, undefined]) {
+			await expect(settingsAction(store, alice, { action: 'set-pantry-subtraction', mode })).rejects.toMatchObject({
+				status: 400,
+				message: '"mode" must be one of: show, subtract'
+			});
+		}
+		await expect(settingsAction(store, alice, { action: 'set-theme', mode: 'show' })).rejects.toMatchObject({ status: 400 });
+		expect(store.dataExists('config/sous.toml')).toBe(false);
 	});
 });
 
