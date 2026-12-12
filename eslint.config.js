@@ -161,6 +161,10 @@ export default defineConfig(
 			'regexp/require-unicode-regexp': 'off',
 			// unicorn/escape-case wants upper case escapes; the regexp default (lower case) gives circular fixes.
 			'regexp/letter-case': ['error', { unicodeEscape: 'uppercase', hexadecimalEscape: 'uppercase' }],
+			// TypeScript 6 reports TS1508 for a lone & in a v-flag class, so \& must stay valid.
+			// regexp/no-useless-escape has no options and no-useless-escape covers the same escapes.
+			'no-useless-escape': ['error', { allowRegexCharacters: ['&'] }],
+			'regexp/no-useless-escape': 'off',
 			// @typescript-eslint/no-deprecated reports the same uses with the TypeScript message.
 			'sonarjs/deprecation': 'off'
 		}
