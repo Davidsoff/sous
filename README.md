@@ -124,7 +124,7 @@ error. If the branch does not exist on the remote yet, Sous pushes the branch.
 If `GIT_REMOTE_URL` is not set, the recipes are only in the local working copy (on the volume in
 Kubernetes). Sous pushes nothing.
 
-Sous gives git credentials to git only through environment variables (`GIT_TOKEN` or an SSH key
+Sous gives git credentials to git only through environment variables (`GIT_TOKEN`, `GIT_TOKEN_FILE` or an SSH key
 file). Credentials are never in the remote URL, the command line or `.git/config`. Do not put a
 token in `GIT_REMOTE_URL`.
 
@@ -132,6 +132,8 @@ token in `GIT_REMOTE_URL`.
 
 All configuration comes from environment variables. Sous reads them one time, at start
 ([`src/lib/server/config.ts`](src/lib/server/config.ts)). An empty value is the same as unset.
+A `*_FILE` variable for a secret (`GIT_TOKEN_FILE`, `LLM_API_KEY_FILE`) names a file. Sous removes the
+space and the newline at the end of its content. If the file is missing or empty, Sous does not start.
 Numbers must be 0 or more.
 
 ### Recipe repository and git
@@ -142,6 +144,7 @@ Numbers must be 0 or more.
 | `GIT_REMOTE_URL`        | unset                                     | The recipe repository (`https://…`, `ssh://…` or `git@host:path`). Unset: local only. |
 | `GIT_BRANCH`            | `main`                                    | The branch to clone, commit to and push.                                              |
 | `GIT_TOKEN`             | unset                                     | The token for an HTTPS remote. Secret.                                                |
+| `GIT_TOKEN_FILE`        | unset                                     | The path of a file with the token. Use it instead of `GIT_TOKEN`. Sous refuses both.  |
 | `GIT_TOKEN_USER`        | `x-access-token`                          | The username that Sous sends with `GIT_TOKEN`. The default is correct for GitHub.     |
 | `GIT_SSH_KEY_FILE`      | unset                                     | The private key file for an SSH remote. If set, Sous uses it instead of `GIT_TOKEN`.  |
 | `GIT_KNOWN_HOSTS_FILE`  | unset                                     | A pinned `known_hosts` file. If set, git does strict host key checking.               |
@@ -175,6 +178,7 @@ Numbers must be 0 or more.
 | `LLM_VISION_MODEL`           | `LLM_MODEL`  | The model for photo import, if the text model cannot read images. If only this variable is set, this model also does text import.                                                     |
 | `LLM_BASE_URL`               | per provider | Replaces the API address of the provider. Required for `openai-compatible`.                                                                                                           |
 | `LLM_API_KEY`                | unset        | The API key for the provider. Secret.                                                                                                                                                 |
+| `LLM_API_KEY_FILE`           | unset        | The path of a file with the API key. Use it instead of `LLM_API_KEY`. Sous refuses both.                                                                                              |
 | `LLM_MAX_OUTPUT_TOKENS`      | `16000`      | The output limit for each model call.                                                                                                                                                 |
 | `MAX_IMAGE_MB`               | `15`         | The maximum size of a recipe photo (upload or download).                                                                                                                              |
 | `IMPORT_ALLOW_PRIVATE_HOSTS` | off          | `1`, `true`, `yes` or `on` lets URL import get pages from loopback and private addresses. Keep it off in a cluster: if on, each signed-in user can make the server get internal URLs. |
@@ -296,7 +300,7 @@ create the Secrets, the TLS options, and the reasons for the design. Summary:
 3. Fill in the host in `ingress.yaml`.
 4. Fill in the Authelia service in `middleware.yaml`.
 5. Fill in the Traefik labels in `networkpolicy.yaml`.
-6. Create the `sous-env` Secret (`GIT_TOKEN`, `LLM_API_KEY`). For an SSH remote, also create
+6. Create the `sous-env` Secret (keys `GIT_TOKEN`, `LLM_API_KEY`; the Deployment mounts them as files). For an SSH remote, also create
    `sous-git-ssh`.
 7. Add the access control rule to Authelia.
 8. Run `kubectl apply -k deploy/k8s`.

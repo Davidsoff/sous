@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { Author } from './git';
 
 type AuthMode = 'forward-auth' | 'none';
@@ -58,6 +59,23 @@ function text(env: Environment, key: string): string | null {
 	return value === '' ? null : value;
 }
 
+function secret(env: Environment, key: string): string | null {
+	const fileKey = `${key}_FILE`;
+	const path = text(env, fileKey);
+	const value = text(env, key);
+	if (path === null) return value;
+	if (value !== null) throw new ConfigError(`Set only one of ${key} and ${fileKey}`);
+	let content: string;
+	try {
+		content = readFileSync(path, 'utf8');
+	} catch (error) {
+		throw new ConfigError(`${fileKey} cannot be read: ${path}`, { cause: error });
+	}
+	const trimmed = content.trim();
+	if (trimmed === '') throw new ConfigError(`${fileKey} is empty: ${path}`);
+	return trimmed;
+}
+
 function number(env: Environment, key: string, fallback: number): number {
 	const value = text(env, key);
 	if (value === null) return fallback;
@@ -88,7 +106,7 @@ export function loadConfig(env: Environment): AppConfig {
 			dir: text(env, 'RECIPES_DIR') ?? './data/recipes',
 			remote: text(env, 'GIT_REMOTE_URL'),
 			branch: text(env, 'GIT_BRANCH') ?? 'main',
-			token: text(env, 'GIT_TOKEN'),
+			token: secret(env, 'GIT_TOKEN'),
 			tokenUser: text(env, 'GIT_TOKEN_USER') ?? 'x-access-token',
 			sshKeyFile: text(env, 'GIT_SSH_KEY_FILE'),
 			knownHostsFile: text(env, 'GIT_KNOWN_HOSTS_FILE'),
@@ -115,7 +133,7 @@ export function loadConfig(env: Environment): AppConfig {
 			model: text(env, 'LLM_MODEL'),
 			visionModel: text(env, 'LLM_VISION_MODEL'),
 			baseUrl: text(env, 'LLM_BASE_URL'),
-			apiKey: text(env, 'LLM_API_KEY'),
+			apiKey: secret(env, 'LLM_API_KEY'),
 			maxOutputTokens: number(env, 'LLM_MAX_OUTPUT_TOKENS', 16_000)
 		},
 		plansDir: text(env, 'PLANS_DIR') ?? 'Plans',
