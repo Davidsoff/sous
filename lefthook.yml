@@ -11,7 +11,7 @@ pre-commit:
     - name: secretlint
       run: npx secretlint {staged_files}
     - name: cspell
-      run: npx cspell --no-progress --no-summary {staged_files}
+      run: npx cspell --no-progress --no-summary --no-must-find-files {staged_files}
     - name: markdownlint
       glob: '*.md'
       run: npx markdownlint-cli2 {staged_files}
