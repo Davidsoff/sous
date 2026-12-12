@@ -313,6 +313,14 @@ describe('dinner servings', () => {
 		expect(week.days.at(3)?.dinner).toEqual({ servings: null, changed: false });
 	});
 
+	it('writes the unpadded week in the title and the commit message of a new week', async () => {
+		const store = await setup(recipes);
+		await setDinnerServings(store, alice, 'Plans', '2026-W05', null, 3);
+		expect(await store.readData('Plans/2026-W05.menu')).toBe('---\ntitle: Week 5, 2026\ndinner servings: 3\n---\n\n');
+		await store.flush();
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Set dinner to 3 servings for Week 5, 2026');
+	});
+
 	it('adds a title to a menu without front matter', async () => {
 		const store = await setup({ ...recipes, 'Plans/2026-W50.menu': '== Monday ==\nDinner: @./Stew\n' });
 		await setDinnerServings(store, alice, 'Plans', '2026-W50', null, 2);
