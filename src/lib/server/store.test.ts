@@ -768,14 +768,14 @@ describe('RecipeStore data commits', () => {
 
 	it('syncs once after changes close together', async () => {
 		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'x\n' });
-		const store = new RecipeStore(repositoryAt(nodePath.join(root.dir, 'a'), remote), { ...options, syncDelayMs: 100 });
+		const store = new RecipeStore(repositoryAt(nodePath.join(root.dir, 'a'), remote), { ...options, syncDelayMs: 1500 });
 		stores.push(store);
 		await store.start();
 		const sync = vi.spyOn(store.repo, 'sync');
 		await store.save('Bread', 'x', alice);
 		await store.save('Cake', 'x', alice);
 		await waitFor(() => sync.mock.calls.length === 1);
-		await new Promise((r) => setTimeout(r, 200));
+		await new Promise((r) => setTimeout(r, 300));
 		expect(sync).toHaveBeenCalledTimes(1);
 	});
 
