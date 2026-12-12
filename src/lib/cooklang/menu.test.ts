@@ -327,6 +327,26 @@ const isFast = (run: () => unknown): boolean => {
 	return performance.now() - start < 100;
 };
 
+describe('stripComments on long input', () => {
+	it('stays linear when a block comment never closes', () => {
+		const time = (n: number) => {
+			const start = performance.now();
+			stripComments('[-'.repeat(n));
+			return performance.now() - start;
+		};
+		time(1000);
+		const small = Math.max(time(LONG / 20), 1);
+		expect(time(LONG / 2)).toBeLessThan(small * 40 + 50);
+		expect(stripComments('[-'.repeat(LONG / 2))).toBe('[-'.repeat(LONG / 2));
+	});
+
+	it('keeps an unclosed comment and removes the closed ones', () => {
+		expect(stripComments('a[-b-]c[-d')).toBe('ac[-d');
+		expect(stripComments('[-]x-]')).toBe('');
+		expect(stripComments('[-[-a-]b')).toBe('b');
+	});
+});
+
 describe('labels, headers and line breaks', () => {
 	it('reads labels like the old pattern', () => {
 		expect(parseMenu('-: @a').days.at(0)!.meals).toEqual([{ label: '-', entries: [{ kind: 'ingredient', name: 'a', quantity: null }] }]);
