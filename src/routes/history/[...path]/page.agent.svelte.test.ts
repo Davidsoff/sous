@@ -5,7 +5,6 @@ import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, expect, test, vi } from 'vitest';
 import Page from './+page.svelte';
 import { history, older, pageData, revisions } from './fixtures';
-import type { PageProps } from './$types';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);

@@ -61,7 +61,7 @@ function show(data = pageData()) {
 }
 
 const stage = () => within(screen.getByRole('region', { name: 'Current step' }));
-const stepLabel = () => stage().getByText(/^Step \d+ of \d+$/).textContent;
+const stepLabel = () => stage().getByText(/^Step \d+ of \d+$/v).textContent;
 
 function currentIngredients() {
 	return [...document.querySelectorAll('[data-current]')].map((li) => li.querySelector('.name')?.textContent);
@@ -71,6 +71,8 @@ interface Wake {
 	request: ReturnType<typeof vi.fn>;
 	sentinel: { released: boolean; release: ReturnType<typeof vi.fn> };
 }
+
+const noop = async () => {};
 
 function stubBrowser(permission: NotificationPermission | null = 'default') {
 	const shown: string[] = [];
@@ -84,8 +86,8 @@ function stubBrowser(permission: NotificationPermission | null = 'default') {
 		request: vi.fn(async () => wake.sentinel)
 	};
 	Object.defineProperty(navigator, 'wakeLock', { value: { request: wake.request }, configurable: true });
-	const vibrate = vi.fn(() => true);
-	Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+	const didVibrate = vi.fn(() => true);
+	Object.defineProperty(navigator, 'vibrate', { value: didVibrate, configurable: true });
 	const requestPermission = vi.fn(async () => 'granted' as const);
 	if (permission) {
 		const Api = vi.fn(function (title: string) {
@@ -100,19 +102,21 @@ function stubBrowser(permission: NotificationPermission | null = 'default') {
 	class Audio {
 		currentTime = 0;
 		destination = {};
-		createOscillator = () => ({
-			frequency: { value: 0 },
-			connect: vi.fn(),
-			start,
-			stop: vi.fn(),
-			onended: null,
-			addEventListener: vi.fn()
-		});
+		createOscillator = () => {
+			return {
+				frequency: { value: 0 },
+				connect: vi.fn(),
+				start,
+				stop: vi.fn(),
+				onended: null,
+				addEventListener: vi.fn()
+			};
+		};
 		createGain = () => ({ gain: { value: 0 }, connect: vi.fn() });
-		close = vi.fn(async () => {});
+		close = vi.fn(noop);
 	}
 	vi.stubGlobal('AudioContext', Audio);
-	return { shown, wake, vibrate, requestPermission, beep: start };
+	return { shown, wake, didVibrate, requestPermission, beep: start };
 }
 
 let browser: ReturnType<typeof stubBrowser>;
@@ -140,7 +144,7 @@ describe('cook page', () => {
 		expect(stepLabel()).toBe('Step 1 of 4');
 		expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('1');
 		expect(stage().getByText('Sauce')).toBeTruthy();
-		expect(stage().getByText(/Fry/).closest('p')?.textContent).toContain('onion (1)');
+		expect(stage().getByText(/Fry/v).closest('p')?.textContent).toContain('onion (1)');
 		expect(currentIngredients()).toEqual(['onion', 'olive oil']);
 		expect(screen.getByRole('button', { name: 'Previous' }).hasAttribute('disabled')).toBe(true);
 	});
@@ -163,20 +167,20 @@ describe('cook page', () => {
 
 	it('moves between steps with the arrow keys', async () => {
 		show();
-		await fireEvent.keyDown(globalThis.window, { key: 'ArrowRight' });
+		await fireEvent.keyDown(document, { key: 'ArrowRight' });
 		expect(stepLabel()).toBe('Step 2 of 4');
-		await fireEvent.keyDown(globalThis.window, { key: 'ArrowRight' });
-		await fireEvent.keyDown(globalThis.window, { key: 'ArrowRight' });
-		await fireEvent.keyDown(globalThis.window, { key: 'ArrowRight' });
+		await fireEvent.keyDown(document, { key: 'ArrowRight' });
+		await fireEvent.keyDown(document, { key: 'ArrowRight' });
+		await fireEvent.keyDown(document, { key: 'ArrowRight' });
 		expect(stepLabel()).toBe('Step 4 of 4');
-		await fireEvent.keyDown(globalThis.window, { key: 'ArrowLeft' });
+		await fireEvent.keyDown(document, { key: 'ArrowLeft' });
 		expect(stepLabel()).toBe('Step 3 of 4');
-		await fireEvent.keyDown(globalThis.window, { key: 'ArrowLeft', ctrlKey: true });
-		await fireEvent.keyDown(globalThis.window, { key: 'Enter' });
+		await fireEvent.keyDown(document, { key: 'ArrowLeft', ctrlKey: true });
+		await fireEvent.keyDown(document, { key: 'Enter' });
 		expect(stepLabel()).toBe('Step 3 of 4');
-		await fireEvent.keyDown(globalThis.window, { key: 'ArrowLeft' });
-		await fireEvent.keyDown(globalThis.window, { key: 'ArrowLeft' });
-		await fireEvent.keyDown(globalThis.window, { key: 'ArrowLeft' });
+		await fireEvent.keyDown(document, { key: 'ArrowLeft' });
+		await fireEvent.keyDown(document, { key: 'ArrowLeft' });
+		await fireEvent.keyDown(document, { key: 'ArrowLeft' });
 		expect(stepLabel()).toBe('Step 1 of 4');
 	});
 
@@ -188,17 +192,17 @@ describe('cook page', () => {
 		expect(within(dialog).getByRole('heading', { name: 'Pasta' })).toBeTruthy();
 		expect(
 			within(dialog)
-				.getByRole('button', { name: /^Step 1 Fry onion/ })
+				.getByRole('button', { name: /^Step 1 Fry onion/v })
 				.getAttribute('aria-current')
 		).toBe('step');
-		await user.click(within(dialog).getByRole('button', { name: /^Step 3 Boil pasta/ }));
+		await user.click(within(dialog).getByRole('button', { name: /^Step 3 Boil pasta/v }));
 		expect(stepLabel()).toBe('Step 3 of 4');
 	});
 
 	it('scales the amounts to the servings in the link', () => {
 		show(pageData(text, 4));
-		expect(stage().getByText(/Fry/).closest('p')?.textContent).toContain('onion (2)');
-		expect(screen.getByRole('checkbox', { name: /4 tbsp olive oil/ })).toBeTruthy();
+		expect(stage().getByText(/Fry/v).closest('p')?.textContent).toContain('onion (2)');
+		expect(screen.getByRole('checkbox', { name: /4 tbsp olive oil/v })).toBeTruthy();
 		expect(screen.getByRole('link', { name: 'Exit cook mode' }).getAttribute('href')).toBe('/recipes/Mains/Pasta%20Bake?servings=4');
 	});
 
@@ -210,7 +214,7 @@ describe('cook page', () => {
 	it('ticks off ingredients for the mise en place', async () => {
 		const user = userEvent.setup();
 		show();
-		const onion = screen.getByRole('checkbox', { name: /onion/ });
+		const onion = screen.getByRole('checkbox', { name: /onion/v });
 		await user.click(onion);
 		expect(onion.getAttribute('aria-checked')).toBe('true');
 		expect(onion.closest('li')?.hasAttribute('data-ready')).toBe(true);
@@ -232,7 +236,7 @@ describe('cook page', () => {
 		show();
 		await fireEvent.click(screen.getByRole('button', { name: 'Next' }));
 		const start = screen.getByRole('button', { name: 'Start 10 min' });
-		expect(screen.queryByRole('button', { name: /Start a little/ })).toBeNull();
+		expect(screen.queryByRole('button', { name: /Start a little/v })).toBeNull();
 		await fireEvent.click(start);
 		expect(browser.requestPermission).toHaveBeenCalledTimes(1);
 		expect(screen.getByRole('region', { name: 'Timers' })).toBeTruthy();
@@ -247,13 +251,13 @@ describe('cook page', () => {
 		flushSync();
 		expect(await screen.findByText('8 min (step 3) is done')).toBeTruthy();
 		expect(screen.getAllByText('Done')).toHaveLength(1);
-		expect(browser.vibrate).toHaveBeenCalledTimes(1);
+		expect(browser.didVibrate).toHaveBeenCalledTimes(1);
 		expect(browser.beep).toHaveBeenCalledTimes(1);
 
 		vi.advanceTimersByTime(2 * 60_000);
 		flushSync();
 		expect(screen.getAllByText('Done')).toHaveLength(2);
-		expect(browser.vibrate).toHaveBeenCalledTimes(2);
+		expect(browser.didVibrate).toHaveBeenCalledTimes(2);
 
 		await fireEvent.click(screen.getByRole('button', { name: 'Dismiss sauce (step 2)' }));
 		expect(screen.getAllByText('Done')).toHaveLength(1);

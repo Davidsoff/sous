@@ -40,7 +40,7 @@
 	const groups = $derived(stepGroups(data.parsed));
 	let index = $state(0);
 	const current = $derived(clampStep(index, steps.length));
-	const step = $derived(steps[current]);
+	const step = $derived(steps.at(current));
 	const pieces = $derived(step ? stepPieces(data.parsed, step.step, factor, units) : []);
 	const rows = $derived(ingredientRows(data.parsed, factor, units));
 	const highlighted = $derived(step ? stepIngredientKeys(data.parsed, step.step) : new Set<string>());
@@ -75,7 +75,9 @@
 		go(current + (direction === 'next' ? 1 : -1));
 	}
 
-	function startTimer(piece: Extract<StepPiece, { kind: 'timer' }>) {
+	type TimerPiece = Extract<StepPiece, { kind: 'timer' }>;
+
+	function startTimer(piece: TimerPiece) {
 		if (!isAskedPermission) {
 			isAskedPermission = true;
 			void askNotificationPermission(browserAlarmEnv());
@@ -138,7 +140,12 @@
 	{#if step}
 		<div class="layout">
 			<section class="stage" aria-label="Current step">
-				<Progress value={current + 1} min={0} max={steps.length} getValueLabel={() => `Step ${current + 1} of ${steps.length}`}>
+				<Progress
+					value={current + 1}
+					min={0}
+					max={steps.length}
+					getValueLabel={() => `Step ${String(current + 1)} of ${String(steps.length)}`}
+				>
 					<ProgressLabel>Step {current + 1} of {steps.length}</ProgressLabel>
 					<ProgressTrack>
 						<ProgressIndicator />
@@ -150,7 +157,7 @@
 				{/each}
 				<p class="step-text" aria-live="polite">
 					<StepText {pieces}>
-						{#snippet timer(piece)}
+						{#snippet timer(piece: TimerPiece)}
 							{#if piece.seconds}
 								<Button
 									class="timer-button"

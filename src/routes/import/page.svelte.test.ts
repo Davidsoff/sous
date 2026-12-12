@@ -4,7 +4,6 @@ import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Page from './+page.svelte';
-import type { PageProps } from './$types';
 import { draft, pageData } from './fixtures';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
@@ -47,11 +46,14 @@ function hang() {
 	return fetch;
 }
 
-const jsonBody = (fetch: ReturnType<typeof answer>, call = 0) => JSON.parse(String(fetch.mock.calls[call][1]?.body));
+function jsonBody(fetch: ReturnType<typeof answer>): unknown {
+	const body = fetch.mock.calls[0][1]?.body;
+	return JSON.parse(typeof body === 'string' ? body : '');
+}
 
-async function expectDraftOpened(replaceState = false) {
+async function expectDraftOpened(shouldReplace = false) {
 	await waitFor(() => {
-		expect(kit.navigate).toHaveBeenCalledWith('/new?draft=1', { replaceState });
+		expect(kit.navigate).toHaveBeenCalledWith('/new?draft=1', { replace: shouldReplace });
 	});
 	expect(JSON.parse(sessionStorage.getItem('sous:import-draft') ?? 'null')).toEqual(draft);
 }
@@ -84,7 +86,7 @@ describe('web page', () => {
 		const fetch = answer(() => Response.json(draft));
 		show(pageData({ aiEnabled: false }));
 		expect(screen.queryByRole('switch')).toBeNull();
-		expect(screen.getByText(/recipe data that most recipe sites include/)).toBeTruthy();
+		expect(screen.getByText(/recipe data that most recipe sites include/v)).toBeTruthy();
 		const user = userEvent.setup();
 		await user.type(screen.getByLabelText('Web address'), 'https://recipes.example/pie');
 		await user.click(screen.getByRole('button', { name: 'Import page' }));
@@ -141,9 +143,10 @@ describe('web page', () => {
 		expect(progress.hasAttribute('aria-valuenow')).toBe(false);
 		expect(field.disabled).toBe(true);
 		expect(Object.hasOwn(screen.getByRole('switch', { name: 'Use AI' }).dataset, 'disabled')).toBe(true);
-		expect((screen.getByRole('button', { name: 'Import page' }) as HTMLButtonElement).disabled).toBe(true);
+		expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Import page' }).disabled).toBe(true);
 		expect(Object.hasOwn(screen.getByRole('tab', { name: 'Text' }).dataset, 'disabled')).toBe(true);
-		const signal = fetch.mock.calls[0][1]?.signal!;
+		const signal = fetch.mock.calls[0][1]?.signal;
+		if (!signal) throw new Error('The request has no abort signal');
 
 		await user.click(screen.getByRole('button', { name: 'Cancel import' }));
 		expect(signal.aborted).toBe(true);
@@ -164,7 +167,8 @@ describe('web page', () => {
 		const user = userEvent.setup();
 		await user.type(screen.getByLabelText('Web address'), 'https://example.com');
 		await user.click(screen.getByRole('button', { name: 'Import page' }));
-		expect((await screen.findByRole('alert')).textContent).toContain('Couldn’t open the draft');
+		const alert = await screen.findByRole('alert');
+		expect(alert.textContent).toContain('Couldn’t open the draft');
 		expect(kit.navigate).not.toHaveBeenCalled();
 	});
 
@@ -210,22 +214,22 @@ describe('text', () => {
 	it('explains that text needs AI when it is off', async () => {
 		show(pageData({ aiEnabled: false }));
 		await userEvent.setup().click(screen.getByRole('tab', { name: 'Text' }));
-		expect(screen.getByText(/Turning pasted text into a recipe needs AI/)).toBeTruthy();
+		expect(screen.getByText(/Turning pasted text into a recipe needs AI/v)).toBeTruthy();
 		expect(screen.queryByLabelText('Recipe text')).toBeNull();
 		expect(screen.queryByRole('button', { name: 'Import text' })).toBeNull();
 	});
 });
 
+const photo = (name: string, type = 'image/png') => new File(['data'], name, { type });
+
+async function choose(files: File[]) {
+	const user = userEvent.setup({ pointerEventsCheck: 0 });
+	await user.click(screen.getByRole('tab', { name: 'Photos' }));
+	await user.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, files);
+	return user;
+}
+
 describe('photos', () => {
-	const photo = (name: string, type = 'image/png') => new File(['data'], name, { type });
-
-	async function choose(files: File[]) {
-		const user = userEvent.setup({ pointerEventsCheck: 0 });
-		await user.click(screen.getByRole('tab', { name: 'Photos' }));
-		await user.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, files);
-		return user;
-	}
-
 	it('resizes each photo and sends them with the note as form data', async () => {
 		const fetch = answer(() => Response.json(draft));
 		show();
@@ -259,7 +263,7 @@ describe('photos', () => {
 
 	it('leaves out photos past the limit and says so', async () => {
 		show();
-		await choose(Array.from({ length: 9 }, (_, index) => photo(`p${index}.png`)));
+		await choose(Array.from({ length: 9 }, (_, index) => photo(`p${String(index)}.png`)));
 		expect(await screen.findByText('Add at most 8 photos. Left out: p8.png')).toBeTruthy();
 		expect(screen.getByText('8 of 8 photos', { exact: false })).toBeTruthy();
 	});
@@ -274,21 +278,16 @@ describe('photos', () => {
 
 	it('cancels while photos are being resized', async () => {
 		const fetch = answer(() => Response.json(draft));
-		let finish = () => {};
-		resize.resizeImage.mockImplementationOnce(
-			(file: Blob) =>
-				new Promise(
-					(resolve) =>
-						(finish = () => {
-							resolve(file);
-						})
-				)
-		);
+		const gate = Promise.withResolvers<undefined>();
+		resize.resizeImage.mockImplementationOnce(async (file: Blob) => {
+			await gate.promise;
+			return file;
+		});
 		show();
 		const user = await choose([photo('page.png')]);
 		await user.click(screen.getByRole('button', { name: 'Import photos' }));
 		await user.click(await screen.findByRole('button', { name: 'Cancel import' }));
-		finish();
+		gate.resolve(undefined);
 		await waitFor(() => {
 			expect(screen.queryByRole('progressbar')).toBeNull();
 		});
@@ -299,7 +298,7 @@ describe('photos', () => {
 	it('explains that photos need AI when it is off', async () => {
 		show(pageData({ aiEnabled: false }));
 		await userEvent.setup().click(screen.getByRole('tab', { name: 'Photos' }));
-		expect(screen.getByText(/Reading photos needs an AI model/)).toBeTruthy();
+		expect(screen.getByText(/Reading photos needs an AI model/v)).toBeTruthy();
 		expect(screen.queryByRole('button', { name: 'Import photos' })).toBeNull();
 	});
 });

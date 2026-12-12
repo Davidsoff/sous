@@ -1,15 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { load } from './+layout.server';
 
-type Event = Parameters<typeof load>[0];
-
 function event(textModel: object | null, depends = vi.fn()) {
 	const sync = { remote: true, lastSync: null, lastError: null, pendingChanges: 3, syncing: false };
 	const locals = {
 		user: { id: 'ada', name: 'Ada Lovelace', email: 'ada@example.com', groups: ['cooks'] },
 		app: { importer: { textModel }, store: { syncStatus: () => sync } }
 	};
-	return { locals, depends } as unknown as Event;
+	return { locals, depends } as unknown as Parameters<typeof load>[0];
 }
 
 describe('root layout load', () => {

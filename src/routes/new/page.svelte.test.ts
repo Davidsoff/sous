@@ -35,7 +35,7 @@ function server() {
 		if (url === '/api/preview') return Response.json(empty);
 		if (url === '/api/recipes') return Response.json({ path: 'Drinks/Tea', title: 'Tea' }, { status: 201 });
 		if (url === '/api/photos/Drinks/Tea') return Response.json({ path: 'Drinks/Tea', title: 'Tea' });
-		throw new Error(`Unexpected ${init.method} ${url}`);
+		throw new Error(`Unexpected ${init.method ?? ''} ${url}`);
 	});
 	vi.stubGlobal('fetch', fetch);
 	return fetch;

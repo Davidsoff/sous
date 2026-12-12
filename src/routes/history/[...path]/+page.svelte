@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Listbox, ListboxItem } from '@ui-sdk/svelte/listbox';
-	import ConfirmDialog, { createConfirmDialog } from '#lib/components/ConfirmDialog.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import { createConfirmDialog } from '#lib/components/confirm-dialog.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import RecipeBody from '#lib/components/RecipeBody.svelte';
@@ -36,27 +37,38 @@
 		revision = null;
 		loadError = null;
 		if (!hash) return;
+		let result: { text: string; parsed: ParsedRecipe } | undefined;
+		let message = '';
 		try {
-			const result = await api<{ text: string; parsed: ParsedRecipe }>(`${recipeUrl(data.path, '/api/history')}?rev=${hash}`);
-			if (selected === hash) revision = { hash, ...result };
+			result = await api<{ text: string; parsed: ParsedRecipe }>(`${recipeUrl(data.path, '/api/history')}?rev=${hash}`);
 		} catch (error) {
-			if (selected === hash) loadError = errorMessage(error);
+			message = errorMessage(error);
 		}
+		if (selected !== hash) return;
+		if (result) revision = { hash, ...result };
+		else loadError = message;
 	}
 
 	async function restore() {
 		if (!revision) return;
 		const { hash, text } = revision;
-		const yes = await confirmRestore({
+		const isYes = await confirmRestore({
 			title: `Restore ${data.title} to this version?`,
 			description: 'The recipe’s text is replaced with this version and saved as a new change. The current text stays in the history.',
 			confirmLabel: 'Yes, restore',
 			agentConfirm: `Replaces the recipe ${data.title} with version ${shortHash(hash)}`
 		});
-		if (!yes) return;
+		if (!isYes) return;
 		isRestoring = true;
 		const body = { text, message: restoreMessage(data.path, hash) };
-		await mutate(() => api(recipeUrl(data.path, '/api/recipes'), { method: 'PUT', json: body }).finally(() => (isRestoring = false)), {
+		const save = async () => {
+			try {
+				return await api(recipeUrl(data.path, '/api/recipes'), { method: 'PUT', json: body });
+			} finally {
+				isRestoring = false;
+			}
+		};
+		await mutate(save, {
 			failure: `Couldn’t restore ${data.title}`,
 			success: `Restored ${data.title} to version ${shortHash(hash)}`,
 			after: () => navigate(recipeUrl(data.path))
@@ -82,7 +94,7 @@
 	/>
 {:else}
 	<div class="layout">
-		<Listbox aria-label="Versions" value={selected} onValueChange={(value) => void choose(value)}>
+		<Listbox aria-label="Versions" value={selected} onValueChange={(value: string | null) => void choose(value)}>
 			{#each data.history as item, index (item.hash)}
 				<ListboxItem value={item.hash}>
 					<span class="message">{item.message || 'No message'}</span>

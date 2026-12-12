@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { load } from './+page.server';
 
-type Event = Parameters<typeof load>[0];
-
 const recipe = { text: 'Boil @water{}.', parsed: { meta: { title: 'Soup' } }, summary: { path: 'Mains/Soup', title: 'Soup' } };
 
 function event(path: string) {
 	const store = { get: async (p: string) => (p === 'Mains/Soup' ? recipe : null), folders: () => ['Mains'] };
-	return { locals: { app: { store, config: { maxImageBytes: 2048 } } }, params: { path } } as unknown as Event;
+	return { locals: { app: { store, config: { maxImageBytes: 2048 } } }, params: { path } } as unknown as Parameters<typeof load>[0];
 }
 
 describe('edit page load', () => {

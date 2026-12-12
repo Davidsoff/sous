@@ -31,7 +31,7 @@
 			imageUrl={draft?.imageUrl}
 			startDirty={draft !== null}
 			onSaved={() => {
-				globalThis.sessionStorage?.removeItem(DRAFT_KEY);
+				sessionStorage.removeItem(DRAFT_KEY);
 			}}
 		/>
 	{/key}

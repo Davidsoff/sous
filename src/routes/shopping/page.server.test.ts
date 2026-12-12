@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { seededStore } from '#lib/server/services/test-store.ts';
 import { load } from './+page.server';
-
-type Event = Parameters<typeof load>[0];
+import type { PageData } from './$types';
 
 let cleanup: (() => Promise<void>) | null = null;
 afterEach(async () => {
@@ -13,7 +12,7 @@ afterEach(async () => {
 async function run(files: Record<string, string>) {
 	const seeded = await seededStore(files);
 	cleanup = seeded.cleanup;
-	return (await load({ locals: { app: { store: seeded.store } } } as unknown as Event)) as Exclude<Awaited<ReturnType<typeof load>>, void>;
+	return (await load({ locals: { app: { store: seeded.store } } } as unknown as Parameters<typeof load>[0])) as PageData;
 }
 
 describe('shopping page load', () => {

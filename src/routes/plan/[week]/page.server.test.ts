@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { seededStore } from '#lib/server/services/test-store.ts';
 import { load } from './+page.server';
-
-type Event = Parameters<typeof load>[0];
+import type { PageData } from './$types';
 
 let cleanup: (() => Promise<void>) | null = null;
 afterEach(async () => {
@@ -16,18 +15,20 @@ async function event(week: string) {
 		'Plans/2026-W49.menu': '== Tuesday (2026-12-01) ==\n\nDinner: @./Mains/Pasta{4%servings}\n'
 	});
 	cleanup = seeded.cleanup;
-	return { params: { week }, locals: { app: { store: seeded.store, config: { plansDir: 'Plans' } } } } as unknown as Event;
+	return { params: { week }, locals: { app: { store: seeded.store, config: { plansDir: 'Plans' } } } } as unknown as Parameters<
+		typeof load
+	>[0];
 }
 
 describe('/plan/[week]', () => {
 	it('loads the week, the recipes to choose from and today', async () => {
-		const data = (await load(await event('2026-W49')))!;
+		const data = (await load(await event('2026-W49'))) as PageData;
 		expect(data.view.week).toBe('2026-W49');
 		expect(data.view.days[1].meals[0]).toMatchObject({ label: 'Dinner', entries: [{ path: 'Mains/Pasta', title: 'Pasta', found: true }] });
 		expect(data.recipes).toEqual([
 			{ path: 'Mains/Pasta', title: 'Pasta', folder: 'Mains', image: null, servings: 2, tags: ['quick'], ingredients: ['spaghetti'] }
 		]);
-		expect(data.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+		expect(data.today).toMatch(/^\d{4}-\d{2}-\d{2}$/v);
 	});
 
 	it('refuses a week that does not exist', async () => {
