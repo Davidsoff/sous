@@ -541,24 +541,21 @@ async function probeTrigger(page, trigger, label, shot) {
 	return result;
 }
 
-async function hoverIssues(page, button) {
+async function hoverIssues(page, button, issues) {
 	await button.hover({ timeout: 500 });
 	await page.waitForTimeout(160);
 	const hover = await inScope(page, button);
+	issues.push(...hover.filter((issue) => issue.kind !== 'text-disabled').map((issue) => ({ state: 'hover', ...issue })));
 	await button.focus();
 	const focus = await inScope(page, button);
-	return [
-		...hover.filter((issue) => issue.kind !== 'text-disabled').map((issue) => ({ state: 'hover', ...issue })),
-		...focus.filter((issue) => issue.kind !== 'text-disabled').map((issue) => ({ state: 'focus', ...issue }))
-	];
+	issues.push(...focus.filter((issue) => issue.kind !== 'text-disabled').map((issue) => ({ state: 'focus', ...issue })));
 }
 
-async function hoverIssuesOrNone(page, button) {
+async function hoverIssuesOrNone(page, button, issues) {
 	try {
-		return await hoverIssues(page, button);
+		await hoverIssues(page, button, issues);
 	} catch {
 		// A control that cannot be hovered (hidden or covered) has no hover state to audit.
-		return [];
 	}
 }
 
@@ -567,7 +564,7 @@ async function hoverStates(page) {
 	const buttons = await page
 		.locator('[data-slot=button]:visible, [data-slot=menu-trigger]:visible, [data-slot=select-trigger]:visible, [data-slot=toggle]:visible')
 		.all();
-	for (const button of buttons.slice(0, 40)) issues.push(...(await hoverIssuesOrNone(page, button)));
+	for (const button of buttons.slice(0, 40)) await hoverIssuesOrNone(page, button, issues);
 	await page.mouse.move(0, 0);
 	return issues;
 }
@@ -613,16 +610,17 @@ async function reviewPage(page, errors, { name, path, vpName, scheme }) {
 		noIndicator: tab.filter((t) => !t.indicator && !t.hidden),
 		hover,
 		popups: popupResults,
-		errors: errors.filter((e) => !/404|Not Found/v.test(e) || name !== 'error'),
-		/**
-		@type {FlowResult[]}
-		*/
-		flows: []
+		errors: errors.filter((e) => !/404|Not Found/v.test(e) || name !== 'error')
 	};
+	/**
+	@type {FlowResult[]}
+	*/
+	const flowResults = [];
 	if (name === 'error') {
-		for (const flow of flows) entry.flows.push(await dialogFlow(page, `${vpName}-${scheme}`, flow));
+		for (const flow of flows) flowResults.push(await dialogFlow(page, `${vpName}-${scheme}`, flow));
+		entry.flows = flowResults;
 	}
-	const flowIssues = entry.flows.reduce((sum, f) => sum + f.issues.length + (f.error ? 1 : 0), 0);
+	const flowIssues = flowResults.reduce((sum, f) => sum + f.issues.length + (f.error ? 1 : 0), 0);
 	const count =
 		flowIssues +
 		entry.contrast.length +

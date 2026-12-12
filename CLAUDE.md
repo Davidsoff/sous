@@ -96,9 +96,9 @@ Run `npm run verify` before handoff. It stops at the first failing step. To run 
 | `npm run lint:licenses`     | the licenses of the dependencies                                                                                                |
 | `npm run lint:infra`        | hadolint, checkov, kubeconform, kube-linter, actionlint, zizmor, yamllint, shellcheck and shfmt (needs `npm run tools:install`) |
 
-`npm run tools:install` needs Python 3.11 or later, Go 1.21 or later, and network access. It writes to `.tools/`. Lefthook runs a pre-commit hook (`lefthook.yml`) on the staged files. `npm run prepare` installs it. The hook does not replace `npm run verify`.
+`npm run tools:install` installs the Python and Go lint tools into `.tools/`. It needs Python 3.11 or later, Go 1.21 or later, and network access. Lefthook runs a pre-commit hook (`lefthook.yml`) on the staged files. `npm run prepare` installs the hook. Run `npm run verify` as well.
 
-The vitest coverage thresholds are 97% for statements, functions and lines, and 94% for branches. `vitest run --coverage` fails below them. CI runs the `lint`, `image`, `test` and `mutation` jobs (`.github/workflows/ci.yml`). It sets `LEFTHOOK=0`.
+The vitest coverage thresholds are 97% for statements, functions and lines, and 94% for branches. `vitest run --coverage` fails below them. CI runs the `lint`, `image`, `test` and `mutation` jobs (`.github/workflows/ci.yml`). The workflow sets `LEFTHOOK=0`.
 
 `vite.config.ts` sets `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1` for the tests that use git. To smoke-test the built server, run `AUTH_MODE=none RECIPES_DIR=<tmp dir> ORIGIN=http://localhost:3000 node build`.
 
@@ -180,7 +180,10 @@ Before you call an action, read the request validation in `src/lib/server/api/ac
   - Production code does not import a devDependency. Svelte and `@sveltejs/kit` are the exceptions.
   - Every import resolves, and every package is in `package.json` once.
   - No deprecated Node.js core modules and no deprecated npm packages.
-- **ESLint decisions.** `regexp/no-useless-escape` is off. The core `no-useless-escape` allows `\&`, because a `v`-flag class needs it (TS1508). typescript-eslint cannot read named exports of `.svelte` files. For this reason, `createConfirmDialog` is in `confirm-dialog.svelte.ts` and the icon paths are in `icon-paths.ts`.
+- **ESLint decisions.**
+  - The core `no-useless-escape` allows `\&`. A lone `&` in a `v`-flag character class needs the escape, because TypeScript reports error TS1508 for it.
+  - `regexp/no-useless-escape` is on. It is off only for `src/lib/v-flag-regex.test.ts`, which tests that escape.
+  - typescript-eslint cannot read named exports of `.svelte` files. For this reason, `createConfirmDialog` is in `confirm-dialog.svelte.ts` and the icon paths are in `icon-paths.ts`.
 - **Regex timing tests.** To test that a regex runs in linear time, call `expectLinear(run, size?, label?)` from `src/test/linear.ts`.
 - **Comments are rare.** Do not write JSDoc blocks on app code. Write a short `//` comment only where the code cannot say it. A comment has two lines or fewer.
 - **Errors:** Throw `StoreError`/`InputError`/`ImportError` with a status. Never swallow errors silently. Write user-facing text in plain, specific English.
