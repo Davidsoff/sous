@@ -1,3 +1,4 @@
+import type { PantrySubtraction } from '#lib/cooklang/household.ts';
 import type { PageProps } from './$types';
 
 type Data = PageProps['data'];
@@ -23,6 +24,6 @@ export function pantryView(text: string, count: number) {
 	};
 }
 
-export function householdView(pantrySubtraction: 'show' | 'subtract') {
+export function householdView(pantrySubtraction: PantrySubtraction) {
 	return { household: { settings: { pantrySubtraction }, error: null } };
 }

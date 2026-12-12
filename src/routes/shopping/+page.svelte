@@ -36,6 +36,8 @@
 
 	let { data }: PageProps = $props();
 
+	const AT_HOME = 'Already at home';
+
 	// The view from a POST stays until the next full refresh: refreshSync() keeps data.view.
 	const serverView = $derived(data.view);
 	let view = $derived(serverView);
@@ -49,10 +51,11 @@
 	const ask = createConfirmDialog();
 
 	const groups = $derived(arrangeGroups(view.groups, overrides, isHideChecked));
-	const atHome = $derived(arrangeGroups([{ name: 'Already at home', rows: view.atHome }], overrides, isHideChecked).at(0)?.rows ?? []);
+	const atHomeGroup = $derived({ name: AT_HOME, rows: view.atHome });
+	const atHome = $derived(arrangeGroups([atHomeGroup], overrides, isHideChecked).at(0)?.rows ?? []);
 	// "Already at home" is not to buy, but Remove checked still counts it.
 	const counts = $derived(countRows(view.groups, overrides));
-	const checkedCount = $derived(counts.checked + countRows([{ name: 'Already at home', rows: view.atHome }], overrides).checked);
+	const checkedCount = $derived(counts.checked + countRows([atHomeGroup], overrides).checked);
 	const doneText = $derived.by(() => {
 		if (counts.total > 0) return 'Everything is checked off.';
 		return view.atHome.length > 0 ? 'The pantry covers the whole list.' : 'Nothing to buy yet.';
@@ -250,11 +253,11 @@
 				<p class="all-done">{doneText}</p>
 			{/each}
 			{#if atHome.length > 0}
-				<section class="group at-home" aria-label="Already at home" data-print-hide>
+				<section class="group at-home" aria-label={AT_HOME} data-print-hide>
 					<Collapsible>
 						<h2 class="at-home-heading">
 							<CollapsibleTrigger class="at-home-trigger">
-								Already at home
+								{AT_HOME}
 								<Icon name="chevron-right" class="at-home-icon" />
 							</CollapsibleTrigger>
 							<span class="hint">{atHome.length} {atHome.length === 1 ? 'item' : 'items'}</span>
@@ -380,8 +383,6 @@
 	}
 
 	.bar :global(.switch-field) {
-		flex-direction: row;
-		align-items: center;
 		gap: 0.5rem;
 	}
 

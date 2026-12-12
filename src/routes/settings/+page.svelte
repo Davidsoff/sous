@@ -185,13 +185,6 @@
 		font-family: ui-monospace, monospace;
 	}
 
-	section :global(.switch-field) {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: calc(var(--ui-spacing) * 4);
-	}
-
 	.notice {
 		margin-top: 1rem;
 		padding: 0.75rem 1rem;

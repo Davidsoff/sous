@@ -1,4 +1,5 @@
 import {
+	DEFAULT_HOUSEHOLD_SETTINGS,
 	parseHouseholdSettings,
 	serializeHouseholdSettings,
 	type HouseholdSettings,
@@ -17,8 +18,8 @@ export async function readHouseholdSettings(store: RecipeStore): Promise<{ setti
 		return { settings: parseHouseholdSettings(await store.readData(HOUSEHOLD_SETTINGS_FILE)), error: null };
 	} catch (error) {
 		return {
-			settings: { pantrySubtraction: 'show' },
-			error: `${HOUSEHOLD_SETTINGS_FILE} cannot be read, so Sous uses show: ${firstLine(error)}`
+			settings: { ...DEFAULT_HOUSEHOLD_SETTINGS },
+			error: `${HOUSEHOLD_SETTINGS_FILE} cannot be read, so pantry subtraction is off: ${firstLine(error)}`
 		};
 	}
 }
@@ -27,9 +28,10 @@ export async function setPantrySubtraction(store: RecipeStore, author: Author, m
 	await store.update(
 		author,
 		async (tx) => {
+			const current = await tx.read(HOUSEHOLD_SETTINGS_FILE);
 			let text: string;
 			try {
-				text = serializeHouseholdSettings({ pantrySubtraction: mode }, await tx.read(HOUSEHOLD_SETTINGS_FILE));
+				text = serializeHouseholdSettings({ pantrySubtraction: mode }, current);
 			} catch (error) {
 				throw new StoreError(`${HOUSEHOLD_SETTINGS_FILE} is not valid TOML: ${firstLine(error)}. Fix the file in git first.`, 409);
 			}

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RecipeStore } from '../store';
 import { alice, git } from '../test-helpers';
 import { readHouseholdSettings, setPantrySubtraction } from './household';
@@ -30,11 +30,11 @@ describe('household settings service', () => {
 		const store = await setup({ 'config/sous.toml': 'pantry_subtraction = "hide"\n' });
 		expect(await readHouseholdSettings(store)).toEqual({
 			settings: { pantrySubtraction: 'show' },
-			error: 'config/sous.toml cannot be read, so Sous uses show: pantry_subtraction is "hide", but it must be "show" or "subtract"'
+			error: 'config/sous.toml cannot be read, so pantry subtraction is off: pantry_subtraction is "hide", but it must be "show" or "subtract"'
 		});
 		const broken = await setup({ 'config/sous.toml': 'pantry_subtraction = \nmore' });
 		const { error } = await readHouseholdSettings(broken);
-		expect(error).toMatch(/^config\/sous\.toml cannot be read, so Sous uses show: \S/v);
+		expect(error).toMatch(/^config\/sous\.toml cannot be read, so pantry subtraction is off: \S/v);
 		expect(error).not.toContain('\n');
 	});
 
@@ -60,5 +60,13 @@ describe('household settings service', () => {
 		await expect(write).rejects.toMatchObject({ status: 409 });
 		await expect(write).rejects.toThrow(/^config\/sous\.toml is not valid TOML: .+\. Fix the file in git first\.$/v);
 		expect(await broken.readData('config/sous.toml')).toBe('theme = \n');
+	});
+
+	it('reports a failed read as the read error, not as a TOML problem', async () => {
+		const store = await setup({ 'config/sous.toml': 'pantry_subtraction = "show"\n' });
+		const failure = new Error('EIO: i/o error, read');
+		vi.spyOn(store, 'readData').mockRejectedValueOnce(failure);
+		await expect(setPantrySubtraction(store, alice, 'subtract')).rejects.toBe(failure);
+		expect(await store.readData('config/sous.toml')).toBe('pantry_subtraction = "show"\n');
 	});
 });

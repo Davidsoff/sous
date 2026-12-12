@@ -2,7 +2,7 @@ import { matchAisle, normalizeName, type AisleIndex, type AisleMatch } from './a
 import { isServingsUnit } from './dinner';
 import type { Menu } from './menu';
 import { findPantryItem, type PantryItem } from './pantry';
-import { subtractPantry, type PantrySubtractionInput, type RequiredAmount } from './pantry-subtraction';
+import { subtractPantry, type SubtractionModeAndDate, type RequiredAmount } from './pantry-subtraction';
 import { firstNumber, parseQuantity, scaleQuantity } from './quantity';
 import type { ShoppingEntry, ShoppingReference } from './shopping';
 import type { ParsedRecipe, Quantity } from './types';
@@ -214,7 +214,7 @@ function toRow(
 	building: Building,
 	pantry: PantryItem[],
 	checked: Map<string, boolean>,
-	subtraction: PantrySubtractionInput
+	subtraction: SubtractionModeAndDate
 ): { row: ShoppingRow; isAtHome: boolean } {
 	const { key, name, sources, optionalOnly } = building;
 	const names = [...new Set([key, ...building.names])];
@@ -239,7 +239,7 @@ export function buildShoppingList(
 	aisle: AisleIndex,
 	pantry: PantryItem[],
 	checked: Map<string, boolean>,
-	subtraction: PantrySubtractionInput
+	subtraction: SubtractionModeAndDate
 ): ShoppingList {
 	const rows = new Map<string, Building>();
 	for (const need of needs) {

@@ -7,6 +7,8 @@ export interface HouseholdSettings {
 	pantrySubtraction: PantrySubtraction;
 }
 
+export const DEFAULT_HOUSEHOLD_SETTINGS: Readonly<HouseholdSettings> = { pantrySubtraction: 'show' };
+
 const PANTRY_SUBTRACTION_KEY = 'pantry_subtraction';
 
 function isPantrySubtraction(value: unknown): value is PantrySubtraction {
@@ -14,7 +16,7 @@ function isPantrySubtraction(value: unknown): value is PantrySubtraction {
 }
 
 export function parseHouseholdSettings(text: string): HouseholdSettings {
-	const mode = parseToml(text)[PANTRY_SUBTRACTION_KEY] ?? 'show';
+	const mode = parseToml(text)[PANTRY_SUBTRACTION_KEY] ?? DEFAULT_HOUSEHOLD_SETTINGS.pantrySubtraction;
 	if (!isPantrySubtraction(mode)) {
 		throw new Error(`${PANTRY_SUBTRACTION_KEY} is ${JSON.stringify(mode)}, but it must be "show" or "subtract"`);
 	}

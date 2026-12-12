@@ -164,7 +164,7 @@ describe('household', () => {
 	});
 
 	it('shows why the settings file cannot be read', () => {
-		const error = 'config/sous.toml cannot be read, so Sous uses show: pantry_subtraction is "hide"';
+		const error = 'config/sous.toml cannot be read, so pantry subtraction is off: pantry_subtraction is "hide"';
 		show(pageData({ household: { settings: { pantrySubtraction: 'show' }, error } }));
 		expect(screen.getByRole('status', { name: 'Problem in the household settings' }).textContent).toContain(error);
 	});

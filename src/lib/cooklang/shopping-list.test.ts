@@ -476,6 +476,12 @@ describe('buildShoppingList with pantry subtraction', () => {
 		expect(list.atHome).toMatchObject([{ name: 'rice', quantities: [], optionalQuantities: [], pantry: 'in stock' }]);
 	});
 
+	it('moves a recipe need without a quantity to Already at home when the pantry has a quantity', () => {
+		const list = buildWith([need('salt', null), need('milk', '1%l')], '[pantry]\nsalt = "500%g"\n', SUBTRACT);
+		expect(list.groups.flatMap((g) => g.rows.map((r) => r.name))).toEqual(['milk']);
+		expect(list.atHome).toMatchObject([{ name: 'salt', quantities: [], optionalQuantities: [], pantry: '500 g' }]);
+	});
+
 	it('finds the pantry item under a merged name or an aisle synonym', () => {
 		const list = buildWith([need('Tomato', '300%g'), need('whole milk', '1%l')], '[pantry]\ntomato = "100%g"\nmilk = "1%l"\n', SUBTRACT);
 		expect(list.groups.at(0)!.rows).toMatchObject([{ name: 'tomatoes', quantities: [parseQuantity('200%g')], pantry: '100 g' }]);

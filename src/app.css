@@ -166,6 +166,15 @@ a[data-slot='button'] {
 	color: var(--ui-foreground);
 }
 
+/* A Field that puts its label and its Switch on one line. */
+.switch-field {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: calc(var(--ui-spacing) * 4);
+}
+
 [data-slot='visually-hidden'],
 .visually-hidden {
 	position: absolute;

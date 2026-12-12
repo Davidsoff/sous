@@ -4,12 +4,12 @@ import { addQuantities, firstNumber, mapValue, quantityText } from './quantity';
 import type { Quantity } from './types';
 import { amountInBase, findUnit, fromBase, unitKey } from './units';
 
-export interface PantrySubtractionInput {
+export interface SubtractionModeAndDate {
 	pantrySubtraction: PantrySubtraction;
 	today: Date;
 }
 
-// A loose amount comes from a loose item, and Sous never reduces it.
+// A loose amount comes from a loose item. Sous never reduces it, so a shopping item with one stays on the list.
 export interface RequiredAmount {
 	quantity: Quantity | null;
 	isLoose: boolean;
@@ -21,7 +21,7 @@ export interface ShoppingAmounts {
 	optional: (Quantity | null)[];
 }
 
-export interface PantryCover {
+export interface AmountsAfterPantry {
 	quantities: Quantity[];
 	optionalQuantities: Quantity[];
 	isAtHome: boolean;
@@ -47,26 +47,25 @@ function inUnit(base: number, unit: string | null): number {
 	return definition ? fromBase(base, definition) : base;
 }
 
-// Reduces each quantity that converts to the pantry unit, and returns what is left of the pantry amount in base units.
-function reduce(quantities: Quantity[], have: Quantity, amount: number): { quantities: Quantity[]; left: number } {
-	let left = amount;
+// Reduces each quantity that converts to the pantry unit. pantryLeft is the rest of the pantry amount in base units.
+function reduce(quantities: Quantity[], have: Quantity, amount: number): { quantities: Quantity[]; pantryLeft: number } {
+	let pantryLeft = amount;
 	const reduced = quantities.map((quantity) => {
 		if (unitKey(quantity.unit) !== unitKey(have.unit)) return quantity;
-		const used = left;
-		left = minus(left, amountInBase(lastNumber(quantity) ?? 0, quantity.unit));
+		const used = pantryLeft;
+		pantryLeft = minus(pantryLeft, amountInBase(lastNumber(quantity) ?? 0, quantity.unit));
 		return { ...quantity, value: mapValue(quantity.value, (n) => inUnit(minus(amountInBase(n, quantity.unit), used), quantity.unit)) };
 	});
-	return { quantities: reduced.filter((quantity) => !isZero(quantity)), left };
+	return { quantities: reduced.filter((quantity) => !isZero(quantity)), pantryLeft };
 }
 
 function pantryNote(item: PantryItem | null): string | null {
 	return item ? quantityText(item.quantity) || 'in stock' : null;
 }
 
-// Sous never reduces the loose part, so a shopping item with one stays on the list.
-export function subtractPantry(amounts: ShoppingAmounts, item: PantryItem | null, input: PantrySubtractionInput): PantryCover {
-	const isSubtract = item !== null && input.pantrySubtraction === 'subtract';
-	const isExpired = isSubtract && (daysUntilExpiry(item, input.today) ?? 0) < 0;
+export function subtractPantry(amounts: ShoppingAmounts, item: PantryItem | null, when: SubtractionModeAndDate): AmountsAfterPantry {
+	const isSubtract = item !== null && when.pantrySubtraction === 'subtract';
+	const isExpired = isSubtract && (daysUntilExpiry(item, when.today) ?? 0) < 0;
 	const note = isExpired ? 'expired' : pantryNote(item);
 	const optionalQuantities = addQuantities(amounts.optional);
 	if (!isSubtract || isExpired || isDepleted(item)) {
@@ -77,9 +76,9 @@ export function subtractPantry(amounts: ShoppingAmounts, item: PantryItem | null
 	if (!item.quantity) return { quantities: addQuantities(loose), optionalQuantities: [], isAtHome: !hasLoose, note };
 	const recipe = addQuantities(amounts.required.filter(({ isLoose }) => !isLoose).map(({ quantity }) => quantity));
 	// A pantry amount that is not a number reduces nothing.
-	const required = reduce(recipe, item.quantity, amountInBase(firstNumber(item.quantity.value) ?? 0, item.quantity.unit));
-	const optionalLeft = reduce(optionalQuantities, item.quantity, required.left).quantities;
-	const quantities = hasLoose ? addQuantities([...required.quantities, ...loose]) : required.quantities;
-	const isAtHome = !hasLoose && quantities.length === 0 && optionalLeft.length === 0;
-	return { quantities, optionalQuantities: optionalLeft, isAtHome, note };
+	const requiredToBuy = reduce(recipe, item.quantity, amountInBase(firstNumber(item.quantity.value) ?? 0, item.quantity.unit));
+	const optionalToBuy = reduce(optionalQuantities, item.quantity, requiredToBuy.pantryLeft).quantities;
+	const quantities = hasLoose ? addQuantities([...requiredToBuy.quantities, ...loose]) : requiredToBuy.quantities;
+	const isAtHome = !hasLoose && quantities.length === 0 && optionalToBuy.length === 0;
+	return { quantities, optionalQuantities: optionalToBuy, isAtHome, note };
 }
