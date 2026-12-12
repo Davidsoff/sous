@@ -10,7 +10,7 @@ import {
 	offlinePage,
 	overflow,
 	precachePaths,
-	preferCache,
+	shouldPreferCache,
 	type RequestInfo,
 	savedPages,
 	staleCaches,
@@ -89,14 +89,15 @@ describe('isCacheable', () => {
 	});
 });
 
-describe('preferCache', () => {
+describe('shouldPreferCache', () => {
 	it('falls back to a saved copy when the server is unreachable', () => {
-		expect(preferCache(null)).toBe(true);
-		for (const status of [502, 503, 504]) expect(preferCache({ status, type: 'basic', redirected: false })).toBe(true);
+		expect(shouldPreferCache(null)).toBe(true);
+		for (const status of [502, 503, 504]) expect(shouldPreferCache({ status, type: 'basic', redirected: false })).toBe(true);
 	});
 
 	it('passes on sign-in prompts and other answers', () => {
-		for (const status of [200, 401, 403, 404, 500, 501]) expect(preferCache({ status, type: 'basic', redirected: false })).toBe(false);
+		for (const status of [200, 401, 403, 404, 500, 501])
+			expect(shouldPreferCache({ status, type: 'basic', redirected: false })).toBe(false);
 	});
 });
 
@@ -151,7 +152,7 @@ describe('offlinePage', () => {
 			{ href: '/recipes/Soup', title: 'Soup' },
 			{ href: '/recipes/Fish%20%26%20chips', title: 'Fish & <chips> "x" \'y\'' }
 		]);
-		expect(html).toMatch(/^<!doctype html>/);
+		expect(html).toMatch(/^<!doctype html>/v);
 		expect(html).toContain('<title>Offline · Sous</title>');
 		expect(html).toContain('<h1>You’re offline</h1>');
 		expect(html).toContain('<p>There’s no saved copy of this page on this device.</p>');
@@ -185,7 +186,9 @@ describe('watchOnline', () => {
 		const target = new EventTarget();
 		const navigator = { onLine: false };
 		const seen: boolean[] = [];
-		const stop = watchOnline({ navigator, window: target as unknown as Window }, (online) => seen.push(online));
+		const stop = watchOnline({ navigator, window: target }, (online) => {
+			seen.push(online);
+		});
 		expect(seen).toEqual([false]);
 		navigator.onLine = true;
 		target.dispatchEvent(new Event('online'));
@@ -199,7 +202,7 @@ describe('watchOnline', () => {
 	});
 
 	it('listens to the right events', () => {
-		const window = { addEventListener: vi.fn(), removeEventListener: vi.fn() };
+		const window = { addEventListener: vi.fn<(name: string) => void>(), removeEventListener: vi.fn<(name: string) => void>() };
 		watchOnline({ navigator: { onLine: true }, window }, () => {})();
 		expect(window.addEventListener.mock.calls.map(([name]) => name)).toEqual(['online', 'offline']);
 		expect(window.removeEventListener.mock.calls.map(([name]) => name)).toEqual(['online', 'offline']);

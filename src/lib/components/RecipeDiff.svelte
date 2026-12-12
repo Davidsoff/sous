@@ -18,7 +18,7 @@
 		<span class="removed">{stats.removed} {stats.removed === 1 ? 'line' : 'lines'} removed</span>
 	</p>
 	<ol class="diff" aria-label={label}>
-		{#each lines as line (`${line.before}-${line.after}`)}
+		{#each lines as line (`${String(line.before)}-${String(line.after)}`)}
 			<li data-kind={line.kind}>
 				<span class="sign" aria-hidden="true">{signs[line.kind]}</span>
 				<span class="visually-hidden">{spoken[line.kind]}</span>

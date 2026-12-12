@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ErrorPage from './+error.svelte';
 
-const page = vi.hoisted(() => ({ status: 404, error: { message: 'Not Found' } as { message: string } | null }));
+const page = vi.hoisted(() => ({ status: 404, error: { message: 'Not Found' } }));
 vi.mock('$app/state', () => ({ page }));
 
 describe('error page', () => {

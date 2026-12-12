@@ -34,7 +34,7 @@ test('an agent can write and save a new recipe', async () => {
 	);
 	vi.stubGlobal('fetch', fetch);
 	render(OverlayHost);
-	render(Page, { data, params: {}, form: undefined } as unknown as PageProps);
+	render(Page, { data, params: {}, form: undefined });
 
 	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more' && entry.component !== 'closed');
 	for (const entry of entries) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
@@ -51,7 +51,9 @@ test('an agent can write and save a new recipe', async () => {
 		]
 	});
 	expect(result.ok, result.error?.message).toBe(true);
-	await vi.waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/recipes/Drinks/Tea'));
+	await vi.waitFor(() => {
+		expect(kit.navigate).toHaveBeenCalledWith('/recipes/Drinks/Tea');
+	});
 	expect(fetch).toHaveBeenCalledWith(
 		'/api/recipes',
 		expect.objectContaining({

@@ -17,7 +17,7 @@
 </script>
 
 <div class="recipe-meta">
-	{#if facts.length}
+	{#if facts.length > 0}
 		<dl class="facts">
 			{#each facts as fact (fact.key)}
 				<div class="fact">
@@ -39,7 +39,7 @@
 		</p>
 	{/if}
 
-	{#if recipe.meta.tags.length}
+	{#if recipe.meta.tags.length > 0}
 		<ul class="tags" aria-label="Tags">
 			{#each recipe.meta.tags as tag (tag)}
 				<li>{tag}</li>
@@ -47,13 +47,13 @@
 		</ul>
 	{/if}
 
-	{#if recipe.warnings.length}
+	{#if recipe.warnings.length > 0}
 		<div class="warnings" role="note" aria-label="Problems in this recipe" data-print-hide>
 			<Icon name="alert" class="warning-icon" />
 			<div>
 				<p class="warnings-title">Some lines of this recipe couldn’t be read</p>
 				<ul>
-					{#each recipe.warnings as warning, i (i)}
+					{#each recipe.warnings as warning, index (index)}
 						<li>{warning}</li>
 					{/each}
 				</ul>

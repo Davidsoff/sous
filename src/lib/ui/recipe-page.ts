@@ -5,29 +5,38 @@ import { isWebUrl } from './links';
 import { servingsQuantity } from './plan';
 import { allSteps, type NumberedStep } from './recipe-view';
 
-export const UNIT_SYSTEMS: readonly UnitSystem[] = ['original', 'metric', 'imperial'];
+const UNIT_SYSTEMS: ReadonlySet<unknown> = new Set<UnitSystem>(['original', 'metric', 'imperial']);
 export const UNIT_STORAGE_KEY = 'sous:units';
 
 export function unitSystemFrom(value: unknown): UnitSystem {
-	return UNIT_SYSTEMS.includes(value as UnitSystem) ? (value as UnitSystem) : 'original';
+	return UNIT_SYSTEMS.has(value) ? (value as UnitSystem) : 'original';
 }
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
+function readStored(storage: () => Store | undefined): unknown {
+	return storage()?.getItem(UNIT_STORAGE_KEY);
+}
+
+function didStore(storage: () => Store | undefined, system: UnitSystem): boolean {
+	const target = storage();
+	if (!target) return false;
+	target.setItem(UNIT_STORAGE_KEY, system);
+	return true;
+}
+
 // Storage can be missing or throw (private windows, blocked site data); the choice is only a convenience.
-// A missing storage throws in the call and lands in the catch.
 export function loadUnitSystem(storage: () => Store | undefined): UnitSystem {
 	try {
-		return unitSystemFrom(storage()!.getItem(UNIT_STORAGE_KEY));
+		return unitSystemFrom(readStored(storage));
 	} catch {
 		return 'original';
 	}
 }
 
-export function saveUnitSystem(storage: () => Store | undefined, system: UnitSystem): boolean {
+export function didSaveUnitSystem(storage: () => Store | undefined, system: UnitSystem): boolean {
 	try {
-		storage()!.setItem(UNIT_STORAGE_KEY, system);
-		return true;
+		return didStore(storage, system);
 	} catch {
 		return false;
 	}
@@ -36,8 +45,7 @@ export function saveUnitSystem(storage: () => Store | undefined, system: UnitSys
 export function parseServings(text: string | null | undefined): number | null {
 	// Number() gives 0 or NaN for null, undefined and the empty string.
 	const value = Number(text);
-	if (!Number.isFinite(value) || value <= 0 || value > 1000) return null;
-	return value;
+	return !Number.isFinite(value) || value <= 0 || value > 1000 ? null : value;
 }
 
 export function shoppingBody(path: string, base: number | null, servings: number | null) {
@@ -80,7 +88,10 @@ export interface SourceInfo {
 export function sourceInfo(meta: RecipeMeta): SourceInfo | null {
 	const href = isWebUrl(meta.sourceUrl) ? meta.sourceUrl : null;
 	if (meta.sourceName) return { text: meta.sourceName, href };
-	if (href) return { text: new URL(href).hostname.replace(/^www\./, ''), href };
+	if (href) {
+		const { hostname } = new URL(href);
+		return { text: hostname.replace(/^w{3}\./v, ''), href };
+	}
 	return meta.sourceUrl ? { text: meta.sourceUrl, href: null } : null;
 }
 
@@ -112,23 +123,25 @@ export interface StepGroup {
 	key: string;
 	name: string | null;
 	start: number;
-	steps: Array<NumberedStep & { number: number }>;
+	steps: (NumberedStep & { number: number })[];
 }
 
 // Numbered on from one section to the next.
 export function stepGroups(recipe: ParsedRecipe): StepGroup[] {
 	const groups: StepGroup[] = [];
 	let next = 1;
-	recipe.sections.forEach((section, index) => {
+	for (const [index, section] of recipe.sections.entries()) {
 		const steps = allSteps({ ...recipe, sections: [section] });
-		if (steps.length === 0) return;
+		if (steps.length === 0) continue;
 		groups.push({
-			key: `section-${index}`,
+			key: `section-${String(index)}`,
 			name: section.name,
 			start: next,
-			steps: steps.map((step, i) => ({ ...step, number: next + i }))
+			steps: steps.map((step, index_) => ({ ...step, number: next + index_ }))
 		});
 		next += steps.length;
-	});
+	}
 	return groups;
 }
+
+export { didSaveUnitSystem as saveUnitSystem };

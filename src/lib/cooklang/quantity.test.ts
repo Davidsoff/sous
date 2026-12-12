@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import {
 	addQuantities,
 	convertQuantity,
@@ -7,7 +7,6 @@ import {
 	formatDecimal,
 	formatDuration,
 	formatFraction,
-	formatNumber,
 	formatQuantity,
 	formatValue,
 	mapValue,
@@ -22,16 +21,20 @@ import {
 } from './quantity';
 import type { Quantity } from './types';
 
-const q = (value: number, unit: string | null = null, scalable = true): Quantity => ({
-	value: { kind: 'number', value },
-	unit,
-	scalable
-});
-const r = (start: number, end: number, unit: string | null = null): Quantity => ({
-	value: { kind: 'range', start, end },
-	unit,
-	scalable: true
-});
+const q = (value: number, unit: string | null = null, isScalable = true): Quantity => {
+	return {
+		value: { kind: 'number', value },
+		unit,
+		scalable: isScalable
+	};
+};
+const r = (start: number, end: number, unit: string | null = null): Quantity => {
+	return {
+		value: { kind: 'range', start, end },
+		unit,
+		scalable: true
+	};
+};
 
 describe('roundDecimal / formatDecimal', () => {
 	it.each([
@@ -77,8 +80,8 @@ describe('formatFraction', () => {
 	});
 
 	it('picks the formatter', () => {
-		expect(formatNumber(0.5, true)).toBe('½');
-		expect(formatNumber(0.5, false)).toBe('0.5');
+		expect(formatValue({ kind: 'number', value: 0.5 }, true)).toBe('½');
+		expect(formatValue({ kind: 'number', value: 0.5 }, false)).toBe('0.5');
 	});
 });
 
@@ -140,7 +143,7 @@ describe('parseQuantity / quantityToCooklang', () => {
 	});
 	it('returns null for nothing', () => {
 		expect(parseQuantity('')).toBeNull();
-		expect(parseQuantity('   ')).toBeNull();
+		expect(parseQuantity(' '.repeat(3))).toBeNull();
 		expect(parseQuantity(null)).toBeNull();
 		expect(parseQuantity(undefined)).toBeNull();
 		expect(parseQuantity('%g')).toBeNull();
@@ -295,38 +298,38 @@ describe('addQuantities', () => {
 		expect(addQuantities([q(4, 'tsp'), q(4, 'tsp')])).toEqual([q(8, 'tsp')]);
 	});
 	it('adds teaspoons and tablespoons in the largest spoon that the sum fills', () => {
-		const [tbsp] = addQuantities([q(1, 'tsp'), q(1, 'tbsp')]);
+		const tbsp = addQuantities([q(1, 'tsp'), q(1, 'tbsp')]).at(0)!;
 		expect(tbsp.unit).toBe('tbsp');
 		expect(firstNumber(tbsp.value)).toBeCloseTo(4 / 3, 6);
 		expect(addQuantities([q(1, 'tbsp'), q(0, 'tsp')])).toEqual([q(1, 'tbsp')]);
-		const [tsp] = addQuantities([q(0.5, 'tbsp'), q(1, 'tsp')]);
+		const tsp = addQuantities([q(0.5, 'tbsp'), q(1, 'tsp')]).at(0)!;
 		expect(tsp.unit).toBe('tsp');
 		expect(firstNumber(tsp.value)).toBeCloseTo(2.5, 6);
 	});
 	it('adds spoons and metric amounts in metric, in each order', () => {
-		const [first] = addQuantities([q(2, 'tbsp'), q(100, 'ml')]);
+		const first = addQuantities([q(2, 'tbsp'), q(100, 'ml')]).at(0)!;
 		const [second] = addQuantities([q(100, 'ml'), q(2, 'tbsp')]);
 		expect(first.unit).toBe('ml');
 		expect(firstNumber(first.value)).toBeCloseTo(129.57, 2);
 		expect(second).toEqual(first);
 	});
 	it('adds spoons and imperial amounts in imperial', () => {
-		const [sum] = addQuantities([q(4, 'tbsp'), q(1, 'cup')]);
+		const sum = addQuantities([q(4, 'tbsp'), q(1, 'cup')]).at(0)!;
 		expect(sum.unit).toBe('cup');
 		expect(firstNumber(sum.value)).toBeCloseTo(1.25, 6);
 	});
 	it('adds metric and imperial amounts in metric, in each order', () => {
-		const [first] = addQuantities([q(1, 'cup'), q(100, 'ml')]);
+		const first = addQuantities([q(1, 'cup'), q(100, 'ml')]).at(0)!;
 		const [second] = addQuantities([q(100, 'ml'), q(1, 'cup')]);
 		expect(first.unit).toBe('ml');
 		expect(firstNumber(first.value)).toBeCloseTo(336.59, 2);
 		expect(second).toEqual(first);
 	});
 	it('keeps a sum of imperial amounts imperial', () => {
-		const [inches] = addQuantities([q(1, 'in'), q(2, 'in')]);
+		const inches = addQuantities([q(1, 'in'), q(2, 'in')]).at(0)!;
 		expect(inches.unit).toBe('in');
 		expect(firstNumber(inches.value)).toBeCloseTo(3, 6);
-		const [pounds] = addQuantities([q(1, 'lb'), q(1, 'lb')]);
+		const pounds = addQuantities([q(1, 'lb'), q(1, 'lb')]).at(0)!;
 		expect(pounds.unit).toBe('lb');
 		expect(firstNumber(pounds.value)).toBeCloseTo(2, 6);
 	});
@@ -359,7 +362,7 @@ describe('addQuantities', () => {
 		expect(addQuantities([q(200, 'g'), q(1, 'l')])).toEqual([q(200, 'g'), q(1, 'l')]);
 	});
 	it('keeps imperial lengths in inches', () => {
-		const [sum] = addQuantities([q(1, 'in'), q(2, 'in')]);
+		const sum = addQuantities([q(1, 'in'), q(2, 'in')]).at(0)!;
 		expect(sum.unit).toBe('in');
 		expect(firstNumber(sum.value)).toBeCloseTo(3, 6);
 	});
@@ -373,7 +376,7 @@ describe('formatDuration', () => {
 		[null, null],
 		[0, null],
 		[-5, null],
-		[Number.NaN, null],
+		[NaN, null],
 		[45, '45 min'],
 		[60, '1 h'],
 		[90, '1 h 30 min']
@@ -393,4 +396,23 @@ describe('formatClock', () => {
 	])('%s -> %s', (input, expected) => {
 		expect(formatClock(input)).toBe(expected);
 	});
+});
+
+const LONG = 50_000;
+
+const isFast = (run: () => unknown): boolean => {
+	const start = performance.now();
+	run();
+	return performance.now() - start < 100;
+};
+
+describe('linear time on long text', () => {
+	it('parses amounts and ranges', () => {
+		expect(isFast(() => parseAmount(`${'1'.repeat(LONG)} x`))).toBe(true);
+		expect(isFast(() => parseQuantity(`${'1 '.repeat(LONG / 2)}-x`))).toBe(true);
+	});
+});
+
+test('formatQuantity shows no unit for an empty unit', () => {
+	expect(formatQuantity({ value: { kind: 'number', value: 2 }, unit: '', scalable: true })).toEqual({ amount: '2', unit: null });
 });

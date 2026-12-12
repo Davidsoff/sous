@@ -26,19 +26,20 @@ if (manifest !== undefined) {
 	const ajv = new Ajv({ allErrors: true, strict: true });
 	addFormats(ajv);
 	const validate = ajv.compile(schema);
-	if (!validate(manifest)) {
-		for (const error of validate.errors ?? []) report(error.instancePath || '/', `${error.message} (${error.schemaPath})`);
+	if (!validate(manifest) && validate.errors != null) {
+		for (const error of validate.errors) report(error.instancePath || '/', `${error.message} (${error.schemaPath})`);
 	}
 	for (const { pointer, image } of images(manifest)) checkImage(pointer, image);
 }
 
 function images(value) {
-	const list = (pointer, entries) => (Array.isArray(entries) ? entries.map((image, i) => ({ pointer: `${pointer}/${i}`, image })) : []);
+	const list = (pointer, entries) =>
+		Array.isArray(entries) ? entries.map((image, index) => ({ pointer: `${pointer}/${index}`, image })) : [];
 	const shortcuts = Array.isArray(value.shortcuts) ? value.shortcuts : [];
 	return [
 		...list('/icons', value.icons),
 		...list('/screenshots', value.screenshots),
-		...shortcuts.flatMap((shortcut, i) => list(`/shortcuts/${i}/icons`, shortcut?.icons))
+		...shortcuts.flatMap((shortcut, index) => list(`/shortcuts/${index}/icons`, shortcut?.icons))
 	];
 }
 

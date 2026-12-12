@@ -13,17 +13,19 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const app = await appContext();
 	const result = authenticate(event.request.headers, event.getClientAddress(), app.config.auth, app.proxies);
 	if (!result.ok) {
-		if (event.url.pathname.startsWith('/api/')) return Response.json({ message: result.message }, { status: result.status });
-		return new Response(result.message, { status: result.status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+		return event.url.pathname.startsWith('/api/')
+			? Response.json({ message: result.message }, { status: result.status })
+			: new Response(result.message, { status: result.status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
 	}
 	event.locals.user = result.user;
 	event.locals.app = app;
 	return resolve(event);
 };
 
-export const handleError: HandleServerError = ({ kind, error }) => {
-	if (kind !== 'unknown') return;
+export const handleError: HandleServerError = ({ kind, error }): App.Error | undefined => {
+	if (kind !== 'unknown') return undefined;
 	const status = statusFor(error);
 	if (status !== null) return { status, message: messageFor(error) };
 	console.error(error);
+	return undefined;
 };

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import { fileNameFor } from './file-name';
 
 describe('fileNameFor', () => {
@@ -15,4 +15,9 @@ describe('fileNameFor', () => {
 		expect(fileNameFor('St. Clement')).toBe('St. Clement');
 		expect(fileNameFor('é')).toBe('é');
 	});
+});
+
+test('replaces ASCII control characters only', () => {
+	expect(fileNameFor(`a${String.fromCodePoint(1)}b${String.fromCodePoint(0x7f)}c`)).toBe('a b c');
+	expect(fileNameFor(`a${String.fromCodePoint(0x85)}b`)).toBe(`a${String.fromCodePoint(0x85)}b`);
 });

@@ -24,10 +24,10 @@ describe('loadConfig', () => {
 				trustedProxies: [],
 				devUser: { id: 'cook', name: 'cook', email: 'cook@localhost' }
 			},
-			llm: { model: null, visionModel: null, baseUrl: null, apiKey: null, maxOutputTokens: 16000 },
+			llm: { model: null, visionModel: null, baseUrl: null, apiKey: null, maxOutputTokens: 16_000 },
 			plansDir: 'Plans',
 			commitDelayMs: 20_000,
-			syncDelayMs: 3_000,
+			syncDelayMs: 3000,
 			syncIntervalMs: 60_000,
 			maxImageBytes: 15 * 1024 * 1024,
 			allowPrivateImportHosts: false
@@ -57,7 +57,7 @@ describe('loadConfig', () => {
 			DEV_USER_EMAIL: 'sam@x',
 			LLM_MODEL: 'anthropic:claude-opus-5-5',
 			LLM_VISION_MODEL: 'openai:gpt',
-			LLM_BASE_URL: 'http://ollama:11434/v1',
+			LLM_BASE_URL: 'https://ollama:11434/v1',
 			LLM_API_KEY: 'k',
 			LLM_MAX_OUTPUT_TOKENS: '500',
 			PLANS_DIR: 'Menus',
@@ -90,7 +90,7 @@ describe('loadConfig', () => {
 		expect(config.llm).toEqual({
 			model: 'anthropic:claude-opus-5-5',
 			visionModel: 'openai:gpt',
-			baseUrl: 'http://ollama:11434/v1',
+			baseUrl: 'https://ollama:11434/v1',
 			apiKey: 'k',
 			maxOutputTokens: 500
 		});
@@ -119,6 +119,7 @@ describe('loadConfig', () => {
 		expect(() => loadConfig({ MAX_IMAGE_MB: 'lots' })).toThrow('MAX_IMAGE_MB must be zero or more');
 		expect(() => loadConfig({ SYNC_DELAY_SECONDS: '-1' })).toThrow(ConfigError);
 		expect(() => loadConfig({ SYNC_DELAY_SECONDS: 'Infinity' })).toThrow(ConfigError);
-		expect(new ConfigError('x').name).toBe('ConfigError');
+		const error = new ConfigError('x');
+		expect(error.name).toBe('ConfigError');
 	});
 });

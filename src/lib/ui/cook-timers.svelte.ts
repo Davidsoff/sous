@@ -1,4 +1,5 @@
 import { getContext, setContext } from 'svelte';
+import { SvelteSet } from 'svelte/reactivity';
 import { addTime, isDone, pause, progress, remaining, resume, startTimer, type CookTimer } from './timers';
 
 export interface CookTimerView extends CookTimer {
@@ -14,10 +15,14 @@ export interface CookTimersOptions {
 	tickMs?: number;
 }
 
+function ignoreFinish(): void {
+	// No callback: a finished timer only shows as done.
+}
+
 export class CookTimers {
 	#list = $state<CookTimer[]>([]);
 	#now = $state(0);
-	#rang = new Set<number>();
+	#rang = new SvelteSet<number>();
 	#nextId = 1;
 	#interval: ReturnType<typeof setInterval> | null = null;
 	#clock: () => number;
@@ -26,20 +31,39 @@ export class CookTimers {
 
 	constructor(options: CookTimersOptions = {}) {
 		this.#clock = options.now ?? (() => Date.now());
-		this.#onFinish = options.onFinish ?? (() => {});
+		this.#onFinish = options.onFinish ?? ignoreFinish;
 		this.#tickMs = options.tickMs ?? 250;
 		this.#now = this.#clock();
 	}
 
+	#update(id: number, change: (timer: CookTimer, now: number) => CookTimer) {
+		this.#now = this.#clock();
+		this.#list = this.#list.map((timer) => (timer.id === id ? change(timer, this.#now) : timer));
+	}
+
+	#schedule() {
+		if (this.#interval === null)
+			this.#interval = setInterval(() => {
+				this.tick();
+			}, this.#tickMs);
+	}
+
+	#stop() {
+		if (this.#interval !== null) clearInterval(this.#interval);
+		this.#interval = null;
+	}
+
 	get timers(): CookTimerView[] {
 		const now = this.#now;
-		return this.#list.map((timer) => ({
-			...timer,
-			running: timer.endsAt !== null && !isDone(timer, now),
-			done: isDone(timer, now),
-			remaining: remaining(timer, now),
-			progress: progress(timer, now)
-		}));
+		return this.#list.map((timer) => {
+			return {
+				...timer,
+				running: timer.endsAt !== null && !isDone(timer, now),
+				done: isDone(timer, now),
+				remaining: remaining(timer, now),
+				progress: progress(timer, now)
+			};
+		});
 	}
 
 	start(label: string, seconds: number): number {
@@ -81,20 +105,6 @@ export class CookTimers {
 
 	destroy() {
 		this.#stop();
-	}
-
-	#update(id: number, change: (timer: CookTimer, now: number) => CookTimer) {
-		this.#now = this.#clock();
-		this.#list = this.#list.map((timer) => (timer.id === id ? change(timer, this.#now) : timer));
-	}
-
-	#schedule() {
-		if (this.#interval === null) this.#interval = setInterval(() => this.tick(), this.#tickMs);
-	}
-
-	#stop() {
-		if (this.#interval !== null) clearInterval(this.#interval);
-		this.#interval = null;
 	}
 }
 

@@ -30,9 +30,11 @@ test('keeps a custom meal label and shows why a move failed', async () => {
 	expect(within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Meal name' }).value).toBe('Picnic');
 	await user.click(within(dialog).getByRole('button', { name: 'Move meal' }));
 
-	await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toBe('That meal is no longer planned'));
+	await waitFor(() => {
+		expect(within(dialog).getByRole('alert').textContent).toBe('That meal is no longer planned');
+	});
 	const [, init] = fetch.mock.calls[0] as [string, RequestInit];
-	expect(JSON.parse(String(init.body))).toEqual({
+	expect(JSON.parse(init.body as string)).toEqual({
 		action: 'move',
 		date: '2026-12-03',
 		meal: 2,
@@ -52,6 +54,8 @@ test('refuses a meal name the menu file cannot keep, before it calls the server'
 
 	const dialog = await screen.findByRole('dialog', { name: 'Move Leftovers' });
 	await user.click(within(dialog).getByRole('button', { name: 'Move meal' }));
-	await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toBe('The meal name cannot start with = or -.'));
+	await waitFor(() => {
+		expect(within(dialog).getByRole('alert').textContent).toBe('The meal name cannot start with = or -.');
+	});
 	expect(fetch).not.toHaveBeenCalled();
 });

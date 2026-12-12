@@ -120,14 +120,41 @@ export default defineConfig(
 				}
 			],
 			// These names mirror DOM and ui-sdk properties (input.checked, navigator.onLine, Dialog open).
+			// ask, confirm* and mutate (documented in CLAUDE.md) resolve to a boolean.
 			'unicorn/consistent-boolean-name': [
 				'error',
-				{ ignore: ['^open$', '^disabled$', '^checked$', '^required$', '^hidden$', '^loading$', '^busy$', '^online$', '^onLine$'] }
+				{
+					ignore: [
+						'^open$',
+						'^disabled$',
+						'^checked$',
+						'^required$',
+						'^hidden$',
+						'^loading$',
+						'^busy$',
+						'^online$',
+						'^onLine$',
+						'^ask$',
+						'^confirm[A-Z]',
+						'^mutate$'
+					]
+				}
 			],
 			// Svelte components receive the class prop as `class: className`, so only "new" is disallowed.
 			'unicorn/no-keyword-prefix': ['error', { disallowedPrefixes: ['new'] }],
 			// Node 22 and the supported browsers have no Temporal.
 			'unicorn/prefer-temporal': 'off',
+			// Node 22 (the runtime in the Dockerfile) has no Error.isError, RegExp.escape, Iterator.concat or Uint8Array#toBase64.
+			'unicorn/prefer-error-is-error': 'off',
+			'unicorn/prefer-regexp-escape': 'off',
+			'unicorn/prefer-iterator-concat': 'off',
+			'unicorn/prefer-uint8array-base64': 'off',
+			// Sous runs the git found on PATH by design; the container image fixes PATH.
+			'sonarjs/no-os-command-from-path': 'off',
+			// An empty string falls back on purpose (headers, form fields), so || stays correct for strings.
+			'@typescript-eslint/prefer-nullish-coalescing': ['error', { ignorePrimitives: { string: true } }],
+			// unicorn/prefer-unicode-code-point-escapes asks for \u{26}; this rule asked for \x26 in the same places.
+			'regexp/hexadecimal-escape': 'off',
 			// TypeScript noUnusedParameters also ignores names that start with "_".
 			'@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'all' }],
 			// regexp/require-unicode-sets-regexp asks for the stricter v flag, which replaces u.
@@ -142,7 +169,9 @@ export default defineConfig(
 		files: ['**/*.svelte'],
 		rules: {
 			// Top-level variables of a component script are per-instance state, not module state.
-			'unicorn/no-top-level-assignment-in-function': 'off'
+			'unicorn/no-top-level-assignment-in-function': 'off',
+			// Sous has no paths.base, and most hrefs come from helpers (recipeUrl, NAV_ITEMS) that the rule cannot read.
+			'svelte/no-navigation-without-resolve': ['error', { ignoreLinks: true }]
 		}
 	},
 	{
@@ -175,12 +204,21 @@ export default defineConfig(
 			// beforeEach and afterEach assign the shared fixtures of a test file.
 			'unicorn/no-top-level-assignment-in-function': 'off',
 			// The SSRF and proxy tests use private IP addresses as input.
-			'sonarjs/no-hardcoded-ip': 'off'
+			'sonarjs/no-hardcoded-ip': 'off',
+			// URL test data needs http and ftp links.
+			'sonarjs/no-clear-text-protocols': 'off'
 		}
 	},
 	{
 		files: nodeFiles,
 		languageOptions: { globals: { ...globals.node } }
+	},
+	{
+		files: ['src/test/setup.ts'],
+		rules: {
+			// The setup file installs the globals that jsdom lacks.
+			'unicorn/no-global-object-property-assignment': 'off'
+		}
 	},
 	{
 		files: ['scripts/**'],

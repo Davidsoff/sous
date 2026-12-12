@@ -21,13 +21,13 @@ const agent = createAgent({ allow: () => true });
 test('an agent can edit and save the aisles, choose default units and sync', async () => {
 	const text = '[Produce]\ntomato\n[Dairy]\nmilk\n';
 	const fetch = vi.fn(async (url: string) =>
-		url === '/api/sync'
-			? Response.json({ remote: true, lastSync: null, lastError: null, pendingChanges: 0, syncing: false })
-			: Response.json(pantryView(text, 2))
+		Response.json(
+			url === '/api/sync' ? { remote: true, lastSync: null, lastError: null, pendingChanges: 0, syncing: false } : pantryView(text, 2)
+		)
 	);
 	vi.stubGlobal('fetch', fetch);
 	render(OverlayHost);
-	render(Page, { data: pageData(), params: {}, form: undefined } as unknown as PageProps);
+	render(Page, { data: pageData(), params: {}, form: undefined });
 
 	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more');
 	for (const entry of entries) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();

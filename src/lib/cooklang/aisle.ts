@@ -1,3 +1,5 @@
+import { defined } from './defined';
+
 export interface AisleCategory {
 	name: string;
 	// The common name first, then its synonyms.
@@ -18,7 +20,7 @@ export function stripComment(line: string): string {
 
 // The text between [ and ], not trimmed, or null when the line is not a header.
 export function aisleHeader(line: string): string | null {
-	return /^\[(.*)\]$/.exec(line)?.[1] ?? null;
+	return /^\[.*\]$/v.test(line) ? line.slice(1, -1) : null;
 }
 
 export function aisleNames(line: string): string[] {
@@ -32,7 +34,7 @@ export function aisleNames(line: string): string[] {
 export function parseAisle(text: string): AisleCategory[] {
 	const categories: AisleCategory[] = [];
 	let current: AisleCategory | null = null;
-	for (const rawLine of text.split(/\r?\n/)) {
+	for (const rawLine of text.split(/\r?\n/v)) {
 		const line = stripComment(rawLine);
 		// An empty `[]` is not a header.
 		const header = aisleHeader(line);
@@ -43,7 +45,7 @@ export function parseAisle(text: string): AisleCategory[] {
 		}
 		if (!current) continue;
 		const names = aisleNames(line);
-		if (names.length) current.items.push(names);
+		if (names.length > 0) current.items.push(names);
 	}
 	return categories;
 }
@@ -52,30 +54,32 @@ export function serializeAisle(categories: AisleCategory[]): string {
 	return categories
 		.map((category) => [`[${category.name}]`, ...category.items.map((names) => names.join('|'))].join('\n'))
 		.join('\n\n')
-		.concat(categories.length ? '\n' : '');
+		.concat(categories.length > 0 ? '\n' : '');
 }
 
 export function normalizeName(name: string): string {
 	return name
 		.trim()
 		.toLowerCase()
-		.replace(/[_\s]+/g, ' ');
+		.replaceAll(/[\s_]+/gv, ' ');
 }
 
 export type AisleIndex = Map<string, AisleMatch>;
 
 export function indexAisle(categories: AisleCategory[]): AisleIndex {
 	const index: AisleIndex = new Map();
-	categories.forEach((category, categoryIndex) => {
-		category.items.forEach((names, itemIndex) => {
+	for (const [categoryIndex, category] of categories.entries()) {
+		for (const [itemIndex, names] of category.items.entries()) {
+			// aisleNames never gives an empty list.
+			const commonName = defined(names[0]);
 			for (const name of names) {
 				const key = normalizeName(name);
 				if (!index.has(key)) {
-					index.set(key, { category: category.name, commonName: names[0], categoryIndex, itemIndex });
+					index.set(key, { category: category.name, commonName, categoryIndex, itemIndex });
 				}
 			}
-		});
-	});
+		}
+	}
 	return index;
 }
 
@@ -87,14 +91,16 @@ export function matchAisle(index: AisleIndex, ingredient: string): AisleMatch | 
 export function assignAisle(categories: AisleCategory[], ingredient: string, category: string): AisleCategory[] {
 	const key = normalizeName(ingredient);
 	let moved: string[] = [ingredient.trim()];
-	const without = categories.map((c) => ({
-		name: c.name,
-		items: c.items.filter((names) => {
-			const hit = names.some((n) => normalizeName(n) === key);
-			if (hit) moved = names;
-			return !hit;
-		})
-	}));
+	const without = categories.map((c) => {
+		return {
+			name: c.name,
+			items: c.items.filter((names) => {
+				const isHit = names.some((n) => normalizeName(n) === key);
+				if (isHit) moved = names;
+				return !isHit;
+			})
+		};
+	});
 	const target = without.find((c) => normalizeName(c.name) === normalizeName(category));
 	if (target) {
 		target.items.push(moved);

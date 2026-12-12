@@ -62,7 +62,8 @@ run() {
 	names+=("$name")
 }
 
-# checkov exits with 0 when it parses no file, so this also fails when it scanned no resource.
+# checkov exits with 0 when it parses no file, so this also fails when it ran no check.
+# The github_actions framework reports no resources, so the count of checks decides.
 checkov_run() {
 	local framework="$1" target="$2"
 	local out="$work/checkov-$framework"
@@ -75,13 +76,21 @@ checkov_run() {
 import json, sys
 data = json.load(open(sys.argv[1]))
 summary = data.get("summary", data)
-count, errors = summary["resource_count"], summary["parsing_errors"]
-if count == 0 or errors > 0:
-	print("checkov %s: %d resources, %d parse errors." % (sys.argv[2], count, errors))
+checks = summary["passed"] + summary["failed"] + summary["skipped"]
+errors = summary["parsing_errors"]
+if checks == 0 or errors > 0:
+	print("checkov %s: %d checks, %d parse errors." % (sys.argv[2], checks, errors))
 	print("checkov skips a file that it cannot parse. Make the file parse, or the check does not run.")
 	sys.exit(1)
 ' "$out/results.json" "$framework" || status=1
 	return "$status"
+}
+
+# checkov kustomize uses kubectl when it is on PATH. The pinned kustomize gives the same output everywhere.
+checkov_kustomize_run() {
+	mkdir -p "$work/kustomize"
+	kustomize build deploy/k8s >"$work/kustomize/sous.yaml" || return 1
+	checkov_run kubernetes --file="$work/kustomize/sous.yaml"
 }
 
 kubeconform_run() {
@@ -94,7 +103,7 @@ kubeconform_run() {
 
 run 'hadolint' hadolint --no-color --config .hadolint.yaml Dockerfile
 run 'checkov dockerfile' checkov_run dockerfile --file=Dockerfile
-run 'checkov kustomize' checkov_run kustomize --directory=deploy/k8s
+run 'checkov kustomize' checkov_kustomize_run
 run 'checkov github_actions' checkov_run github_actions --directory=.github/workflows
 run 'kustomize + kubeconform' kubeconform_run
 run 'kube-linter' kube-linter lint --config .kube-linter.yaml deploy/k8s

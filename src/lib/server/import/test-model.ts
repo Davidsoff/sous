@@ -1,12 +1,12 @@
 import { MockLanguageModelV4 } from 'ai/test';
 
-export function fakeModel(...replies: Array<string | Error>): MockLanguageModelV4 {
+export function fakeModel(...replies: (string | Error)[]): MockLanguageModelV4 {
 	let call = 0;
 	return new MockLanguageModelV4({
-		doGenerate: async () => {
-			const reply = replies[Math.min(call++, replies.length - 1)];
-			if (reply instanceof Error) throw reply;
-			return {
+		doGenerate: () => {
+			const reply = replies.at(Math.min(call++, replies.length - 1)) ?? '';
+			if (reply instanceof Error) return Promise.reject(reply);
+			return Promise.resolve({
 				content: [{ type: 'text', text: reply }],
 				finishReason: { unified: 'stop', raw: 'stop' },
 				usage: {
@@ -14,7 +14,7 @@ export function fakeModel(...replies: Array<string | Error>): MockLanguageModelV
 					outputTokens: { total: 10, text: 10, reasoning: 0 }
 				},
 				warnings: []
-			};
+			});
 		}
 	});
 }

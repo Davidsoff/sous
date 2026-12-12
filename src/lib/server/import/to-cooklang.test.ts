@@ -22,6 +22,10 @@ const empty: ImportedRecipe = {
 	sections: []
 };
 
+function servingsMatter(value: string): string {
+	return frontMatter({ ...empty, servings: value });
+}
+
 describe('escapeStep', () => {
 	it('removes characters Cooklang would read as markup', () => {
 		expect(escapeStep('  > Email me@x.com about #2 ~ {this} -- or [- that  ')).toBe('Email me at x.com about no. 2 ≈ (this) – or [ - that');
@@ -69,7 +73,9 @@ describe('nameVariants', () => {
 
 describe('annotateSteps', () => {
 	it('marks the first mention of each ingredient', () => {
-		const ingredients = ['2 large onions, chopped', '1 tbsp olive oil', '1 tbsp oil', 'salt', 'cumin seeds'].map(parseIngredientLine);
+		const ingredients = ['2 large onions, chopped', '1 tbsp olive oil', '1 tbsp oil', 'salt', 'cumin seeds'].map((line) =>
+			parseIngredientLine(line)
+		);
 		const { steps, unused } = annotateSteps(
 			['Heat the olive oil, add the onions.', 'Cook ~{5%minutes} with more onion and Salt.', 'Done.'],
 			ingredients
@@ -96,20 +102,20 @@ describe('annotateSteps', () => {
 		expect(unused).toEqual([]);
 	});
 	it('marks a shorter name at a later mention outside a longer name', () => {
-		const ingredients = ['1 tbsp oil', '2 tbsp sesame oil'].map(parseIngredientLine);
+		const ingredients = ['1 tbsp oil', '2 tbsp sesame oil'].map((line) => parseIngredientLine(line));
 		expect(annotateSteps(['Drizzle the sesame oil, then a little oil.'], ingredients)).toEqual({
 			steps: ['Drizzle the @sesame oil{2%tbsp}, then a little @oil{1%tbsp}.'],
 			unused: []
 		});
 	});
 	it('marks words that touch a timer', () => {
-		const ingredients = ['salt', 'pepper'].map(parseIngredientLine);
+		const ingredients = ['salt', 'pepper'].map((line) => parseIngredientLine(line));
 		expect(annotateSteps(['Stir ~{1%minute}salt, then pepper~{2%minutes}.'], ingredients).steps).toEqual([
 			'Stir ~{1%minute}@salt, then @pepper~{2%minutes}.'
 		]);
 	});
 	it('prefers the longest ingredient name', () => {
-		const ingredients = ['1 tbsp oil', '1 tsp sesame oil', '2 tbsp toasted sesame oil'].map(parseIngredientLine);
+		const ingredients = ['1 tbsp oil', '1 tsp sesame oil', '2 tbsp toasted sesame oil'].map((line) => parseIngredientLine(line));
 		expect(annotateSteps(['Drizzle the toasted sesame oil.'], ingredients)).toEqual({
 			steps: ['Drizzle the @toasted sesame oil{2%tbsp}.'],
 			unused: [0, 1]
@@ -147,9 +153,8 @@ describe('frontMatter', () => {
 		expect(frontMatter({ ...empty, title: '', sourceName: 'X' })).toBe('');
 	});
 	it('keeps servings as a number only when it is one', () => {
-		const servings = (value: string) => frontMatter({ ...empty, servings: value });
-		expect(servings(' 12 ')).toBe('---\nservings: 12\n---\n\n');
-		expect(servings('Serves 4')).toBe('---\nservings: Serves 4\n---\n\n');
+		expect(servingsMatter(' 12 ')).toBe('---\nservings: 12\n---\n\n');
+		expect(servingsMatter('Serves 4')).toBe('---\nservings: Serves 4\n---\n\n');
 	});
 	it('does not fold long text', () => {
 		const description = 'A slow Sunday stew of beef, red wine and root vegetables that feeds a crowd and tastes better the next day.';
@@ -173,8 +178,8 @@ describe('toCooklang', () => {
 			'---\ntitle: Pancakes\nservings: 4\n---\n\nGet ready: @butter(for frying).\n\nWhisk the @flour{200%g}, @eggs{2} and @milk{300%ml}.\n\nRest for ~{30%minutes}.\n\n== Fry cook ==\n\nFry in a pan.\n'
 		);
 		const parsed = parseRecipe(text);
-		expect(parsed.ingredients.map((i) => i.name)).toEqual(['butter', 'flour', 'eggs', 'milk']);
-		expect(parsed.timers[0].seconds).toBe(1800);
+		expect(parsed.ingredients.map((index) => index.name)).toEqual(['butter', 'flour', 'eggs', 'milk']);
+		expect(parsed.timers.at(0)?.seconds).toBe(1800);
 		expect(parsed.warnings).toEqual([]);
 	});
 	it('drops headings, empty steps and markup from sections', () => {

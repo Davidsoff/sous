@@ -1,5 +1,7 @@
 // @ts-check
-/** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
+/**
+@type {import('@stryker-mutator/api/core').PartialStrykerOptions}
+*/
 export default {
 	testRunner: 'vitest',
 	plugins: ['@stryker-mutator/vitest-runner'],
@@ -18,6 +20,8 @@ export default {
 		'!src/lib/server/import/test-model.ts',
 		'!src/lib/server/services/test-store.ts'
 	],
+	// The Python venv in .tools has links that the sandbox copy cannot follow.
+	ignorePatterns: ['/.tools', '/.beads', '/.claude'],
 	coverageAnalysis: 'perTest',
 	ignoreStatic: true,
 	incremental: true,
@@ -26,5 +30,5 @@ export default {
 	htmlReporter: { fileName: 'reports/mutation/index.html' },
 	jsonReporter: { fileName: 'reports/mutation/mutation.json' },
 	thresholds: { high: 90, low: 80, break: 80 },
-	timeoutMS: 20000
+	timeoutMS: 20_000
 };

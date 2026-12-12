@@ -6,7 +6,7 @@ import {
 	folderOptions,
 	isFiltered,
 	libraryHref,
-	parseLibraryParams,
+	parseLibraryParameters as parseLibraryParameters,
 	parseSort,
 	SORT_OPTIONS,
 	withCurrent
@@ -34,9 +34,9 @@ describe('parseSort', () => {
 	});
 });
 
-describe('parseLibraryParams', () => {
+describe('parseLibraryParameters', () => {
 	it('reads every filter from the query string', () => {
-		expect(parseLibraryParams(new URLSearchParams('q=pasta+bake&folder=Mains%2FPasta&tag=quick&sort=time'))).toEqual({
+		expect(parseLibraryParameters(new URLSearchParams('q=pasta+bake&folder=Mains%2FPasta&tag=quick&sort=time'))).toEqual({
 			query: 'pasta bake',
 			folder: 'Mains/Pasta',
 			tag: 'quick',
@@ -45,15 +45,15 @@ describe('parseLibraryParams', () => {
 	});
 
 	it('treats missing and empty values as no filter', () => {
-		expect(parseLibraryParams(new URLSearchParams(''))).toEqual(none);
-		expect(parseLibraryParams(new URLSearchParams('q=&folder=&tag=&sort=nope'))).toEqual(none);
+		expect(parseLibraryParameters(new URLSearchParams(''))).toEqual(none);
+		expect(parseLibraryParameters(new URLSearchParams('q=&folder=&tag=&sort=nope'))).toEqual(none);
 	});
 });
 
 describe('libraryHref', () => {
 	it('is the bare page without filters', () => {
 		expect(libraryHref(none)).toBe('/');
-		expect(libraryHref({ ...none, query: '   ' })).toBe('/');
+		expect(libraryHref({ ...none, query: ' '.repeat(3) })).toBe('/');
 	});
 
 	it('writes each filter, trimming the search and leaving out the default sort', () => {
@@ -65,9 +65,10 @@ describe('libraryHref', () => {
 		expect(libraryHref({ ...none, sort: 'folder' })).toBe('/?sort=folder');
 	});
 
-	it('round-trips through parseLibraryParams', () => {
+	it('round-trips through parseLibraryParameters', () => {
 		const filter: LibraryFilter = { query: 'crème', folder: 'A/B', tag: 'x y', sort: 'folder' };
-		expect(parseLibraryParams(new URL(libraryHref(filter), 'http://x').searchParams)).toEqual(filter);
+		const url = new URL(libraryHref(filter), 'https://sous.example');
+		expect(parseLibraryParameters(url.searchParams)).toEqual(filter);
 	});
 });
 

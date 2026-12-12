@@ -42,7 +42,7 @@
 	let tab = $state<ImportSource>('web');
 	// Shared addresses are in the server-rendered input, before the import starts on mount.
 	let address = $state(untrack(() => data.sharedUrl ?? ''));
-	let useAi = $state(false);
+	let isUseAi = $state(false);
 	let text = $state('');
 	let photos = $state<File[]>([]);
 	let note = $state('');
@@ -51,14 +51,16 @@
 	let photoProblem = $state<string | null>(null);
 	let failure = $state<{ title: string; message: string } | null>(null);
 	let controller = $state<AbortController | null>(null);
-	let fromShare = false;
+	let isFromShare = false;
 	const busy = $derived(controller !== null);
 
 	onMount(() => {
-		if (data.sharedUrl) {
-			fromShare = true;
-			void importPage();
+		if (!data.sharedUrl) {
+			return;
 		}
+
+		isFromShare = true;
+		void importPage();
 	});
 
 	async function run(request: (signal: AbortSignal) => Promise<Draft>) {
@@ -68,14 +70,14 @@
 		try {
 			const draft = await request(current.signal);
 			if (current.signal.aborted) return;
-			if (!storeDraft(globalThis.sessionStorage, draft)) {
+			if (!storeDraft(sessionStorage, draft)) {
 				failure = {
 					title: 'Couldn’t open the draft',
 					message: 'This browser won’t keep the imported recipe. Allow site storage and try again.'
 				};
 				return;
 			}
-			await navigate('/new?draft=1', { replaceState: fromShare });
+			await navigate('/new?draft=1', { replaceState: isFromShare });
 		} catch (error) {
 			if (!isAbort(error) && !current.signal.aborted) failure = { title: importErrorTitle(error), message: errorMessage(error) };
 		} finally {
@@ -94,7 +96,7 @@
 			return;
 		}
 		addressError = null;
-		const json = data.aiEnabled ? { url: address.trim(), ai: useAi } : { url: address.trim() };
+		const json = data.aiEnabled ? { url: address.trim(), ai: isUseAi } : { url: address.trim() };
 		return run((signal) => api<Draft>('/api/import', { json, fetch: withSignal(signal) }));
 	}
 
@@ -132,13 +134,13 @@
 
 	function choosePhotos(next: File[]) {
 		photos = next;
-		if (next.length) photoProblem = null;
+		if (next.length > 0) photoProblem = null;
 	}
 
 	function rejectPhotos(rejected: FileRejection[]) {
-		const tooMany = rejected.some((entry) => entry.reasons.includes('too-many-files'));
+		const isTooMany = rejected.some((entry) => entry.reasons.includes('too-many-files'));
 		const names = rejected.map((entry) => entry.file.name).join(', ');
-		photoProblem = tooMany
+		photoProblem = isTooMany
 			? `Add at most ${MAX_IMPORT_PHOTOS} photos. Left out: ${names}`
 			: `Only JPEG, PNG, WebP or HEIC photos can be imported. Left out: ${names}`;
 	}
@@ -150,7 +152,7 @@
 />
 
 <div class="import">
-	<Tabs bind:value={() => tab, (next) => (tab = (next ?? 'web') as ImportSource)}>
+	<Tabs bind:value={() => tab, (next) => (tab = next ?? 'web')}>
 		<TabsList aria-label="Import from">
 			<TabsTab value="web" disabled={busy}>Web page</TabsTab>
 			<TabsTab value="text" disabled={busy}>Text</TabsTab>
@@ -158,7 +160,12 @@
 		</TabsList>
 
 		<TabsPanel value="web">
-			<form novalidate onsubmit={(event) => submit(event, importPage)}>
+			<form
+				novalidate
+				onsubmit={(event) => {
+					submit(event, importPage);
+				}}
+			>
 				<Field disabled={busy} invalid={addressError ? true : undefined}>
 					<FieldLabel>Web address</FieldLabel>
 					<Input type="url" inputmode="url" placeholder="https://" bind:value={address} onValueChange={() => (addressError = null)} />
@@ -174,7 +181,7 @@
 								Without it, the page’s structured recipe data is used, and AI only reads pages that have none.
 							</FieldDescription>
 						</div>
-						<Switch bind:checked={useAi}>
+						<Switch bind:checked={isUseAi}>
 							<SwitchThumb />
 						</Switch>
 					</Field>
@@ -189,7 +196,12 @@
 
 		<TabsPanel value="text">
 			{#if data.aiEnabled}
-				<form novalidate onsubmit={(event) => submit(event, importText)}>
+				<form
+					novalidate
+					onsubmit={(event) => {
+						submit(event, importText);
+					}}
+				>
 					<Field disabled={busy} invalid={textError ? true : undefined}>
 						<FieldLabel>Recipe text</FieldLabel>
 						<Textarea rows={12} bind:value={text} onValueChange={() => (textError = null)} />
@@ -212,7 +224,12 @@
 
 		<TabsPanel value="photos">
 			{#if data.aiEnabled}
-				<form novalidate onsubmit={(event) => submit(event, importPhotos)}>
+				<form
+					novalidate
+					onsubmit={(event) => {
+						submit(event, importPhotos);
+					}}
+				>
 					<Field disabled={busy} invalid={photoProblem ? true : undefined}>
 						<FieldLabel>Recipe photos</FieldLabel>
 						<FileInput

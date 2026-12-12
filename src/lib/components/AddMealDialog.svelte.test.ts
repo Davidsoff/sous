@@ -44,13 +44,17 @@ test('finds a recipe by ingredient and starts from its servings', async () => {
 
 	await user.type(within(dialog).getByRole('combobox', { name: 'Recipe' }), 'tomato');
 	await user.click(await screen.findByRole('option', { name: 'Tomato soup' }));
-	await waitFor(() => expect(servings.value).toBe('4'));
+	await waitFor(() => {
+		expect(servings.value).toBe('4');
+	});
 	expect(servings.disabled).toBe(false);
 	await user.click(within(dialog).getByRole('button', { name: 'Add to plan' }));
-	await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+	await waitFor(() => {
+		expect(kit.refresh).toHaveBeenCalled();
+	});
 	const [url, init] = fetch.mock.calls[0] as [string, RequestInit];
 	expect(url).toBe('/api/plan');
-	expect(JSON.parse(String(init.body))).toEqual({
+	expect(JSON.parse(init.body as string)).toEqual({
 		action: 'add',
 		date: '2026-12-01',
 		label: 'Dinner',
@@ -66,9 +70,11 @@ test('plans a recipe without servings as written', async () => {
 	expect(await within(dialog).findByText("This recipe doesn't say how many it serves, so it's planned as written.")).toBeTruthy();
 	expect(within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Servings to cook' }).disabled).toBe(true);
 	await user.click(within(dialog).getByRole('button', { name: 'Add to plan' }));
-	await waitFor(() => expect(fetch).toHaveBeenCalled());
+	await waitFor(() => {
+		expect(fetch).toHaveBeenCalled();
+	});
 	const [, init] = fetch.mock.calls[0] as [string, RequestInit];
-	expect(JSON.parse(String(init.body))).toMatchObject({ path: 'Bread', quantity: null });
+	expect(JSON.parse(init.body as string)).toMatchObject({ path: 'Bread', quantity: null });
 });
 
 test('starts with free text when there are no recipes', async () => {
@@ -84,23 +90,31 @@ test("uses the day's dinner servings for a dinner, and the recipe's for other me
 	await user.type(within(dialog).getByRole('combobox', { name: 'Recipe' }), 'tomato');
 	await user.click(await screen.findByRole('option', { name: 'Tomato soup' }));
 	const servings = within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Servings to cook' });
-	await waitFor(() => expect(servings.value).toBe('6'));
+	await waitFor(() => {
+		expect(servings.value).toBe('6');
+	});
 	expect(servings.disabled).toBe(true);
 	expect(within(dialog).getByText('Dinner on Tuesday is for 6 servings. Change it on the day.')).toBeTruthy();
 
 	await user.click(within(dialog).getByRole('combobox', { name: 'Meal' }));
 	await user.click(await screen.findByRole('option', { name: 'Lunch' }));
-	await waitFor(() => expect(servings.value).toBe('4'));
+	await waitFor(() => {
+		expect(servings.value).toBe('4');
+	});
 	expect(servings.disabled).toBe(false);
-	expect(within(dialog).queryByText(/Dinner on Tuesday is for/)).toBeNull();
+	expect(within(dialog).queryByText(/Dinner on Tuesday is for/v)).toBeNull();
 
 	await user.click(within(dialog).getByRole('combobox', { name: 'Meal' }));
 	await user.click(await screen.findByRole('option', { name: 'Dinner' }));
-	await waitFor(() => expect(servings.value).toBe('6'));
+	await waitFor(() => {
+		expect(servings.value).toBe('6');
+	});
 	await user.click(within(dialog).getByRole('button', { name: 'Add to plan' }));
-	await waitFor(() => expect(fetch).toHaveBeenCalled());
+	await waitFor(() => {
+		expect(fetch).toHaveBeenCalled();
+	});
 	const [, init] = fetch.mock.calls[0] as [string, RequestInit];
-	expect(JSON.parse(String(init.body))).toEqual({
+	expect(JSON.parse(init.body as string)).toEqual({
 		action: 'add',
 		date: '2026-12-01',
 		label: 'Dinner',
@@ -116,6 +130,8 @@ test('refuses a meal name the menu file cannot keep, before it calls the server'
 	await user.click(await screen.findByRole('option', { name: 'Something else…' }));
 	await user.type(await within(dialog).findByRole('textbox', { name: 'Meal name' }), 'Tea @ home');
 	await user.click(within(dialog).getByRole('button', { name: 'Add to plan' }));
-	await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toBe('The meal name cannot contain @ or :.'));
+	await waitFor(() => {
+		expect(within(dialog).getByRole('alert').textContent).toBe('The meal name cannot contain @ or :.');
+	});
 	expect(fetch).not.toHaveBeenCalled();
 });

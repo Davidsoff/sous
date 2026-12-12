@@ -15,15 +15,15 @@ afterEach(() => {
 	toast.dismiss();
 });
 
-let approve = false;
-const agent = createAgent({ allow: (step) => !step.confirm || approve });
+let isApprove = false;
+const agent = createAgent({ allow: (step) => !step.confirm || isApprove });
 
 test('an agent can open an old version and, with a person’s approval, restore it', async () => {
 	const fetch = vi.fn(async (url: string, init?: RequestInit) => (init?.method === 'PUT' ? Response.json({}) : revisions(url)));
 	vi.stubGlobal('fetch', fetch);
 	const data = pageData();
 	render(OverlayHost);
-	render(Page, { data, params: { path: data.path }, form: undefined } as unknown as PageProps);
+	render(Page, { data, params: { path: data.path }, form: undefined });
 
 	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more');
 	for (const entry of entries) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
@@ -40,15 +40,17 @@ test('an agent can open an old version and, with a person’s approval, restore 
 			{ ref: 'Restore Pancakes to this version?', action: 'press', args: ['Yes, restore'] }
 		]
 	};
-	approve = false;
+	isApprove = false;
 	const refused = await agent.act(restore);
 	expect(refused.ok).toBe(false);
 	expect(fetch.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
 
-	approve = true;
+	isApprove = true;
 	const result = await agent.act(restore);
 	expect(result.ok, result.error?.message).toBe(true);
-	await waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/recipes/Breakfast/Pancakes'));
+	await waitFor(() => {
+		expect(kit.navigate).toHaveBeenCalledWith('/recipes/Breakfast/Pancakes');
+	});
 	const put = fetch.mock.calls.find(([, init]) => init?.method === 'PUT') as unknown as [string, RequestInit];
 	expect(JSON.parse(put[1].body as string)).toEqual({ text: older, message: 'Restore Breakfast/Pancakes to bbbbbbb' });
 });

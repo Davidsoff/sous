@@ -8,7 +8,7 @@
 	const timers = getCookTimers();
 </script>
 
-{#if timers.timers.length}
+{#if timers.timers.length > 0}
 	<section class="timer-tray" aria-label="Timers">
 		<ul>
 			{#each timers.timers as timer (timer.id)}
@@ -26,16 +26,39 @@
 					<div class="actions">
 						{#if !timer.done}
 							{#if timer.running}
-								<Button aria-label={`Pause ${timer.label}`} onclick={() => timers.pause(timer.id)}>Pause</Button>
+								<Button
+									aria-label={`Pause ${timer.label}`}
+									onclick={() => {
+										timers.pause(timer.id);
+									}}
+								>
+									Pause
+								</Button>
 							{:else}
-								<Button aria-label={`Resume ${timer.label}`} onclick={() => timers.resume(timer.id)}>Resume</Button>
+								<Button
+									aria-label={`Resume ${timer.label}`}
+									onclick={() => {
+										timers.resume(timer.id);
+									}}
+								>
+									Resume
+								</Button>
 							{/if}
 						{/if}
-						<Button aria-label={`Add 1 minute to ${timer.label}`} onclick={() => timers.addMinute(timer.id)}>+1 min</Button>
+						<Button
+							aria-label={`Add 1 minute to ${timer.label}`}
+							onclick={() => {
+								timers.addMinute(timer.id);
+							}}
+						>
+							+1 min
+						</Button>
 						<Button
 							aria-label={`Dismiss ${timer.label}`}
 							data-variant={timer.done ? 'solid' : undefined}
-							onclick={() => timers.dismiss(timer.id)}
+							onclick={() => {
+								timers.dismiss(timer.id);
+							}}
 						>
 							Dismiss
 						</Button>

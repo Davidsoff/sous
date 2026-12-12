@@ -79,20 +79,21 @@ describe('expiryBadge', () => {
 
 describe('pantryBadges', () => {
 	it('has no badges for a fresh, well stocked item', () => {
-		expect(pantryBadges(item('Rice', 'cupboard', { quantity: q(2, 'kg'), low: q(500, 'g'), expire: '2027-01-01' }), today)).toEqual([]);
+		const rice = item('Rice', 'cupboard', { quantity: q(2, 'kg'), low: q(500, 'g'), expire: '2027-01-01' });
+		expect(pantryBadges(rice, today)).toEqual([]);
 	});
 
 	it('shows expiry before low stock', () => {
-		expect(pantryBadges(item('Milk', 'fridge', { quantity: q(0, 'l'), expire: '04.12.2026' }), today)).toEqual([
+		const milk = item('Milk', 'fridge', { quantity: q(0, 'l'), expire: '04.12.2026' });
+		expect(pantryBadges(milk, today)).toEqual([
 			{ tone: 'danger', text: 'Expired' },
 			{ tone: 'warning', text: 'Running low' }
 		]);
 	});
 
 	it('flags an item at its low threshold', () => {
-		expect(pantryBadges(item('Rice', 'cupboard', { quantity: q(500, 'g'), low: q(0.5, 'kg') }), today)).toEqual([
-			{ tone: 'warning', text: 'Running low' }
-		]);
+		const rice = item('Rice', 'cupboard', { quantity: q(500, 'g'), low: q(0.5, 'kg') });
+		expect(pantryBadges(rice, today)).toEqual([{ tone: 'warning', text: 'Running low' }]);
 		expect(pantryBadges(item('Rice', 'cupboard', { expire: '2026-12-08' }), today)).toEqual([
 			{ tone: 'warning', text: 'Expires in 3 days' }
 		]);
@@ -121,11 +122,8 @@ describe('dates', () => {
 describe('pantryDetails', () => {
 	it('lists the threshold and dates that are set', () => {
 		expect(pantryDetails(item('Rice', 'cupboard'))).toEqual([]);
-		expect(pantryDetails(item('Rice', 'cupboard', { low: q(1, 'kg'), expire: '2027-01-02', bought: '01.12.2026' }))).toEqual([
-			'Low at 1 kg',
-			'Expires 2 Jan 2027',
-			'Bought 1 Dec 2026'
-		]);
+		const rice = item('Rice', 'cupboard', { low: q(1, 'kg'), expire: '2027-01-02', bought: '01.12.2026' });
+		expect(pantryDetails(rice)).toEqual(['Low at 1 kg', 'Expires 2 Jan 2027', 'Bought 1 Dec 2026']);
 	});
 });
 
@@ -148,13 +146,14 @@ describe('pantryForm', () => {
 	});
 });
 
-describe('typed amounts', () => {
-	const amount = (text: string) =>
-		pantryBody({ name: 'Rice', section: 'cupboard', quantity: text, low: '', expire: null, bought: null }).quantity;
+function amount(text: string) {
+	return pantryBody({ name: 'Rice', section: 'cupboard', quantity: text, low: '', expire: null, bought: null }).quantity;
+}
 
+describe('typed amounts', () => {
 	it('reads amounts the way people type them', () => {
 		expect(amount('')).toBeNull();
-		expect(amount('   ')).toBeNull();
+		expect(amount(' '.repeat(3))).toBeNull();
 		expect(amount('2')).toBe('2');
 		expect(amount(' 2   kg ')).toBe('2%kg');
 		expect(amount('500g')).toBe('500%g');
@@ -220,9 +219,12 @@ describe('formProblem', () => {
 
 describe('actionLabel', () => {
 	it('names the row by item, adding the section when the name repeats', () => {
-		const items = [item('Milk', 'fridge'), item('milk', 'freezer'), item('Rice', 'cupboard')];
-		expect(actionLabel(items[2], items)).toBe('Actions for Rice');
-		expect(actionLabel(items[0], items)).toBe('Actions for Milk in fridge');
-		expect(actionLabel(items[1], items)).toBe('Actions for milk in freezer');
+		const milk = item('Milk', 'fridge');
+		const frozen = item('milk', 'freezer');
+		const rice = item('Rice', 'cupboard');
+		const items = [milk, frozen, rice];
+		expect(actionLabel(rice, items)).toBe('Actions for Rice');
+		expect(actionLabel(milk, items)).toBe('Actions for Milk in fridge');
+		expect(actionLabel(frozen, items)).toBe('Actions for milk in freezer');
 	});
 });

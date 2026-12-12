@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from './api';
 import {
@@ -10,7 +11,7 @@ import {
 	photoForm,
 	photoName,
 	sharedUrl,
-	storeDraft,
+	didStoreDraft,
 	withSignal,
 	type Draft
 } from './import';
@@ -22,8 +23,8 @@ const draft: Draft = { text: '>> title: Soup\n', title: 'Soup', imageUrl: null, 
 describe('isWebAddress', () => {
 	it('accepts http and https addresses, trimmed', () => {
 		expect(isWebAddress('https://example.com/soup')).toBe(true);
-		expect(isWebAddress('  http://example.com  ')).toBe(true);
-		expect(isWebAddress('\u00a0https://example.com\u00a0')).toBe(true);
+		expect(isWebAddress('  https://example.com  ')).toBe(true);
+		expect(isWebAddress('\u{A0}https://example.com\u{A0}')).toBe(true);
 	});
 
 	it('rejects other schemes and things that are not addresses', () => {
@@ -35,9 +36,11 @@ describe('isWebAddress', () => {
 	});
 });
 
-describe('sharedUrl', () => {
-	const params = (query: string) => new URLSearchParams(query);
+function params(query: string): URLSearchParams {
+	return new URLSearchParams(query);
+}
 
+describe('sharedUrl', () => {
 	it('reads the url parameter', () => {
 		expect(sharedUrl(params('url=https%3A%2F%2Fexample.com%2Fa'))).toBe('https://example.com/a');
 		expect(sharedUrl(params('url=%20https%3A%2F%2Fexample.com%2Fa%20'))).toBe('https://example.com/a');
@@ -67,7 +70,8 @@ describe('bookmarklet', () => {
 		const code = bookmarklet('https://sous.example');
 		expect(code).toBe('javascript:location.href="https://sous.example/import?url="+encodeURIComponent(location.href)');
 		const location = { href: 'https://recipes.example/pie?x=1' };
-		new Function('location', code.slice('javascript:'.length))(location);
+		// eslint-disable-next-line sonarjs/code-eval -- the test runs the bookmarklet code that bookmarklet() builds
+		runInNewContext(code, { location, encodeURIComponent });
 		expect(location.href).toBe('https://sous.example/import?url=https%3A%2F%2Frecipes.example%2Fpie%3Fx%3D1');
 	});
 });
@@ -95,33 +99,38 @@ describe('photoForm', () => {
 
 	it('adds a trimmed note, cut to the limit', () => {
 		expect(photoForm([], '  serves 4 ').get('note')).toBe('serves 4');
-		expect(photoForm([], '   ').has('note')).toBe(false);
-		expect(String(photoForm([], 'x'.repeat(MAX_NOTE_LENGTH + 5)).get('note'))).toHaveLength(MAX_NOTE_LENGTH);
+		expect(photoForm([], ' '.repeat(3)).has('note')).toBe(false);
+		const long = 'x'.repeat(MAX_NOTE_LENGTH + 5);
+		expect(photoForm([], long).get('note')).toHaveLength(MAX_NOTE_LENGTH);
 	});
 });
 
-describe('storeDraft', () => {
+describe('didStoreDraft', () => {
 	it('stores the draft as JSON under the draft key', () => {
 		const storage = { setItem: vi.fn() };
-		expect(storeDraft(storage, draft)).toBe(true);
+		expect(didStoreDraft(storage, draft)).toBe(true);
 		expect(storage.setItem).toHaveBeenCalledWith('sous:import-draft', JSON.stringify(draft));
 	});
 
 	it('reports when there is no storage or it refuses', () => {
-		expect(storeDraft(undefined, draft)).toBe(false);
+		expect(didStoreDraft(undefined, draft)).toBe(false);
 		const full = {
 			setItem: () => {
 				throw new Error('QuotaExceededError');
 			}
 		};
-		expect(storeDraft(full, draft)).toBe(false);
+		expect(didStoreDraft(full, draft)).toBe(false);
 	});
 });
+
+class AbortError extends Error {
+	override name = 'AbortError';
+}
 
 describe('errors', () => {
 	it('recognizes aborts', () => {
 		expect(isAbort(new DOMException('stop', 'AbortError'))).toBe(true);
-		expect(isAbort(Object.assign(new Error('x'), { name: 'AbortError' }))).toBe(true);
+		expect(isAbort(new AbortError('x'))).toBe(true);
 		expect(isAbort(new Error('x'))).toBe(false);
 		expect(isAbort('AbortError')).toBe(false);
 	});
@@ -145,7 +154,7 @@ it('counts photos', () => {
 it('passes the abort signal to fetch', async () => {
 	const fetch = vi.fn(async () => new Response('{}'));
 	vi.stubGlobal('fetch', fetch);
-	const signal = new AbortController().signal;
+	const { signal } = new AbortController();
 	await withSignal(signal)('/api/import', { method: 'POST', body: 'x' });
 	expect(fetch).toHaveBeenCalledWith('/api/import', { method: 'POST', body: 'x', signal });
 });

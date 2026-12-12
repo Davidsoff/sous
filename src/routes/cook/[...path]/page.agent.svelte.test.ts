@@ -55,7 +55,7 @@ const data = {
 test('an agent can step through the recipe and start a timer', async () => {
 	vi.stubGlobal('Notification', undefined);
 	render(OverlayHost);
-	render(Page, { data, params: { path: 'Rice' }, form: undefined } as unknown as PageProps);
+	render(Page, { data, params: { path: 'Rice' }, form: undefined });
 
 	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more');
 	for (const entry of entries) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();

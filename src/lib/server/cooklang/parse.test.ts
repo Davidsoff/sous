@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { cleanReport, parseRecipe, parserErrors, parseServings, referencePath } from './parse';
+import { cleanReport, hideTimersWithoutAmount, parseRecipe, parserErrors, parseServings, referencePath } from './parse';
 import type { ParsedRecipe } from '../../cooklang/types';
 
 const recipe = `---
@@ -59,7 +59,7 @@ describe('parseRecipe', () => {
 	});
 
 	it('reads ingredients with modifiers, notes and references', () => {
-		const byName = (name: string) => parsed.ingredients.find((i) => i.name === name && !i.isReference);
+		const byName = (name: string) => parsed.ingredients.find((index) => index.name === name && !index.isReference);
 		expect(byName('flour')).toMatchObject({
 			note: 'sifted',
 			quantity: { value: { kind: 'number', value: 1.5 }, unit: 'cups', scalable: true }
@@ -68,7 +68,7 @@ describe('parseRecipe', () => {
 		expect(byName('butter')?.quantity?.scalable).toBe(false);
 		expect(byName('secret')?.hidden).toBe(true);
 		expect(byName('Berry Sauce')?.reference).toBe('sauces/Berry Sauce');
-		expect(parsed.ingredients.find((i) => i.isReference)?.name).toBe('flour');
+		expect(parsed.ingredients.find((index) => index.isReference)?.name).toBe('flour');
 	});
 
 	it('reads cookware and timers', () => {
@@ -86,15 +86,16 @@ describe('parseRecipe', () => {
 
 	it('keeps sections, steps and notes in order', () => {
 		expect(parsed.sections.map((s) => s.name)).toEqual(['Batter', 'Cooking']);
-		const [first] = parsed.sections;
-		expect(first.content.map((c) => c.type)).toEqual(['step', 'note']);
-		expect(first.content[1]).toEqual({ type: 'note', text: "Don't overmix." });
-		const step = first.content[0].type === 'step' ? first.content[0].step : null;
+		const first = parsed.sections.at(0);
+		expect(first?.content.map((c) => c.type)).toEqual(['step', 'note']);
+		expect(first?.content.at(1)).toEqual({ type: 'note', text: "Don't overmix." });
+		const content = first?.content.at(0);
+		const step = content?.type === 'step' ? content.step : null;
 		expect(step?.number).toBe(1);
-		expect(step?.items[0]).toEqual({ type: 'text', value: 'Whisk ' });
-		expect(step?.items[1]).toEqual({ type: 'ingredient', index: 0 });
-		expect(step?.items.some((i) => i.type === 'cookware')).toBe(true);
-		expect(step?.items.some((i) => i.type === 'timer')).toBe(true);
+		expect(step?.items.at(0)).toEqual({ type: 'text', value: 'Whisk ' });
+		expect(step?.items.at(1)).toEqual({ type: 'ingredient', index: 0 });
+		expect(step?.items.some((item) => item.type === 'cookware')).toBe(true);
+		expect(step?.items.some((item) => item.type === 'timer')).toBe(true);
 		expect(parsed.warnings).toEqual(expect.arrayContaining([expect.stringContaining('servings')]));
 	});
 
@@ -122,7 +123,7 @@ describe('parseRecipe', () => {
 	});
 
 	it('reads text amounts', () => {
-		expect(parseRecipe('Add @salt{a pinch}.').ingredients[0].quantity).toEqual({
+		expect(parseRecipe('Add @salt{a pinch}.').ingredients.at(0)?.quantity).toEqual({
 			value: { kind: 'text', value: 'a pinch' },
 			unit: null,
 			scalable: false
@@ -136,7 +137,8 @@ describe('parseRecipe', () => {
 
 	it('keeps inline quantities such as oven temperatures', () => {
 		const hot = parseRecipe('Heat the #oven{} to 220 °C, or 2 cups.');
-		const step = hot.sections[0].content[0].type === 'step' ? hot.sections[0].content[0].step : null;
+		const content = hot.sections.at(0)?.content.at(0);
+		const step = content?.type === 'step' ? content.step : null;
 		expect(step?.items).toEqual([
 			{ type: 'text', value: 'Heat the ' },
 			{ type: 'cookware', index: 0 },
@@ -209,7 +211,13 @@ describe('parseServings', () => {
 		['0 people', null, 'people'],
 		['about 4', null, 'about 4'],
 		[{ a: 1 }, null, null],
-		['4 big\nportions', null, '4 big\nportions']
+		['4 big\nportions', null, '4 big\nportions'],
+		['4\nportions', 4, 'portions'],
+		['4 \u{2028} big', 4, 'big'],
+		['4 big\rportions', null, '4 big\rportions'],
+		['4 big\u{2028}portions', null, '4 big\u{2028}portions'],
+		['4 big\u{2029}portions', null, '4 big\u{2029}portions'],
+		[true, null, 'true']
 	])('%s', (input, servings, label) => {
 		expect(parseServings(input)).toEqual({ servings, label });
 	});
@@ -227,6 +235,7 @@ describe('cleanReport', () => {
 	it('strips markup and decodes entities', () => {
 		expect(cleanReport("<span style='x'>Warning:</span> key &#39;a&#39; &amp; &lt;b&gt;")).toEqual(["Warning: key 'a' & <b>"]);
 		expect(cleanReport('  ')).toEqual([]);
+		expect(cleanReport('a <b <c> d < e')).toEqual(['a  d < e']);
 	});
 });
 
@@ -243,15 +252,42 @@ describe('parser crashes', () => {
 	it('shows timers without an amount as text', () => {
 		for (const text of ['Wait ~rest{} then serve.', 'Wait ~{} then serve.', 'Wait ~rest then serve.', 'Wait ~{%min} then serve.']) {
 			const parsed = parseRecipe(text);
-			expect(parsed.warnings[0]).toMatch(/timers have no amount/);
-			expect(parsed.sections[0].content).toHaveLength(1);
+			expect(parsed.warnings.at(0)).toMatch(/timers have no amount/v);
+			expect(parsed.sections.at(0)?.content).toHaveLength(1);
 		}
-		expect(parseRecipe('Wait ~rest{} then serve.').sections[0].content[0]).toMatchObject({
+		expect(parseRecipe('Wait ~rest{} then serve.').sections.at(0)?.content.at(0)).toMatchObject({
 			step: { items: [{ type: 'text', value: 'Wait ≈rest{} then serve.' }] }
 		});
 		const mixed = parseRecipe('Wait ~rest{} and ~{5%minutes}.');
 		expect(mixed.timers).toHaveLength(1);
-		expect(mixed.timers[0].seconds).toBe(300);
+		expect(mixed.timers.at(0)?.seconds).toBe(300);
 		expect(parseRecipe('Add @salt.').warnings).toEqual([]);
+	});
+});
+
+// The regex that hideTimersWithoutAmount replaces, as [source, flags].
+const OLD_TIMER_WITHOUT_AMOUNT = [String.raw`~(?![^\n#@{}~]*\{[^\n}]*\d)`, 'g'] as const;
+
+describe('linear scans', () => {
+	it('hides the same timers as the old pattern', () => {
+		const pieces = ['~', '{', '}', '\n', '#', '@', '1', 'x', ' ', '%', '~rest', '{5%min}', '{%min}', '9'];
+		let state = 7;
+		for (let round = 0; round < 3000; round++) {
+			const text = Array.from({ length: round % 16 }, () => {
+				state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
+				return pieces[state % pieces.length];
+			}).join('');
+			expect(hideTimersWithoutAmount(text), text).toBe(text.replaceAll(new RegExp(...OLD_TIMER_WITHOUT_AMOUNT), '≈'));
+		}
+	});
+
+	it.each([
+		['timers', () => hideTimersWithoutAmount('~{'.repeat(25_000))],
+		['servings', () => parseServings(`${'1'.repeat(50_000)}\n`)],
+		['report tags', () => cleanReport('<'.repeat(50_000))]
+	])('reads 50,000 characters of %s in under 100 ms', (_, run) => {
+		const start = performance.now();
+		run();
+		expect(performance.now() - start).toBeLessThan(100);
 	});
 });

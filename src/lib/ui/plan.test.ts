@@ -36,7 +36,7 @@ describe('dates and weeks', () => {
 		expect(localIsoDate(new Date(2026, 11, 31, 0, 5))).toBe('2026-12-31');
 		expect(currentWeek(new Date(2026, 11, 4, 12))).toBe('2026-W49');
 		expect(currentWeek(new Date(2027, 0, 1, 12))).toBe('2026-W53');
-		expect(localIsoDate()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+		expect(localIsoDate()).toMatch(/^\d{4}-\d{2}-\d{2}$/v);
 		expect(isPlanWeek(currentWeek())).toBe(true);
 	});
 

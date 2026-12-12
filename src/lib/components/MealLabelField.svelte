@@ -19,7 +19,7 @@
 
 <Field>
 	<FieldLabel>Meal</FieldLabel>
-	<Select {items} bind:value={() => choice, (next) => (choice = next ?? choice)}>
+	<Select {items} bind:value={() => choice, (next: string | null) => (choice = next ?? choice)}>
 		<SelectTrigger>
 			<SelectValue />
 		</SelectTrigger>
@@ -34,7 +34,7 @@
 	</Select>
 </Field>
 {#if choice === CUSTOM_LABEL}
-	<Field invalid={problem ? true : undefined}>
+	<Field {...problem ? { invalid: true } : {}}>
 		<FieldLabel>Meal name</FieldLabel>
 		<Input bind:value={custom} placeholder="Brunch, picnic, party…" maxlength={MAX_MEAL_LABEL} />
 		<FieldError>{problem}</FieldError>

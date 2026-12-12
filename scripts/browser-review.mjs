@@ -36,19 +36,20 @@ const schemes = ['light', 'dark'];
 function audit(scope) {
 	const canvas = document.createElement('canvas');
 	canvas.width = canvas.height = 1;
-	const ctx = canvas.getContext('2d', { willReadFrequently: true });
+	const context = canvas.getContext('2d', { willReadFrequently: true });
 	const rgba = (css) => {
-		ctx.clearRect(0, 0, 1, 1);
-		ctx.fillStyle = '#000';
-		ctx.fillStyle = css;
-		ctx.fillRect(0, 0, 1, 1);
-		const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+		context.clearRect(0, 0, 1, 1);
+		context.fillStyle = '#000';
+		context.fillStyle = css;
+		context.fillRect(0, 0, 1, 1);
+		const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
 		return a === 0 ? [0, 0, 0, 0] : [r, g, b, a / 255];
 	};
 	const over = (top, bottom) => {
 		const a = top[3] + bottom[3] * (1 - top[3]);
-		if (a === 0) return [0, 0, 0, 0];
-		return [0, 1, 2].map((i) => (top[i] * top[3] + bottom[i] * bottom[3] * (1 - top[3])) / a).concat(a);
+		return a === 0
+			? [0, 0, 0, 0]
+			: [0, 1, 2].map((index) => (top[index] * top[3] + bottom[index] * bottom[3] * (1 - top[3])) / a).concat(a);
 	};
 	const lum = ([r, g, b]) => {
 		const c = [r, g, b].map((v) => {
@@ -62,83 +63,83 @@ function audit(scope) {
 		return Math.round(((l1 + 0.05) / (l2 + 0.05)) * 100) / 100;
 	};
 	const pageBg = rgba(getComputedStyle(document.body).backgroundColor);
-	const backdrop = (el) => {
+	const backdrop = (element) => {
 		const layers = [];
-		let image = false;
-		for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
+		let isImage = false;
+		for (let node = element; node && node.nodeType === 1; node = node.parentElement) {
 			const s = getComputedStyle(node);
-			if (s.backgroundImage !== 'none' && !s.backgroundImage.startsWith('url(')) image = true;
-			if (node.tagName === 'IMG') image = true;
+			if (s.backgroundImage !== 'none' && !s.backgroundImage.startsWith('url(')) isImage = true;
+			if (node.tagName === 'IMG') isImage = true;
 			const c = rgba(s.backgroundColor);
 			if (c[3] > 0) layers.push(c);
 			if (c[3] >= 1) break;
 		}
 		let bg = layers.at(-1)?.[3] >= 1 ? layers.pop() : over(layers.pop() ?? [0, 0, 0, 0], pageBg);
-		while (layers.length) bg = over(layers.pop(), bg);
-		return { bg, image };
+		while (layers.length > 0) bg = over(layers.pop(), bg);
+		return { bg, image: isImage };
 	};
-	const opacity = (el) => {
+	const opacity = (element) => {
 		let o = 1;
-		for (let node = el; node && node.nodeType === 1; node = node.parentElement) o *= Number(getComputedStyle(node).opacity);
+		for (let node = element; node && node.nodeType === 1; node = node.parentElement) o *= Number(getComputedStyle(node).opacity);
 		return o;
 	};
-	const visible = (el) => {
-		const r = el.getBoundingClientRect();
-		const s = getComputedStyle(el);
+	const visible = (element) => {
+		const r = element.getBoundingClientRect();
+		const s = getComputedStyle(element);
 		return (
 			r.width > 0 &&
 			r.height > 0 &&
 			s.visibility !== 'hidden' &&
-			!el.closest('[aria-hidden="true"], .visually-hidden, [data-slot="visually-hidden"]') &&
-			opacity(el) > 0.05
+			!element.closest('[aria-hidden="true"], .visually-hidden, [data-slot="visually-hidden"]') &&
+			opacity(element) > 0.05
 		);
 	};
-	const describe = (el) => {
-		const slot = el.getAttribute('data-slot');
-		const text = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('placeholder') || '')
+	const describe = (element) => {
+		const slot = element.getAttribute('data-slot');
+		const text = (element.getAttribute('aria-label') || element.textContent || element.getAttribute('placeholder') || '')
 			.trim()
-			.replace(/\s+/g, ' ')
+			.replaceAll(/\s+/g, ' ')
 			.slice(0, 40);
-		return `${el.tagName.toLowerCase()}${slot ? `[${slot}]` : ''}${el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : ''} "${text}"`;
+		return `${element.tagName.toLowerCase()}${slot ? `[${slot}]` : ''}${element.className && typeof element.className === 'string' ? '.' + element.className.split(' ', 1)[0] : ''} "${text}"`;
 	};
 	const root = scope ? document.querySelector(scope) : document.body;
 	const issues = [];
 	const seen = new Set();
-	for (const el of root.querySelectorAll('*')) {
-		if (!visible(el)) continue;
-		const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
-		const s = getComputedStyle(el);
-		const inputLike = el.matches('input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]), textarea, select');
-		if (own || (inputLike && (el.value || el.placeholder))) {
-			const { bg, image } = backdrop(el);
+	for (const element of root.querySelectorAll('*')) {
+		if (!visible(element)) continue;
+		const isOwn = [...element.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+		const s = getComputedStyle(element);
+		const inputLike = element.matches('input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]), textarea, select');
+		if (isOwn || (inputLike && (element.value || element.placeholder))) {
+			const { bg, image } = backdrop(element);
 			if (!image) {
 				const fg = over(
-					rgba(s.color).map((v, i) => (i === 3 ? v * opacity(el) : v)),
+					rgba(s.color).map((v, index) => (index === 3 ? v * opacity(element) : v)),
 					bg
 				);
-				const size = parseFloat(s.fontSize);
-				const large = size >= 24 || (size >= 18.66 && Number(s.fontWeight) >= 700);
-				const need = large ? 3 : 4.5;
+				const size = Number.parseFloat(s.fontSize);
+				const isLarge = size >= 24 || (size >= 18.66 && Number(s.fontWeight) >= 700);
+				const need = isLarge ? 3 : 4.5;
 				const r = ratio(fg, bg);
-				const disabled = el.closest('[data-disabled], :disabled, [aria-disabled="true"]');
-				if (r < need) issues.push({ kind: disabled ? 'text-disabled' : 'text', el: describe(el), ratio: r, need });
-				if (inputLike && el.placeholder && !el.value) {
-					const ph = getComputedStyle(el, '::placeholder');
+				const disabled = element.closest('[data-disabled], :disabled, [aria-disabled="true"]');
+				if (r < need) issues.push({ kind: disabled ? 'text-disabled' : 'text', el: describe(element), ratio: r, need });
+				if (inputLike && element.placeholder && !element.value) {
+					const ph = getComputedStyle(element, '::placeholder');
 					const pr = ratio(over(rgba(ph.color), bg), bg);
-					if (pr < 4.5) issues.push({ kind: 'placeholder', el: describe(el), ratio: pr, need: 4.5 });
+					if (pr < 4.5) issues.push({ kind: 'placeholder', el: describe(element), ratio: pr, need: 4.5 });
 				}
 			}
 		}
-		const slot = el.getAttribute('data-slot') ?? '';
-		if (/^(input|textarea|select-trigger|combobox-input|checkbox|switch|number-input|date-input|search-input)/.test(slot) || inputLike) {
-			const bw = parseFloat(s.borderTopWidth);
-			const key = el;
-			if (bw > 0 && !seen.has(key) && !el.closest('[data-disabled], :disabled')) {
+		const slot = element.getAttribute('data-slot') ?? '';
+		if (/^(checkbox|combobox-input|date-input|input|number-input|search-input|select-trigger|switch|textarea)/.test(slot) || inputLike) {
+			const bw = Number.parseFloat(s.borderTopWidth);
+			const key = element;
+			if (bw > 0 && !seen.has(key) && !element.closest('[data-disabled], :disabled')) {
 				seen.add(key);
-				const parentBg = backdrop(el.parentElement).bg;
+				const parentBg = backdrop(element.parentElement).bg;
 				const r = ratio(over(rgba(s.borderTopColor), parentBg), parentBg);
-				const fillR = ratio(backdrop(el).bg, parentBg);
-				if (r < 3 && fillR < 3) issues.push({ kind: 'edge', el: describe(el), ratio: r, need: 3 });
+				const fillR = ratio(backdrop(element).bg, parentBg);
+				if (r < 3 && fillR < 3) issues.push({ kind: 'edge', el: describe(element), ratio: r, need: 3 });
 			}
 		}
 	}
@@ -149,15 +150,15 @@ function overflow() {
 	const w = document.documentElement.clientWidth;
 	const wide = [];
 	if (document.documentElement.scrollWidth > w + 1) {
-		for (const el of document.querySelectorAll('body *')) {
-			const r = el.getBoundingClientRect();
+		for (const element of document.querySelectorAll('body *')) {
+			const r = element.getBoundingClientRect();
 			if (
 				r.right > w + 1 &&
 				r.width > 0 &&
-				getComputedStyle(el).position !== 'fixed' &&
-				!el.closest('[data-slot=visually-hidden], .visually-hidden')
+				getComputedStyle(element).position !== 'fixed' &&
+				!element.closest('[data-slot=visually-hidden], .visually-hidden')
 			) {
-				wide.push(`${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} right=${Math.round(r.right)}`);
+				wide.push(`${element.tagName.toLowerCase()}.${element.className.split(' ', 1)[0]} right=${Math.round(r.right)}`);
 			}
 		}
 	}
@@ -165,34 +166,35 @@ function overflow() {
 }
 
 function focusInfo() {
-	const el = document.activeElement;
-	if (!el || el === document.body) return null;
-	const s = getComputedStyle(el);
+	const element = document.activeElement;
+	if (!element || element === document.body) return null;
+	const s = getComputedStyle(element);
 	const name =
-		el.getAttribute('aria-label') ||
-		(el.getAttribute('aria-labelledby') &&
-			el
+		element.getAttribute('aria-label') ||
+		(element.getAttribute('aria-labelledby') &&
+			element
 				.getAttribute('aria-labelledby')
 				.split(' ')
 				.map((id) => document.getElementById(id)?.textContent ?? '')
 				.join(' ')) ||
-		(el.labels && el.labels[0]?.textContent) ||
-		el.textContent ||
-		el.getAttribute('title') ||
-		el.getAttribute('placeholder') ||
+		element.labels?.[0]?.textContent ||
+		element.textContent ||
+		element.getAttribute('title') ||
+		element.getAttribute('placeholder') ||
 		'';
-	const r = el.getBoundingClientRect();
+	const r = element.getBoundingClientRect();
 	const ringed = (node) => {
 		const st = getComputedStyle(node);
-		return (st.outlineStyle !== 'none' && parseFloat(st.outlineWidth) > 0) || st.boxShadow !== 'none';
+		return (st.outlineStyle !== 'none' && Number.parseFloat(st.outlineWidth) > 0) || st.boxShadow !== 'none';
 	};
-	let outline = ringed(el);
-	for (let n = el.parentElement, i = 0; !outline && n && n !== document.body && i < 6; n = n.parentElement, i++) outline = ringed(n);
-	const ring = false;
+	let isOutline = ringed(element);
+	for (let n = element.parentElement, index = 0; !isOutline && n && n !== document.body && index < 6; n = n.parentElement, index++)
+		isOutline = ringed(n);
+	const isRing = false;
 	return {
-		el: `${el.tagName.toLowerCase()}[${el.getAttribute('data-slot') ?? ''}]`,
-		name: name.trim().replace(/\s+/g, ' ').slice(0, 50),
-		indicator: outline || ring,
+		el: `${element.tagName.toLowerCase()}[${element.getAttribute('data-slot') ?? ''}]`,
+		name: name.trim().replaceAll(/\s+/g, ' ').slice(0, 50),
+		indicator: isOutline || isRing,
 		outlineColor: s.outlineColor,
 		inViewport: r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth,
 		hidden: r.width === 0 || r.height === 0
@@ -205,13 +207,13 @@ async function tabThrough(page) {
 		window.scrollTo(0, 0);
 	});
 	const stops = [];
-	for (let i = 0; i < 80; i++) {
+	for (let index = 0; index < 80; index++) {
 		await page.keyboard.press('Tab');
 		await page.waitForTimeout(30);
 		const info = await page.evaluate(focusInfo);
 		if (!info) break;
 		const key = `${info.el}|${info.name}`;
-		if (stops.length && stops[0].key === key) break;
+		if (stops.length > 0 && stops[0].key === key) break;
 		stops.push({ key, ...info });
 	}
 	return stops.map(({ key, ...rest }) => rest);
@@ -220,11 +222,11 @@ async function tabThrough(page) {
 const POPUP = '[role=dialog]:visible, [role=alertdialog]:visible, [role=menu]:visible, [role=listbox]:visible';
 
 async function inScope(page, locator) {
-	return locator.evaluate((el, src) => {
-		const fn = new Function(`return (${src})`)();
-		el.setAttribute('data-review-target', '');
-		const result = fn('[data-review-target]');
-		el.removeAttribute('data-review-target');
+	return locator.evaluate((element, source) => {
+		const function_ = new Function(`return (${source})`)();
+		element.dataset.reviewTarget = '';
+		const result = function_('[data-review-target]');
+		delete element.dataset.reviewTarget;
 		return result;
 	}, audit.toString());
 }
@@ -244,11 +246,11 @@ async function dialogFlow(page, prefix, flow) {
 		const vp = page.viewportSize();
 		result.inViewport = box.x >= 0 && box.y >= 0 && box.x + box.width <= vp.width + 1 && box.y + box.height <= vp.height + 1;
 		result.issues.push(...(await inScope(page, dialog)).map((x) => ({ state: 'open', ...x })));
-		for (let i = 0; i < 30; i++) {
+		for (let index = 0; index < 30; index++) {
 			await page.keyboard.press('Tab');
 			await page.waitForTimeout(30);
 			const info = await page.evaluate(focusInfo);
-			const inside = await dialog.evaluate((el) => el.contains(document.activeElement));
+			const inside = await dialog.evaluate((element) => element.contains(document.activeElement));
 			if (!inside) result.focusEscaped = info?.name ?? 'body';
 			if (!info || result.stops.some((s) => s.key === `${info.el}|${info.name}`)) break;
 			result.stops.push({ key: `${info.el}|${info.name}`, name: info.name, indicator: info.indicator });
@@ -273,7 +275,7 @@ async function dialogFlow(page, prefix, flow) {
 			await page.keyboard.press('ArrowUp');
 			await page.keyboard.press('Tab');
 			await page.keyboard.press('ArrowUp');
-			result.dateValue = await segments.first().evaluate((el) => el.closest('[data-slot=date-input]').textContent.trim());
+			result.dateValue = await segments.first().evaluate((element) => element.closest('[data-slot=date-input]').textContent.trim());
 			result.issues.push(...(await inScope(page, dialog)).map((x) => ({ state: 'date', ...x })));
 		}
 		const picker = dialog.locator('[data-slot=date-picker-trigger]:visible');
@@ -285,8 +287,12 @@ async function dialogFlow(page, prefix, flow) {
 			if (await calendar.count()) {
 				await page.keyboard.press('ArrowRight');
 				await page.waitForTimeout(100);
-				const cb = await calendar.boundingBox();
-				result.calendarInViewport = cb.x >= 0 && cb.y >= 0 && cb.x + cb.width <= vp.width + 1 && cb.y + cb.height <= vp.height + 1;
+				const callback = await calendar.boundingBox();
+				result.calendarInViewport =
+					callback.x >= 0 &&
+					callback.y >= 0 &&
+					callback.x + callback.width <= vp.width + 1 &&
+					callback.y + callback.height <= vp.height + 1;
 				result.calendarFocus = await page.evaluate(
 					() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent
 				);
@@ -306,7 +312,7 @@ async function dialogFlow(page, prefix, flow) {
 		}
 		result.closed = !(await page.locator('[role=dialog]:visible').count());
 	} catch (error) {
-		result.error = String(error).split('\n')[0];
+		result.error = String(error).split('\n', 1)[0];
 	}
 	result.issues = result.issues.filter((x) => x.kind !== 'text-disabled');
 	result.stops = result.stops.map(({ key, ...rest }) => rest);
@@ -331,11 +337,11 @@ const flows = [
 async function popups(page, name, prefix) {
 	const results = [];
 	const triggers = await page.locator('[aria-haspopup]:visible, [data-slot=date-input] input:visible, input[type=date]:visible').all();
-	for (const [i, trigger] of triggers.slice(0, 6).entries()) {
+	for (const [index, trigger] of triggers.slice(0, 6).entries()) {
 		const label = ((await trigger.getAttribute('aria-label')) ?? (await trigger.textContent()) ?? '').trim().slice(0, 30);
 		try {
 			await trigger.focus();
-			const isDate = await trigger.evaluate((el) => el.tagName === 'INPUT');
+			const isDate = await trigger.evaluate((element) => element.tagName === 'INPUT');
 			if (isDate) {
 				await trigger.press('ArrowUp');
 				results.push({ trigger: label || 'date', kind: 'date-input', value: await trigger.inputValue() });
@@ -351,18 +357,18 @@ async function popups(page, name, prefix) {
 			}
 			const box = await popup.boundingBox();
 			const vp = page.viewportSize();
-			const topLayer = await popup.evaluate((el) => {
+			const topLayer = await popup.evaluate((element) => {
 				try {
-					return el.matches(':popover-open') || el.matches(':modal') || !!el.closest(':popover-open, :modal');
+					return element.matches(':popover-open') || element.matches(':modal') || !!element.closest(':popover-open, :modal');
 				} catch {
 					return false;
 				}
 			});
-			const focusInside = await popup.evaluate((el) => el.contains(document.activeElement));
+			const focusInside = await popup.evaluate((element) => element.contains(document.activeElement));
 			await page.keyboard.press('ArrowDown');
 			await page.waitForTimeout(80);
 			const issues = await page.evaluate(audit, null);
-			const shot = `${out}/${prefix}-popup${i}.png`;
+			const shot = `${out}/${prefix}-popup${index}.png`;
 			await page.screenshot({ path: shot });
 			results.push({
 				trigger: label,
@@ -377,7 +383,7 @@ async function popups(page, name, prefix) {
 			const stillOpen = await page.locator(POPUP).count();
 			if (stillOpen) results.at(-1).escapeClosed = false;
 		} catch (error) {
-			results.push({ trigger: label, error: String(error).split('\n')[0] });
+			results.push({ trigger: label, error: String(error).split('\n', 1)[0] });
 			await page.keyboard.press('Escape').catch(() => {});
 		}
 	}
@@ -393,20 +399,20 @@ async function hoverStates(page) {
 		try {
 			await button.hover({ timeout: 500 });
 			await page.waitForTimeout(160);
-			const found = await button.evaluate((el, src) => {
-				const fn = new Function(`return (${src})`)();
-				el.setAttribute('data-review-target', '');
-				const result = fn('[data-review-target]');
-				el.removeAttribute('data-review-target');
+			const found = await button.evaluate((element, source) => {
+				const function_ = new Function(`return (${source})`)();
+				element.dataset.reviewTarget = '';
+				const result = function_('[data-review-target]');
+				delete element.dataset.reviewTarget;
 				return result;
 			}, audit.toString());
 			for (const issue of found) if (issue.kind !== 'text-disabled') issues.push({ state: 'hover', ...issue });
 			await button.focus();
-			const focus = await button.evaluate((el, src) => {
-				const fn = new Function(`return (${src})`)();
-				el.setAttribute('data-review-target', '');
-				const result = fn('[data-review-target]');
-				el.removeAttribute('data-review-target');
+			const focus = await button.evaluate((element, source) => {
+				const function_ = new Function(`return (${source})`)();
+				element.dataset.reviewTarget = '';
+				const result = function_('[data-review-target]');
+				delete element.dataset.reviewTarget;
 				return result;
 			}, audit.toString());
 			for (const issue of focus) if (issue.kind !== 'text-disabled') issues.push({ state: 'focus', ...issue });
@@ -418,11 +424,11 @@ async function hoverStates(page) {
 
 async function ringContrast(page) {
 	return page.evaluate(() => {
-		const el = document.createElement('div');
-		document.body.append(el);
-		el.style.color = 'var(--ui-ring)';
-		const ring = getComputedStyle(el).color;
-		el.remove();
+		const element = document.createElement('div');
+		document.body.append(element);
+		element.style.color = 'var(--ui-ring)';
+		const ring = getComputedStyle(element).color;
+		element.remove();
 		return { ring, bg: getComputedStyle(document.body).backgroundColor };
 	});
 }
@@ -472,7 +478,7 @@ for (const [vpName, viewport, mobile] of viewports) {
 				entry.hover.length +
 				entry.unnamed.length +
 				entry.noIndicator.length +
-				(entry.overflow.wide.length ? 1 : 0);
+				(entry.overflow.wide.length > 0 ? 1 : 0);
 			console.log(`${prefix}: ${n} issue(s), ${entry.tab.length} tab stops, ${entry.popups.length} popups`);
 		}
 		await context.close();

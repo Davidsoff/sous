@@ -1,8 +1,8 @@
 import type { Menu, MenuEntry } from './menu';
 import type { Quantity } from './types';
 
-export const DINNER_SERVINGS = 'dinner servings';
-export const DINNER_SERVINGS_BY_DAY = 'dinner servings by day';
+const DINNER_SERVINGS = 'dinner servings';
+const DINNER_SERVINGS_BY_DAY = 'dinner servings by day';
 export const MAX_SERVINGS = 100;
 
 export interface DinnerServings {
@@ -10,11 +10,11 @@ export interface DinnerServings {
 	days: Record<string, number>;
 }
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/v;
 
 export function servingsCount(value: unknown): number | null {
 	const number = typeof value === 'string' || typeof value === 'number' ? Number(value) : NaN;
-	return Number.isInteger(number) && number >= 1 && number <= MAX_SERVINGS ? number : null;
+	return Number.isSafeInteger(number) && number >= 1 && number <= MAX_SERVINGS ? number : null;
 }
 
 export function isDinner(label: string | null): boolean {
@@ -38,11 +38,11 @@ export function resolveDinner(settings: DinnerServings, date: string): number | 
 }
 
 export function withDinnerServings(meta: Record<string, unknown>, settings: DinnerServings): Record<string, unknown> {
-	const days = Object.entries(settings.days).sort(([a], [b]) => a.localeCompare(b));
+	const days = Object.entries(settings.days).toSorted(([a], [b]) => a.localeCompare(b));
 	return {
 		...meta,
 		[DINNER_SERVINGS]: settings.week ?? undefined,
-		[DINNER_SERVINGS_BY_DAY]: days.length ? Object.fromEntries(days) : undefined
+		[DINNER_SERVINGS_BY_DAY]: days.length > 0 ? Object.fromEntries(days) : undefined
 	};
 }
 
@@ -56,17 +56,17 @@ export function isServingsUnit(unit: string | null | undefined): boolean {
 }
 
 export function servingsLabel(servings: number): string {
-	return `${servings} ${servings === 1 ? 'serving' : 'servings'}`;
+	return `${String(servings)} ${servings === 1 ? 'serving' : 'servings'}`;
 }
 
 // With no servings to use, an entry goes back to the recipe's own servings.
-export function dinnerEntry(entry: MenuEntry, servings: number | null, scalable: (path: string) => boolean): MenuEntry {
-	if (entry.kind !== 'recipe' || !scalable(entry.path)) return entry;
+export function dinnerEntry(entry: MenuEntry, servings: number | null, isScalable: (path: string) => boolean): MenuEntry {
+	if (entry.kind !== 'recipe' || !isScalable(entry.path)) return entry;
 	if (servings !== null) return { ...entry, quantity: servingsAmount(servings) };
 	return entry.quantity && isServingsUnit(entry.quantity.unit) ? { ...entry, quantity: null } : entry;
 }
 
-export function applyDinnerServings(menu: Menu, dates: string[], scalable: (path: string) => boolean): Menu {
+export function applyDinnerServings(menu: Menu, dates: string[], isScalable: (path: string) => boolean): Menu {
 	const settings = dinnerServings(menu.meta);
 	return {
 		...menu,
@@ -76,7 +76,7 @@ export function applyDinnerServings(menu: Menu, dates: string[], scalable: (path
 			return {
 				...day,
 				meals: day.meals.map((meal) =>
-					isDinner(meal.label) ? { ...meal, entries: meal.entries.map((entry) => dinnerEntry(entry, servings, scalable)) } : meal
+					isDinner(meal.label) ? { ...meal, entries: meal.entries.map((entry) => dinnerEntry(entry, servings, isScalable)) } : meal
 				)
 			};
 		})

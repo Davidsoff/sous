@@ -43,7 +43,7 @@ function server() {
 
 function show(data: Partial<typeof base> = {}) {
 	render(OverlayHost);
-	render(Page, { data: { ...base, ...data } as PageProps['data'], params: {}, form: undefined } as unknown as PageProps);
+	render(Page, { data: { ...base, ...data } as PageProps['data'], params: {}, form: undefined });
 }
 
 const source = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Cooklang' });
@@ -78,12 +78,16 @@ describe('new recipe page', () => {
 			})
 		);
 		show({ draft: true });
-		await waitFor(() => expect(source().value).toBe('---\ntitle: Tea\n---\n\nBrew @tea{1%bag}.'));
+		await waitFor(() => {
+			expect(source().value).toBe('---\ntitle: Tea\n---\n\nBrew @tea{1%bag}.');
+		});
 		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe('Tea');
 		expect(screen.getByRole('note', { name: 'Import warnings' }).textContent).toContain('No servings found');
 		await user.type(screen.getByRole('combobox', { name: 'Folder' }), 'Drinks');
 		await user.click(screen.getByRole('button', { name: 'Save recipe' }));
-		await waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/recipes/Drinks/Tea'));
+		await waitFor(() => {
+			expect(kit.navigate).toHaveBeenCalledWith('/recipes/Drinks/Tea');
+		});
 		expect(fetch).toHaveBeenCalledWith(
 			'/api/photos/Drinks/Tea',
 			expect.objectContaining({ method: 'POST', body: JSON.stringify({ url: 'https://example.com/tea.jpg' }) })

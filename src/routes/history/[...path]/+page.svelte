@@ -25,7 +25,7 @@
 	let selected = $state<string | null>(null);
 	let revision = $state<Revision | null>(null);
 	let loadError = $state<string | null>(null);
-	let restoring = $state(false);
+	let isRestoring = $state(false);
 	const entry = $derived(data.history.find((item) => item.hash === selected) ?? null);
 	const changes = $derived(revision ? lineDiff(revision.text, data.text) : []);
 	const isCurrent = $derived(revision !== null && revision.text === data.text);
@@ -54,9 +54,9 @@
 			agentConfirm: `Replaces the recipe ${data.title} with version ${shortHash(hash)}`
 		});
 		if (!yes) return;
-		restoring = true;
+		isRestoring = true;
 		const body = { text, message: restoreMessage(data.path, hash) };
-		await mutate(() => api(recipeUrl(data.path, '/api/recipes'), { method: 'PUT', json: body }).finally(() => (restoring = false)), {
+		await mutate(() => api(recipeUrl(data.path, '/api/recipes'), { method: 'PUT', json: body }).finally(() => (isRestoring = false)), {
 			failure: `Couldn’t restore ${data.title}`,
 			success: `Restored ${data.title} to version ${shortHash(hash)}`,
 			after: () => navigate(recipeUrl(data.path))
@@ -110,7 +110,7 @@
 					{#if isCurrent}
 						<p class="hint">This is the current version.</p>
 					{:else}
-						<Button data-variant="solid" onclick={() => void restore()} disabled={restoring}>Restore this version</Button>
+						<Button data-variant="solid" onclick={() => void restore()} disabled={isRestoring}>Restore this version</Button>
 					{/if}
 				</header>
 

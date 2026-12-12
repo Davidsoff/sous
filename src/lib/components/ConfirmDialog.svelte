@@ -1,19 +1,5 @@
 <script lang="ts" module>
-	import { createConfirm } from '@ui-sdk/svelte/alert-dialog';
-
-	export interface ConfirmQuestion {
-		title: string;
-		description?: string;
-		confirmLabel: string;
-		cancelLabel?: string;
-		agentConfirm: string;
-	}
-
-	export function createConfirmDialog() {
-		return createConfirm<ConfirmQuestion>();
-	}
-
-	export type ConfirmDialogAsk = ReturnType<typeof createConfirmDialog>;
+	export { createConfirmDialog, type ConfirmDialogAsk, type ConfirmQuestion } from './confirm-dialog.svelte';
 </script>
 
 <script lang="ts">
@@ -26,6 +12,7 @@
 		AlertDialogTitle
 	} from '@ui-sdk/svelte/alert-dialog';
 	import type { DialogContentState } from '@ui-sdk/svelte/dialog';
+	import type { ConfirmDialogAsk, ConfirmQuestion } from './confirm-dialog.svelte';
 
 	interface Props {
 		ask: ConfirmDialogAsk;

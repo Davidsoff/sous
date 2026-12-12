@@ -67,8 +67,8 @@ describe('arrangeGroups', () => {
 			]),
 			false
 		);
-		expect(result[0].rows.map((r) => `${r.name}${r.checked ? '+' : ''}`)).toEqual(['Apples', 'Carrots', 'Basil+']);
-		expect(groups[0].rows[1].checked).toBe(false);
+		expect(result.at(0)?.rows.map((r) => `${r.name}${r.checked ? '+' : ''}`)).toEqual(['Apples', 'Carrots', 'Basil+']);
+		expect(groups.at(0)?.rows.at(1)?.checked).toBe(false);
 	});
 
 	it('hides checked rows and groups left empty', () => {
@@ -108,9 +108,13 @@ describe('quantitiesText and rowNotes', () => {
 	});
 
 	it('lists amounts, optional amounts, recipes and pantry stock', () => {
-		expect(
-			rowNotes(row('Flour', { quantities: [q(500, 'g')], optionalQuantities: [q(1, 'tbsp')], sources: ['Bread', 'Pizza'], pantry: '1 kg' }))
-		).toEqual(['500 g', '1 tbsp optional', 'For Bread, Pizza', 'In pantry: 1 kg']);
+		const flour = row('Flour', {
+			quantities: [q(500, 'g')],
+			optionalQuantities: [q(1, 'tbsp')],
+			sources: ['Bread', 'Pizza'],
+			pantry: '1 kg'
+		});
+		expect(rowNotes(flour)).toEqual(['500 g', '1 tbsp optional', 'For Bread, Pizza', 'In pantry: 1 kg']);
 	});
 
 	it('says an item was added by hand instead of listing it as a recipe', () => {
@@ -129,7 +133,7 @@ describe('menuHint', () => {
 		expect(menuHint(null)).toBe('Week menu');
 		expect(menuHint(q(2))).toBe('Week menu × 2');
 		expect(menuHint(q(6, 'servings'))).toBe('Week menu · 6 servings');
-		expect(menuHint(q(2, ' '))).toMatch(/^Week menu × 2/);
+		expect(menuHint(q(2, ' '))).toMatch(/^Week menu × 2/v);
 		expect(menuHint({ value: { kind: 'text', value: 'lots' }, unit: null, scalable: false })).toBe('Week menu × lots');
 	});
 });
@@ -184,20 +188,38 @@ describe('aisleOptions and aisleOf', () => {
 	});
 });
 
+function visibleDocument(): EventTarget & { visibilityState: DocumentVisibilityState } {
+	return Object.assign(new EventTarget(), { visibilityState: 'visible' as const });
+}
+
+function setup(isBusy = false) {
+	vi.useFakeTimers();
+	const target = new EventTarget();
+	const document_ = visibleDocument();
+	const pending: (() => void)[] = [];
+	const refresh = vi.fn(async () => {
+		await new Promise<void>((resolve) => {
+			pending.push(resolve);
+		});
+	});
+	const onError = vi.fn();
+	const state = { busy: isBusy };
+	const stop = startAutoRefresh({ refresh, busy: () => state.busy, onError, interval: 1000, target, document: document_ });
+	return {
+		target,
+		doc: document_,
+		refresh,
+		onError,
+		stop,
+		state,
+		finish: () => {
+			pending.at(-1)?.();
+		}
+	};
+}
+
 describe('startAutoRefresh', () => {
 	afterEach(() => vi.useRealTimers());
-
-	function setup(busy = false) {
-		vi.useFakeTimers();
-		const target = new EventTarget();
-		const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' as DocumentVisibilityState });
-		let resolve: () => void = () => {};
-		const refresh = vi.fn(() => new Promise<void>((r) => (resolve = r)));
-		const onError = vi.fn();
-		const state = { busy };
-		const stop = startAutoRefresh({ refresh, busy: () => state.busy, onError, interval: 1000, target, document: doc });
-		return { target, doc, refresh, onError, stop, state, finish: () => resolve() };
-	}
 
 	it('refreshes on an interval, on focus and when the page becomes visible', async () => {
 		const { target, doc, refresh, finish, stop } = setup();
@@ -241,13 +263,13 @@ describe('startAutoRefresh', () => {
 	it('reports a failed refresh and tries again later', async () => {
 		vi.useFakeTimers();
 		const target = new EventTarget();
-		const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' as DocumentVisibilityState });
+		const document_ = visibleDocument();
 		const error = new Error('offline');
 		const refresh = vi.fn(async () => {
 			throw error;
 		});
 		const onError = vi.fn();
-		const stop = startAutoRefresh({ refresh, busy: () => false, onError, target, document: doc });
+		const stop = startAutoRefresh({ refresh, busy: () => false, onError, target, document: document_ });
 		await vi.advanceTimersByTimeAsync(29_999);
 		expect(refresh).not.toHaveBeenCalled();
 		await vi.advanceTimersByTimeAsync(1);

@@ -1,9 +1,9 @@
-import { matchAisle, normalizeName, type AisleIndex } from './aisle';
+import { matchAisle, normalizeName, type AisleIndex, type AisleMatch } from './aisle';
 import { isServingsUnit } from './dinner';
 import type { Menu } from './menu';
 import { findPantryItem, type PantryItem } from './pantry';
 import { addQuantities, firstNumber, parseQuantity, quantityText, scaleQuantity } from './quantity';
-import type { ShoppingEntry, ShoppingRef } from './shopping';
+import type { ShoppingEntry, ShoppingReference } from './shopping';
 import type { ParsedRecipe, Quantity } from './types';
 import { amountInBase, unitKey } from './units';
 
@@ -28,7 +28,7 @@ export interface CollectResult {
 const MAX_DEPTH = 8;
 
 function yields(recipe: ParsedRecipe): Quantity[] {
-	const raw = recipe.meta.custom.yield;
+	const { yield: raw } = recipe.meta.custom;
 	// A missing yield parses to a quantity without a unit, and such a yield never matches.
 	const list = Array.isArray(raw) ? raw : [raw];
 	return list.map((item) => parseQuantity(String(item))).filter((q): q is Quantity => q !== null);
@@ -42,8 +42,7 @@ export function referenceFactor(
 	defaultServings: number | null = null
 ): { factor: number; warning: string | null } {
 	if (!quantity) {
-		if (defaultServings === null) return { factor: 1, warning: null };
-		return { factor: defaultServings / (recipe.meta.servings ?? 1), warning: null };
+		return { factor: defaultServings === null ? 1 : defaultServings / (recipe.meta.servings ?? 1), warning: null };
 	}
 	const amount = firstNumber(quantity.value);
 	if (amount === null) return { factor: 1, warning: null };
@@ -51,10 +50,9 @@ export function referenceFactor(
 	if (isServingsUnit(quantity.unit)) return { factor: amount / (recipe.meta.servings ?? 1), warning: null };
 	const match = yields(recipe).find((y) => unitKey(y.unit) === unitKey(quantity.unit));
 	const yieldAmount = match ? firstNumber(match.value) : null;
-	if (!match || !yieldAmount) {
-		return { factor: 1, warning: `No yield in ${quantity.unit} to scale ${recipe.meta.title ?? 'a recipe'} by` };
-	}
-	return { factor: amountInBase(amount, quantity.unit) / amountInBase(yieldAmount, match.unit), warning: null };
+	return match && yieldAmount
+		? { factor: amountInBase(amount, quantity.unit) / amountInBase(yieldAmount, match.unit), warning: null }
+		: { factor: 1, warning: `No yield in ${quantity.unit} to scale ${recipe.meta.title ?? 'a recipe'} by` };
 }
 
 // A plain number multiplies the whole menu; `%servings` replaces the menu's default
@@ -64,7 +62,8 @@ export function menuScale(
 	quantity: Quantity | null,
 	label: string
 ): { scale: number; servings: number | null; warning: string | null } {
-	const servings = typeof menu.meta.servings === 'number' ? menu.meta.servings : null;
+	const { servings: metaServings } = menu.meta;
+	const servings = typeof metaServings === 'number' ? metaServings : null;
 	const amount = quantity ? firstNumber(quantity.value) : null;
 	if (!quantity || amount === null) return { scale: 1, servings, warning: null };
 	if (!quantity.unit?.trim()) return { scale: amount, servings, warning: null };
@@ -79,23 +78,23 @@ function recipeTitle(path: string, recipe: ParsedRecipe): string {
 export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoader): Promise<CollectResult> {
 	const result: CollectResult = { needs: [], missing: [], warnings: [] };
 
-	const expandRecipe = async (path: string, recipe: ParsedRecipe, factor: number, optional: boolean, trail: string[]) => {
+	const expandRecipe = async (path: string, recipe: ParsedRecipe, factor: number, isOptional: boolean, trail: string[]) => {
 		const source = recipeTitle(path, recipe);
 		for (const ingredient of recipe.ingredients) {
 			if (ingredient.hidden || ingredient.optional) continue;
 			const quantity = scaleQuantity(ingredient.quantity, factor);
 			if (ingredient.reference) {
-				await expandPath(ingredient.reference, quantity, optional, trail, null);
+				await expandPath(ingredient.reference, quantity, isOptional, trail, null);
 				continue;
 			}
-			result.needs.push({ name: ingredient.name, quantity, optional, source });
+			result.needs.push({ name: ingredient.name, quantity, optional: isOptional, source });
 		}
 	};
 
 	const expandPath = async (
 		path: string,
 		quantity: Quantity | null,
-		optional: boolean,
+		isOptional: boolean,
 		trail: string[],
 		defaultServings: number | null,
 		scale = 1
@@ -111,38 +110,38 @@ export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoa
 		}
 		const { factor, warning } = referenceFactor(recipe, quantity, defaultServings);
 		if (warning) result.warnings.push(warning);
-		await expandRecipe(path, recipe, factor * scale, optional, [...trail, path]);
+		await expandRecipe(path, recipe, factor * scale, isOptional, [...trail, path]);
+	};
+
+	const expandMenu = async (menu: Menu, ref: ShoppingReference) => {
+		const label = ref.path.replace(/\.menu$/v, '');
+		const { scale, servings, warning } = menuScale(menu, ref.quantity, label);
+		if (warning) result.warnings.push(warning);
+		const entries = menu.days.flatMap((day) => day.meals.flatMap((meal) => meal.entries));
+		for (const entry of entries) {
+			if (entry.kind === 'recipe') {
+				await expandPath(entry.path, entry.quantity, ref.optional, [], servings, scale);
+			} else {
+				const quantity = scaleQuantity(entry.quantity, scale);
+				result.needs.push({ name: entry.name, quantity, optional: ref.optional, source: label });
+			}
+		}
 	};
 
 	// Only optional children are expanded, so a ref's own flag says whether it is optional.
-	const expandRef = async (ref: ShoppingRef) => {
-		const isOptional = ref.optional;
+	const expandReference = async (ref: ShoppingReference) => {
 		const menu = await loader.menu(ref.path);
 		if (menu) {
-			const label = ref.path.replace(/\.menu$/, '');
-			const { scale, servings, warning } = menuScale(menu, ref.quantity, label);
-			if (warning) result.warnings.push(warning);
-			for (const day of menu.days) {
-				for (const meal of day.meals) {
-					for (const entry of meal.entries) {
-						if (entry.kind === 'recipe') {
-							await expandPath(entry.path, entry.quantity, isOptional, [], servings, scale);
-						} else {
-							const quantity = scaleQuantity(entry.quantity, scale);
-							result.needs.push({ name: entry.name, quantity, optional: isOptional, source: label });
-						}
-					}
-				}
-			}
+			await expandMenu(menu, ref);
 		} else {
-			await expandPath(ref.path, ref.quantity, isOptional, [], null);
+			await expandPath(ref.path, ref.quantity, ref.optional, [], null);
 		}
 		const source = ref.path.split('/').pop() ?? ref.path;
 		for (const selection of ref.selections) {
 			result.needs.push({ name: selection.name, quantity: selection.quantity, optional: true, source });
 		}
 		for (const child of ref.children) {
-			if (child.optional) await expandRef(child);
+			if (child.optional) await expandReference(child);
 		}
 	};
 
@@ -150,7 +149,7 @@ export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoa
 		if (entry.kind === 'item') {
 			result.needs.push({ name: entry.name, quantity: entry.quantity, optional: false, source: ADDED_BY_HAND });
 		} else {
-			await expandRef(entry);
+			await expandReference(entry);
 		}
 	}
 	return result;
@@ -179,8 +178,8 @@ interface Building {
 	name: string;
 	sources: string[];
 	optionalOnly: boolean;
-	required: Array<Quantity | null>;
-	optional: Array<Quantity | null>;
+	required: (Quantity | null)[];
+	optional: (Quantity | null)[];
 	categoryIndex: number;
 	itemIndex: number;
 	category: string;
@@ -190,58 +189,64 @@ interface Building {
 export const ADDED_BY_HAND = 'Added by hand';
 export const OTHER = 'Other';
 
+function emptyBuilding(key: string, need: Need, match: AisleMatch | null): Building {
+	return {
+		key,
+		name: match ? match.commonName : need.name.trim(),
+		sources: [],
+		optionalOnly: true,
+		required: [],
+		optional: [],
+		categoryIndex: match ? match.categoryIndex : Number.MAX_SAFE_INTEGER,
+		itemIndex: match ? match.itemIndex : 0,
+		category: match ? match.category : OTHER,
+		names: new Set()
+	};
+}
+
+function toRow(building: Building, pantry: PantryItem[], checked: Map<string, boolean>): ShoppingRow {
+	const { key, name, sources, optionalOnly } = building;
+	const names = [...new Set([key, ...building.names])];
+	const inPantry = [name, ...building.names].map((n) => findPantryItem(pantry, n)).find(Boolean);
+	return {
+		key,
+		name,
+		quantities: addQuantities(building.required),
+		optionalQuantities: addQuantities(building.optional),
+		sources,
+		optionalOnly,
+		checked: names.some((n) => checked.get(n) === true),
+		pantry: inPantry ? quantityText(inPantry.quantity) || 'in stock' : null,
+		names
+	};
+}
+
 export function buildShoppingList(needs: Need[], aisle: AisleIndex, pantry: PantryItem[], checked: Map<string, boolean>): ShoppingGroup[] {
 	const rows = new Map<string, Building>();
 	for (const need of needs) {
 		const match = matchAisle(aisle, need.name);
 		const key = normalizeName(match ? match.commonName : need.name);
-		let building = rows.get(key);
-		if (!building) {
-			building = {
-				key,
-				name: match ? match.commonName : need.name.trim(),
-				sources: [],
-				optionalOnly: true,
-				required: [],
-				optional: [],
-				categoryIndex: match ? match.categoryIndex : Number.MAX_SAFE_INTEGER,
-				itemIndex: match ? match.itemIndex : 0,
-				category: match ? match.category : OTHER,
-				names: new Set()
-			};
-			rows.set(key, building);
-		}
+		const building = rows.get(key) ?? emptyBuilding(key, need, match);
+		rows.set(key, building);
 		building.names.add(normalizeName(need.name));
 		(need.optional ? building.optional : building.required).push(need.quantity);
 		if (!need.optional) building.optionalOnly = false;
 		if (!building.sources.includes(need.source)) building.sources.push(need.source);
 	}
 
-	const groups = new Map<string, { index: number; rows: Array<{ itemIndex: number; row: ShoppingRow }> }>();
+	const groups = new Map<string, { index: number; rows: { itemIndex: number; row: ShoppingRow }[] }>();
 	for (const building of rows.values()) {
-		const { key, name, sources, optionalOnly } = building;
-		const names = [...new Set([key, ...building.names])];
-		const inPantry = [name, ...building.names].map((n) => findPantryItem(pantry, n)).find(Boolean);
-		const row: ShoppingRow = {
-			key,
-			name,
-			quantities: addQuantities(building.required),
-			optionalQuantities: addQuantities(building.optional),
-			sources,
-			optionalOnly,
-			checked: names.some((n) => checked.get(n) === true),
-			pantry: inPantry ? quantityText(inPantry.quantity) || 'in stock' : null,
-			names
-		};
 		const group = groups.get(building.category) ?? { index: building.categoryIndex, rows: [] };
-		group.rows.push({ itemIndex: building.itemIndex, row });
+		group.rows.push({ itemIndex: building.itemIndex, row: toRow(building, pantry, checked) });
 		groups.set(building.category, group);
 	}
 
-	return [...groups.entries()]
-		.sort(([a, ga], [b, gb]) => ga.index - gb.index || a.localeCompare(b))
-		.map(([name, group]) => ({
-			name,
-			rows: group.rows.sort((a, b) => a.itemIndex - b.itemIndex || a.row.name.localeCompare(b.row.name)).map((b) => b.row)
-		}));
+	return [...groups]
+		.toSorted(([a, ga], [b, gb]) => ga.index - gb.index || a.localeCompare(b))
+		.map(([name, group]) => {
+			return {
+				name,
+				rows: group.rows.toSorted((a, b) => a.itemIndex - b.itemIndex || a.row.name.localeCompare(b.row.name)).map((b) => b.row)
+			};
+		});
 }

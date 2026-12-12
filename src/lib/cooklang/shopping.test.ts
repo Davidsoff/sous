@@ -1,54 +1,54 @@
 import { describe, expect, it } from 'vitest';
 import { parseQuantity } from './quantity';
-import {
-	checkLine,
-	compactChecked,
-	parseChecked,
-	parseShoppingList,
-	serializeShoppingList,
-	type ShoppingEntry,
-	type ShoppingRef
-} from './shopping';
+import { checkLine, compactChecked, parseChecked, parseShoppingList, serializeShoppingList, type ShoppingReference } from './shopping';
 
-const spec = `./Plans/3 Day Plan I
-  ./Breakfast/Mexican Style Burrito{2}
-    ./Components/Guacamole{2}
-    ./Components/Beans{2}
-  ./Salads/Boring{2}
-  ./Slowcooker/Slow-cooker beef stew{0.5}
-olive oil{4%l}
-salt
--- remember to check the pantry
-`;
+const spec = [
+	'./Plans/3 Day Plan I',
+	'  ./Breakfast/Mexican Style Burrito{2}',
+	'    ./Components/Guacamole{2}',
+	'    ./Components/Beans{2}',
+	'  ./Salads/Boring{2}',
+	'  ./Slowcooker/Slow-cooker beef stew{0.5}',
+	'olive oil{4%l}',
+	'salt',
+	'-- remember to check the pantry',
+	''
+].join('\n');
 
-const selections = `./Breakfast/Eggs on toast{2}
-  ? chilli flakes{2%pinch}
-  ? ./sauces/chimichurri{2}
-    ? parsley
-  ./Components/Salsa{2}
-./Salads/Boring{2}
-	  indented free{1}
-? top-level question
-`;
+const selections = [
+	'./Breakfast/Eggs on toast{2}',
+	'  ? chilli flakes{2%pinch}',
+	'  ? ./sauces/chimichurri{2}',
+	'    ? parsley',
+	'  ./Components/Salsa{2}',
+	'./Salads/Boring{2}',
+	'\t  indented free{1}',
+	'? top-level question',
+	''
+].join('\n');
 
-const ref = (path: string, quantity: string | null, children: ShoppingEntry[] = [], extra: object = {}): ShoppingRef => ({
-	kind: 'ref',
-	path,
-	quantity: parseQuantity(quantity),
-	optional: false,
-	selections: [],
-	children: children as ShoppingRef[],
-	...extra
-});
+const ref = (path: string, quantity: string | null, options: Partial<ShoppingReference> = {}): ShoppingReference => {
+	return {
+		kind: 'ref',
+		path,
+		quantity: parseQuantity(quantity),
+		optional: false,
+		selections: [],
+		children: [],
+		...options
+	};
+};
 
 describe('parseShoppingList', () => {
 	it('reads the spec example', () => {
+		const burrito = ref('Breakfast/Mexican Style Burrito', '2', {
+			children: [ref('Components/Guacamole', '2'), ref('Components/Beans', '2')]
+		});
+		const plan = ref('Plans/3 Day Plan I', null, {
+			children: [burrito, ref('Salads/Boring', '2'), ref('Slowcooker/Slow-cooker beef stew', '0.5')]
+		});
 		expect(parseShoppingList(spec)).toEqual([
-			ref('Plans/3 Day Plan I', null, [
-				ref('Breakfast/Mexican Style Burrito', '2', [ref('Components/Guacamole', '2'), ref('Components/Beans', '2')]),
-				ref('Salads/Boring', '2'),
-				ref('Slowcooker/Slow-cooker beef stew', '0.5')
-			]),
+			plan,
 			{ kind: 'item', name: 'olive oil', quantity: parseQuantity('4%l') },
 			{ kind: 'item', name: 'salt', quantity: null }
 		]);
@@ -57,15 +57,13 @@ describe('parseShoppingList', () => {
 	it('reads selection lines and optional references', () => {
 		const entries = parseShoppingList(selections);
 		expect(entries[0]).toEqual(
-			ref(
-				'Breakfast/Eggs on toast',
-				'2',
-				[
-					ref('sauces/chimichurri', '2', [], { optional: true, selections: [{ name: 'parsley', quantity: null }] }),
+			ref('Breakfast/Eggs on toast', '2', {
+				children: [
+					ref('sauces/chimichurri', '2', { optional: true, selections: [{ name: 'parsley', quantity: null }] }),
 					ref('Components/Salsa', '2')
 				],
-				{ selections: [{ name: 'chilli flakes', quantity: parseQuantity('2%pinch') }] }
-			)
+				selections: [{ name: 'chilli flakes', quantity: parseQuantity('2%pinch') }]
+			})
 		);
 		expect(entries.slice(1)).toEqual([
 			ref('Salads/Boring', '2'),
@@ -75,9 +73,8 @@ describe('parseShoppingList', () => {
 	});
 
 	it('keeps nesting across blank lines and reads tabs as two spaces', () => {
-		expect(parseShoppingList('./a\n\n  ./b\n\t./c\n\t  ? ./d\n')).toEqual([
-			ref('a', null, [ref('b', null), ref('c', null, [ref('d', null, [], { optional: true })])])
-		]);
+		const expected = [ref('a', null, { children: [ref('b', null), ref('c', null, { children: [ref('d', null, { optional: true })] })] })];
+		expect(parseShoppingList('./a\n\n  ./b\n\t./c\n\t  ? ./d\n')).toEqual(expected);
 	});
 
 	it('reads an indented first line as a top-level entry', () => {
@@ -89,7 +86,7 @@ describe('parseShoppingList', () => {
 			{ kind: 'item', name: 'olive oil', quantity: parseQuantity('4%l') },
 			{ kind: 'item', name: 'pepper{1} ground', quantity: null },
 			{ kind: 'item', name: 'what? nothing', quantity: null },
-			ref('x', null, [ref('y', null, [], { optional: true })])
+			ref('x', null, { children: [ref('y', null, { optional: true })] })
 		]);
 	});
 
@@ -125,7 +122,7 @@ describe('serializeShoppingList', () => {
 describe('checked log', () => {
 	it('replays the log', () => {
 		const state = parseChecked('  + salt\n+ Avocados\n+ olive oil\n- avocados\n+ avocados\n- salt\nnonsense\nx+ salt\n');
-		expect([...state.entries()]).toEqual([
+		expect([...state]).toEqual([
 			['salt', false],
 			['avocados', true],
 			['olive oil', true]
@@ -140,5 +137,48 @@ describe('checked log', () => {
 	it('compacts to checked items still on the list', () => {
 		const state = parseChecked('+ salt\n+ avocados\n- butter\n+ gone\n');
 		expect(compactChecked(state, ['Salt', 'Avocados', 'butter'])).toBe('+ salt\n+ avocados\n');
+	});
+});
+
+const LONG = 50_000;
+
+const isFast = (run: () => unknown): boolean => {
+	const start = performance.now();
+	run();
+	return performance.now() - start < 100;
+};
+
+describe('lines with line breaks and white space', () => {
+	it('keeps a name with a line break inside as text', () => {
+		expect(parseShoppingList('a\u{2028}b{1}')).toEqual([{ kind: 'item', name: 'a\u{2028}b{1}', quantity: null }]);
+		expect(parseShoppingList('a{1}\u{2028}')).toEqual([{ kind: 'item', name: 'a', quantity: parseQuantity('1') }]);
+	});
+	it('reads a sign with only white space as the empty name', () => {
+		expect([...parseChecked('+  ')]).toEqual([['', true]]);
+		expect([...parseChecked('+ ')]).toEqual([]);
+		expect([...parseChecked('+ \r')]).toEqual([]);
+		expect([...parseChecked('- a\u{2028}b')]).toEqual([]);
+		expect([...parseChecked('- a \u{2028}')]).toEqual([['a', false]]);
+	});
+});
+
+describe('linear time on long lines', () => {
+	it('splits names and quantities', () => {
+		expect(isFast(() => parseShoppingList(`a${'{'.repeat(LONG)}x`))).toBe(true);
+		expect(isFast(() => parseShoppingList(`a${'{'.repeat(LONG)}}`))).toBe(true);
+	});
+	it('reads the check log', () => {
+		expect(isFast(() => parseChecked(`+${' '.repeat(LONG)}\u{2028}`))).toBe(true);
+		expect(isFast(() => parseChecked(`+ a${' '.repeat(LONG)}\u{2028}x`))).toBe(true);
+	});
+});
+
+describe('strict lines', () => {
+	it('needs a closing brace at the end, after the last opening brace', () => {
+		expect(parseShoppingList('salt{1')).toEqual([{ kind: 'item', name: 'salt{1', quantity: null }]);
+		expect(parseShoppingList('a{}{2}')).toEqual([{ kind: 'item', name: 'a{}', quantity: parseQuantity('2') }]);
+	});
+	it('needs a sign and white space in the check log', () => {
+		expect([...parseChecked('x a\n+a')]).toEqual([]);
 	});
 });

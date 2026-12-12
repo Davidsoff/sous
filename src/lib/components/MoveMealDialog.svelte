@@ -1,8 +1,8 @@
 <script lang="ts" module>
-	import type { EntryRef } from '../ui/plan';
+	import type { EntryRef as EntryReference } from '../ui/plan';
 
 	export interface MovePayload {
-		ref: EntryRef;
+		ref: EntryReference;
 		title: string;
 		label: string | null;
 	}
@@ -53,7 +53,13 @@
 	}
 </script>
 
-<Dialog {controller} onPayloadChange={load} onOpenChange={(open) => open && load(controller.getPayload())}>
+<Dialog
+	{controller}
+	onPayloadChange={load}
+	onOpenChange={(open) => {
+		if (open) load(controller.getPayload());
+	}}
+>
 	<DialogBackdrop />
 	<DialogContent class="move-meal-dialog">
 		<div class="heading">

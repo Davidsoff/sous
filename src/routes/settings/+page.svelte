@@ -56,7 +56,7 @@
 			<Textarea bind:value={aisleText} rows={14} spellcheck={false} />
 			<FieldDescription>Saved to config/aisle.conf in the recipe repository.</FieldDescription>
 		</Field>
-		{#if problems.length}
+		{#if problems.length > 0}
 			<div class="notice" role="status" aria-label="Problems in the aisle list">
 				<p>Some lines in the saved aisle list don’t work as intended:</p>
 				<ul>

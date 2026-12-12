@@ -1,7 +1,7 @@
 export type Dimension = 'mass' | 'volume' | 'time' | 'temperature' | 'length';
-export type MeasureSystem = 'metric' | 'imperial' | 'both';
+type MeasureSystem = 'metric' | 'imperial' | 'both';
 
-export interface UnitDef {
+export interface UnitDefinition {
 	id: string;
 	dimension: Dimension;
 	// Multiplier to the dimension's base unit (g, ml, s, mm). Unused for temperature.
@@ -13,7 +13,7 @@ export interface UnitDef {
 	fractions: boolean;
 }
 
-const defs: Array<[UnitDef, string[]]> = [
+const definitions: [UnitDefinition, string[]][] = [
 	[
 		{ id: 'mg', dimension: 'mass', toBase: 0.001, system: 'metric', singular: 'mg', plural: 'mg', fractions: false },
 		['mg', 'milligram', 'milligrams', 'milligramme', 'milligrammes']
@@ -91,7 +91,7 @@ const defs: Array<[UnitDef, string[]]> = [
 		['h', 'hr', 'hrs', 'hour', 'hours', 'uur', 'uren']
 	],
 	[
-		{ id: 'd', dimension: 'time', toBase: 86400, system: 'both', singular: 'day', plural: 'days', fractions: true },
+		{ id: 'd', dimension: 'time', toBase: 86_400, system: 'both', singular: 'day', plural: 'days', fractions: true },
 		['d', 'day', 'days', 'dag', 'dagen']
 	],
 	[
@@ -116,85 +116,105 @@ const defs: Array<[UnitDef, string[]]> = [
 	]
 ];
 
-const byAlias = new Map<string, UnitDef>();
-const byId = new Map<string, UnitDef>();
-for (const [def, aliases] of defs) {
-	byId.set(def.id, def);
-	for (const alias of aliases) byAlias.set(alias, def);
+const byAlias = new Map<string, UnitDefinition>();
+const byId = new Map<string, UnitDefinition>();
+for (const [definition, aliases] of definitions) {
+	byId.set(definition.id, definition);
+	for (const alias of aliases) byAlias.set(alias, definition);
 }
 
 // Case matters only where cooks use it to tell units apart: `t`/`T` and `C`.
 const caseSensitive: Record<string, string> = { t: 'tsp', T: 'tbsp', C: '°C' };
 
-export function findUnit(unit: string | null | undefined): UnitDef | null {
+export function findUnit(unit: string | null | undefined): UnitDefinition | null {
 	if (!unit) return null;
 	const trimmed = unit.trim();
 	const exact = caseSensitive[trimmed];
-	if (exact) return byId.get(exact) ?? null;
-	return byAlias.get(trimmed.toLowerCase()) ?? null;
+	return exact ? (byId.get(exact) ?? null) : (byAlias.get(trimmed.toLowerCase()) ?? null);
 }
 
 // Amounts with the same key can be compared: a known unit gives its dimension, any other unit its own text.
 export function unitKey(unit: string | null | undefined): string {
-	const def = findUnit(unit);
-	return def ? `dim:${def.dimension}` : `unit:${(unit ?? '').trim().toLowerCase()}`;
+	const definition = findUnit(unit);
+	return definition ? `dim:${definition.dimension}` : `unit:${(unit ?? '').trim().toLowerCase()}`;
 }
 
 export function amountInBase(amount: number, unit: string | null | undefined): number {
-	const def = findUnit(unit);
-	return def ? toBase(amount, def) : amount;
+	const definition = findUnit(unit);
+	return definition ? toBase(amount, definition) : amount;
 }
 
-export function unitById(id: string): UnitDef {
-	const def = byId.get(id);
-	if (!def) throw new Error(`Unknown unit id: ${id}`);
-	return def;
+export function unitById(id: string): UnitDefinition {
+	const definition = byId.get(id);
+	if (!definition) throw new Error(`Unknown unit id: ${id}`);
+	return definition;
 }
 
-export function unitLabel(def: UnitDef, amount: number): string {
-	return amount > 1 ? def.plural : def.singular;
+export function unitLabel(definition: UnitDefinition, amount: number): string {
+	return amount > 1 ? definition.plural : definition.singular;
 }
 
-export function toBase(value: number, def: UnitDef): number {
-	return value * def.toBase;
+export function toBase(value: number, definition: UnitDefinition): number {
+	return value * definition.toBase;
 }
 
-export function fromBase(value: number, def: UnitDef): number {
-	return value / def.toBase;
+export function fromBase(value: number, definition: UnitDefinition): number {
+	return value / definition.toBase;
 }
 
-export function convertTemperature(value: number, from: UnitDef, to: UnitDef): number {
+export function convertTemperature(value: number, from: UnitDefinition, to: UnitDefinition): number {
 	if (from.id === to.id) return value;
 	return from.id === '°C' ? (value * 9) / 5 + 32 : ((value - 32) * 5) / 9;
 }
 
-export function bestUnit(base: number, dimension: Dimension, system: 'metric' | 'imperial'): UnitDef {
-	const magnitude = Math.abs(base);
+function massUnit(magnitude: number, system: 'metric' | 'imperial'): string {
+	if (system === 'metric') return magnitude >= 1000 ? 'kg' : 'g';
+	return magnitude >= 453.59237 ? 'lb' : 'oz';
+}
+
+function volumeUnit(magnitude: number, system: 'metric' | 'imperial'): string {
+	if (system === 'metric') return magnitude >= 1000 ? 'l' : 'ml';
+	if (magnitude < 14.5) return 'tsp';
+	if (magnitude < 59) return 'tbsp';
+	return magnitude <= 1893 ? 'cup' : 'quart';
+}
+
+function timeUnit(magnitude: number): string {
+	if (magnitude >= 86_400) return 'd';
+	if (magnitude >= 3600) return 'h';
+	return magnitude >= 60 ? 'min' : 's';
+}
+
+function lengthUnit(magnitude: number, system: 'metric' | 'imperial'): string {
+	if (system === 'imperial') return 'in';
+	return magnitude >= 10 ? 'cm' : 'mm';
+}
+
+function bestUnitId(magnitude: number, dimension: Dimension, system: 'metric' | 'imperial'): string {
 	switch (dimension) {
-		case 'mass':
-			if (system === 'metric') return unitById(magnitude >= 1000 ? 'kg' : 'g');
-			return unitById(magnitude >= 453.59237 ? 'lb' : 'oz');
-		case 'volume':
-			if (system === 'metric') return unitById(magnitude >= 1000 ? 'l' : 'ml');
-			if (magnitude < 14.5) return unitById('tsp');
-			if (magnitude < 59) return unitById('tbsp');
-			if (magnitude <= 1893) return unitById('cup');
-			return unitById('quart');
-		case 'time':
-			if (magnitude >= 86400) return unitById('d');
-			if (magnitude >= 3600) return unitById('h');
-			if (magnitude >= 60) return unitById('min');
-			return unitById('s');
-		case 'temperature':
-			return unitById(system === 'metric' ? '°C' : '°F');
-		case 'length':
-			if (system === 'imperial') return unitById('in');
-			return unitById(magnitude >= 10 ? 'cm' : 'mm');
+		case 'mass': {
+			return massUnit(magnitude, system);
+		}
+		case 'volume': {
+			return volumeUnit(magnitude, system);
+		}
+		case 'time': {
+			return timeUnit(magnitude);
+		}
+		case 'temperature': {
+			return system === 'metric' ? '°C' : '°F';
+		}
+		case 'length': {
+			return lengthUnit(magnitude, system);
+		}
 	}
 }
 
+export function bestUnit(base: number, dimension: Dimension, system: 'metric' | 'imperial'): UnitDefinition {
+	return unitById(bestUnitId(Math.abs(base), dimension, system));
+}
+
 export function toSeconds(value: number, unit: string | null): number | null {
-	const def = findUnit(unit);
-	if (!def || def.dimension !== 'time') return null;
-	return value * def.toBase;
+	const definition = findUnit(unit);
+	return definition?.dimension === 'time' ? value * definition.toBase : null;
 }

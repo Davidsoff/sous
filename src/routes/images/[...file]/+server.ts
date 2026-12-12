@@ -6,8 +6,8 @@ import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ locals, params, url }) => {
 	const file = cleanPath(params.file);
-	const ext = file.slice(file.lastIndexOf('.') + 1).toLowerCase() as ImageExtension;
-	if (!IMAGE_EXTENSIONS.includes(ext)) error(404, 'Not a photo');
+	const extension = file.slice(file.lastIndexOf('.') + 1).toLowerCase() as ImageExtension;
+	if (!IMAGE_EXTENSIONS.includes(extension)) error(404, 'Not a photo');
 	let data: Buffer;
 	try {
 		data = await readFile(join(locals.app.store.root, file));
@@ -16,7 +16,7 @@ export const GET: RequestHandler = async ({ locals, params, url }) => {
 	}
 	return new Response(new Uint8Array(data), {
 		headers: {
-			'content-type': IMAGE_TYPES[ext],
+			'content-type': IMAGE_TYPES[extension],
 			'cache-control': url.searchParams.has('v') ? 'private, max-age=31536000, immutable' : 'private, no-cache',
 			'x-content-type-options': 'nosniff'
 		}

@@ -47,7 +47,7 @@ const data = {
 
 function show() {
 	render(OverlayHost);
-	render(Page, { data, params: { path: 'Breakfast/Pancakes' }, form: undefined } as unknown as PageProps);
+	render(Page, { data, params: { path: 'Breakfast/Pancakes' }, form: undefined });
 }
 
 it('shows the recipe text with a preview from the load data', () => {
@@ -63,13 +63,15 @@ it('shows the recipe text with a preview from the load data', () => {
 });
 
 it('saves the edited recipe and returns to it', async () => {
-	const fetch = vi.fn(async (url: string) => (url === '/api/preview' ? Response.json(parseRecipe(text)) : Response.json(summary)));
+	const fetch = vi.fn(async (url: string) => Response.json(url === '/api/preview' ? parseRecipe(text) : summary));
 	vi.stubGlobal('fetch', fetch);
 	const user = userEvent.setup();
 	show();
 	await user.type(screen.getByRole('textbox', { name: 'Cooklang' }), 'Serve warm.');
 	await user.click(screen.getByRole('button', { name: 'Save recipe' }));
-	await waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/recipes/Breakfast/Pancakes'));
+	await waitFor(() => {
+		expect(kit.navigate).toHaveBeenCalledWith('/recipes/Breakfast/Pancakes');
+	});
 	expect(fetch).toHaveBeenCalledWith(
 		'/api/recipes/Breakfast/Pancakes',
 		expect.objectContaining({ method: 'PUT', body: JSON.stringify({ text: `${text}Serve warm.` }) })

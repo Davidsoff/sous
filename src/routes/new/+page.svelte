@@ -9,18 +9,18 @@
 	let { data }: PageProps = $props();
 
 	let draft = $state<ImportDraft | null>(null);
-	let ready = $state(false);
+	let isReady = $state(false);
 
 	onMount(() => {
 		if (data.draft) {
-			draft = readDraft(globalThis.sessionStorage);
+			draft = readDraft(sessionStorage);
 			if (!draft) toast.error('The imported recipe is gone', { description: 'Import it again, or start from the template below.' });
 		}
-		ready = true;
+		isReady = true;
 	});
 </script>
 
-{#if ready || !data.draft}
+{#if isReady || !data.draft}
 	{#key draft}
 		<RecipeEditor
 			path={null}
@@ -30,7 +30,9 @@
 			warnings={draft?.warnings}
 			imageUrl={draft?.imageUrl}
 			startDirty={draft !== null}
-			onSaved={() => globalThis.sessionStorage?.removeItem(DRAFT_KEY)}
+			onSaved={() => {
+				globalThis.sessionStorage?.removeItem(DRAFT_KEY);
+			}}
 		/>
 	{/key}
 {/if}

@@ -24,7 +24,7 @@ describe('cleanPath', () => {
 		['a>b', 'not allowed'],
 		['a|b', 'not allowed'],
 		['a\nb', 'not allowed'],
-		['a\u007fb', 'not allowed'],
+		['a\u{7F}b', 'not allowed'],
 		['x'.repeat(201), 'too long']
 	])('refuses %j', (input, message) => {
 		expect(() => cleanPath(input)).toThrow(PathError);
@@ -34,7 +34,8 @@ describe('cleanPath', () => {
 		expect(cleanPath('x'.repeat(200))).toHaveLength(200);
 	});
 	it('names its error', () => {
-		expect(new PathError('x').name).toBe('PathError');
+		const error = new PathError('x');
+		expect(error.name).toBe('PathError');
 	});
 });
 

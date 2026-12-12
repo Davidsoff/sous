@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { asObject, flag, InputError, integer, oneOf, optionalText, quantity, readJson, text, textList } from './input';
+import { asObject, hasFlag, InputError, integer, oneOf, optionalText, quantity, readJson, text, textList } from './input';
 
 describe('input', () => {
 	it('reads JSON objects', async () => {
-		expect(await readJson(new Request('http://x', { method: 'POST', body: '{"a":1}' }))).toEqual({ a: 1 });
-		await expect(readJson(new Request('http://x', { method: 'POST', body: '{' }))).rejects.toThrow('The request body is not valid JSON');
-		await expect(readJson(new Request('http://x', { method: 'POST', body: '[1]' }))).rejects.toThrow('The request must be a JSON object');
+		expect(await readJson(new Request('https://x', { method: 'POST', body: '{"a":1}' }))).toEqual({ a: 1 });
+		await expect(readJson(new Request('https://x', { method: 'POST', body: '{' }))).rejects.toThrow('The request body is not valid JSON');
+		await expect(readJson(new Request('https://x', { method: 'POST', body: '[1]' }))).rejects.toThrow('The request must be a JSON object');
 		expect(() => asObject(null, 'Each recipe')).toThrow('Each recipe must be a JSON object');
 		expect(() => asObject('x')).toThrow(InputError);
 		expect(new InputError('x')).toMatchObject({ name: 'InputError', status: 400 });
@@ -34,10 +34,10 @@ describe('input', () => {
 		expect(() => integer({ a: 2 }, 'a', 3)).toThrow('"a" must be a whole number of at least 3');
 		expect(() => integer({ a: 1.5 }, 'a')).toThrow('whole number');
 		expect(() => integer({ a: '1' }, 'a')).toThrow('whole number');
-		expect(flag({}, 'a')).toBe(false);
-		expect(flag({ a: true }, 'a')).toBe(true);
-		expect(flag({ a: false }, 'a')).toBe(false);
-		expect(() => flag({ a: 'yes' }, 'a')).toThrow('"a" must be true or false');
+		expect(hasFlag({}, 'a')).toBe(false);
+		expect(hasFlag({ a: true }, 'a')).toBe(true);
+		expect(hasFlag({ a: false }, 'a')).toBe(false);
+		expect(() => hasFlag({ a: 'yes' }, 'a')).toThrow('"a" must be true or false');
 		expect(textList({ a: ['x', 'y'] }, 'a')).toEqual(['x', 'y']);
 		expect(() => textList({ a: ['x', 1] }, 'a')).toThrow('"a" must be a list of text');
 		expect(() => textList({ a: 'x' }, 'a')).toThrow('list of text');

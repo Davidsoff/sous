@@ -14,8 +14,8 @@ afterEach(() => {
 	toast.dismiss();
 });
 
-let approve = false;
-const agent = createAgent({ allow: (step) => !step.confirm || approve });
+let isApprove = false;
+const agent = createAgent({ allow: (step) => !step.confirm || isApprove });
 
 test('an agent can check off an item, add one and change servings', async () => {
 	const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
@@ -25,7 +25,7 @@ test('an agent can check off an item, add one and change servings', async () => 
 	});
 	vi.stubGlobal('fetch', fetch);
 	render(OverlayHost);
-	render(Page, { data: pageData(), params: {}, form: undefined } as unknown as PageProps);
+	render(Page, { data: pageData(), params: {}, form: undefined });
 
 	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more');
 	for (const entry of entries) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
@@ -54,7 +54,9 @@ test('an agent can check off an item, add one and change servings', async () => 
 		]
 	});
 	expect(result.ok, result.error?.message).toBe(true);
-	await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+	await waitFor(() => {
+		expect(fetch).toHaveBeenCalledTimes(2);
+	});
 	const bodies = fetch.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
 	expect(bodies).toEqual([
 		{ action: 'check', names: ['Potatoes'], checked: true },
@@ -64,7 +66,9 @@ test('an agent can check off an item, add one and change servings', async () => 
 
 	const servings = await agent.act({ steps: [{ ref: 'Servings for Beef stew', action: 'setValue', args: [8] }] });
 	expect(servings.ok, servings.error?.message).toBe(true);
-	await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+	await waitFor(() => {
+		expect(fetch).toHaveBeenCalledTimes(3);
+	});
 	expect(JSON.parse(String(fetch.mock.calls[2][1]?.body))).toEqual({ action: 'update', index: 0, quantity: '8%servings' });
 });
 
@@ -91,11 +95,11 @@ const removals = [
 
 for (const removal of removals) {
 	test(`an agent needs a person to confirm: ${removal.dialog}`, async () => {
-		approve = false;
+		isApprove = false;
 		const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(shoppingView()));
 		vi.stubGlobal('fetch', fetch);
 		render(OverlayHost);
-		render(Page, { data: pageData(), params: {}, form: undefined } as unknown as PageProps);
+		render(Page, { data: pageData(), params: {}, form: undefined });
 
 		const opened = await agent.act({ steps: [removal.open] });
 		expect(opened.ok, opened.error?.message).toBe(true);
@@ -103,20 +107,22 @@ for (const removal of removals) {
 		expect((await agent.act(confirm)).ok).toBe(false);
 		expect(fetch).not.toHaveBeenCalled();
 
-		approve = true;
+		isApprove = true;
 		const confirmed = await agent.act(confirm);
 		expect(confirmed.ok, confirmed.error?.message).toBe(true);
-		await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+		await waitFor(() => {
+			expect(fetch).toHaveBeenCalledTimes(1);
+		});
 		expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual(removal.body);
 	});
 }
 
 test('an agent needs a person to clear the list', async () => {
-	approve = false;
+	isApprove = false;
 	const fetch = vi.fn(async () => Response.json(shoppingView({ entries: [], groups: [] })));
 	vi.stubGlobal('fetch', fetch);
 	render(OverlayHost);
-	render(Page, { data: pageData(), params: {}, form: undefined } as unknown as PageProps);
+	render(Page, { data: pageData(), params: {}, form: undefined });
 
 	const opened = await agent.act({ steps: [{ ref: 'Clear list', action: 'press' }] });
 	expect(opened.ok, opened.error?.message).toBe(true);
@@ -124,9 +130,11 @@ test('an agent needs a person to clear the list', async () => {
 	expect((await agent.act(clear)).ok).toBe(false);
 	expect(fetch).not.toHaveBeenCalled();
 
-	approve = true;
+	isApprove = true;
 	const confirmed = await agent.act(clear);
 	expect(confirmed.ok, confirmed.error?.message).toBe(true);
-	await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+	await waitFor(() => {
+		expect(fetch).toHaveBeenCalledTimes(1);
+	});
 	expect(await screen.findByRole('heading', { name: 'Your shopping list is empty' })).toBeTruthy();
 });

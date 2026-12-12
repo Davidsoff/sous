@@ -34,9 +34,9 @@ describe('servingsFactor', () => {
 
 describe('displayAmount', () => {
 	it('scales and converts', () => {
-		const milk = recipe.ingredients.find((i) => i.name === 'milk')!.quantity;
+		const milk = recipe.ingredients.find((index) => index.name === 'milk')!.quantity;
 		expect(displayAmount(milk, 2, 'original')).toBe('500 ml');
-		expect(displayAmount(milk, 1, 'imperial')).toMatch(/cup/);
+		expect(displayAmount(milk, 1, 'imperial')).toMatch(/cup/v);
 		expect(displayAmount(null, 2, 'original')).toBeNull();
 		expect(displayAmount(null, 1, 'metric')).toBeNull();
 		expect(displayAmount({ value: { kind: 'number', value: 3 }, unit: null, scalable: true }, 1, 'original')).toBe('3');
@@ -53,7 +53,8 @@ describe('ingredientRows', () => {
 			['salt', null, ['flaky'], false, null],
 			['Pesto', '4 tbsp', [], false, 'Sauces/Pesto']
 		]);
-		expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
+		const keys = new Set(rows.map((r) => r.key));
+		expect(keys.size).toBe(rows.length);
 	});
 
 	it('keeps notes once', () => {
@@ -106,7 +107,9 @@ describe('steps', () => {
 	});
 
 	it('turns steps into pieces and text', () => {
-		const [first, second] = allSteps(recipe);
+		const steps = allSteps(recipe);
+		const first = steps.at(0)!;
+		const second = steps.at(1)!;
 		const pieces = stepPieces(recipe, first.step, 2, 'original');
 		expect(pieces).toEqual([
 			{ kind: 'text', text: 'Whisk ' },
@@ -145,9 +148,25 @@ describe('steps', () => {
 		expect(stepPieces(timers, step, 1, 'original').map((p) => p.kind === 'timer' && p.label)).toEqual(['rest', 'timer']);
 	});
 
+	it('names the missing ingredient, cookware or timer of a step', () => {
+		const empty = { ...recipe, ingredients: [], cookware: [], timers: [] };
+		const steps = allSteps(recipe).map(({ step }) => step);
+		const only = (type: string) => {
+			const found = steps.flatMap((step) => step.items.filter((item) => item.type === type).map((item) => ({ ...step, items: [item] })));
+			const first = found.at(0);
+			if (!first) throw new Error(`The recipe has no ${type}.`);
+			return first;
+		};
+		expect(() => stepPieces(empty, only('ingredient'), 1, 'original')).toThrow(
+			'The step uses ingredient 0, which the recipe does not have.'
+		);
+		expect(() => stepPieces(empty, only('cookware'), 1, 'original')).toThrow('The step uses cookware 0, which the recipe does not have.');
+		expect(() => stepPieces(empty, only('timer'), 1, 'original')).toThrow('The step uses timer 0, which the recipe does not have.');
+	});
+
 	it('shows inline temperatures converted but never scaled', () => {
 		const hot = parseRecipe('---\nservings: 2\n---\nHeat the #oven{} to 220 °C. Bake 20 minutes.');
-		const [step] = allSteps(hot);
+		const step = allSteps(hot).at(0)!;
 		const original = stepPieces(hot, step.step, 3, 'original');
 		expect(original).toContainEqual({ kind: 'quantity', text: '220 °C' });
 		expect(stepText(original)).toBe('Heat the oven to 220 °C. Bake 20 min.');

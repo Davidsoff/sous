@@ -8,7 +8,8 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 ];
 
 export function relativeTime(date: string, now: Date = new Date(), locale = 'en'): string {
-	const seconds = (new Date(date).getTime() - now.getTime()) / 1000;
+	const then = new Date(date);
+	const seconds = (then.getTime() - now.getTime()) / 1000;
 	const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
 	for (const [unit, size] of UNITS) {
 		if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
@@ -17,7 +18,8 @@ export function relativeTime(date: string, now: Date = new Date(), locale = 'en'
 }
 
 export function absoluteTime(date: string, locale?: string, timeZone?: string): string {
-	return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(date));
+	const format = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone });
+	return format.format(new Date(date));
 }
 
 export function shortHash(hash: string): string {

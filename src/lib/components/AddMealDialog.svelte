@@ -53,7 +53,7 @@
 
 	function reset(open: boolean) {
 		if (!open) return;
-		kind = recipes.length ? 'recipe' : 'item';
+		kind = recipes.length > 0 ? 'recipe' : 'item';
 		recipe = null;
 		name = '';
 		servings = null;
@@ -124,7 +124,7 @@
 						<ComboboxEmpty>No recipes match.</ComboboxEmpty>
 						<ComboboxList>
 							{#snippet children(state)}
-								{#each state.items.map(optionOf) as item (item.value)}
+								{#each state.items.map((option) => optionOf(option)) as item (item.value)}
 									<ComboboxItem value={item.value} label={item.label} keywords={item.keywords}>
 										{item.label}
 									</ComboboxItem>

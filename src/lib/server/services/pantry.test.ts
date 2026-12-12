@@ -16,14 +16,16 @@ async function setup(files: Record<string, string> = {}): Promise<RecipeStore> {
 	return seeded.store;
 }
 
-const item = (name: string, section: string, quantity: string | null = null) => ({
-	name,
-	section,
-	quantity: quantity === null ? null : { value: { kind: 'number' as const, value: Number(quantity) }, unit: 'g', scalable: true },
-	low: null,
-	expire: null,
-	bought: null
-});
+const item = (name: string, section: string, quantity: string | null = null) => {
+	return {
+		name,
+		section,
+		quantity: quantity === null ? null : { value: { kind: 'number' as const, value: Number(quantity) }, unit: 'g', scalable: true },
+		low: null,
+		expire: null,
+		bought: null
+	};
+};
 
 describe('pantry service', () => {
 	it('adds, edits, moves and removes items', async () => {
@@ -43,7 +45,8 @@ describe('pantry service', () => {
 		expect(await store.readData('config/pantry.conf')).toBe('[dry]\nbasmati_rice = "250%g"\n\n[oils]\nolive_oil = {  }\n');
 		await deletePantryItem(store, alice, { name: 'Olive Oil', section: 'oils' });
 		await expect(deletePantryItem(store, alice, { name: 'olive oil', section: 'oils' })).rejects.toMatchObject({ status: 404 });
-		expect((await readPantry(store)).items.map((i) => i.name)).toEqual(['basmati rice']);
+		const pantry = await readPantry(store);
+		expect(pantry.items.map((index) => index.name)).toEqual(['basmati rice']);
 		await store.flush();
 		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe(
 			'Add rice in the pantry; Add olive oil in the pantry; Update rice in the pantry; Update basmati rice in the pantry; Remove Olive Oil from the pantry'
@@ -54,7 +57,7 @@ describe('pantry service', () => {
 		const store = await setup({ 'config/pantry.conf': '[dry\nrice = 1' });
 		const { items, error } = await readPantry(store);
 		expect(items).toEqual([]);
-		expect(error).toMatch(/^config\/pantry.conf is not valid TOML: /);
+		expect(error).toMatch(/^config\/pantry.conf is not valid TOML: /v);
 		await expect(savePantryItem(store, alice, item('rice', 'dry'), null)).rejects.toMatchObject({ status: 409 });
 		await expect(deletePantryItem(store, alice, { name: 'rice', section: 'dry' })).rejects.toThrow('Fix the file in git first.');
 		expect(await store.readData('config/pantry.conf')).toBe('[dry\nrice = 1');
@@ -75,19 +78,22 @@ describe('pantry service', () => {
 
 	it('shows only the first line of a TOML error', async () => {
 		const store = await setup({ 'config/pantry.conf': '[dry\nrice = 1' });
-		expect((await readPantry(store)).error).toBe('config/pantry.conf is not valid TOML: Invalid TOML document: illegal character in key');
+		const pantry = await readPantry(store);
+		expect(pantry.error).toBe('config/pantry.conf is not valid TOML: Invalid TOML document: illegal character in key');
 	});
 
 	it('tells items apart by section and ignores spaces around section names', async () => {
 		const store = await setup({ 'config/pantry.conf': '["dry "]\nrice = "1%kg"\n' });
 		await savePantryItem(store, alice, item('rice', 'freezer'), null);
 		await savePantryItem(store, alice, item('rice', 'dry', '2'), { name: 'rice', section: ' dry' });
-		expect((await readPantry(store)).items.map((i) => [i.name, i.section])).toEqual([
+		const pantry = await readPantry(store);
+		expect(pantry.items.map((index) => [index.name, index.section])).toEqual([
 			['rice', 'dry'],
 			['rice', 'freezer']
 		]);
 		await deletePantryItem(store, alice, { name: ' rice ', section: ' freezer ' });
-		expect((await readPantry(store)).items.map((i) => [i.name, i.section])).toEqual([['rice', 'dry']]);
+		const pantry2 = await readPantry(store);
+		expect(pantry2.items.map((index) => [index.name, index.section])).toEqual([['rice', 'dry']]);
 		await store.flush();
 		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe(
 			'Add rice in the pantry; Update rice in the pantry; Remove rice from the pantry'
@@ -102,7 +108,8 @@ describe('pantry service', () => {
 		const second = deletePantryItem(store, alice, { name: 'rice', section: 'dry' });
 		release();
 		await Promise.all([first, second]);
-		expect((await readPantry(store)).items.map((i) => i.name)).toEqual(['flour']);
+		const pantry = await readPantry(store);
+		expect(pantry.items.map((index) => index.name)).toEqual(['flour']);
 	});
 });
 
@@ -116,7 +123,8 @@ describe('aisle service', () => {
 		await saveAisleText(store, alice, '');
 		expect(await store.readData('config/aisle.conf')).toBe('');
 		await setAisle(store, alice, ' pears ', ' produce ');
-		expect((await readAisles(store)).text).toBe('[produce]\npears\n');
+		const aisles = await readAisles(store);
+		expect(aisles.text).toBe('[produce]\npears\n');
 		await expect(setAisle(store, alice, ' ', 'produce')).rejects.toMatchObject({ name: 'InputError', status: 400 });
 		await expect(setAisle(store, alice, 'x', ' ')).rejects.toMatchObject({ name: 'InputError', status: 400 });
 		await expect(setAisle(store, alice, 'x', 'a]b')).rejects.toMatchObject({ status: 400 });
@@ -132,6 +140,7 @@ describe('aisle service', () => {
 		const second = setAisle(store, alice, 'milk', 'dairy');
 		release();
 		await Promise.all([first, second]);
-		expect((await readAisles(store)).text).toBe('[produce]\napples\npears\n\n[dairy]\nmilk\n');
+		const aisles = await readAisles(store);
+		expect(aisles.text).toBe('[produce]\napples\npears\n\n[dairy]\nmilk\n');
 	});
 });

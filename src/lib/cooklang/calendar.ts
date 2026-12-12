@@ -1,3 +1,5 @@
+import { defined, NO_GROUPS } from './defined';
+
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const DAY_MS = 86_400_000;
 
@@ -8,16 +10,18 @@ export function calendarDate(year: number, month: number, day: number): Date | n
 }
 
 export function isCalendarDate(text: string): boolean {
-	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
-	return match !== null && calendarDate(Number(match[1]), Number(match[2]), Number(match[3])) !== null;
+	const { year, month, day } = /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})$/v.exec(text)?.groups ?? NO_GROUPS;
+	// Without a match, Number(undefined) is NaN and calendarDate gives null.
+	return calendarDate(Number(year), Number(month), Number(day)) !== null;
 }
 
 export function isIsoWeek(week: string): boolean {
-	return /^\d{4}-W\d{2}$/.test(week) && isoWeek(weekStart(week)) === week;
+	return /^\d{4}-W\d{2}$/v.test(week) && isoWeek(weekStart(week)) === week;
 }
 
 export function parseIsoDate(date: string): Date {
-	const [y, m, d] = date.split('-').map(Number);
+	// Number(undefined) was NaN before; keep that for a text with fewer parts.
+	const [y = NaN, m = NaN, d = NaN] = date.split('-').map(Number);
 	return new Date(Date.UTC(y, m - 1, d));
 }
 
@@ -37,7 +41,7 @@ export function addDays(date: string, days: number): string {
 }
 
 export function weekdayName(date: string): string {
-	return WEEKDAYS[isoWeekday(parseIsoDate(date))];
+	return defined(WEEKDAYS[isoWeekday(parseIsoDate(date))]);
 }
 
 export function isoWeek(date: string): string {
@@ -47,18 +51,18 @@ export function isoWeek(date: string): string {
 	const firstThursday = new Date(Date.UTC(year, 0, 4));
 	firstThursday.setUTCDate(firstThursday.getUTCDate() - isoWeekday(firstThursday) + 3);
 	const week = 1 + Math.round((d.getTime() - firstThursday.getTime()) / (7 * DAY_MS));
-	return `${year}-W${String(week).padStart(2, '0')}`;
+	return `${String(year)}-W${String(week).padStart(2, '0')}`;
 }
 
 export function weekStart(week: string): string {
-	const match = /^(\d{4})-W(\d{2})$/.exec(week);
-	if (!match) throw new Error(`Invalid week: ${week}`);
-	const jan4 = new Date(Date.UTC(Number(match[1]), 0, 4));
+	const { year, number } = /^(?<year>\d{4})-W(?<number>\d{2})$/v.exec(week)?.groups ?? NO_GROUPS;
+	if (year === undefined) throw new Error(`Invalid week: ${week}`);
+	const jan4 = new Date(Date.UTC(Number(year), 0, 4));
 	const monday = addDays(toIsoDate(jan4), -isoWeekday(jan4));
-	return addDays(monday, (Number(match[2]) - 1) * 7);
+	return addDays(monday, (Number(number) - 1) * 7);
 }
 
 export function weekDates(week: string): string[] {
 	const start = weekStart(week);
-	return Array.from({ length: 7 }, (_, i) => addDays(start, i));
+	return Array.from({ length: 7 }, (_, index) => addDays(start, index));
 }

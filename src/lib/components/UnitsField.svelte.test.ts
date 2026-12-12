@@ -6,7 +6,9 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { UNIT_STORAGE_KEY } from '../ui/recipe-page';
 import UnitsField from './UnitsField.svelte';
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+	localStorage.clear();
+});
 afterEach(() => {
 	toast.dismiss();
 	vi.restoreAllMocks();
@@ -29,7 +31,9 @@ test('loads the stored choice and shows the label and description', async () => 
 	render(UnitsField, { label: 'Default units', description: 'Recipes open in these units on this browser.' });
 	expect(screen.getByRole('radiogroup', { name: 'Default units' })).toBeTruthy();
 	expect(screen.getByText('Recipes open in these units on this browser.')).toBeTruthy();
-	await waitFor(() => expect(radio('Metric').getAttribute('aria-checked')).toBe('true'));
+	await waitFor(() => {
+		expect(radio('Metric').getAttribute('aria-checked')).toBe('true');
+	});
 });
 
 test('says when the browser will not keep the choice', async () => {

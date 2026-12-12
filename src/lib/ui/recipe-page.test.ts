@@ -7,7 +7,7 @@ import {
 	loadUnitSystem,
 	metaFacts,
 	parseServings,
-	saveUnitSystem,
+	didSaveUnitSystem,
 	shareLink,
 	shoppingBody,
 	sourceInfo,
@@ -43,7 +43,9 @@ function memory(initial: Record<string, string> = {}) {
 	return {
 		values,
 		getItem: (key: string) => values.get(key) ?? null,
-		setItem: (key: string, value: string) => void values.set(key, value)
+		setItem: (key: string, value: string) => {
+			values.set(key, value);
+		}
 	};
 }
 
@@ -59,7 +61,7 @@ describe('unit system choice', () => {
 	it('reads the saved choice and falls back when storage is missing or throws', () => {
 		expect(loadUnitSystem(() => memory({ [UNIT_STORAGE_KEY]: 'imperial' }))).toBe('imperial');
 		expect(loadUnitSystem(() => memory({ other: 'metric' }))).toBe('original');
-		expect(loadUnitSystem(() => undefined)).toBe('original');
+		expect(loadUnitSystem(() => {})).toBe('original');
 		expect(
 			loadUnitSystem(() => {
 				throw new Error('blocked');
@@ -76,16 +78,16 @@ describe('unit system choice', () => {
 
 	it('saves the choice and says when it could not', () => {
 		const store = memory();
-		expect(saveUnitSystem(() => store, 'metric')).toBe(true);
+		expect(didSaveUnitSystem(() => store, 'metric')).toBe(true);
 		expect(store.values.get(UNIT_STORAGE_KEY)).toBe('metric');
-		expect(saveUnitSystem(() => undefined, 'metric')).toBe(false);
+		expect(didSaveUnitSystem(() => {}, 'metric')).toBe(false);
 		const full = {
 			getItem: () => null,
 			setItem: () => {
 				throw new Error('quota');
 			}
 		};
-		expect(saveUnitSystem(() => full, 'metric')).toBe(false);
+		expect(didSaveUnitSystem(() => full, 'metric')).toBe(false);
 	});
 });
 
@@ -173,21 +175,52 @@ describe('source', () => {
 describe('sharing', () => {
 	it('uses the share sheet when there is one', async () => {
 		const share = vi.fn(async () => {});
-		expect(await shareLink({ share }, 'Soup', 'http://x/recipes/Soup')).toBe('shared');
-		expect(share).toHaveBeenCalledWith({ title: 'Soup', url: 'http://x/recipes/Soup' });
+		expect(await shareLink({ share }, 'Soup', 'https://sous.example/recipes/Soup')).toBe('shared');
+		expect(share).toHaveBeenCalledWith({ title: 'Soup', url: 'https://sous.example/recipes/Soup' });
 	});
 
 	it('treats a closed share sheet as cancelled and passes other errors on', async () => {
-		const abort = Object.assign(new Error('closed'), { name: 'AbortError' });
-		expect(await shareLink({ share: async () => Promise.reject(abort) }, 'Soup', 'u')).toBe('cancelled');
-		await expect(shareLink({ share: async () => Promise.reject(new Error('nope')) }, 'Soup', 'u')).rejects.toThrow('nope');
-		await expect(shareLink({ share: async () => Promise.reject('odd') }, 'Soup', 'u')).rejects.toBe('odd');
+		const abort = new DOMException('closed', 'AbortError');
+		expect(
+			await shareLink(
+				{
+					share: async () => {
+						throw abort;
+					}
+				},
+				'Soup',
+				'u'
+			)
+		).toBe('cancelled');
+		await expect(
+			shareLink(
+				{
+					share: async () => {
+						throw new Error('nope');
+					}
+				},
+				'Soup',
+				'u'
+			)
+		).rejects.toThrow('nope');
+		await expect(
+			shareLink(
+				{
+					share: async () => {
+						// eslint-disable-next-line @typescript-eslint/only-throw-error -- the test checks that a thrown value that is not an Error passes through
+						throw 'odd';
+					}
+				},
+				'Soup',
+				'u'
+			)
+		).rejects.toBe('odd');
 	});
 
 	it('copies the link without a share sheet', async () => {
 		const writeText = vi.fn(async () => {});
-		expect(await shareLink({ clipboard: { writeText } }, 'Soup', 'http://x')).toBe('copied');
-		expect(writeText).toHaveBeenCalledWith('http://x');
+		expect(await shareLink({ clipboard: { writeText } }, 'Soup', 'https://sous.example')).toBe('copied');
+		expect(writeText).toHaveBeenCalledWith('https://sous.example');
 	});
 
 	it('says when copying is not possible', async () => {
@@ -216,6 +249,6 @@ Melt @butter{50%g}.
 			['section-0', null, 1, [1, 2]],
 			['section-1', 'Sauce', 3, [3]]
 		]);
-		expect(groups[1].steps[0].notes).toEqual(['Stir often.']);
+		expect(groups.at(1)?.steps.at(0)?.notes).toEqual(['Stir often.']);
 	});
 });

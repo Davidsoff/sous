@@ -24,7 +24,7 @@
 	let sectionChoice = $state<string | null>(null);
 	let error = $state('');
 	let nameError = $state('');
-	let saving = $state(false);
+	let isSaving = $state(false);
 	let generation = $state(0);
 
 	$effect.pre(() => {
@@ -42,23 +42,25 @@
 
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
-		const current = { ...form, section: form.section.trim() || sectionChoice || '' };
+		const typedSection = form.section.trim();
+		const current = { ...form, section: typedSection === '' ? (sectionChoice ?? '') : typedSection };
 		const problem = formProblem(current);
 		if (problem) {
 			error = problem;
 			return;
 		}
-		saving = true;
+		isSaving = true;
 		error = '';
 		nameError = '';
+		const original = item ? { name: item.name, section: item.section } : null;
 		try {
-			await onSave(pantryBody(current), item ? { name: item.name, section: item.section } : null);
+			await onSave(pantryBody(current), original);
 			open = false;
-		} catch (failure) {
-			if (failure instanceof ApiError && failure.status === 409) nameError = failure.message;
-			else error = errorMessage(failure);
+		} catch (error_) {
+			if (error_ instanceof ApiError && error_.status === 409) nameError = error_.message;
+			else error = errorMessage(error_);
 		} finally {
-			saving = false;
+			isSaving = false;
 		}
 	}
 </script>
@@ -70,7 +72,7 @@
 		<DialogDescription>Saved to config/pantry.conf in your recipe repository.</DialogDescription>
 		{#key generation}
 			<form class="form" onsubmit={submit}>
-				<Field invalid={nameError ? true : undefined}>
+				<Field {...nameError ? { invalid: true } : {}}>
 					<FieldLabel>Name</FieldLabel>
 					<Input bind:value={form.name} maxlength={200} autocomplete="off" oninput={() => (nameError = '')} />
 					{#if nameError}
@@ -112,7 +114,7 @@
 				{/if}
 				<div class="buttons">
 					<DialogClose>Cancel</DialogClose>
-					<Button type="submit" data-variant="solid" disabled={saving}>Save item</Button>
+					<Button type="submit" data-variant="solid" disabled={isSaving}>Save item</Button>
 				</div>
 			</form>
 		{/key}

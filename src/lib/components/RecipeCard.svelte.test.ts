@@ -33,7 +33,7 @@ describe('RecipeCard', () => {
 		expect(screen.getByText('Mains / Pasta')).toBeTruthy();
 		const tags = within(screen.getByRole('list', { name: 'Tags' })).getAllByRole('listitem');
 		expect(tags.map((tag) => tag.textContent)).toEqual(['quick', 'Italian', 'eggs', '+2']);
-		expect(tags[3].getAttribute('aria-label')).toBe('2 more');
+		expect(tags.at(3)?.getAttribute('aria-label')).toBe('2 more');
 		expect(screen.queryByText('Has errors')).toBeNull();
 	});
 

@@ -55,7 +55,9 @@ describe('CreatableCombobox', () => {
 		const user = userEvent.setup();
 		setup();
 		await user.type(input(), 'Dai');
-		await waitFor(() => expect(screen.getByRole('option', { name: 'Dairy' })).toBeTruthy());
-		expect(screen.queryByText(/New aisle/)).toBeNull();
+		await waitFor(() => {
+			expect(screen.getByRole('option', { name: 'Dairy' })).toBeTruthy();
+		});
+		expect(screen.queryByText(/New aisle/v)).toBeNull();
 	});
 });

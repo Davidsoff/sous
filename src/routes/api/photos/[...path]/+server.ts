@@ -10,8 +10,8 @@ export const PUT: RequestHandler = async ({ locals, params, request }) => {
 	const declared = Number(request.headers.get('content-length') ?? 0);
 	checkImageSize(declared, config.maxImageBytes);
 	const bytes = new Uint8Array(await request.arrayBuffer());
-	const ext = checkImage(bytes, config.maxImageBytes);
-	return json(await store.saveImage(params.path, bytes, ext, authorOf(locals.user)));
+	const extension = checkImage(bytes, config.maxImageBytes);
+	return json(await store.saveImage(params.path, bytes, extension, authorOf(locals.user)));
 };
 
 export const POST: RequestHandler = async ({ locals, params, request }) => {

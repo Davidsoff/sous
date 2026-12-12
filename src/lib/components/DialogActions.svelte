@@ -3,7 +3,7 @@
 	import { errorMessage } from '../ui/api';
 
 	interface Props {
-		error?: string;
+		error?: string | undefined;
 		confirmLabel: string;
 		action: () => Promise<void>;
 	}
@@ -15,9 +15,9 @@
 		error = '';
 		try {
 			await action();
-		} catch (failure) {
-			error = errorMessage(failure);
-			throw failure;
+		} catch (error_) {
+			error = errorMessage(error_);
+			throw error_;
 		}
 	}
 </script>

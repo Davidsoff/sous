@@ -14,7 +14,7 @@ describe('isoMinutes', () => {
 		['PT1.5H', 90],
 		['pt5m', 5],
 		[' PT5M ', 5],
-		['P10D', 14400],
+		['P10D', 14_400],
 		['P1.25D', 1800],
 		['PT10H', 600],
 		['PT1.25H', 75],
@@ -38,14 +38,23 @@ describe('findRecipeNode', () => {
 		expect(findRecipeNode({ '@graph': [{ '@type': 'WebPage' }, recipe] })).toBe(recipe);
 		expect(findRecipeNode([{ '@type': 'WebPage', mainEntity: recipe }])).toBe(recipe);
 		expect(findRecipeNode({ '@type': 'ItemList', itemListElement: [{ item: recipe }] })).toBe(recipe);
-		expect(findRecipeNode({ '@type': 'http://schema.org/Recipe' })).toEqual({ '@type': 'http://schema.org/Recipe' });
+		expect(findRecipeNode({ '@type': 'https://schema.org/Recipe' })).toEqual({ '@type': 'https://schema.org/Recipe' });
 		expect(findRecipeNode({ '@type': 'schema:Recipe' })).toEqual({ '@type': 'schema:Recipe' });
+		// Like the old `.replace(/.*[/:]/, '')`, only the first line with a `/` or `:` loses its prefix.
+		for (const type of ['a\nschema.org/Recipe', 'schema.org/Recipe\n', 'x/y\nz/Recipe', '\nRecipe']) {
+			expect(findRecipeNode({ '@type': type }), type).toBeNull();
+		}
+		expect(findRecipeNode({ '@type': 'a/b:Recipe' })).toEqual({ '@type': 'a/b:Recipe' });
+		expect(findRecipeNode({ '@type': 'a:b/Recipe' })).toEqual({ '@type': 'a:b/Recipe' });
+		const start = performance.now();
+		findRecipeNode({ '@type': 'a'.repeat(50_000) });
+		expect(performance.now() - start).toBeLessThan(100);
 		expect(findRecipeNode({ '@type': 'RecipeCollection' })).toBeNull();
 		expect(findRecipeNode('Recipe')).toBeNull();
 		expect(findRecipeNode({ '@type': 'WebPage', mainEntityOfPage: recipe })).toBe(recipe);
 		const wrap = (times: number) => {
 			let deep: unknown = recipe;
-			for (let i = 0; i < times; i++) deep = { '@graph': [deep] };
+			for (let index = 0; index < times; index++) deep = { '@graph': [deep] };
 			return deep;
 		};
 		expect(findRecipeNode(wrap(3))).toBe(recipe);
@@ -150,14 +159,14 @@ describe('findRecipe', () => {
 		});
 		expect(
 			findRecipe(
-				page({ '@type': 'Recipe', image: ['', { url: 'https://x/a.jpg' }], recipeYield: 'Some', url: 'http://[bad' }),
+				page({ '@type': 'Recipe', image: ['', { url: 'https://x/a.jpg' }], recipeYield: 'Some', url: 'https://[bad' }),
 				'https://x/'
 			)
 		).toMatchObject({ image: 'https://x/a.jpg', servings: 'Some', sourceUrl: 'https://x/' });
 		expect(
 			findRecipe(page({ '@type': 'Recipe', image: 5, url: 'javascript:alert(1)', author: [null, { url: 'https://x/me' }] }), 'https://x/')
 		).toMatchObject({ image: null, sourceUrl: 'https://x/', author: 'https://x/me', servings: null, title: null });
-		expect(findRecipe(page({ '@type': 'Recipe', image: 'http://[bad', url: 'http://[bad' }), 'https://x/')).toMatchObject({
+		expect(findRecipe(page({ '@type': 'Recipe', image: 'https://[bad', url: 'https://[bad' }), 'https://x/')).toMatchObject({
 			image: null,
 			sourceUrl: 'https://x/'
 		});
@@ -166,7 +175,7 @@ describe('findRecipe', () => {
 	});
 
 	it('reads the shapes that real sites publish', () => {
-		// Based on WordPress recipe plugins and Yoast graphs: ids, empty values, http images, extra whitespace.
+		// Based on WordPress recipe plugins and Yoast graphs: ids, empty values, HTTP images, extra whitespace.
 		const html = page({
 			'@context': 'https://schema.org',
 			'@graph': [
@@ -175,7 +184,7 @@ describe('findRecipe', () => {
 					'@type': 'Recipe',
 					name: 'Lentil soup',
 					author: { '@id': 'https://blog.example/#/schema/person/1' },
-					image: ['   ', { '@id': 'http://blog.example/wp-content/soup.jpg' }],
+					image: [' '.repeat(3), { '@id': 'http://blog.example/wp-content/soup.jpg' }],
 					recipeYield: ['', 'Some', '6'],
 					keywords: [
 						'vegan, , quick,',

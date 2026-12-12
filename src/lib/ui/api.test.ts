@@ -32,21 +32,23 @@ describe('api', () => {
 	});
 
 	it('throws the server message', async () => {
-		const error = await api('/a', { fetch: fakeFetch(409, '{"message":"Already exists"}') }).catch((e) => e);
-		expect(error).toBeInstanceOf(ApiError);
-		expect(error).toMatchObject({ message: 'Already exists', status: 409, name: 'ApiError' });
+		const conflict = api('/a', { fetch: fakeFetch(409, '{"message":"Already exists"}') });
+		await expect(conflict).rejects.toBeInstanceOf(ApiError);
+		await expect(conflict).rejects.toMatchObject({ message: 'Already exists', status: 409, name: 'ApiError' });
 		await expect(api('/a', { fetch: fakeFetch(500, 'oops', 'text/plain') })).rejects.toThrow('Request failed (500)');
 		await expect(api('/a', { fetch: fakeFetch(400, '{"message":""}') })).rejects.toThrow('Request failed (400)');
 		await expect(api('/a', { fetch: fakeFetch(400, '{"message":3}') })).rejects.toThrow('Request failed (400)');
 	});
 
 	it('explains a network failure, depending on whether the browser is offline', async () => {
-		const down = vi.fn(async () => Promise.reject(new TypeError('Failed to fetch')));
+		const down = vi.fn(async () => {
+			throw new TypeError('Failed to fetch');
+		});
 		vi.stubGlobal('navigator', { onLine: false });
 		try {
-			const error = await api('/a', { json: {}, fetch: down }).catch((e) => e);
-			expect(error).toBeInstanceOf(ApiError);
-			expect(error).toMatchObject({ message: 'You’re offline. Reconnect and try again.', status: 0 });
+			const offline = api('/a', { json: {}, fetch: down });
+			await expect(offline).rejects.toBeInstanceOf(ApiError);
+			await expect(offline).rejects.toMatchObject({ message: 'You’re offline. Reconnect and try again.', status: 0 });
 			vi.stubGlobal('navigator', { onLine: true });
 			await expect(api('/a', { fetch: down })).rejects.toThrow(
 				'Couldn’t reach Sous. Check your connection, or reload the page to sign in again.'
@@ -60,16 +62,21 @@ describe('api', () => {
 
 	it('passes other failures on, like an aborted request', async () => {
 		const abort = new DOMException('The operation was aborted.', 'AbortError');
-		await expect(api('/a', { fetch: vi.fn(async () => Promise.reject(abort)) })).rejects.toBe(abort);
+		await expect(
+			api('/a', {
+				fetch: vi.fn(async () => {
+					throw abort;
+				})
+			})
+		).rejects.toBe(abort);
 	});
 
 	it('uses the global fetch by default', async () => {
-		const original = globalThis.fetch;
-		globalThis.fetch = fakeFetch(200, '1');
+		vi.stubGlobal('fetch', fakeFetch(200, '1'));
 		try {
 			expect(await api('/a')).toBe(1);
 		} finally {
-			globalThis.fetch = original;
+			vi.unstubAllGlobals();
 		}
 	});
 });

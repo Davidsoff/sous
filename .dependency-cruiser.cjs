@@ -13,10 +13,12 @@ const ENTRY_POINTS = [
 ];
 // SvelteKit provides these modules at build time. They have no file to resolve.
 const VIRTUAL_MODULES = String.raw`^(\$app/|\$env/|\$service-worker$|\./\$types$|\$types$)`;
-// Vite bundles svelte and @sveltejs/kit into the app, so production code can import them.
-const BUNDLED_DEV_PACKAGES = String.raw`(^|/)node_modules/(svelte|@sveltejs/kit|esm-env|clsx)/`;
+// Vite bundles Svelte and @sveltejs/kit into the app, so production code can import them.
+const BUNDLED_DEV_PACKAGES = '(^|/)node_modules/(svelte|@sveltejs/kit|esm-env|clsx)/';
 
-/** @type {import('dependency-cruiser').IConfiguration} */
+/**
+@type {import('dependency-cruiser').IConfiguration}
+*/
 module.exports = {
 	forbidden: [
 		{
@@ -25,7 +27,7 @@ module.exports = {
 			severity: 'error',
 			from: { path: '^src/lib/cooklang/' },
 			to: {
-				path: ['^src/lib/(server|ui|components)/', String.raw`(^|/)node_modules/(svelte|@sveltejs/[^/]+)/`, '^(svelte|@sveltejs/)']
+				path: ['^src/lib/(server|ui|components)/', '(^|/)node_modules/(svelte|@sveltejs/[^/]+)/', '^(svelte|@sveltejs/)']
 			}
 		},
 		{

@@ -15,12 +15,12 @@ afterEach(() => {
 	toast.dismiss();
 });
 
-let approve = false;
-const agent = createAgent({ allow: (step) => !step.confirm || approve });
+let isApprove = false;
+const agent = createAgent({ allow: (step) => !step.confirm || isApprove });
 
 function show() {
 	render(OverlayHost);
-	render(Page, { data: pantryData(), params: {}, form: undefined } as unknown as PageProps);
+	render(Page, { data: pantryData(), params: {}, form: undefined });
 }
 
 function body(fetch: ReturnType<typeof vi.fn>) {
@@ -51,7 +51,9 @@ test('an agent can add an item to the pantry', async () => {
 		]
 	});
 	expect(result.ok, result.error?.message).toBe(true);
-	await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+	await waitFor(() => {
+		expect(kit.refresh).toHaveBeenCalled();
+	});
 	expect(fetch).toHaveBeenCalledWith('/api/pantry', expect.objectContaining({ method: 'POST' }));
 	expect(body(fetch)).toEqual({
 		action: 'save',
@@ -71,13 +73,15 @@ test('an agent needs a person to delete an item', async () => {
 			{ ref: 'Remove Rice from the pantry?', action: 'press', args: ['Remove from pantry'] }
 		]
 	};
-	approve = false;
+	isApprove = false;
 	expect((await agent.act(remove)).ok).toBe(false);
 	expect(fetch).not.toHaveBeenCalled();
 
-	approve = true;
+	isApprove = true;
 	const result = await agent.act(remove);
 	expect(result.ok, result.error?.message).toBe(true);
-	await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+	await waitFor(() => {
+		expect(kit.refresh).toHaveBeenCalled();
+	});
 	expect(body(fetch)).toEqual({ action: 'delete', name: 'Rice', section: 'cupboard' });
 });

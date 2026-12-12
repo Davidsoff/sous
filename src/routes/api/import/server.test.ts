@@ -5,7 +5,7 @@ type Event = Parameters<typeof POST>[0];
 
 const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
 
-function importPhotos(files: Array<[Uint8Array<ArrayBuffer>, string]>) {
+function importPhotos(files: [Uint8Array<ArrayBuffer>, string][]) {
 	const form = new FormData();
 	for (const [data, name] of files) form.append('photos', new File([data], name));
 	const event = {

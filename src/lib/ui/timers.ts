@@ -13,8 +13,7 @@ export function startTimer(id: number, label: string, seconds: number, now: numb
 }
 
 export function remaining(timer: CookTimer, now: number): number {
-	if (timer.endsAt === null) return timer.left;
-	return Math.max(0, (timer.endsAt - now) / 1000);
+	return timer.endsAt === null ? timer.left : Math.max(0, (timer.endsAt - now) / 1000);
 }
 
 export function isDone(timer: CookTimer, now: number): boolean {
@@ -22,13 +21,11 @@ export function isDone(timer: CookTimer, now: number): boolean {
 }
 
 export function pause(timer: CookTimer, now: number): CookTimer {
-	if (timer.endsAt === null) return timer;
-	return { ...timer, endsAt: null, left: remaining(timer, now) };
+	return timer.endsAt === null ? timer : { ...timer, endsAt: null, left: remaining(timer, now) };
 }
 
 export function resume(timer: CookTimer, now: number): CookTimer {
-	if (timer.endsAt !== null) return timer;
-	return { ...timer, endsAt: now + timer.left * 1000 };
+	return timer.endsAt === null ? { ...timer, endsAt: now + timer.left * 1000 } : timer;
 }
 
 export function addTime(timer: CookTimer, seconds: number, now: number): CookTimer {
@@ -38,6 +35,5 @@ export function addTime(timer: CookTimer, seconds: number, now: number): CookTim
 }
 
 export function progress(timer: CookTimer, now: number): number {
-	if (timer.total <= 0) return 100;
-	return Math.min(100, Math.max(0, 100 - (remaining(timer, now) / timer.total) * 100));
+	return timer.total <= 0 ? 100 : Math.min(100, Math.max(0, 100 - (remaining(timer, now) / timer.total) * 100));
 }

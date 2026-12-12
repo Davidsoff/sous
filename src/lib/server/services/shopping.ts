@@ -16,9 +16,10 @@ import type { Quantity } from '../../cooklang/types';
 import type { Author } from '../git';
 import { AISLE_FILE, baseName, cleanPath, PANTRY_FILE, SHOPPING_CHECKED, SHOPPING_LIST } from '../paths';
 import { StoreError, type DataEdit, type RecipeStore } from '../store';
+import { itemAt } from './item-at';
 
 export function entryLabel(path: string): string {
-	return baseName(path).replace(/\.menu$/, '');
+	return baseName(path).replace(/\.menu$/v, '');
 }
 
 export interface ListEntry {
@@ -37,7 +38,7 @@ export interface ShoppingView {
 	warnings: string[];
 }
 
-export function isMenuPath(path: string): boolean {
+function isMenuPath(path: string): boolean {
 	return path.endsWith('.menu');
 }
 
@@ -48,8 +49,7 @@ export async function readMenu(store: RecipeStore, path: string): Promise<Menu |
 	} catch {
 		return null;
 	}
-	if (!isMenuPath(file) || !store.dataExists(file)) return null;
-	return parseMenu(await store.readData(file));
+	return isMenuPath(file) && store.dataExists(file) ? parseMenu(await store.readData(file)) : null;
 }
 
 export function shoppingLoader(store: RecipeStore): ShoppingLoader {
@@ -59,7 +59,7 @@ export function shoppingLoader(store: RecipeStore): ShoppingLoader {
 	};
 }
 
-export async function readList(store: RecipeStore): Promise<ShoppingEntry[]> {
+async function readList(store: RecipeStore): Promise<ShoppingEntry[]> {
 	return parseShoppingList(await store.readData(SHOPPING_LIST));
 }
 
@@ -92,8 +92,8 @@ export async function shoppingView(store: RecipeStore): Promise<ShoppingView> {
 		if (entry.kind === 'item') {
 			view.push({ index, kind: 'item', path: null, label: entry.name, quantity: entry.quantity, found: true });
 		} else if (isMenuPath(entry.path)) {
-			const found = (await readMenu(store, entry.path)) !== null;
-			view.push({ index, kind: 'menu', path: entry.path, label: entryLabel(entry.path), quantity: entry.quantity, found });
+			const isFound = (await readMenu(store, entry.path)) !== null;
+			view.push({ index, kind: 'menu', path: entry.path, label: entryLabel(entry.path), quantity: entry.quantity, found: isFound });
 		} else {
 			const title = titles.get(entry.path);
 			view.push({
@@ -112,7 +112,7 @@ export async function shoppingView(store: RecipeStore): Promise<ShoppingView> {
 export async function addReferences(
 	store: RecipeStore,
 	author: Author,
-	refs: Array<{ path: string; quantity: Quantity | null }>
+	refs: { path: string; quantity: Quantity | null }[]
 ): Promise<void> {
 	await store.update(author, async (tx) => {
 		const entries = await listIn(tx);
@@ -128,7 +128,7 @@ export async function addReferences(
 			entries.push({ kind: 'ref', path, quantity: ref.quantity, optional: false, selections: [], children: [] });
 			added.push(entryLabel(path));
 		}
-		if (added.length) await writeList(tx, entries, `Add ${added.join(', ')} to the shopping list`);
+		if (added.length > 0) await writeList(tx, entries, `Add ${added.join(', ')} to the shopping list`);
 	});
 }
 
@@ -142,14 +142,14 @@ export async function addItems(store: RecipeStore, author: Author, lines: string
 			entries.push({ kind: 'item', name, quantity });
 			names.push(name);
 		}
-		if (names.length) await writeList(tx, entries, `Add ${names.join(', ')} to the shopping list`);
+		if (names.length > 0) await writeList(tx, entries, `Add ${names.join(', ')} to the shopping list`);
 	});
 }
 
 export async function updateEntry(store: RecipeStore, author: Author, index: number, quantity: Quantity | null): Promise<void> {
 	await store.update(author, async (tx) => {
 		const entries = await listIn(tx);
-		const entry = entries[index];
+		const entry = itemAt(entries, index);
 		if (!entry) throw new StoreError('That item is no longer on the list', 404);
 		entries[index] = { ...entry, quantity };
 		await writeList(tx, entries, 'Update shopping list');
@@ -159,7 +159,7 @@ export async function updateEntry(store: RecipeStore, author: Author, index: num
 export async function removeEntry(store: RecipeStore, author: Author, index: number): Promise<void> {
 	await store.update(author, async (tx) => {
 		const entries = await listIn(tx);
-		const [entry] = entries.splice(index, 1);
+		const entry = entries.splice(index, 1).at(0);
 		if (!entry) throw new StoreError('That item is no longer on the list', 404);
 		const name = entry.kind === 'item' ? entry.name : entryLabel(entry.path);
 		await writeList(tx, entries, `Remove ${name} from the shopping list`);
@@ -168,18 +168,18 @@ export async function removeEntry(store: RecipeStore, author: Author, index: num
 
 // The names a free item answers to: its own and its aisle common name, so "whole milk" is also "Milk".
 function aliases(aisle: AisleIndex, name: string): string[] {
-	return [name, matchAisle(aisle, name)?.commonName ?? name].map(normalizeName);
+	return [name, matchAisle(aisle, name)?.commonName ?? name].map((alias) => normalizeName(alias));
 }
 
 export async function removeItems(store: RecipeStore, author: Author, names: string[]): Promise<void> {
-	const wanted = new Set(names.map(normalizeName));
+	const wanted = new Set(names.map((name) => normalizeName(name)));
 	await store.update(author, async (tx) => {
 		const aisle = indexAisle(parseAisle(await tx.read(AISLE_FILE)));
 		const entries = await listIn(tx);
 		const removed = entries.filter(
 			(entry): entry is ShoppingFree => entry.kind === 'item' && aliases(aisle, entry.name).some((n) => wanted.has(n))
 		);
-		if (!removed.length) throw new StoreError('That item is no longer on the list', 404);
+		if (removed.length === 0) throw new StoreError('That item is no longer on the list', 404);
 		const gone = new Set<ShoppingEntry>(removed);
 		const kept = entries.filter((entry) => !gone.has(entry));
 		const label = [...new Set(removed.map((entry) => entry.name))].join(', ');
@@ -189,7 +189,7 @@ export async function removeItems(store: RecipeStore, author: Author, names: str
 
 export async function setChecked(store: RecipeStore, author: Author, names: string[], checked: boolean): Promise<void> {
 	const lines = names.filter((n) => n.trim()).map((n) => checkLine(n, checked));
-	if (!lines.length) return;
+	if (lines.length === 0) return;
 	await store.update(author, (tx) => tx.append(SHOPPING_CHECKED, lines.join(''), checked ? 'Check off shopping' : 'Uncheck shopping'));
 }
 
@@ -209,7 +209,7 @@ function rowKey(aisle: AisleIndex, name: string): string {
 }
 
 // The same rule as buildShoppingList(): a row is checked when its common name or any merged name is.
-function checkedRows(needs: Array<{ name: string }>, aisle: AisleIndex, state: Map<string, boolean>): Set<string> {
+function checkedRows(needs: { name: string }[], aisle: AisleIndex, state: Map<string, boolean>): Set<string> {
 	const rows = new Set<string>();
 	for (const need of needs) {
 		const key = rowKey(aisle, need.name);
@@ -226,7 +226,8 @@ export async function removeChecked(store: RecipeStore, author: Author): Promise
 			const state = parseChecked(await tx.read(SHOPPING_CHECKED));
 			const aisle = indexAisle(parseAisle(await tx.read(AISLE_FILE)));
 			const all = await listIn(tx);
-			const checked = checkedRows((await collectNeeds(all, shoppingLoader(store))).needs, aisle, state);
+			const before = await collectNeeds(all, shoppingLoader(store));
+			const checked = checkedRows(before.needs, aisle, state);
 			const entries = all.filter((entry) => entry.kind !== 'item' || !checked.has(rowKey(aisle, entry.name)));
 			const message = 'Remove checked items from the shopping list';
 			await writeList(tx, entries, message);

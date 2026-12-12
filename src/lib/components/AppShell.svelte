@@ -16,10 +16,10 @@
 
 	let { pathname, user, sync, children }: Props = $props();
 
-	const bare = $derived(hidesChrome(pathname));
+	const isBare = $derived(hidesChrome(pathname));
 </script>
 
-{#if !bare}
+{#if !isBare}
 	<a class="skip-link" href="#main" data-print-hide>Skip to content</a>
 
 	<header class="header" data-print-hide>
@@ -60,7 +60,7 @@
 	</header>
 {/if}
 
-<main id="main" class="main" tabindex="-1" data-bare={bare || undefined}>
+<main id="main" class="main" tabindex="-1" data-bare={isBare || undefined}>
 	<OfflineBanner />
 	{@render children()}
 </main>

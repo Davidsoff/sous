@@ -23,7 +23,7 @@ afterEach(() => {
 
 function show(data = pageData()) {
 	render(OverlayHost);
-	return render(Page, { data, params: {}, form: undefined } as unknown as PageProps);
+	return render(Page, { data, params: {}, form: undefined });
 }
 
 function refreshTo(view: ReturnType<typeof show>, overrides: Parameters<typeof pageData>[0]) {
@@ -57,7 +57,9 @@ describe('aisles', () => {
 		await screen.findByText('Saved 2 aisles');
 		expect(fetch).toHaveBeenCalledWith('/api/pantry', expect.objectContaining({ method: 'POST' }));
 		expect(body(fetch)).toEqual({ action: 'aisles', text: '[Produce]\ntomato\n[Dairy]\nmilk' });
-		await waitFor(() => expect(field.value).toBe(saved));
+		await waitFor(() => {
+			expect(field.value).toBe(saved);
+		});
 		expect(kit.refresh).toHaveBeenCalledTimes(1);
 	});
 
@@ -112,7 +114,7 @@ describe('sync', () => {
 	it('shows the last sync, pending changes and no error', () => {
 		show();
 		const section = screen.getByRole('region', { name: 'Sync' });
-		const time = section.querySelector('time') as HTMLTimeElement;
+		const time = section.querySelector('time')!;
 		expect(time.getAttribute('datetime')).toBe('2026-12-05T08:00:00.000Z');
 		expect(time.textContent).not.toBe('');
 		expect(within(section).getByText('2 files waiting to be committed')).toBeTruthy();
@@ -150,7 +152,9 @@ describe('sync', () => {
 		refreshTo(show(), { sync: status });
 		await userEvent.setup().click(screen.getByRole('button', { name: 'Sync now' }));
 		await screen.findByText('Sync failed');
-		await waitFor(() => expect(screen.getAllByText('Push rejected').length).toBeGreaterThan(0));
+		await waitFor(() => {
+			expect(screen.getAllByText('Push rejected').length).toBeGreaterThan(0);
+		});
 		expect(within(screen.getByRole('region', { name: 'Sync' })).getByText('1 file waiting to be committed')).toBeTruthy();
 		expect(kit.refresh).toHaveBeenCalled();
 	});
@@ -189,7 +193,9 @@ describe('preferences', () => {
 	it('starts on the stored unit system and saves a new choice for the recipe page', async () => {
 		localStorage.setItem(UNIT_STORAGE_KEY, 'metric');
 		show();
-		await waitFor(() => expect(unitRadio('Metric').getAttribute('aria-checked')).toBe('true'));
+		await waitFor(() => {
+			expect(unitRadio('Metric').getAttribute('aria-checked')).toBe('true');
+		});
 		await userEvent.setup().click(unitRadio('Imperial'));
 		expect(localStorage.getItem(UNIT_STORAGE_KEY)).toBe('imperial');
 		expect(unitRadio('Imperial').getAttribute('aria-checked')).toBe('true');
@@ -197,7 +203,9 @@ describe('preferences', () => {
 
 	it('starts on original units when nothing is stored', async () => {
 		show();
-		await waitFor(() => expect(unitRadio('Original').getAttribute('aria-checked')).toBe('true'));
+		await waitFor(() => {
+			expect(unitRadio('Original').getAttribute('aria-checked')).toBe('true');
+		});
 	});
 
 	it('says when the browser will not keep the choice', async () => {

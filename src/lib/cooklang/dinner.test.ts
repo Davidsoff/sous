@@ -13,7 +13,7 @@ import {
 } from './dinner';
 import { parseMenu, serializeMenu, type MenuEntry } from './menu';
 
-const all = () => true;
+const isAnyPath = () => true;
 
 describe('dinner servings', () => {
 	it('reads whole numbers from 1 to 100', () => {
@@ -101,19 +101,22 @@ describe('dinner servings', () => {
 		};
 		const bread: MenuEntry = { kind: 'ingredient', name: 'bread', quantity: null };
 		expect(servingsAmount(6)).toEqual({ value: { kind: 'number', value: 6 }, unit: 'servings', scalable: true });
-		expect(dinnerEntry(pasta, 6, all)).toEqual({ kind: 'recipe', path: 'Pasta', quantity: servingsAmount(6) });
+		expect(dinnerEntry(pasta, 6, isAnyPath)).toEqual({ kind: 'recipe', path: 'Pasta', quantity: servingsAmount(6) });
 		expect(dinnerEntry(pasta, 6, () => false)).toBe(pasta);
-		expect(dinnerEntry(bread, 6, all)).toBe(bread);
-		expect(dinnerEntry(pasta, null, all)).toEqual({ kind: 'recipe', path: 'Pasta', quantity: null });
-		expect(dinnerEntry({ ...pasta, quantity: { ...servingsAmount(1), unit: ' Serving ' } }, null, all).quantity).toBeNull();
-		expect(dinnerEntry(twice, null, all)).toBe(twice);
-		expect(dinnerEntry({ kind: 'recipe', path: 'Pasta', quantity: null }, null, all)).toEqual({
+		expect(dinnerEntry(bread, 6, isAnyPath)).toBe(bread);
+		expect(dinnerEntry(pasta, null, isAnyPath)).toEqual({ kind: 'recipe', path: 'Pasta', quantity: null });
+		expect(dinnerEntry({ ...pasta, quantity: { ...servingsAmount(1), unit: ' Serving ' } }, null, isAnyPath).quantity).toBeNull();
+		expect(dinnerEntry(twice, null, isAnyPath)).toBe(twice);
+		expect(dinnerEntry({ kind: 'recipe', path: 'Pasta', quantity: null }, null, isAnyPath)).toEqual({
 			kind: 'recipe',
 			path: 'Pasta',
 			quantity: null
 		});
 		const checked: string[] = [];
-		dinnerEntry(pasta, 6, (path) => (checked.push(path), true));
+		dinnerEntry(pasta, 6, (path) => {
+			checked.push(path);
+			return true;
+		});
 		expect(checked).toEqual(['Pasta']);
 	});
 
@@ -132,10 +135,10 @@ describe('dinner servings', () => {
 				'== Party ==\n\nDinner: @./Soup{}\n\n' +
 				'== Monday (2026-12-14) ==\n\nDinner: @./Soup{}\n'
 		);
-		const friday = applyDinnerServings(menu, ['2026-12-11'], all);
+		const friday = applyDinnerServings(menu, ['2026-12-11'], isAnyPath);
 		expect(serializeMenu(friday)).toContain('Dinner: @./Soup{}, @./Bread{1}, @salad{}');
 		expect(serializeMenu(friday)).toContain('dinner: @./Pasta{6%servings}');
-		const none = applyDinnerServings({ ...menu, meta: {} }, ['2026-12-11'], all);
+		const none = applyDinnerServings({ ...menu, meta: {} }, ['2026-12-11'], isAnyPath);
 		expect(serializeMenu(none)).toContain('dinner: @./Pasta{}');
 	});
 });

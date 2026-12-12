@@ -16,11 +16,13 @@ Element.prototype.checkVisibility = () => true;
 Element.prototype.getClientRects = () => [] as unknown as DOMRectList;
 document.elementFromPoint = () => null;
 document.elementsFromPoint = () => [];
-globalThis.ResizeObserver ??= class {
-	observe() {}
-	unobserve() {}
-	disconnect() {}
-};
+if (!('ResizeObserver' in globalThis)) {
+	globalThis.ResizeObserver = class {
+		observe() {}
+		unobserve() {}
+		disconnect() {}
+	};
+}
 document.head.append(
 	Object.assign(document.createElement('style'), {
 		textContent: '[popover] { display: block !important }'
@@ -28,20 +30,19 @@ document.head.append(
 );
 
 let objectUrls = 0;
-URL.createObjectURL = () => `blob:test/${++objectUrls}`;
+URL.createObjectURL = () => `blob:test/${String(++objectUrls)}`;
 URL.revokeObjectURL = () => {};
 
-window.matchMedia = (query: string) =>
-	({
+globalThis.matchMedia = (query: string) => {
+	return {
 		matches: false,
 		media: query,
 		onchange: null,
 		addEventListener() {},
 		removeEventListener() {},
-		addListener() {},
-		removeListener() {},
 		dispatchEvent: () => false
-	}) as MediaQueryList;
+	} as unknown as MediaQueryList;
+};
 
 // Tests render OverlayHost per test, but the toaster checks for a host once, a second after its
 // first toast, which can land between two tests. A standing host count keeps that check quiet.

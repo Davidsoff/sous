@@ -34,6 +34,19 @@ describe('lineDiff', () => {
 		]);
 	});
 
+	it('numbers the lines left over at the end of either side', () => {
+		expect(lineDiff('a', 'a\nb\nc')).toEqual([
+			{ kind: 'same', text: 'a', before: 1, after: 1 },
+			{ kind: 'added', text: 'b', before: null, after: 2 },
+			{ kind: 'added', text: 'c', before: null, after: 3 }
+		]);
+		expect(lineDiff('a\nb\nc', 'a')).toEqual([
+			{ kind: 'same', text: 'a', before: 1, after: 1 },
+			{ kind: 'removed', text: 'b', before: 2, after: null },
+			{ kind: 'removed', text: 'c', before: 3, after: null }
+		]);
+	});
+
 	it('marks every line the same when nothing changed', () => {
 		expect(compact('a\nb\n', 'a\nb')).toEqual([' a', ' b']);
 	});

@@ -22,12 +22,12 @@
 	let { data }: PageProps = $props();
 
 	let filter = $state('');
-	let editorOpen = $state(false);
+	let isEditorOpen = $state(false);
 	let editing = $state<PantryItem | null>(null);
 	const confirmDelete = createConfirmDialog();
 
 	const items = $derived(data.pantry.items);
-	const locked = $derived(data.pantry.error !== null);
+	const isLocked = $derived(data.pantry.error !== null);
 	const groups = $derived(groupPantry(items, filter));
 	const sections = $derived(sectionNames(items));
 	// The server's clock may be in another time zone than the browser's.
@@ -39,7 +39,7 @@
 
 	function openEditor(item: PantryItem | null) {
 		editing = item;
-		editorOpen = true;
+		isEditorOpen = true;
 	}
 
 	async function save(item: PantryItemBody, original: { name: string; section: string } | null) {
@@ -71,7 +71,15 @@
 
 <PageHeader title="Pantry" description="What you have at home, with what’s running low or about to expire.">
 	{#snippet actions()}
-		<Button data-variant="solid" disabled={locked} onclick={() => openEditor(null)}>Add item</Button>
+		<Button
+			data-variant="solid"
+			disabled={isLocked}
+			onclick={() => {
+				openEditor(null);
+			}}
+		>
+			Add item
+		</Button>
 	{/snippet}
 </PageHeader>
 
@@ -90,7 +98,13 @@
 		title="Your pantry is empty"
 		description="Add what you have at home to see what’s running low or about to expire."
 	>
-		<Button onclick={() => openEditor(null)}>Add your first item</Button>
+		<Button
+			onclick={() => {
+				openEditor(null);
+			}}
+		>
+			Add your first item
+		</Button>
 	</EmptyState>
 {:else}
 	<div class="filter">
@@ -122,11 +136,15 @@
 									<span class="badge" data-tone={badge.tone}>{badge.text}</span>
 								{/each}
 							</div>
-							{#if details.length}
+							{#if details.length > 0}
 								<p class="details">{details.join(' · ')}</p>
 							{/if}
 						</div>
-						<Menu onAction={(action) => run(action, item)}>
+						<Menu
+							onAction={(action) => {
+								run(action, item);
+							}}
+						>
 							<MenuTrigger aria-label={actionLabel(item, items)} data-variant="ghost" data-size="sm">
 								<Icon name="more" class="more-icon" />
 							</MenuTrigger>
@@ -142,7 +160,7 @@
 	{/each}
 {/if}
 
-<PantryItemDialog bind:open={editorOpen} item={editing} {sections} onSave={save} />
+<PantryItemDialog bind:open={isEditorOpen} item={editing} {sections} onSave={save} />
 
 <ConfirmDialog ask={confirmDelete} />
 

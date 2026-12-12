@@ -1,22 +1,22 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseRecipe } from '../server/cooklang/parse';
 import {
 	askNotificationPermission,
-	beep,
-	browserAlarmEnv,
+	didBeep as beep,
+	browserAlarmEnvironment,
 	clampStep,
 	exitUrl,
 	keepScreenOn,
-	notify,
+	didNotify as notify,
 	ringAlarm,
 	stepIngredientKeys,
 	stepKey,
 	timerName,
-	vibrate,
-	type AlarmEnv,
+	didVibrate as vibrate,
+	type AlarmEnvironment,
 	type NotificationApi,
 	type Permission,
-	type WakeLockEnv
+	type WakeLockEnvironment
 } from './cook';
 import { allSteps, ingredientRows } from './recipe-view';
 
@@ -47,8 +47,8 @@ describe('stepKey', () => {
 	});
 
 	it('ignores keys with a modifier or already handled', () => {
-		for (const mod of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey', 'defaultPrevented']) {
-			expect(stepKey({ key: 'ArrowRight', [mod]: true }), mod).toBeNull();
+		for (const module_ of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey', 'defaultPrevented']) {
+			expect(stepKey({ key: 'ArrowRight', [module_]: true }), module_).toBeNull();
 		}
 	});
 
@@ -57,6 +57,8 @@ describe('stepKey', () => {
 			expect(stepKey({ key: 'ArrowRight', target: { tagName } as unknown as EventTarget }), tagName).toBeNull();
 		}
 		expect(stepKey({ key: 'ArrowLeft', target: { tagName: 'DIV', isContentEditable: true } as unknown as EventTarget })).toBeNull();
+		for (const target of [{ isContentEditable: true }, { tagName: '', isContentEditable: true }])
+			expect(stepKey({ key: 'ArrowLeft', target: target as unknown as EventTarget })).toBe('previous');
 		expect(stepKey({ key: 'ArrowLeft', target: { tagName: 'BUTTON', isContentEditable: false } as unknown as EventTarget })).toBe(
 			'previous'
 		);
@@ -69,11 +71,11 @@ describe('stepIngredientKeys', () => {
 		const recipe = parseRecipe('Whisk @Flour{200%g} with @milk{250%ml}.\n\nAdd @flour{50%g} and @salt{}(optional).\n\nRest.\n');
 		const steps = allSteps(recipe);
 		const rows = ingredientRows(recipe, 1, 'original').map((row) => row.key);
-		const first = stepIngredientKeys(recipe, steps[0].step);
+		const first = stepIngredientKeys(recipe, steps.at(0)!.step);
 		expect([...first]).toEqual(['flour||false', 'milk||false']);
 		for (const key of first) expect(rows).toContain(key);
-		expect([...stepIngredientKeys(recipe, steps[1].step)]).toEqual(['flour||false', 'salt||false']);
-		expect(stepIngredientKeys(recipe, steps[2].step).size).toBe(0);
+		expect([...stepIngredientKeys(recipe, steps.at(1)!.step)]).toEqual(['flour||false', 'salt||false']);
+		expect(stepIngredientKeys(recipe, steps.at(2)!.step).size).toBe(0);
 	});
 
 	it('gives the same keys as the ingredient rows, also for references and optional ingredients', () => {
@@ -94,16 +96,17 @@ describe('timerName', () => {
 });
 
 function notificationApi(permission: Permission, answer: Permission | Error = 'granted') {
-	const shown: Array<{ title: string; options?: unknown }> = [];
+	const shown: { title: string; options?: unknown }[] = [];
 	const Api = function (this: unknown, title: string, options?: unknown) {
 		shown.push({ title, options });
 	} as unknown as NotificationApi & { mock: typeof shown };
-	Api.permission = permission;
-	Api.requestPermission = vi.fn(async () => {
+	const requestPermission = vi.fn(async () => {
 		if (answer instanceof Error) throw answer;
 		return answer;
 	});
-	return { Api, shown };
+	Api.permission = permission;
+	Api.requestPermission = requestPermission;
+	return { Api, shown, requestPermission };
 }
 
 describe('askNotificationPermission', () => {
@@ -112,12 +115,12 @@ describe('askNotificationPermission', () => {
 	});
 
 	it('asks only while undecided', async () => {
-		const { Api } = notificationApi('default', 'granted');
+		const { Api, requestPermission } = notificationApi('default');
 		expect(await askNotificationPermission({ Notification: Api })).toBe('granted');
-		expect(Api.requestPermission).toHaveBeenCalledTimes(1);
+		expect(requestPermission).toHaveBeenCalledTimes(1);
 
-		const denied = notificationApi('denied').Api;
-		expect(await askNotificationPermission({ Notification: denied })).toBe('denied');
+		const denied = notificationApi('denied');
+		expect(await askNotificationPermission({ Notification: denied.Api })).toBe('denied');
 		expect(denied.requestPermission).not.toHaveBeenCalled();
 	});
 
@@ -153,9 +156,16 @@ function audio() {
 	const oscillator = {
 		frequency: { value: 0 },
 		connect: vi.fn(),
-		start: vi.fn((when?: number) => calls.push(`start ${when}`)),
-		stop: vi.fn((when?: number) => calls.push(`stop ${when}`)),
-		onended: null as (() => void) | null
+		start: vi.fn((when = 0) => {
+			calls.push(`start ${String(when)}`);
+		}),
+		stop: vi.fn((when = 0) => {
+			calls.push(`stop ${String(when)}`);
+		}),
+		ended: [] as (() => void)[],
+		addEventListener: vi.fn((type: string, listener: () => void) => {
+			if (type === 'ended') oscillator.ended.push(listener);
+		})
 	};
 	const gain = { gain: { value: 1 }, connect: vi.fn() };
 	const close = vi.fn(async () => {});
@@ -174,31 +184,29 @@ describe('beep', () => {
 		const { Context, oscillator, gain, close, calls } = audio();
 		expect(beep({ AudioContext: Context })).toBe(true);
 		expect(oscillator.frequency.value).toBe(880);
-		expect(gain.gain.value).toBe(0.2);
+		expect(gain.gain.value).toBeCloseTo(0.2);
 		expect(oscillator.connect).toHaveBeenCalledWith(gain);
 		expect(gain.connect).toHaveBeenCalledWith('speakers');
 		expect(calls).toEqual(['start 2', 'stop 2.6']);
 		expect(close).not.toHaveBeenCalled();
-		oscillator.onended?.();
+		for (const listener of oscillator.ended) listener();
 		expect(close).toHaveBeenCalled();
 	});
 
 	it('does nothing without Web Audio, or when it fails', () => {
 		expect(beep({})).toBe(false);
-		class Broken {
-			constructor() {
-				throw new Error('no audio device');
-			}
-		}
-		expect(beep({ AudioContext: Broken as unknown as AlarmEnv['AudioContext'] })).toBe(false);
+		const Broken = function () {
+			throw new Error('no audio device');
+		} as unknown as NonNullable<AlarmEnvironment['AudioContext']>;
+		expect(beep({ AudioContext: Broken })).toBe(false);
 	});
 });
 
 describe('vibrate', () => {
 	it('vibrates where it can', () => {
-		const buzz = vi.fn(() => true);
-		expect(vibrate({ vibrate: buzz })).toBe(true);
-		expect(buzz).toHaveBeenCalledWith([300, 150, 300]);
+		const canBuzz = vi.fn(() => true);
+		expect(vibrate({ vibrate: canBuzz })).toBe(true);
+		expect(canBuzz).toHaveBeenCalledWith([300, 150, 300]);
 		expect(vibrate({ vibrate: () => false })).toBe(false);
 		expect(vibrate({})).toBe(false);
 		expect(
@@ -225,23 +233,23 @@ describe('ringAlarm', () => {
 	});
 });
 
-describe('browserAlarmEnv', () => {
+describe('browserAlarmEnvironment', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
 	it('reads the browser’s APIs', () => {
 		const { Api } = notificationApi('granted');
 		const { Context } = audio();
-		const buzz = vi.fn(() => true);
+		const canBuzz = vi.fn(() => true);
 		vi.stubGlobal('Notification', Api);
 		vi.stubGlobal('AudioContext', Context);
-		vi.stubGlobal('navigator', { vibrate: buzz });
-		try {
-			const env = browserAlarmEnv();
-			expect(env.Notification).toBe(Api);
-			expect(env.AudioContext).toBe(Context);
-			expect(env.vibrate?.([1])).toBe(true);
-			expect(buzz).toHaveBeenCalledWith([1]);
-		} finally {
-			vi.unstubAllGlobals();
-		}
+		vi.stubGlobal('navigator', { vibrate: canBuzz });
+		const env = browserAlarmEnvironment();
+		expect(env.Notification).toBe(Api);
+		expect(env.AudioContext).toBe(Context);
+		expect(env.vibrate?.([1])).toBe(true);
+		expect(canBuzz).toHaveBeenCalledWith([1]);
 	});
 
 	it('falls back to the prefixed audio context and leaves out what is missing', () => {
@@ -250,25 +258,25 @@ describe('browserAlarmEnv', () => {
 		vi.stubGlobal('AudioContext', undefined);
 		vi.stubGlobal('webkitAudioContext', Context);
 		vi.stubGlobal('navigator', {});
-		try {
-			expect(browserAlarmEnv()).toEqual({ Notification: undefined, AudioContext: Context, vibrate: undefined });
-		} finally {
-			vi.unstubAllGlobals();
-		}
+		expect(browserAlarmEnvironment()).toStrictEqual({ AudioContext: Context });
+	});
+
+	it('leaves out every API the browser lacks', () => {
+		vi.stubGlobal('Notification', undefined);
+		vi.stubGlobal('AudioContext', undefined);
+		vi.stubGlobal('webkitAudioContext', undefined);
+		vi.stubGlobal('navigator', {});
+		expect(browserAlarmEnvironment()).toStrictEqual({});
 	});
 
 	it('works without a navigator', () => {
 		vi.stubGlobal('navigator', undefined);
-		try {
-			expect(browserAlarmEnv().vibrate).toBeUndefined();
-		} finally {
-			vi.unstubAllGlobals();
-		}
+		expect(browserAlarmEnvironment().vibrate).toBeUndefined();
 	});
 });
 
 function wakeLock(fail = 0) {
-	const sentinels: Array<{ released: boolean; release: ReturnType<typeof vi.fn> }> = [];
+	const sentinels: { released: boolean; release: ReturnType<typeof vi.fn> }[] = [];
 	let failures = fail;
 	const request = vi.fn(async () => {
 		if (failures > 0) {
@@ -287,11 +295,15 @@ function wakeLock(fail = 0) {
 	const listeners = new Set<() => void>();
 	const document = {
 		visibilityState: 'visible' as DocumentVisibilityState,
-		addEventListener: vi.fn((type: string, fn: () => void) => type === 'visibilitychange' && listeners.add(fn)),
-		removeEventListener: vi.fn((type: string, fn: () => void) => type === 'visibilitychange' && listeners.delete(fn))
+		addEventListener: vi.fn((type: string, function_: () => void) => type === 'visibilitychange' && listeners.add(function_)),
+		removeEventListener: vi.fn((type: string, function_: () => void) => type === 'visibilitychange' && listeners.delete(function_))
 	};
-	const env = { wakeLock: { request }, document } as unknown as WakeLockEnv;
-	const fire = () => listeners.forEach((fn) => fn());
+	const env = { wakeLock: { request }, document } as unknown as WakeLockEnvironment;
+	const fire = () => {
+		listeners.forEach((function_) => {
+			function_();
+		});
+	};
 	return { env, request, sentinels, document, listeners, fire };
 }
 
@@ -300,12 +312,14 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 describe('keepScreenOn', () => {
 	it('does nothing where the browser has no wake lock', () => {
 		const release = keepScreenOn({});
-		expect(() => release()).not.toThrow();
+		expect(() => {
+			release();
+		}).not.toThrow();
 	});
 
 	it('does not watch the page where the browser has no wake lock', () => {
 		const { document } = wakeLock();
-		const release = keepScreenOn({ document } as unknown as WakeLockEnv);
+		const release = keepScreenOn({ document });
 		release();
 		expect(document.addEventListener).not.toHaveBeenCalled();
 	});
@@ -317,10 +331,10 @@ describe('keepScreenOn', () => {
 		expect(request).toHaveBeenCalledWith('screen');
 		expect(document.addEventListener).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
 		release();
-		expect(sentinels[0].release).toHaveBeenCalled();
+		expect(sentinels.at(0)!.release).toHaveBeenCalled();
 		expect(listeners.size).toBe(0);
 		release();
-		expect(sentinels[0].release).toHaveBeenCalledTimes(1);
+		expect(sentinels.at(0)!.release).toHaveBeenCalledTimes(1);
 	});
 
 	it('takes the lock again when the page comes back', async () => {
@@ -331,7 +345,7 @@ describe('keepScreenOn', () => {
 		await flush();
 		expect(request).toHaveBeenCalledTimes(1);
 
-		sentinels[0].released = true;
+		sentinels.at(0)!.released = true;
 		document.visibilityState = 'hidden';
 		fire();
 		await flush();
@@ -342,7 +356,7 @@ describe('keepScreenOn', () => {
 		await flush();
 		expect(request).toHaveBeenCalledTimes(2);
 		release();
-		expect(sentinels[1].release).toHaveBeenCalled();
+		expect(sentinels.at(1)!.release).toHaveBeenCalled();
 	});
 
 	it('retries after a refusal', async () => {
@@ -361,12 +375,12 @@ describe('keepScreenOn', () => {
 		const release = keepScreenOn(env);
 		release();
 		await flush();
-		expect(sentinels[0].release).toHaveBeenCalled();
+		expect(sentinels.at(0)!.release).toHaveBeenCalled();
 	});
 
 	it('works without a document to watch', async () => {
 		const { request } = wakeLock();
-		const release = keepScreenOn({ wakeLock: { request } } as unknown as WakeLockEnv);
+		const release = keepScreenOn({ wakeLock: { request } });
 		await flush();
 		expect(request).toHaveBeenCalled();
 		release();

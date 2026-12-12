@@ -15,8 +15,8 @@ afterEach(() => {
 	toast.dismiss();
 });
 
-let approve = false;
-const agent = createAgent({ allow: (step) => !step.confirm || approve });
+let isApprove = false;
+const agent = createAgent({ allow: (step) => !step.confirm || isApprove });
 
 const text = `---
 title: Pancakes
@@ -52,7 +52,7 @@ const data = {
 
 function show() {
 	render(OverlayHost);
-	render(Page, { data, params: { path: 'Pancakes' }, form: undefined } as unknown as PageProps);
+	render(Page, { data, params: { path: 'Pancakes' }, form: undefined });
 }
 
 test('an agent can scale the recipe and add it to the shopping list', async () => {
@@ -75,7 +75,9 @@ test('an agent can scale the recipe and add it to the shopping list', async () =
 		]
 	});
 	expect(result.ok, result.error?.message).toBe(true);
-	await waitFor(() => expect(kit.refresh).toHaveBeenCalled());
+	await waitFor(() => {
+		expect(kit.refresh).toHaveBeenCalled();
+	});
 	expect(fetch).toHaveBeenCalledWith('/api/shopping', expect.objectContaining({ method: 'POST' }));
 	expect(JSON.parse((fetch.mock.calls[0] as unknown as [string, { body: string }])[1].body)).toEqual({
 		action: 'add-recipes',
@@ -94,13 +96,15 @@ test('an agent needs a person to delete the recipe', async () => {
 			{ ref: 'Delete Pancakes?', action: 'press', args: ['Delete forever'] }
 		]
 	};
-	approve = false;
+	isApprove = false;
 	expect((await agent.act(remove)).ok).toBe(false);
 	expect(fetch).not.toHaveBeenCalled();
 
-	approve = true;
+	isApprove = true;
 	const result = await agent.act(remove);
 	expect(result.ok, result.error?.message).toBe(true);
-	await waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/'));
+	await waitFor(() => {
+		expect(kit.navigate).toHaveBeenCalledWith('/');
+	});
 	expect(fetch).toHaveBeenCalledWith('/api/recipes/Pancakes', expect.objectContaining({ method: 'DELETE' }));
 });

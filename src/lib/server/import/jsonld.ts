@@ -1,6 +1,6 @@
 import { decodeEntities, jsonLdBlocks, metaContent, plainText } from './html';
 
-export interface ImportedSection {
+interface ImportedSection {
 	name: string | null;
 	steps: string[];
 }
@@ -30,8 +30,15 @@ function isNode(value: unknown): value is Node {
 }
 
 function types(node: Node): string[] {
-	const type = node['@type'];
+	const { '@type': type } = node;
 	return (Array.isArray(type) ? type : [type]).filter((t): t is string => typeof t === 'string');
+}
+
+const LINE_BREAK = /[\n\r\u{2028}\u{2029}]/v;
+
+// The same test as `type.replace(/.*[/:]/, '') === 'Recipe'`, in linear time. That replace keeps all line breaks.
+function isRecipeType(type: string): boolean {
+	return !LINE_BREAK.test(type) && type.slice(Math.max(type.lastIndexOf('/'), type.lastIndexOf(':')) + 1) === 'Recipe';
 }
 
 export function findRecipeNode(value: unknown, depth = 0): Node | null {
@@ -44,7 +51,7 @@ export function findRecipeNode(value: unknown, depth = 0): Node | null {
 		return null;
 	}
 	if (!isNode(value)) return null;
-	if (types(value).some((t) => t.replace(/.*[/:]/, '') === 'Recipe')) return value;
+	if (types(value).some((t) => isRecipeType(t))) return value;
 	for (const key of ['@graph', 'mainEntity', 'mainEntityOfPage', 'itemListElement', 'item']) {
 		const found = findRecipeNode(value[key], depth + 1);
 		if (found) return found;
@@ -66,8 +73,9 @@ function first(value: unknown): string | null {
 		}
 		return null;
 	}
-	if (isNode(value)) return text(value.name) ?? text(value.url) ?? text(value['@id']);
-	return text(value);
+	if (!isNode(value)) return text(value);
+	const { name, url, '@id': id } = value;
+	return text(name) ?? text(url) ?? text(id);
 }
 
 function list(value: unknown): string[] {
@@ -76,73 +84,85 @@ function list(value: unknown): string[] {
 			.split(',')
 			.map((v) => plainText(v))
 			.filter(Boolean);
-	if (Array.isArray(value)) return value.flatMap(list);
+	if (Array.isArray(value)) return value.flatMap((item) => list(item));
 	const single = first(value);
 	return single ? [single] : [];
 }
 
 function absolute(url: string | null, base: string): string | null {
 	if (!url) return null;
-	try {
-		const resolved = new URL(url, base);
-		return resolved.protocol === 'http:' || resolved.protocol === 'https:' ? resolved.href : null;
-	} catch {
-		return null;
-	}
+	const resolved = URL.parse(url, base);
+	return resolved?.protocol === 'http:' || resolved?.protocol === 'https:' ? resolved.href : null;
 }
 
 function imageUrl(value: unknown): string | null {
-	if (typeof value === 'string') return decodeEntities(value.trim()) || null;
-	if (Array.isArray(value)) {
-		for (const item of value) {
-			const found = imageUrl(item);
-			if (found) return found;
-		}
-		return null;
+	let item = value;
+	while (isNode(item)) {
+		const { url, contentUrl, '@id': id } = item;
+		item = url ?? contentUrl ?? id;
 	}
-	if (isNode(value)) return imageUrl(value.url ?? value.contentUrl ?? value['@id']);
+	if (typeof item === 'string') return decodeEntities(item.trim()) || null;
+	if (!Array.isArray(item)) return null;
+	for (const entry of item) {
+		const found = imageUrl(entry);
+		if (found) return found;
+	}
 	return null;
 }
+
+const AMOUNT = String.raw`\d+(?:\.\d+)?`;
+const TIME = `t(?:(?<hours>${AMOUNT})h)?(?:(?<minutes>${AMOUNT})m)?(?:(?<seconds>${AMOUNT})s)?`;
+const ISO_DURATION = new RegExp(`^p(?:(?<days>${AMOUNT})d)?(?:${TIME})?$`, 'iv');
 
 // ISO 8601 durations like `PT1H30M` or `P0DT0H20M`.
 export function isoMinutes(value: unknown): number | null {
 	if (typeof value !== 'string') return null;
-	const match = /^P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i.exec(value.trim());
+	const match = ISO_DURATION.exec(value.trim());
 	if (!match) return null;
-	const [, days, hours, minutes, seconds] = match.map((m) => Number(m ?? 0));
-	const total = days * 1440 + hours * 60 + minutes + seconds / 60;
+	const { days = '0', hours = '0', minutes = '0', seconds = '0' } = match.groups ?? {};
+	const total = Number(days) * 1440 + Number(hours) * 60 + Number(minutes) + Number(seconds) / 60;
 	return total > 0 ? Math.round(total) : null;
 }
 
 function servings(value: unknown): string | null {
-	const options = (Array.isArray(value) ? value : [value]).map(text).filter((v): v is string => v !== null);
-	return options.find((v) => /\d/.test(v) && /\D/.test(v)) ?? options.find((v) => /\d/.test(v)) ?? options[0] ?? null;
+	const options = (Array.isArray(value) ? value : [value]).map((item) => text(item)).filter((v): v is string => v !== null);
+	return options.find((v) => /\d/v.test(v) && /\D/v.test(v)) ?? options.find((v) => /\d/v.test(v)) ?? options.at(0) ?? null;
+}
+
+function itemList(node: Node): unknown {
+	const { itemListElement } = node;
+	return itemListElement;
 }
 
 function stepTexts(value: unknown): string[] {
-	if (typeof value === 'string') {
-		return value
-			.split(/<\/p>|<br\s*\/?>|\n/i)
+	let item = value;
+	while (isNode(item) && itemList(item) !== undefined) item = itemList(item);
+	if (typeof item === 'string') {
+		return item
+			.split(/<\/p>|<br\s*\/?>|\n/iv)
 			.map((line) => plainText(line))
 			.filter(Boolean);
 	}
-	if (Array.isArray(value)) return value.flatMap(stepTexts);
-	if (isNode(value)) {
-		if (value.itemListElement !== undefined) return stepTexts(value.itemListElement);
-		const step = text(value.text) ?? text(value.description) ?? text(value.name);
+	if (Array.isArray(item)) return item.flatMap((entry) => stepTexts(entry));
+	if (isNode(item)) {
+		const { text: body, description, name } = item;
+		const step = text(body) ?? text(description) ?? text(name);
 		return step ? [step] : [];
 	}
 	return [];
 }
 
+// Some sites nest the steps in lists of lists.
+const NESTED_LIST_DEPTH = 2;
+
 function sections(value: unknown): ImportedSection[] {
 	const result: ImportedSection[] = [];
 	const loose: string[] = [];
-	const items = Array.isArray(value) ? value.flat(2) : [value];
+	const items = Array.isArray(value) ? value.flat(NESTED_LIST_DEPTH) : [value];
 	for (const item of items) {
 		if (isNode(item) && types(item).includes('HowToSection')) {
-			result.push({ name: null, steps: loose.splice(0) });
-			result.push({ name: text(item.name), steps: stepTexts(item.itemListElement) });
+			const { name } = item;
+			result.push({ name: null, steps: loose.splice(0) }, { name: text(name), steps: stepTexts(itemList(item)) });
 		} else {
 			loose.push(...stepTexts(item));
 		}
@@ -151,31 +171,57 @@ function sections(value: unknown): ImportedSection[] {
 	return result.filter((s) => s.steps.length > 0);
 }
 
+function hostOf(url: string): string {
+	const parsed = new URL(url);
+	return parsed.host;
+}
+
+function ingredientLines(node: Node): unknown[] {
+	const { recipeIngredient, ingredients } = node;
+	if (Array.isArray(recipeIngredient)) return recipeIngredient;
+	return Array.isArray(ingredients) ? ingredients : [];
+}
+
 export function findRecipe(html: string, pageUrl: string): ImportedRecipe | null {
 	const node = findRecipeNode(jsonLdBlocks(html));
 	if (!node) return null;
-	const ingredients = (
-		Array.isArray(node.recipeIngredient) ? node.recipeIngredient : Array.isArray(node.ingredients) ? node.ingredients : []
-	)
-		.map(text)
+	const ingredients = ingredientLines(node)
+		.map((line) => text(line))
 		.filter((v): v is string => v !== null);
-	const keywords = [...new Set(list(node.keywords).filter((k) => k.length <= 40))].slice(0, 12);
-	const canonical = absolute(text(node.url), pageUrl);
+	const {
+		keywords: keywordList,
+		url,
+		name,
+		description,
+		author,
+		publisher,
+		image,
+		recipeYield,
+		yield: yields,
+		prepTime,
+		cookTime,
+		totalTime,
+		recipeCategory,
+		recipeCuisine,
+		recipeInstructions
+	} = node;
+	const keywords = [...new Set(list(keywordList).filter((k) => k.length <= 40))].slice(0, 12);
+	const canonical = absolute(text(url), pageUrl);
 	return {
-		title: text(node.name) ?? metaContent(html, 'og:title'),
-		description: text(node.description),
-		author: first(node.author),
-		sourceName: metaContent(html, 'og:site_name') ?? first(node.publisher),
-		sourceUrl: canonical && new URL(canonical).host === new URL(pageUrl).host ? canonical : pageUrl,
-		image: absolute(imageUrl(node.image) ?? metaContent(html, 'og:image'), pageUrl),
-		servings: servings(node.recipeYield ?? node.yield),
-		prepMinutes: isoMinutes(node.prepTime),
-		cookMinutes: isoMinutes(node.cookTime),
-		totalMinutes: isoMinutes(node.totalTime),
-		course: first(node.recipeCategory),
-		cuisine: first(node.recipeCuisine),
+		title: text(name) ?? metaContent(html, 'og:title'),
+		description: text(description),
+		author: first(author),
+		sourceName: metaContent(html, 'og:site_name') ?? first(publisher),
+		sourceUrl: canonical && hostOf(canonical) === hostOf(pageUrl) ? canonical : pageUrl,
+		image: absolute(imageUrl(image) ?? metaContent(html, 'og:image'), pageUrl),
+		servings: servings(recipeYield ?? yields),
+		prepMinutes: isoMinutes(prepTime),
+		cookMinutes: isoMinutes(cookTime),
+		totalMinutes: isoMinutes(totalTime),
+		course: first(recipeCategory),
+		cuisine: first(recipeCuisine),
 		tags: keywords,
 		ingredients,
-		sections: sections(node.recipeInstructions)
+		sections: sections(recipeInstructions)
 	};
 }

@@ -46,11 +46,11 @@ const data = {
 
 test('an agent can rename a recipe, move it to a folder and save it', async () => {
 	const fetch = vi.fn(async (url: string) =>
-		url === '/api/preview' ? Response.json(parseRecipe(text)) : Response.json({ ...data.summary, path: 'Breakfast/Fluffy pancakes' })
+		Response.json(url === '/api/preview' ? parseRecipe(text) : { ...data.summary, path: 'Breakfast/Fluffy pancakes' })
 	);
 	vi.stubGlobal('fetch', fetch);
 	render(OverlayHost);
-	render(Page, { data, params: { path: 'Pancakes' }, form: undefined } as unknown as PageProps);
+	render(Page, { data, params: { path: 'Pancakes' }, form: undefined });
 
 	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more' && entry.component !== 'closed');
 	for (const entry of entries) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
@@ -67,7 +67,9 @@ test('an agent can rename a recipe, move it to a folder and save it', async () =
 		]
 	});
 	expect(result.ok, result.error?.message).toBe(true);
-	await vi.waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/recipes/Breakfast/Fluffy%20pancakes'));
+	await vi.waitFor(() => {
+		expect(kit.navigate).toHaveBeenCalledWith('/recipes/Breakfast/Fluffy%20pancakes');
+	});
 	expect(fetch).toHaveBeenCalledWith(
 		'/api/recipes/Pancakes',
 		expect.objectContaining({

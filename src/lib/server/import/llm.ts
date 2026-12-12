@@ -17,10 +17,10 @@ const COMPATIBLE_DEFAULTS: Record<string, string> = {
 	lmstudio: 'http://localhost:1234/v1'
 };
 
-export const PROVIDERS = ['anthropic', 'openai', 'google', 'openai-compatible', ...Object.keys(COMPATIBLE_DEFAULTS)];
+const PROVIDERS = ['anthropic', 'openai', 'google', 'openai-compatible', ...Object.keys(COMPATIBLE_DEFAULTS)];
 
 export function parseModelSpec(spec: string): { provider: string; modelId: string } {
-	const [head, ...rest] = spec.split(':');
+	const [head = '', ...rest] = spec.split(':');
 	const provider = head.trim().toLowerCase();
 	const modelId = rest.join(':').trim();
 	if (!provider || !modelId)
@@ -30,23 +30,28 @@ export function parseModelSpec(spec: string): { provider: string; modelId: strin
 
 export function createModel(spec: string, config: LlmConfig): LanguageModel {
 	const { provider, modelId } = parseModelSpec(spec);
-	const apiKey = config.apiKey ?? undefined;
-	const baseURL = config.baseUrl ?? undefined;
+	const { apiKey, baseUrl } = config;
+	// The providers read a missing key from their own environment variable, so leave it out.
+	const settings = { ...(apiKey !== null && { apiKey }), ...(baseUrl !== null && { baseURL: baseUrl }) };
 	switch (provider) {
-		case 'anthropic':
-			return createAnthropic({ apiKey, baseURL })(modelId);
-		case 'openai':
-			return createOpenAI({ apiKey, baseURL })(modelId);
-		case 'google':
-			return createGoogle({ apiKey, baseURL })(modelId);
+		case 'anthropic': {
+			return createAnthropic(settings)(modelId);
+		}
+		case 'openai': {
+			return createOpenAI(settings)(modelId);
+		}
+		case 'google': {
+			return createGoogle(settings)(modelId);
+		}
 		default: {
-			const url = baseURL ?? COMPATIBLE_DEFAULTS[provider];
+			const url = baseUrl ?? COMPATIBLE_DEFAULTS[provider];
 			if (!url) {
 				throw new ConfigError(
 					`Unknown LLM provider "${provider}". Use one of ${PROVIDERS.join(', ')}, or set LLM_BASE_URL for any OpenAI-compatible server.`
 				);
 			}
-			return createOpenAICompatible({ name: provider, baseURL: url, apiKey }).chatModel(modelId);
+			const compatible = createOpenAICompatible({ ...settings, name: provider, baseURL: url });
+			return compatible.chatModel(modelId);
 		}
 	}
 }
@@ -63,7 +68,7 @@ export function createModels(config: LlmConfig): Models {
 	return { text: text ?? vision, vision };
 }
 
-export const INSTRUCTIONS = `You turn recipes into Cooklang, a plain-text recipe format. Reply with only the recipe in one \`\`\`cooklang code block, nothing else.
+const INSTRUCTIONS = `You turn recipes into Cooklang, a plain-text recipe format. Reply with only the recipe in one \`\`\`cooklang code block, nothing else.
 
 Cooklang rules:
 - Start with YAML front matter between --- lines. Use these keys when known: title, description, author, source (the URL), servings (a number), prep time, cook time (like "15 minutes"), course, cuisine, tags (a list).
@@ -78,22 +83,29 @@ Cooklang rules:
 
 If the input contains no recipe, reply with exactly: NOT_A_RECIPE`;
 
+// The body of the first ``` code block (the same as /```[^\n]*\n([\s\S]*?)```/), in linear time.
+function fencedBody(reply: string): string | null {
+	const open = reply.indexOf('```');
+	const lineEnd = open === -1 ? -1 : reply.indexOf('\n', open);
+	const close = lineEnd === -1 ? -1 : reply.indexOf('```', lineEnd);
+	return close === -1 ? null : reply.slice(lineEnd + 1, close);
+}
+
 export function extractCooklang(reply: string): string {
-	const fenced = /```(?:cooklang|cook)?[^\n]*\n([\s\S]*?)```/i.exec(reply);
-	const body = (fenced ? fenced[1] : reply).trim();
+	const body = (fencedBody(reply) ?? reply).trim();
 	return body ? `${body}\n` : '';
 }
 
 export function problems(cooklang: string): string[] {
 	const parsed = parseRecipe(cooklang);
 	const issues = parserErrors(parsed);
-	const steps = parsed.sections.some((section) => section.content.some((c) => c.type === 'step'));
+	const isSteps = parsed.sections.some((section) => section.content.some((c) => c.type === 'step'));
 	if (parsed.ingredients.length === 0) issues.push('No ingredients are marked with @.');
-	if (!steps) issues.push('There are no steps.');
+	if (!isSteps) issues.push('There are no steps.');
 	return issues;
 }
 
-export type UserContent = Array<{ type: 'text'; text: string } | { type: 'file'; data: Uint8Array; mediaType: string }>;
+export type UserContent = ({ type: 'text'; text: string } | { type: 'file'; data: Uint8Array; mediaType: string })[];
 
 export async function askForCooklang(
 	model: LanguageModel,
@@ -103,19 +115,16 @@ export async function askForCooklang(
 ): Promise<{ text: string; warnings: string[] }> {
 	const messages: Parameters<typeof generateText>[0]['messages'] & object = [{ role: 'user', content }];
 	for (let attempt = 1; ; attempt++) {
-		let reply: string;
+		const abortSignal = signal ?? AbortSignal.timeout(180_000);
+		let result: Awaited<ReturnType<typeof generateText>>;
 		try {
-			const result = await generateText({
-				model,
-				instructions: INSTRUCTIONS,
-				messages,
-				maxOutputTokens,
-				abortSignal: signal ?? AbortSignal.timeout(180_000)
-			});
-			reply = result.text;
+			result = await generateText({ model, instructions: INSTRUCTIONS, messages, maxOutputTokens, abortSignal });
 		} catch (error) {
-			throw new ImportError(`The AI model could not be reached: ${error instanceof Error ? error.message : error}`, 502);
+			throw new ImportError(`The AI model could not be reached: ${error instanceof Error ? error.message : String(error)}`, 502, {
+				cause: error
+			});
 		}
+		const reply = result.text;
 		if (reply.trim() === 'NOT_A_RECIPE') throw new ImportError('No recipe was found in that', 422);
 		const text = extractCooklang(reply);
 		const issues = problems(text);

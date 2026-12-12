@@ -28,7 +28,7 @@
 	const linked = $derived(data.servings);
 	let servings = $derived.by<number | null>(() => {
 		// Reads path so that another recipe starts again from its own servings.
-		void path;
+		path;
 		return base ? (linked ?? base) : null;
 	});
 	let units = $state<UnitSystem>('original');
@@ -78,10 +78,25 @@
 	}
 
 	function run(action: string) {
-		if (action === 'share') void share();
-		else if (action === 'copy') void copyCooklang();
-		else if (action === 'print') window.print();
-		else if (action === 'delete') void remove();
+		switch (action) {
+			case 'share': {
+				void share();
+				break;
+			}
+			case 'copy': {
+				void copyCooklang();
+				break;
+			}
+			case 'print': {
+				globalThis.print();
+				break;
+			}
+			case 'delete': {
+				void remove();
+				break;
+			}
+			// No default
+		}
 	}
 </script>
 

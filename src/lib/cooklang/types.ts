@@ -44,14 +44,14 @@ export interface Step {
 	items: StepItem[];
 }
 
-export type SectionContent = { type: 'step'; step: Step } | { type: 'note'; text: string };
+type SectionContent = { type: 'step'; step: Step } | { type: 'note'; text: string };
 
 export interface Section {
 	name: string | null;
 	content: SectionContent[];
 }
 
-export interface RecipeTime {
+interface RecipeTime {
 	total: number | null;
 	prep: number | null;
 	cook: number | null;

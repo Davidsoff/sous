@@ -21,7 +21,9 @@ function stub(options: Stubs = {}) {
 		width: 0,
 		height: 0,
 		getContext: vi.fn(() => (options.context === 'none' ? null : context)),
-		toBlob: vi.fn((done: (blob: Blob | null) => void) => done(output))
+		toBlob: vi.fn((done: (blob: Blob | null) => void) => {
+			done(output);
+		})
 	};
 	const document = { createElement: vi.fn(() => canvas) };
 	vi.stubGlobal('createImageBitmap', createImageBitmap);
@@ -44,7 +46,7 @@ describe('fitWithin', () => {
 	it('never scales up and never drops below one pixel', () => {
 		expect(fitWithin(800, 600, 2000)).toEqual({ width: 800, height: 600 });
 		expect(fitWithin(2000, 2000, 2000)).toEqual({ width: 2000, height: 2000 });
-		expect(fitWithin(10000, 1, 2000)).toEqual({ width: 2000, height: 1 });
+		expect(fitWithin(10_000, 1, 2000)).toEqual({ width: 2000, height: 1 });
 	});
 });
 
@@ -62,7 +64,7 @@ describe('resizeImage', () => {
 		expect(context.fillRect).toHaveBeenCalledWith(0, 0, 2000, 1500);
 		expect(context.drawImage).toHaveBeenCalledWith(bitmap, 0, 0, 2000, 1500);
 		expect(canvas.toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/jpeg', PHOTO_QUALITY);
-		expect(PHOTO_QUALITY).toBe(0.85);
+		expect(PHOTO_QUALITY).toBeCloseTo(0.85);
 		expect(bitmap.close).toHaveBeenCalledOnce();
 	});
 

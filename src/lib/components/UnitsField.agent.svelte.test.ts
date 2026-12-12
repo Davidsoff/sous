@@ -5,7 +5,9 @@ import { UNIT_STORAGE_KEY } from '../ui/recipe-page';
 import UnitsField from './UnitsField.svelte';
 
 const agent = createAgent({ allow: () => true });
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+	localStorage.clear();
+});
 
 test('an agent can choose the units', async () => {
 	render(UnitsField, { label: 'Default units' });

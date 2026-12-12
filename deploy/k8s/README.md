@@ -30,7 +30,7 @@ manifests are in the git history.
 
 | File                 | What                                                                                                                                                                                                            |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `kustomization.yaml` | `images`: your registry, image name and tag (or digest), built from the repository's `Dockerfile`                                                                                                               |
+| `kustomization.yaml` | `images`: your registry, image name and image digest (`sha256:…`), built from the repository's `Dockerfile` (see Image)                                                                                         |
 | `config.env`         | `ORIGIN` (the default is `https://sous.thuis.davidsoff.nl`), `AUTH_TRUSTED_PROXIES`, `GIT_REMOTE_URL`, `GIT_BRANCH`, the committer, optional `AUTH_ALLOWED_GROUPS`, `LLM_MODEL`                                 |
 | `ingress.yaml`       | the host (two times, the same as `ORIGIN`); optional `secretName` for the wildcard certificate (see TLS)                                                                                                        |
 | `middleware.yaml`    | the in-cluster service and namespace of Authelia in the `forwardAuth` `address`                                                                                                                                 |
@@ -47,6 +47,18 @@ client can send.
 
 The Middleware references in `ingress.yaml` include the namespace (`sous-authelia@kubernetescrd`).
 Kustomize does not change these references. If you change the name of the namespace, update them.
+
+## Image
+
+The kustomization pins the image by its digest, not by a tag. A tag can move to a different image. A
+digest always identifies the same image.
+
+1. Build the image from the `Dockerfile` in the repository root.
+2. Push the image to your registry.
+3. Find the digest with `docker buildx imagetools inspect registry.example.com/sous:<tag>`.
+4. Put the digest in `digest` in `kustomization.yaml`.
+
+You can use `newTag` instead of `digest`. Then the checks in `npm run lint:infra` fail (checkov `CKV_K8S_43`).
 
 ## TLS
 

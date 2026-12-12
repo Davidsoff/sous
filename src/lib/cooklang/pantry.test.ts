@@ -13,7 +13,7 @@ import {
 } from './pantry';
 import { parseQuantity } from './quantity';
 
-const conf = `[freezer]
+const config = `[freezer]
 ice_cream = "1%L"
 spinach = { bought = "05.05.2024", expire = "05.06.2024", quantity = "1%kg" }
 
@@ -26,24 +26,26 @@ olive_oil = { quantity = "1%L", low = "250%ml" }
 salt = "1%kg"
 `;
 
-const item = (overrides: Partial<PantryItem>): PantryItem => ({
-	name: 'x',
-	section: 'pantry',
-	quantity: null,
-	low: null,
-	expire: null,
-	bought: null,
-	...overrides
-});
+const item = (overrides: Partial<PantryItem>): PantryItem => {
+	return {
+		name: 'x',
+		section: 'pantry',
+		quantity: null,
+		low: null,
+		expire: null,
+		bought: null,
+		...overrides
+	};
+};
 
 describe('parsePantry', () => {
 	let items: PantryItem[];
 	beforeEach(() => {
-		items = parsePantry(conf);
+		items = parsePantry(config);
 	});
 
 	it('reads simple and detailed items', () => {
-		expect(items.map((i) => [i.section, i.name])).toEqual([
+		expect(items.map((index) => [index.section, index.name])).toEqual([
 			['freezer', 'ice cream'],
 			['freezer', 'spinach'],
 			['fridge', 'milk'],
@@ -51,10 +53,10 @@ describe('parsePantry', () => {
 			['pantry', 'olive oil'],
 			['pantry', 'salt']
 		]);
-		expect(items[0].quantity).toEqual(parseQuantity('1%L'));
+		expect(items.at(0)!.quantity).toEqual(parseQuantity('1%L'));
 		expect(items[1]).toMatchObject({ bought: '05.05.2024', expire: '05.06.2024' });
-		expect(items[2].low).toEqual(parseQuantity('500%ml'));
-		expect(items[3].quantity).toBeNull();
+		expect(items.at(2)!.low).toEqual(parseQuantity('500%ml'));
+		expect(items.at(3)!.quantity).toBeNull();
 	});
 
 	it('reads empty text and skips non-table values', () => {
@@ -65,16 +67,16 @@ describe('parsePantry', () => {
 	});
 
 	it('reads TOML dates', () => {
-		const [dated] = parsePantry('[fridge]\nmilk = { expire = 2024-05-10 }');
+		const dated = parsePantry('[fridge]\nmilk = { expire = 2024-05-10 }').at(0)!;
 		expect(dated.expire).toBe('2024-05-10');
-		const [timed] = parsePantry('[fridge]\nmilk = { expire = 2024-05-10T23:30:00-05:00 }');
+		const timed = parsePantry('[fridge]\nmilk = { expire = 2024-05-10T23:30:00-05:00 }').at(0)!;
 		expect(timed.expire).toBe('2024-05-10');
 	});
 });
 
 describe('serializePantry', () => {
 	it('round trips', () => {
-		const items = parsePantry(conf);
+		const items = parsePantry(config);
 		expect(parsePantry(serializePantry(items))).toEqual(items);
 	});
 
@@ -96,32 +98,35 @@ describe('names', () => {
 	});
 
 	it('finds items loosely', () => {
-		const items = parsePantry(conf);
+		const items = parsePantry(config);
 		expect(findPantryItem(items, 'Olive Oil')?.section).toBe('pantry');
 		expect(findPantryItem(items, 'olive_oil')?.name).toBe('olive oil');
 		expect(findPantryItem(items, 'saffron')).toBeNull();
 	});
 });
 
+const isDepletedAt = (quantity: string | null, low: string | null = null) =>
+	isDepleted(item({ quantity: parseQuantity(quantity), low: parseQuantity(low) }));
+
 describe('isDepleted', () => {
 	it('is depleted at or below the low mark', () => {
-		expect(isDepleted(item({ quantity: parseQuantity('200%ml'), low: parseQuantity('250%ml') }))).toBe(true);
-		expect(isDepleted(item({ quantity: parseQuantity('250%ml'), low: parseQuantity('250%ml') }))).toBe(true);
-		expect(isDepleted(item({ quantity: parseQuantity('1%l'), low: parseQuantity('250%ml') }))).toBe(false);
+		expect(isDepletedAt('200%ml', '250%ml')).toBe(true);
+		expect(isDepletedAt('250%ml', '250%ml')).toBe(true);
+		expect(isDepletedAt('1%l', '250%ml')).toBe(false);
 	});
 	it('is depleted at zero', () => {
-		expect(isDepleted(item({ quantity: parseQuantity('0%kg') }))).toBe(true);
+		expect(isDepletedAt('0%kg')).toBe(true);
 	});
 	it('compares unknown units by name', () => {
-		expect(isDepleted(item({ quantity: parseQuantity('2%cans'), low: parseQuantity('2%Cans') }))).toBe(true);
-		expect(isDepleted(item({ quantity: parseQuantity('2%cans'), low: parseQuantity('1%jar') }))).toBe(false);
-		expect(isDepleted(item({ quantity: parseQuantity('1%jar'), low: parseQuantity('2%cans') }))).toBe(false);
+		expect(isDepletedAt('2%cans', '2%Cans')).toBe(true);
+		expect(isDepletedAt('2%cans', '1%jar')).toBe(false);
+		expect(isDepletedAt('1%jar', '2%cans')).toBe(false);
 	});
 	it('is not depleted without enough information', () => {
-		expect(isDepleted(item({ quantity: parseQuantity('2%kg') }))).toBe(false);
-		expect(isDepleted(item({ low: parseQuantity('2%kg') }))).toBe(false);
-		expect(isDepleted(item({ quantity: parseQuantity('some'), low: parseQuantity('1') }))).toBe(false);
-		expect(isDepleted(item({ quantity: parseQuantity('1%kg'), low: parseQuantity('1%l') }))).toBe(false);
+		expect(isDepletedAt('2%kg')).toBe(false);
+		expect(isDepletedAt(null, '2%kg')).toBe(false);
+		expect(isDepletedAt('some', '1')).toBe(false);
+		expect(isDepletedAt('1%kg', '1%l')).toBe(false);
 	});
 });
 
@@ -136,12 +141,14 @@ describe('dates', () => {
 		expect(parsePantryDate('29.02.2028')?.toISOString()).toBe('2028-02-29T00:00:00.000Z');
 		for (const date of ['31.02.2026', '29.02.2027', '1.13.2026', '0.1.2026', '2026-02-31', '2026-13-01', '2026-00-10'])
 			expect(parsePantryDate(date), date).toBeNull();
-		expect(daysUntilExpiry(item({ expire: '31.02.2026' }), new Date(Date.UTC(2026, 1, 1)))).toBeNull();
+		const february = new Date(Date.UTC(2026, 1, 1));
+		expect(daysUntilExpiry(item({ expire: '31.02.2026' }), february)).toBeNull();
 		expect(parsePantryDate(null)).toBeNull();
 	});
 
 	it('writes dotted dates', () => {
-		expect(formatPantryDate(new Date(Date.UTC(2024, 0, 9)))).toBe('09.01.2024');
+		const date = new Date(Date.UTC(2024, 0, 9));
+		expect(formatPantryDate(date)).toBe('09.01.2024');
 	});
 
 	it('counts days until expiry', () => {
@@ -161,6 +168,16 @@ describe('serializePantry layout', () => {
 		expect(text).toBe(
 			'[pantry]\nolive_oil = { quantity = "1%l", low = "250%ml" }\n\n["fridge door"]\n"crème_fraîche" = { bought = "01.01.2025" }\n'
 		);
-		expect(parsePantry(text).map((i) => i.name)).toEqual(['olive oil', 'crème fraîche']);
+		expect(parsePantry(text).map((index) => index.name)).toEqual(['olive oil', 'crème fraîche']);
+	});
+});
+
+describe('pantry values of other types', () => {
+	it('reads numbers as text and keeps arrays and tables as JSON', () => {
+		const items = parsePantry('[a]\nx = { quantity = 2, low = true }\ny = { quantity = [1, 2] }\nz = { quantity = { n = 1 } }');
+		expect(items.at(0)!.quantity).toEqual(parseQuantity('2'));
+		expect(items.at(0)!.low).toEqual(parseQuantity('true'));
+		expect(items.at(1)!.quantity).toEqual(parseQuantity('[1,2]'));
+		expect(items.at(2)!.quantity).toEqual(parseQuantity('{"n":1}'));
 	});
 });

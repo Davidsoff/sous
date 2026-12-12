@@ -70,19 +70,21 @@ const menus: Record<string, Menu> = {
 	'Plans/Week': parseMenu('---\nservings: 4\n---\n== Monday ==\nDinner: @./Pasta{}, @bread{1}\n\n== Tuesday ==\n@./Salad{2}')
 };
 
+const fixture = (path: string): ParsedRecipe => recipes[path] ?? recipe('missing', 1, []);
+
 const loader: ShoppingLoader = {
 	recipe: async (path) => recipes[path] ?? null,
 	menu: async (path) => menus[path] ?? null
 };
 
 describe('referenceFactor', () => {
-	const pasta = recipes.Pasta;
+	const pasta = fixture('Pasta');
 	it('defaults to the recipe as written', () => {
 		expect(referenceFactor(pasta, null)).toEqual({ factor: 1, warning: null });
 	});
 	it('scales to default servings', () => {
 		expect(referenceFactor(pasta, null, 4).factor).toBe(2);
-		expect(referenceFactor(recipes['sauces/Tomato Sauce'], null, 3).factor).toBe(3);
+		expect(referenceFactor(fixture('sauces/Tomato Sauce'), null, 3).factor).toBe(3);
 	});
 	it('multiplies by a plain number', () => {
 		expect(referenceFactor(pasta, parseQuantity('3')).factor).toBe(3);
@@ -92,17 +94,17 @@ describe('referenceFactor', () => {
 	it('targets servings', () => {
 		expect(referenceFactor(pasta, parseQuantity('6%servings')).factor).toBe(3);
 		expect(referenceFactor(pasta, parseQuantity('1%serving')).factor).toBe(0.5);
-		expect(referenceFactor(recipes.Loop, parseQuantity('3%Servings')).factor).toBe(3);
+		expect(referenceFactor(fixture('Loop'), parseQuantity('3%Servings')).factor).toBe(3);
 	});
 	it('scales by yield in compatible units', () => {
-		const sauce = recipes['sauces/Tomato Sauce'];
+		const sauce = fixture('sauces/Tomato Sauce');
 		expect(referenceFactor(sauce, parseQuantity('250%ml')).factor).toBe(0.5);
 		expect(referenceFactor(sauce, parseQuantity('1%l')).factor).toBe(2);
 		const jars = recipe('Jam', null, [], { yield: ['2%jars', '500%g'] });
 		expect(referenceFactor(jars, parseQuantity('4%Jars')).factor).toBe(2);
 	});
 	it('warns when no yield matches', () => {
-		const result = referenceFactor(recipes['sauces/Tomato Sauce'], parseQuantity('200%g'));
+		const result = referenceFactor(fixture('sauces/Tomato Sauce'), parseQuantity('200%g'));
 		expect(result).toEqual({ factor: 1, warning: 'No yield in g to scale a recipe by' });
 		expect(referenceFactor(pasta, parseQuantity('2%cups')).warning).toBe('No yield in cups to scale Pasta by');
 		expect(referenceFactor(recipe('Zero', null, [], { yield: '0%ml' }), parseQuantity('2%ml')).factor).toBe(1);
@@ -169,7 +171,9 @@ describe('collectNeeds', () => {
 	it('follows references up to eight recipes deep', async () => {
 		const chain: Record<string, ParsedRecipe> = {};
 		for (let n = 0; n < 10; n++) {
-			chain[`R${n}`] = recipe(`R${n}`, 1, [ingredient(`food ${n}`, '1'), ingredient(`R${n + 1}`, '1', { reference: `R${n + 1}` })]);
+			const name = `R${String(n)}`;
+			const next = `R${String(n + 1)}`;
+			chain[name] = recipe(name, 1, [ingredient(`food ${String(n)}`, '1'), ingredient(next, '1', { reference: next })]);
 		}
 		const chainLoader: ShoppingLoader = {
 			recipe: async (path) => chain[path] ?? null,
@@ -206,7 +210,7 @@ describe('collectNeeds', () => {
 
 	it('uses menu servings only when they are a number', async () => {
 		const plans: ShoppingLoader = {
-			recipe: loader.recipe,
+			recipe: (path) => loader.recipe(path),
 			menu: async () => parseMenu('---\nservings: lots\n---\n== Monday ==\n@./Pasta{}')
 		};
 		const result = await collectNeeds(parseShoppingList('./Plans/Odd\n'), plans);
@@ -286,8 +290,8 @@ describe('buildShoppingList', () => {
 		{ name: 'milk', quantity: parseQuantity('1%l'), optional: false, source: 'A' }
 	];
 	// Built inside each test so Stryker's active mutant applies to it.
-	const build = () =>
-		buildShoppingList(
+	const build = () => {
+		return buildShoppingList(
 			needs,
 			aisle,
 			pantry,
@@ -296,24 +300,25 @@ describe('buildShoppingList', () => {
 				['tomato', false]
 			])
 		);
+	};
 
 	it('groups by aisle in file order, with Other last', () => {
 		const groups = build();
 		expect(groups.map((g) => g.name)).toEqual(['produce', 'dairy', OTHER]);
-		expect(groups[0].rows.map((r) => r.name)).toEqual(['tomatoes', 'garlic']);
-		expect(groups[2].rows.map((r) => r.name)).toEqual(['basil', 'olive oil', 'salt', 'zucchini']);
+		expect(groups.at(0)!.rows.map((r) => r.name)).toEqual(['tomatoes', 'garlic']);
+		expect(groups.at(2)!.rows.map((r) => r.name)).toEqual(['basil', 'olive oil', 'salt', 'zucchini']);
 	});
 
 	it('adds amounts and keeps optional ones apart', () => {
 		const groups = build();
-		const tomatoes = groups[0].rows[0];
+		const tomatoes = groups.at(0)!.rows.at(0)!;
 		expect(tomatoes.quantities).toEqual([parseQuantity('700%g')]);
 		expect(tomatoes.sources).toEqual(['A', 'B']);
-		const garlic = groups[0].rows[1];
+		const garlic = groups.at(0)!.rows.at(1)!;
 		expect(garlic.quantities).toEqual([parseQuantity('2%cloves')]);
 		expect(garlic.optionalQuantities).toEqual([parseQuantity('1%cloves')]);
 		expect(garlic.optionalOnly).toBe(false);
-		expect(groups[2].rows[0].optionalOnly).toBe(true);
+		expect(groups.at(2)!.rows.at(0)!.optionalOnly).toBe(true);
 	});
 
 	it('adds spoons in spoons', () => {
@@ -321,33 +326,33 @@ describe('buildShoppingList', () => {
 			{ name: 'oil', quantity: parseQuantity('3%el'), optional: false, source: 'A' },
 			{ name: 'oil', quantity: parseQuantity('2%el'), optional: false, source: 'B' }
 		];
-		const [group] = buildShoppingList(spoons, aisle, pantry, new Map());
-		expect(group.rows[0].quantities).toEqual([parseQuantity('5%el')]);
+		const group = buildShoppingList(spoons, aisle, pantry, new Map()).at(0)!;
+		expect(group.rows.at(0)!.quantities).toEqual([parseQuantity('5%el')]);
 	});
 
 	it('marks checked and pantry items', () => {
 		const groups = build();
-		expect(groups[0].rows[1].checked).toBe(true);
-		expect(groups[0].rows[0].checked).toBe(false);
-		const other = Object.fromEntries(groups[2].rows.map((r) => [r.name, r.pantry]));
+		expect(groups.at(0)!.rows.at(1)!.checked).toBe(true);
+		expect(groups.at(0)!.rows.at(0)!.checked).toBe(false);
+		const other = Object.fromEntries(groups.at(2)!.rows.map((r) => [r.name, r.pantry]));
 		expect(other).toEqual({ basil: null, 'olive oil': 'in stock', salt: '1 kg', zucchini: null });
 	});
 
 	it('matches checked state by any of the names used', () => {
-		const [group] = buildShoppingList([needs[1]], aisle, [], new Map([['tomato', true]]));
-		expect(group.rows[0].checked).toBe(true);
-		expect(group.rows[0].names).toEqual(['tomatoes', 'tomato']);
+		const group = buildShoppingList([needs.at(1)!], aisle, [], new Map([['tomato', true]])).at(0)!;
+		expect(group.rows.at(0)!.checked).toBe(true);
+		expect(group.rows.at(0)!.names).toEqual(['tomatoes', 'tomato']);
 	});
 
 	it('lists each name merged into a row once', () => {
 		const groups = build();
-		expect(groups[0].rows[0].names).toEqual(['tomatoes', 'tomato']);
-		expect(groups[0].rows[1].names).toEqual(['garlic']);
-		expect(groups[2].rows.find((r) => r.name === 'olive oil')?.names).toEqual(['olive oil']);
+		expect(groups.at(0)!.rows.at(0)!.names).toEqual(['tomatoes', 'tomato']);
+		expect(groups.at(0)!.rows.at(1)!.names).toEqual(['garlic']);
+		expect(groups.at(2)!.rows.find((r) => r.name === 'olive oil')?.names).toEqual(['olive oil']);
 	});
 
 	it('trims names and lists each source once', () => {
-		const [group] = buildShoppingList(
+		const groups = buildShoppingList(
 			[
 				{ name: ' basil ', quantity: null, optional: false, source: 'A' },
 				{ name: 'basil', quantity: null, optional: false, source: 'A' }
@@ -356,7 +361,7 @@ describe('buildShoppingList', () => {
 			[],
 			new Map()
 		);
-		expect(group.rows).toMatchObject([{ name: 'basil', sources: ['A'] }]);
+		expect(groups.at(0)!.rows).toMatchObject([{ name: 'basil', sources: ['A'] }]);
 	});
 
 	it('sorts unknown categories by name', () => {

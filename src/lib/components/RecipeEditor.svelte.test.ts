@@ -10,11 +10,13 @@ import RecipeEditor from './RecipeEditor.svelte';
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);
 const nav = vi.hoisted(() => ({ guard: null as null | ((navigation: unknown) => void) }));
-vi.mock('$app/navigation', () => ({
-	beforeNavigate: (callback: (navigation: unknown) => void) => {
-		nav.guard = callback;
-	}
-}));
+vi.mock('$app/navigation', () => {
+	return {
+		beforeNavigate: (callback: (navigation: unknown) => void) => {
+			nav.guard = callback;
+		}
+	};
+});
 const resize = vi.hoisted(() => ({ resizeImage: vi.fn(async (file: Blob) => new Blob([file], { type: 'image/jpeg' })) }));
 vi.mock('#lib/ui/resize.ts', () => resize);
 
@@ -91,7 +93,7 @@ function summary(path: string, title = path): RecipeSummary {
 
 type Handler = (init: RequestInit) => Response | Promise<Response>;
 
-function server(routes: Record<string, Handler> = {}) {
+function server(routes: Partial<Record<string, Handler>> = {}) {
 	const fetch = vi.fn(async (url: string, init: RequestInit = {}) => {
 		const key = `${init.method ?? 'GET'} ${url}`;
 		const handler = routes[key] ?? (url === '/api/preview' ? () => Response.json(parsed('Preview')) : undefined);
@@ -100,11 +102,11 @@ function server(routes: Record<string, Handler> = {}) {
 	});
 	vi.stubGlobal('fetch', fetch);
 	const calls = (key: string) =>
-		fetch.mock.calls.filter(([url, init]) => `${init?.method ?? 'GET'} ${url}` === key).map(([, init]) => init as RequestInit);
+		fetch.mock.calls.filter(([url, init]) => `${init?.method ?? 'GET'} ${url}` === key).map(([, init]) => init!);
 	return { fetch, calls };
 }
 
-const body = (init: RequestInit) => JSON.parse(String(init.body));
+const body = (init: RequestInit | undefined) => JSON.parse(init?.body as string) as { text?: string; folder?: string };
 
 function editNew(props: Partial<Parameters<typeof RecipeEditor>[1]> = {}) {
 	render(OverlayHost);
@@ -139,9 +141,13 @@ describe('RecipeEditor for a new recipe', () => {
 		expect(folderInput().value).toBe('');
 		expect(screen.getByRole('link', { name: 'Cancel' }).getAttribute('href')).toBe('/');
 		expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
-		await waitFor(() => expect(calls('POST /api/preview')).toHaveLength(1));
+		await waitFor(() => {
+			expect(calls('POST /api/preview')).toHaveLength(1);
+		});
 		expect(body(calls('POST /api/preview')[0])).toEqual({ text: NEW_RECIPE });
-		await waitFor(() => expect(screen.getByRole('region', { name: 'Preview', hidden: true }).textContent).toContain('Mix the flour'));
+		await waitFor(() => {
+			expect(screen.getByRole('region', { name: 'Preview', hidden: true }).textContent).toContain('Mix the flour');
+		});
 		expect(screen.getByRole('region', { name: 'Preview', hidden: true }).textContent).toContain('Preview');
 	});
 
@@ -160,25 +166,30 @@ describe('RecipeEditor for a new recipe', () => {
 		const { calls } = server({ 'POST /api/preview': () => Response.json(parsed('Soup', ['Line 3: unknown timer'])) });
 		const user = userEvent.setup();
 		editNew();
-		await waitFor(() => expect(calls('POST /api/preview')).toHaveLength(1));
+		await waitFor(() => {
+			expect(calls('POST /api/preview')).toHaveLength(1);
+		});
 		await user.type(source(), 'abc');
-		await waitFor(() => expect(calls('POST /api/preview')).toHaveLength(2));
+		await waitFor(() => {
+			expect(calls('POST /api/preview')).toHaveLength(2);
+		});
 		expect(body(calls('POST /api/preview')[1]).text).toBe(`${NEW_RECIPE}abc`);
 		expect(await screen.findByRole('note', { name: 'Problems in this recipe', hidden: true })).toBeTruthy();
 		expect(screen.getByText('Line 3: unknown timer')).toBeTruthy();
 	});
 
 	it('says when the preview fails and keeps the last good one', async () => {
-		let fail = false;
+		let isFail = false;
 		server({
-			'POST /api/preview': () => (fail ? Response.json({ message: 'Parser crashed' }, { status: 500 }) : Response.json(parsed('Soup')))
+			'POST /api/preview': () => (isFail ? Response.json({ message: 'Parser crashed' }, { status: 500 }) : Response.json(parsed('Soup')))
 		});
 		const user = userEvent.setup();
 		editNew();
 		expect(await screen.findByText('Soup')).toBeTruthy();
-		fail = true;
+		isFail = true;
 		await user.type(source(), 'x');
-		expect((await screen.findByRole('status', { hidden: true })).textContent).toBe('The preview couldn’t be updated: Parser crashed');
+		const status = await screen.findByRole('status', { hidden: true });
+		expect(status.textContent).toBe('The preview couldn’t be updated: Parser crashed');
 		expect(screen.getByText('Soup')).toBeTruthy();
 	});
 
@@ -210,7 +221,9 @@ describe('RecipeEditor for a new recipe', () => {
 		await user.type(folderInput(), 'Drinks');
 		await user.type(screen.getByRole('textbox', { name: 'Commit message' }), 'First tea');
 		await user.click(save());
-		await waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/recipes/Drinks/Tea'));
+		await waitFor(() => {
+			expect(kit.navigate).toHaveBeenCalledWith('/recipes/Drinks/Tea');
+		});
 		const [request] = calls('POST /api/recipes');
 		expect(body(request)).toEqual({
 			text: NEW_RECIPE.replace('title: ', 'title: Tea'),
@@ -255,17 +268,21 @@ describe('RecipeEditor for a new recipe', () => {
 		await user.click(folderInput());
 		await user.click(await screen.findByRole('option', { name: 'Desserts' }));
 		await user.click(save());
-		await waitFor(() => expect(calls('POST /api/recipes')).toHaveLength(1));
+		await waitFor(() => {
+			expect(calls('POST /api/recipes')).toHaveLength(1);
+		});
 		expect(body(calls('POST /api/recipes')[0]).folder).toBe('Desserts');
 	});
 
 	it('saves with Ctrl+S and Cmd+S, once at a time', async () => {
 		const { calls } = server({ 'POST /api/recipes': () => Response.json(summary('Tea'), { status: 201 }) });
 		editNew();
-		await fireEvent.keyDown(window, { key: 's', ctrlKey: true });
-		await fireEvent.keyDown(window, { key: 's', metaKey: true });
-		await fireEvent.keyDown(window, { key: 'a', ctrlKey: true });
-		await waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/recipes/Tea'));
+		await fireEvent.keyDown(document, { key: 's', ctrlKey: true });
+		await fireEvent.keyDown(document, { key: 's', metaKey: true });
+		await fireEvent.keyDown(document, { key: 'a', ctrlKey: true });
+		await waitFor(() => {
+			expect(kit.navigate).toHaveBeenCalledWith('/recipes/Tea');
+		});
 		expect(calls('POST /api/recipes')).toHaveLength(1);
 	});
 
@@ -296,7 +313,8 @@ describe('RecipeEditor for a new recipe', () => {
 		status = 400;
 		await user.type(folderInput(), '.git');
 		await user.click(save());
-		expect((await screen.findByText('Hidden folders are not allowed')).getAttribute('role')).toBe('alert');
+		const element = await screen.findByText('Hidden folders are not allowed');
+		expect(element.getAttribute('role')).toBe('alert');
 		expect(titleInput().hasAttribute('aria-invalid')).toBe(false);
 		expect(kit.navigate).not.toHaveBeenCalled();
 	});
@@ -306,7 +324,8 @@ describe('RecipeEditor for a new recipe', () => {
 		const user = userEvent.setup();
 		editNew();
 		await user.click(save());
-		expect((await screen.findByText('Disk full')).getAttribute('role')).toBe('alert');
+		const element = await screen.findByText('Disk full');
+		expect(element.getAttribute('role')).toBe('alert');
 		expect(save().hasAttribute('disabled')).toBe(false);
 	});
 
@@ -320,7 +339,9 @@ describe('RecipeEditor for a new recipe', () => {
 		expect(screen.getByRole('note', { name: 'Import warnings' }).textContent).toContain('No servings found');
 		expect(screen.getByText('The photo from the imported page is saved with the recipe.')).toBeTruthy();
 		await user.click(save());
-		await waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/recipes/Tea'));
+		await waitFor(() => {
+			expect(kit.navigate).toHaveBeenCalledWith('/recipes/Tea');
+		});
 		expect(body(calls('POST /api/photos/Tea')[0])).toEqual({ url: 'https://example.com/tea.jpg' });
 	});
 
@@ -331,7 +352,9 @@ describe('RecipeEditor for a new recipe', () => {
 		await user.click(screen.getByRole('button', { name: 'Skip the imported photo' }));
 		expect(screen.queryByText('The photo from the imported page is saved with the recipe.')).toBeNull();
 		await user.click(save());
-		await waitFor(() => expect(kit.navigate).toHaveBeenCalled());
+		await waitFor(() => {
+			expect(kit.navigate).toHaveBeenCalled();
+		});
 		expect(calls('POST /api/photos/Tea')).toHaveLength(0);
 	});
 
@@ -359,7 +382,7 @@ describe('RecipeEditor for an existing recipe', () => {
 		expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull();
 		expect(screen.getByRole('link', { name: 'Cancel' }).getAttribute('href')).toBe('/recipes/Mains/Pasta');
 		expect(document.querySelector('img')?.getAttribute('src')).toBe('/images/Mains/Pasta.jpg');
-		expect(screen.getByRole('button', { name: /^Photo/ }).textContent).toContain('Replace photo');
+		expect(screen.getByRole('button', { name: /^Photo/v }).textContent).toContain('Replace photo');
 		expect(screen.getByRole('region', { name: 'Preview', hidden: true }).textContent).toContain('Pasta');
 		await new Promise((resolve) => setTimeout(resolve, 10));
 		expect(calls('POST /api/preview')).toHaveLength(0);
@@ -371,7 +394,9 @@ describe('RecipeEditor for an existing recipe', () => {
 		editPasta();
 		await user.type(source(), 'Salt it.');
 		await user.click(save());
-		await waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/recipes/Mains/Pasta'));
+		await waitFor(() => {
+			expect(kit.navigate).toHaveBeenCalledWith('/recipes/Mains/Pasta');
+		});
 		expect(body(calls('PUT /api/recipes/Mains/Pasta')[0])).toEqual({ text: '---\ntitle: Pasta\n---\nBoil @pasta{}.\nSalt it.' });
 	});
 
@@ -386,7 +411,9 @@ describe('RecipeEditor for an existing recipe', () => {
 		await user.type(folderInput(), 'Quick');
 		await user.type(screen.getByRole('textbox', { name: 'Commit message' }), 'Rename');
 		await user.click(save());
-		await waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/recipes/Quick/Spaghetti'));
+		await waitFor(() => {
+			expect(kit.navigate).toHaveBeenCalledWith('/recipes/Quick/Spaghetti');
+		});
 		expect(body(calls('PUT /api/recipes/Mains/Pasta')[0])).toMatchObject({ path: 'Quick/Spaghetti', message: 'Rename' });
 	});
 
@@ -418,13 +445,15 @@ describe('RecipeEditor for an existing recipe', () => {
 		const file = new File(['pixels'], 'pasta.png', { type: 'image/png' });
 		await user.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, file);
 		expect(screen.getByRole('list', { name: 'New photo' }).textContent).toContain('pasta.png');
-		expect(container.querySelector('img.chosen')?.getAttribute('src')).toMatch(/^blob:/);
+		expect(container.querySelector('img.chosen')?.getAttribute('src')).toMatch(/^blob:/v);
 		await user.click(save());
-		await waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/recipes/Mains/Pasta'));
+		await waitFor(() => {
+			expect(kit.navigate).toHaveBeenCalledWith('/recipes/Mains/Pasta');
+		});
 		expect(resize.resizeImage).toHaveBeenCalledWith(file);
-		const [upload] = calls('PUT /api/photos/Mains/Pasta');
-		expect(upload.body).toBeInstanceOf(Blob);
-		expect((upload.headers as Record<string, string>)['content-type']).toBe('image/jpeg');
+		const upload = calls('PUT /api/photos/Mains/Pasta').at(0);
+		expect(upload?.body).toBeInstanceOf(Blob);
+		expect((upload?.headers as Record<string, string>)['content-type']).toBe('image/jpeg');
 		expect(await screen.findByText('Saved Pasta')).toBeTruthy();
 	});
 
@@ -441,13 +470,15 @@ describe('RecipeEditor for an existing recipe', () => {
 	});
 });
 
-describe('unsaved changes', () => {
-	const navigation = (type = 'link', to: string | null = '/plan') => ({
+function navigation(type = 'link', to: string | null = '/plan') {
+	return {
 		type,
-		to: to ? { url: new URL(to, 'http://x') } : null,
+		to: to ? { url: new URL(to, 'https://x') } : null,
 		cancel: vi.fn()
-	});
+	};
+}
 
+describe('unsaved changes', () => {
 	it('lets navigation through while nothing changed', () => {
 		server();
 		editPasta();
@@ -455,7 +486,7 @@ describe('unsaved changes', () => {
 		nav.guard!(away);
 		expect(away.cancel).not.toHaveBeenCalled();
 		const event = new Event('beforeunload', { cancelable: true });
-		window.dispatchEvent(event);
+		dispatchEvent(event);
 		expect(event.defaultPrevented).toBe(false);
 	});
 
@@ -469,7 +500,9 @@ describe('unsaved changes', () => {
 		expect(away.cancel).toHaveBeenCalled();
 		expect(await screen.findByRole('alertdialog', { name: 'Leave without saving?' })).toBeTruthy();
 		await user.click(screen.getByRole('button', { name: 'Keep editing' }));
-		await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+		await waitFor(() => {
+			expect(screen.queryByRole('alertdialog')).toBeNull();
+		});
 		expect(kit.navigate).not.toHaveBeenCalled();
 	});
 
@@ -480,7 +513,9 @@ describe('unsaved changes', () => {
 		await user.type(screen.getByRole('textbox', { name: 'Name' }), 's');
 		nav.guard!(navigation());
 		await user.click(await screen.findByRole('button', { name: 'Discard changes' }));
-		await waitFor(() => expect(kit.navigate).toHaveBeenCalledWith(new URL('http://x/plan')));
+		await waitFor(() => {
+			expect(kit.navigate).toHaveBeenCalledWith(new URL('https://x/plan'));
+		});
 		const again = navigation();
 		nav.guard!(again);
 		expect(again.cancel).not.toHaveBeenCalled();
@@ -496,7 +531,7 @@ describe('unsaved changes', () => {
 		nav.guard!(external);
 		expect(external.cancel).not.toHaveBeenCalled();
 		const event = new Event('beforeunload', { cancelable: true });
-		window.dispatchEvent(event);
+		dispatchEvent(event);
 		expect(event.defaultPrevented).toBe(true);
 	});
 
@@ -511,7 +546,9 @@ describe('unsaved changes', () => {
 		expect(away.cancel).toHaveBeenCalled();
 		await user.click(await screen.findByRole('button', { name: 'Keep editing' }));
 		await user.click(save());
-		await waitFor(() => expect(kit.navigate).toHaveBeenCalledWith('/recipes/Desserts/Pasta'));
+		await waitFor(() => {
+			expect(kit.navigate).toHaveBeenCalledWith('/recipes/Desserts/Pasta');
+		});
 		const after = navigation();
 		nav.guard!(after);
 		expect(after.cancel).not.toHaveBeenCalled();
