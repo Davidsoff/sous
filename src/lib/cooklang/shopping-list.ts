@@ -2,8 +2,8 @@ import { matchAisle, normalizeName, type AisleIndex, type AisleMatch } from './a
 import { isServingsUnit } from './dinner';
 import type { Menu } from './menu';
 import { findPantryItem, type PantryItem } from './pantry';
-import { subtractPantry, type PantrySubtractionInput } from './pantry-subtraction';
-import { addQuantities, firstNumber, parseQuantity, quantityText, scaleQuantity } from './quantity';
+import { subtractPantry, type PantrySubtractionInput, type RequiredAmount } from './pantry-subtraction';
+import { firstNumber, parseQuantity, scaleQuantity } from './quantity';
 import type { ShoppingEntry, ShoppingReference } from './shopping';
 import type { ParsedRecipe, Quantity } from './types';
 import { amountInBase, unitKey } from './units';
@@ -184,7 +184,7 @@ interface Building {
 	name: string;
 	sources: string[];
 	optionalOnly: boolean;
-	required: (Quantity | null)[];
+	required: RequiredAmount[];
 	optional: (Quantity | null)[];
 	categoryIndex: number;
 	itemIndex: number;
@@ -219,11 +219,7 @@ function toRow(
 	const { key, name, sources, optionalOnly } = building;
 	const names = [...new Set([key, ...building.names])];
 	const inPantry = [name, ...building.names].map((n) => findPantryItem(pantry, n)).find(Boolean) ?? null;
-	const { quantities, optionalQuantities, isAtHome } = subtractPantry(
-		{ quantities: addQuantities(building.required), optionalQuantities: addQuantities(building.optional) },
-		inPantry,
-		subtraction
-	);
+	const { quantities, optionalQuantities, isAtHome, note } = subtractPantry(building, inPantry, subtraction);
 	const row = {
 		key,
 		name,
@@ -232,7 +228,7 @@ function toRow(
 		sources,
 		optionalOnly,
 		checked: names.some((n) => checked.get(n) === true),
-		pantry: inPantry ? quantityText(inPantry.quantity) || 'in stock' : null,
+		pantry: note,
 		names
 	};
 	return { row, isAtHome };
@@ -252,7 +248,8 @@ export function buildShoppingList(
 		const building = rows.get(key) ?? emptyBuilding(key, need, match);
 		rows.set(key, building);
 		building.names.add(normalizeName(need.name));
-		(need.optional ? building.optional : building.required).push(need.quantity);
+		if (need.optional) building.optional.push(need.quantity);
+		else building.required.push({ quantity: need.quantity, isLoose: need.source === ADDED_BY_HAND });
 		if (!need.optional) building.optionalOnly = false;
 		if (!building.sources.includes(need.source)) building.sources.push(need.source);
 	}

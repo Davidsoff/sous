@@ -2,9 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { indexAisle, parseAisle } from './aisle';
 import { parseMenu, type Menu } from './menu';
 import { parsePantry } from './pantry';
-import { parseQuantity } from './quantity';
+import { firstNumber, parseQuantity } from './quantity';
 import { parseShoppingList } from './shopping';
-import { buildShoppingList, collectNeeds, menuScale, OTHER, referenceFactor, type Need, type ShoppingLoader } from './shopping-list';
+import {
+	ADDED_BY_HAND,
+	buildShoppingList,
+	collectNeeds,
+	menuScale,
+	OTHER,
+	referenceFactor,
+	type Need,
+	type ShoppingLoader
+} from './shopping-list';
 import type { ParsedRecipe, RecipeIngredient } from './types';
 
 const TODAY = new Date('2026-12-12T00:00:00Z');
@@ -406,6 +415,11 @@ describe('buildShoppingList with pantry subtraction', () => {
 		expect(list.groups.at(1)!.rows.at(0)).toMatchObject({ name: 'rice', quantities: [parseQuantity('500%g')], pantry: '200 g' });
 	});
 
+	it('keeps the order of the amounts of a loose item and a recipe in Show mode', () => {
+		const list = buildWith([need('onions', '2', { source: ADDED_BY_HAND }), need('onions', '500%g')], '[pantry]\nonions = "1%kg"\n', SHOW);
+		expect(list.groups.at(0)!.rows.at(0)!.quantities).toEqual([parseQuantity('2'), parseQuantity('500%g')]);
+	});
+
 	it('takes a pantry quantity in the same unit off the shopping item', () => {
 		const list = buildWith([need('rice', '300%g'), need('rice', '200%g', { source: 'Pilaf' })], '[pantry]\nrice = "200%g"\n', SUBTRACT);
 		expect(list.atHome).toEqual([]);
@@ -509,6 +523,99 @@ describe('buildShoppingList with pantry subtraction', () => {
 	it('does not reduce with a pantry amount that is not a number', () => {
 		const list = buildWith([need('rice', '500%g')], '[pantry]\nrice = "some%g"\n', SUBTRACT);
 		expect(list.groups.at(0)!.rows.at(0)!.quantities).toEqual([parseQuantity('500%g')]);
+	});
+
+	it('never reduces a loose item and never moves it to Already at home', () => {
+		const list = buildWith(
+			[need('rice', '500%g', { source: ADDED_BY_HAND }), need('milk', null, { source: ADDED_BY_HAND })],
+			'[pantry]\nrice = "1%kg"\nmilk = {}\n',
+			SUBTRACT
+		);
+		expect(list.atHome).toEqual([]);
+		expect(list.groups.flatMap((g) => g.rows)).toMatchObject([
+			{ name: 'milk', quantities: [], pantry: 'in stock' },
+			{ name: 'rice', quantities: [parseQuantity('500%g')], pantry: '1 kg' }
+		]);
+	});
+
+	it('reduces only the recipe part of a shopping item that merges a loose item', () => {
+		const list = buildWith(
+			[need('rice', '500%g'), need('rice', '1%kg', { source: ADDED_BY_HAND })],
+			'[pantry]\nrice = "500%g"\n',
+			SUBTRACT
+		);
+		expect(list.atHome).toEqual([]);
+		expect(list.groups.at(0)!.rows).toMatchObject([
+			{ name: 'rice', quantities: [parseQuantity('1%kg')], sources: ['Risotto', ADDED_BY_HAND] }
+		]);
+	});
+
+	it.each([
+		['the required amount only', '300%g', [parseQuantity('200%g')], [parseQuantity('100%g')], false],
+		['the optional amount with what is left', '550%g', [], [parseQuantity('50%g')], false],
+		['both amounts completely', '650%g', [], [], true]
+	])('reduces the required amount before the optional amount: %s', (_, have, quantities, optionalQuantities, isAtHome) => {
+		const needs = [need('rice', '500%g'), need('rice', '50%g', { optional: true }), need('rice', '50%g', { optional: true })];
+		const list = buildWith(needs, `[pantry]\nrice = "${have}"\n`, SUBTRACT);
+		const [row] = [...list.groups.flatMap((g) => g.rows), ...list.atHome];
+		expect(row).toMatchObject({ quantities, optionalQuantities });
+		expect(list.atHome).toHaveLength(isAtHome ? 1 : 0);
+	});
+
+	it.each([
+		['running low', 'rice = { quantity = "200%g", low = "250%g" }\nmilk = { quantity = "0%l" }', '200 g', '0 l'],
+		['expired', 'rice = { quantity = "1%kg", expire = "11.12.2026" }\nmilk = { expire = "2026-12-01" }', 'expired', 'expired']
+	])('covers nothing with a pantry item that is %s', (_, pantryText, ricePantry, milkPantry) => {
+		const list = buildWith([need('rice', '500%g'), need('milk', '1%l')], `[pantry]\n${pantryText}\n`, SUBTRACT);
+		expect(list.atHome).toEqual([]);
+		expect(list.groups.flatMap((g) => g.rows)).toMatchObject([
+			{ name: 'milk', quantities: [parseQuantity('1%l')], pantry: milkPantry },
+			{ name: 'rice', quantities: [parseQuantity('500%g')], pantry: ricePantry }
+		]);
+	});
+
+	it('subtracts a pantry item that expires today or is above its low mark', () => {
+		const list = buildWith(
+			[need('rice', '500%g'), need('milk', '1%l')],
+			'[pantry]\nrice = { quantity = "300%g", low = "250%g" }\nmilk = { quantity = "2%l", expire = "12.12.2026" }\n',
+			SUBTRACT
+		);
+		expect(list.groups.flatMap((g) => g.rows)).toMatchObject([{ name: 'rice', quantities: [parseQuantity('200%g')], pantry: '300 g' }]);
+		expect(list.atHome).toMatchObject([{ name: 'milk', pantry: '2 l' }]);
+	});
+
+	it('keeps the pantry note of an expired pantry item in Show mode', () => {
+		const list = buildWith([need('rice', '500%g')], '[pantry]\nrice = { quantity = "1%kg", expire = "01.01.2026" }\n', SHOW);
+		expect(list.groups.at(0)!.rows).toMatchObject([{ quantities: [parseQuantity('500%g')], pantry: '1 kg' }]);
+	});
+
+	it.each([
+		['kg against g', '1.5%kg', '1000%g', parseQuantity('0.5%kg')],
+		['g against kg', '700%g', '0.5%kg', parseQuantity('200%g')],
+		['l against ml', '1.5%l', '250%ml', parseQuantity('1.25%l')],
+		['tbsp against tsp', '2%tbsp', '3%tsp', parseQuantity('1%tbsp')]
+	])('converts the pantry quantity to the unit of the shopping item: %s', (_, needed, have, left) => {
+		const list = buildWith([need('rice', needed)], `[pantry]\nrice = "${have}"\n`, SUBTRACT);
+		expect(list.groups.at(0)!.rows).toMatchObject([{ quantities: [left] }]);
+	});
+
+	it('moves a shopping item that a pantry quantity in another unit covers exactly to Already at home', () => {
+		const list = buildWith([need('rice', '4.03%kg'), need('milk', '0.3%l')], '[pantry]\nrice = "4030%g"\nmilk = "300%ml"\n', SUBTRACT);
+		expect(list.groups).toEqual([]);
+		expect(list.atHome.map((row) => row.name)).toEqual(['milk', 'rice']);
+	});
+
+	it('converts the pantry quantity for the required and then the optional amount', () => {
+		const list = buildWith([need('milk', '500%ml'), need('milk', '1%cup', { optional: true })], '[pantry]\nmilk = "0.6%l"\n', SUBTRACT);
+		expect(list.groups.at(0)!.rows.at(0)!.quantities).toEqual([]);
+		expect(list.groups.at(0)!.rows.at(0)!.optionalQuantities).toMatchObject([{ unit: 'cup' }]);
+		expect(firstNumber(list.groups.at(0)!.rows.at(0)!.optionalQuantities.at(0)!.value)).toBeCloseTo(1 - 100 / 236.588, 3);
+	});
+
+	it('subtracts nothing from a count with a pantry weight and keeps the pantry note', () => {
+		const list = buildWith([need('onions', '3')], '[pantry]\nonions = "500%g"\n', SUBTRACT);
+		expect(list.atHome).toEqual([]);
+		expect(list.groups.at(0)!.rows).toMatchObject([{ name: 'onions', quantities: [parseQuantity('3')], pantry: '500 g' }]);
 	});
 
 	it('leaves a shopping item without a pantry item on the list', () => {
