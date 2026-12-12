@@ -149,7 +149,7 @@ export default defineConfig(
 			'unicorn/prefer-regexp-escape': 'off',
 			'unicorn/prefer-iterator-concat': 'off',
 			'unicorn/prefer-uint8array-base64': 'off',
-			// Sous runs the git found on PATH by design; the container image fixes PATH.
+			// Sous runs the Git found on PATH by design; the container image fixes PATH.
 			'sonarjs/no-os-command-from-path': 'off',
 			// An empty string falls back on purpose (headers, form fields), so || stays correct for strings.
 			'@typescript-eslint/prefer-nullish-coalescing': ['error', { ignorePrimitives: { string: true } }],
@@ -205,7 +205,7 @@ export default defineConfig(
 			'unicorn/no-top-level-assignment-in-function': 'off',
 			// The SSRF and proxy tests use private IP addresses as input.
 			'sonarjs/no-hardcoded-ip': 'off',
-			// URL test data needs http and ftp links.
+			// URL test data needs HTTP and FTP links.
 			'sonarjs/no-clear-text-protocols': 'off'
 		}
 	},

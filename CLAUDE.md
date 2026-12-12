@@ -25,7 +25,7 @@ bd close <id>         # Complete work
 - Run `bd prime` for detailed command reference and session close protocol
 - Use `bd remember` for persistent knowledge — do NOT use MEMORY.md files
 
-**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md for details and anti-patterns.
+**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See <https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md> for details and anti-patterns.
 
 ## Agent Context Profiles
 
@@ -43,6 +43,7 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 2. **Run quality gates** (if code changed) - Tests, linters, builds
 3. **Update issue status** - Close finished work, update in-progress items
 4. **Handle git/sync by active profile**:
+
    ```bash
    # Conservative/minimal/default: report status and proposed commands; wait for approval.
    git status
@@ -52,6 +53,7 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
    git push
    git status
    ```
+
 5. **Hand off** - Summarize changes, validation, issue status, and any blocked sync/commit/push step
 
 **Critical rules:**
@@ -100,20 +102,20 @@ npx stryker run                  # mutation testing; break threshold 80%, CI fai
 
 All routes use JSON. An error response is `{ message }` with the correct HTTP status.
 
-| Route                    | Methods                                                                                                                      |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `/api/recipes`           | GET `{recipes: RecipeSummary[], folders}`; POST `{text, path?, title?, folder?, message?}` → 201 summary                     |
-| `/api/recipes/[...path]` | GET `{text, parsed, summary}`; PUT `{text, path? (rename), message?}`; DELETE → 204                                          |
-| `/api/preview`           | POST `{text}` → `ParsedRecipe`                                                                                               |
-| `/api/history/[...path]` | GET `{history}`; `?rev=<hash>` → `{text, parsed}`                                                                            |
-| `/api/photos/[...path]`  | PUT raw image body (jpg/png/webp/heic); POST `{url}` downloads one                                                           |
-| `/images/[...file]`      | GET a photo from the recipe repository                                                                                       |
-| `/api/shopping`          | GET `ShoppingView`; POST `{action: add-recipes                                                                               | add-items | update                                                                      | remove                                                                                                 | remove-items | check | clear | remove-checked, ...}` → view |
-| `/api/plan/[week]`       | GET `WeekView` (week like `2026-W49`)                                                                                        |
-| `/api/plan`              | POST `{action: add                                                                                                           | remove    | move, ...}`; `{action: 'set-dinner-servings', week, date?, servings: number | null}`sets the dinner servings of the week, or of one day if`date` is given (`null` removes the value) |
-| `/api/pantry`            | GET/POST `{pantry, aisles}`; actions save, delete, aisles, set-aisle                                                         |
-| `/api/sync`              | GET status; POST sync now                                                                                                    |
-| `/api/import`            | POST `{url, ai?}` or `{text}` or multipart `photos` + `note` → `Draft {text, title, imageUrl, warnings, method}` (not saved) |
+| Route                    | Methods                                                                                                                                                                                                           |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/recipes`           | GET `{recipes: RecipeSummary[], folders}`; POST `{text, path?, title?, folder?, message?}` → 201 summary                                                                                                          |
+| `/api/recipes/[...path]` | GET `{text, parsed, summary}`; PUT `{text, path? (rename), message?}`; DELETE → 204                                                                                                                               |
+| `/api/preview`           | POST `{text}` → `ParsedRecipe`                                                                                                                                                                                    |
+| `/api/history/[...path]` | GET `{history}`; `?rev=<hash>` → `{text, parsed}`                                                                                                                                                                 |
+| `/api/photos/[...path]`  | PUT raw image body (jpg/png/webp/heic); POST `{url}` downloads one                                                                                                                                                |
+| `/images/[...file]`      | GET a photo from the recipe repository                                                                                                                                                                            |
+| `/api/shopping`          | GET `ShoppingView`; POST `{action: add-recipes\|add-items\|update\|remove\|remove-items\|check\|clear\|remove-checked, ...}` → view                                                                               |
+| `/api/plan/[week]`       | GET `WeekView` (week like `2026-W49`)                                                                                                                                                                             |
+| `/api/plan`              | POST `{action: add\|remove\|move, ...}`; `{action: 'set-dinner-servings', week, date?, servings: number\|null}` sets the dinner servings of the week, or of one day if `date` is given (`null` removes the value) |
+| `/api/pantry`            | GET/POST `{pantry, aisles}`; actions save, delete, aisles, set-aisle                                                                                                                                              |
+| `/api/sync`              | GET status; POST sync now                                                                                                                                                                                         |
+| `/api/import`            | POST `{url, ai?}` or `{text}` or multipart `photos` + `note` → `Draft {text, title, imageUrl, warnings, method}` (not saved)                                                                                      |
 
 Before you call an action, read the request validation in `src/lib/server/api/actions.ts`. It gives the exact body shapes.
 
@@ -171,7 +173,7 @@ Rules:
 
 ## UI building blocks
 
-- **`PageHeader`** `{ title, description?, actions?: Snippet }`: the only `<h1>` of the page. It sets `<title>` to "<title> · Sous". Use it on every page.
+- **`PageHeader`** `{ title, description?, actions?: Snippet }`: the only `<h1>` of the page. It sets `<title>` to "`<title>` · Sous". Use it on every page.
 - **`EmptyState`** `{ title, description?, icon?: IconName, children?: Snippet }`: an `<h2>` box for empty lists and placeholders. Put its actions in `children`.
 - **`RecipeImage`** `{ src: string | null | undefined, alt, aspect? = '4 / 3', loading? = 'lazy' }`: a recipe photo (`summary.image`) or a warm placeholder. It also shows the placeholder when the photo fails to load. Pass `alt=""` when the title is next to the image.
 - **`RecipeBody`**, **`RecipeMeta`** and **`StepText`**: reuse these components for previews, history and cook mode.
@@ -185,7 +187,7 @@ Rules:
 
   `agentConfirm` is the sentence that a person approves for an agent ("Deletes the recipe Pasta"). Give the confirm button a text that is different from the text of the trigger ("Delete forever" for "Delete").
 
-- **`CreatableCombobox`** `{ label, placeholder, noun, options, value (bindable), query (bindable), maxlength? }`: a combobox for "pick one or type a new one". It shows "New <noun> “<query>”" when no option matches. Read the result as `query.trim() || value`.
+- **`CreatableCombobox`** `{ label, placeholder, noun, options, value (bindable), query (bindable), maxlength? }`: a combobox for "pick one or type a new one". It shows "New `<noun>` “`<query>`”" when no option matches. Read the result as `query.trim() || value`.
 - **`DialogActions`** `{ error (bindable), confirmLabel, action }`: the footer of a form dialog. It shows `error` as an alert, a Cancel button and the confirm button. If `action` throws, the dialog stays open and the error message shows. Throw an `Error` with a plain message for a validation problem.
 - **`ServingsInput`** `{ value (bindable), label?, disabled?, placeholder?, onCommit?, class? }`: a number input for servings (1 to 100) with the "Fewer servings" and "More servings" buttons. Put it in a `Field` with a `FieldLabel`, or give it a `label`. `onCommit` gets the value when the edit ends. `class` goes on the input group.
 - **`UnitsField`** `{ units? (bindable), label? = 'Units', description? }`: the Original, Metric and Imperial choice. It loads the choice from the browser storage and saves each change. If the browser does not keep the choice, it shows a toast.
