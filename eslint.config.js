@@ -149,7 +149,7 @@ export default defineConfig(
 			'unicorn/prefer-regexp-escape': 'off',
 			'unicorn/prefer-iterator-concat': 'off',
 			'unicorn/prefer-uint8array-base64': 'off',
-			// Sous runs the git found on PATH by design; the container image fixes PATH.
+			// Sous runs the Git found on PATH by design; the container image fixes PATH.
 			'sonarjs/no-os-command-from-path': 'off',
 			// An empty string falls back on purpose (headers, form fields), so || stays correct for strings.
 			'@typescript-eslint/prefer-nullish-coalescing': ['error', { ignorePrimitives: { string: true } }],
@@ -161,6 +161,10 @@ export default defineConfig(
 			'regexp/require-unicode-regexp': 'off',
 			// unicorn/escape-case wants upper case escapes; the regexp default (lower case) gives circular fixes.
 			'regexp/letter-case': ['error', { unicodeEscape: 'uppercase', hexadecimalEscape: 'uppercase' }],
+			// TypeScript 6 reports TS1508 for a lone & in a v-flag class, so \& must stay valid.
+			// regexp/no-useless-escape has no options and no-useless-escape covers the same escapes.
+			'no-useless-escape': ['error', { allowRegexCharacters: ['&'] }],
+			'regexp/no-useless-escape': 'off',
 			// @typescript-eslint/no-deprecated reports the same uses with the TypeScript message.
 			'sonarjs/deprecation': 'off'
 		}
@@ -205,7 +209,7 @@ export default defineConfig(
 			'unicorn/no-top-level-assignment-in-function': 'off',
 			// The SSRF and proxy tests use private IP addresses as input.
 			'sonarjs/no-hardcoded-ip': 'off',
-			// URL test data needs http and ftp links.
+			// URL test data needs HTTP and FTP links.
 			'sonarjs/no-clear-text-protocols': 'off'
 		}
 	},

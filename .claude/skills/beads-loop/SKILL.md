@@ -37,13 +37,16 @@ The loop stops when a round files no new beads. It also stops when the only open
    - Start a lane for a new bead at once if its files are free. Else put it in the next wave.
    - Fix a very small finding yourself (a few lines) if its files are free. File the bead first.
 8. **Verify the batch** when all lanes of the wave are finished:
+
    ```bash
    npx vitest run          # all tests pass
    npm run check           # 0 errors, 0 warnings
    npm run build           # exit 0
    git status --short      # no stray files (temp dirs, scratch tests)
    ```
+
    When `npm run verify` exists, run it instead.
+
 9. **Commit and push the batch** to `main` (the user authorized this for Sous). Export the beads first: `bd export -o .beads/issues.jsonl`. Write one commit per batch. Add the attribution lines that the session gives.
 10. **Review again.** Run a review round on the code that the batch changed. Make each round stricter and narrower than the round before.
 11. **Stop** when a round files no new beads. Report the result and the open decisions to the user.
@@ -79,7 +82,7 @@ The loop stops when a round files no new beads. It also stops when the only open
 The Stop hook asks for a commit when the tree has changes. While agents work, the tree is not verified, so do not commit to `main`. Back up the tree to a WIP branch without a change to the index or `main`. `$SCRATCH` is the session scratchpad directory.
 
 ```bash
-T=$(mktemp -u "$SCRATCH/wipidx.XXXX")
+T=$(mktemp -u "$SCRATCH/idx.XXXX")
 GIT_INDEX_FILE=$T git read-tree HEAD && GIT_INDEX_FILE=$T git add -A \
   && C=$(GIT_INDEX_FILE=$T git commit-tree "$(GIT_INDEX_FILE=$T git write-tree)" -p HEAD -m "WIP snapshot: <batch> (not verified)") \
   && git push -q -f origin "$C:refs/heads/wip/ui-batch-2"

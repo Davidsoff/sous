@@ -18,7 +18,7 @@
 		maxImageBytes: number;
 		photos: File[];
 		remotePhoto: string | null;
-		error?: string | undefined;
+		error?: string;
 	}
 
 	let { image, maxImageBytes, photos = $bindable(), remotePhoto = $bindable(), error = $bindable() }: Props = $props();

@@ -10,7 +10,7 @@
 		row: ShoppingRow;
 		onCheckedChange: (row: ShoppingRow, checked: boolean) => void;
 		onMove: (row: ShoppingRow) => void;
-		onRemove?: ((row: ShoppingRow) => void) | undefined;
+		onRemove?: (row: ShoppingRow) => void;
 	}
 
 	let { row, onCheckedChange, onMove, onRemove }: Props = $props();

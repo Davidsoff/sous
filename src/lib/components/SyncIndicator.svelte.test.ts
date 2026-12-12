@@ -50,7 +50,7 @@ describe('SyncIndicator', () => {
 		try {
 			render(SyncIndicator, { sync: { ...clean, remote: false } });
 			const link = screen.getByRole('link', { name: 'Offline' });
-			expect(link.dataset['tone']).toBe('offline');
+			expect(link.dataset.tone).toBe('offline');
 			expect(link.title).toBe('Changes can’t be saved until you’re back online.');
 			onLine.mockReturnValue(true);
 			dispatchEvent(new Event('online'));

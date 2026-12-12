@@ -49,7 +49,19 @@ export function joinFrontMatter(meta: Record<string, unknown>, body: string): st
 }
 
 export function stripComments(text: string): string {
-	return text.replaceAll(/\[-[\s\S]*?-\]/gv, '').replaceAll(/--.*/gv, '');
+	return removeBlockComments(text).replaceAll(/--.*/gv, '');
+}
+
+function removeBlockComments(text: string): string {
+	let result = '';
+	let from = 0;
+	for (let open = text.indexOf('[-'); open !== -1; open = text.indexOf('[-', from)) {
+		const close = text.indexOf('-]', open + 2);
+		if (close === -1) break;
+		result += text.slice(from, open);
+		from = close + 2;
+	}
+	return result + text.slice(from);
 }
 
 const COMPONENT = /@\??(?:(?<braced>[^\n#@\{\}~]+)\{(?<amount>[^\}]*)\}|(?<bare>[^\s#@\{\}~]+))/gv;

@@ -83,12 +83,12 @@ describe('AppShell', () => {
 		const pending = screen.getByRole('link', { name: '2 changes pending' });
 		expect(pending.getAttribute('href')).toBe('/settings');
 		expect(pending.getAttribute('title')).toBe('Your latest edits will be committed and pushed shortly.');
-		expect(pending.dataset['tone']).toBe('pending');
+		expect(pending.dataset.tone).toBe('pending');
 
 		await view.rerender({ sync: { ...clean, lastError: 'Push rejected by the remote' } });
 		const failed = screen.getByRole('link', { name: 'Sync failed' });
 		expect(failed.getAttribute('title')).toBe('Push rejected by the remote');
-		expect(failed.dataset['tone']).toBe('error');
+		expect(failed.dataset.tone).toBe('error');
 		expect(screen.queryByRole('link', { name: '2 changes pending' })).toBeNull();
 	});
 

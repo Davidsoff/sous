@@ -52,7 +52,7 @@ for example the Cooklang CLI and apps that read `aisle.conf` and `pantry.conf`.
 
 ## How it works
 
-```
+```text
 browser ──> Traefik ──forward auth──> Authelia
                │  (Remote-User, Remote-Name, Remote-Email, Remote-Groups)
                v

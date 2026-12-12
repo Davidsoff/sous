@@ -15,7 +15,7 @@
 		text: string;
 		title: string;
 		parsed?: ParsedRecipe | null;
-		error?: string | undefined;
+		error?: string;
 		onTextChange: (text: string) => void;
 	}
 

@@ -31,6 +31,9 @@ Yoast
 zizmor
 # Web, git, Go and Python terms, and lint config values
 Descriptionless
+wayfinder
+wayfinding
+mattpocock
 selfclosing
 serviceworker
 GOBIN
@@ -68,3 +71,4 @@ overmix
 tbsps
 teelöffel
 tsps
+proxieddb

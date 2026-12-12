@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LONG, expectLinear } from '../../test/linear';
 import {
 	addToMenu,
 	joinFrontMatter,
@@ -319,13 +320,18 @@ describe('editing', () => {
 	});
 });
 
-const LONG = 50_000;
+describe('stripComments on long input', () => {
+	it('stays linear when a block comment never closes', () => {
+		expectLinear((n) => stripComments('[-'.repeat(n / 2)));
+		expect(stripComments('[-'.repeat(LONG / 2))).toBe('[-'.repeat(LONG / 2));
+	});
 
-const isFast = (run: () => unknown): boolean => {
-	const start = performance.now();
-	run();
-	return performance.now() - start < 100;
-};
+	it('keeps an unclosed comment and removes the closed ones', () => {
+		expect(stripComments('a[-b-]c[-d')).toBe('ac[-d');
+		expect(stripComments('[-]x-]')).toBe('');
+		expect(stripComments('[-[-a-]b')).toBe('b');
+	});
+});
 
 describe('labels, headers and line breaks', () => {
 	it('reads labels like the old pattern', () => {
@@ -346,11 +352,11 @@ describe('labels, headers and line breaks', () => {
 
 describe('linear time on long lines', () => {
 	it('reads components, labels and headers', () => {
-		expect(isFast(() => parseComponents(`@a${'!'.repeat(LONG)}x`))).toBe(true);
-		expect(isFast(() => parseMenu(`-${' '.repeat(LONG)}x`))).toBe(true);
-		expect(isFast(() => parseSectionHeader(`=${' '.repeat(LONG)}\u{2028}x`))).toBe(true);
-		expect(isFast(() => parseSectionHeader(`=${'='.repeat(LONG)}\u{2028}x`))).toBe(true);
-		expect(isFast(() => parseSectionHeader(`== (${' '.repeat(LONG)}x ==`))).toBe(true);
+		expectLinear((n) => parseComponents(`@a${'!'.repeat(n)}x`));
+		expectLinear((n) => parseMenu(`-${' '.repeat(n)}x`));
+		expectLinear((n) => parseSectionHeader(`=${' '.repeat(n)}\u{2028}x`));
+		expectLinear((n) => parseSectionHeader(`=${'='.repeat(n)}\u{2028}x`));
+		expectLinear((n) => parseSectionHeader(`== (${' '.repeat(n)}x ==`));
 	});
 });
 
