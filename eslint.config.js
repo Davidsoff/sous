@@ -18,6 +18,7 @@ export default defineConfig(
 		'build/',
 		'.svelte-kit/',
 		'reports/',
+		'coverage/',
 		'.stryker-tmp*',
 		'.tools/',
 		'static/',
