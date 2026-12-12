@@ -88,7 +88,7 @@ jobs:
       - name: Smoke-test the image
         run: |
           recipes="$(mktemp -d)"
-          chmod 777 "$recipes"
+          sudo chown 10001:10001 "$recipes"
           trap 'docker rm --force sous-ci >/dev/null 2>&1 || true' EXIT
           docker run --detach --name sous-ci --publish 3000:3000 \
             --env AUTH_MODE=none --env RECIPES_DIR=/recipes --env ORIGIN=http://localhost:3000 \
