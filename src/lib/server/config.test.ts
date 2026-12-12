@@ -137,9 +137,11 @@ describe('secrets from files', () => {
 		writeFileSync(secretPath, content);
 		return secretPath;
 	};
+	type Config = ReturnType<typeof loadConfig>;
+	const secret = 'tok-SECRET-123';
 	const cases = [
-		['GIT_TOKEN', (c: ReturnType<typeof loadConfig>) => c.git.token],
-		['LLM_API_KEY', (c: ReturnType<typeof loadConfig>) => c.llm.apiKey]
+		['GIT_TOKEN', (c: Config) => c.git.token],
+		['LLM_API_KEY', (c: Config) => c.llm.apiKey]
 	] as const;
 
 	describe.each(cases)('%s', (name, read) => {
@@ -151,32 +153,47 @@ describe('secrets from files', () => {
 			expect(read(loadConfig({ [name]: 'from-env' }))).toBe('from-env');
 		});
 		it('reads the file', () => {
-			const config = loadConfig({ [fileName]: file(name, 'from-file') });
+			const config = loadConfig({ [fileName]: file(`${name}-plain`, 'from-file') });
 			expect(read(config)).toBe('from-file');
 		});
 		it('removes the trailing newline', () => {
-			const unix = loadConfig({ [fileName]: file(name, 'from-file\n') });
-			const windows = loadConfig({ [fileName]: file(name, 'from-file\r\n') });
+			const unix = loadConfig({ [fileName]: file(`${name}-unix`, 'from-file\n') });
+			const windows = loadConfig({ [fileName]: file(`${name}-windows`, 'from-file\r\n') });
 			expect(read(unix)).toBe('from-file');
 			expect(read(windows)).toBe('from-file');
+		});
+		it('removes white space at both ends', () => {
+			const both = loadConfig({ [fileName]: file(`${name}-both`, ' x ') });
+			const lead = loadConfig({ [fileName]: file(`${name}-lead`, '\n\t x') });
+			expect(read(both)).toBe('x');
+			expect(read(lead)).toBe('x');
+		});
+		it('keeps the lines of a multi-line file', () => {
+			const config = loadConfig({ [fileName]: file(`${name}-multi`, '\na\nb\n') });
+			expect(read(config)).toBe('a\nb');
 		});
 		it('treats a blank path as unset', () => {
 			expect(read(loadConfig({ [fileName]: '  ', [name]: 'from-env' }))).toBe('from-env');
 		});
-		it('rejects both forms', () => {
-			const secretPath = file(name, 'from-file');
-			const call = () => loadConfig({ [name]: 'from-env', [fileName]: secretPath });
+		it('rejects both forms and never shows the value', () => {
+			const secretPath = file(`${name}-both-forms`, secret);
+			const call = () => loadConfig({ [name]: secret, [fileName]: secretPath });
 			expect(call).toThrow(ConfigError);
 			expect(call).toThrow(`Set only one of ${name} and ${fileName}`);
+			expect(call).not.toThrow(secret);
 		});
 		it('rejects a missing file and names the path', () => {
-			const secretPath = path.join(directory, 'missing');
-			expect(() => loadConfig({ [fileName]: secretPath })).toThrow(`${fileName} cannot be read: ${secretPath}`);
-			expect(() => loadConfig({ [fileName]: secretPath })).toThrow(ConfigError);
+			const secretPath = path.join(directory, `${name}-missing`);
+			const call = () => loadConfig({ [fileName]: secretPath });
+			expect(call).toThrow(ConfigError);
+			expect(call).toThrow(`${fileName} cannot be read: ${secretPath}`);
+			expect(call).not.toThrow(secret);
 		});
 		it('rejects an empty file and never shows contents', () => {
 			const secretPath = file(`${name}-empty`, ' \n');
-			expect(() => loadConfig({ [fileName]: secretPath })).toThrow(`${fileName} is empty: ${secretPath}`);
+			const call = () => loadConfig({ [fileName]: secretPath });
+			expect(call).toThrow(`${fileName} is empty: ${secretPath}`);
+			expect(call).not.toThrow(secret);
 		});
 		it('rejects a directory', () => {
 			expect(() => loadConfig({ [fileName]: directory })).toThrow(`${fileName} cannot be read: ${directory}`);

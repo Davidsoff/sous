@@ -134,7 +134,7 @@ sealed-secrets or external-secrets.
 ```sh
 kubectl apply -f deploy/k8s/namespace.yaml
 
-# sous-env: mounted as files in /var/run/secrets/sous. Every key is optional; files may end in a newline.
+# sous-env: mounted as files in /var/run/secrets/sous. Every key is optional. A file can end in a newline; Sous removes it.
 kubectl -n sous create secret generic sous-env \
   --from-file=GIT_TOKEN=$HOME/secrets/sous/git-token \
   --from-file=LLM_API_KEY=$HOME/secrets/sous/llm-api-key
@@ -150,7 +150,7 @@ kubectl -n sous create secret generic sous-git-ssh \
 For SSH, also do these steps in `config.env`:
 
 1. Set `GIT_REMOTE_URL` to an `ssh://` or `git@host:path` URL.
-2. Remove the comment from `GIT_SSH_KEY_FILE` and `GIT_KNOWN_HOSTS_FILE`.
+2. Remove the `#` mark from `GIT_SSH_KEY_FILE` and `GIT_KNOWN_HOSTS_FILE`.
 
 Sous reads `sous-env` as files, not as environment variables. The Deployment mounts the Secret
 read-only at `/var/run/secrets/sous` with mode 0400. Each key is a file:
@@ -158,12 +158,12 @@ read-only at `/var/run/secrets/sous` with mode 0400. Each key is a file:
 | Key           | File                                | Variable in `config.env` | Default in `config.env` |
 | ------------- | ----------------------------------- | ------------------------ | ----------------------- |
 | `GIT_TOKEN`   | `/var/run/secrets/sous/GIT_TOKEN`   | `GIT_TOKEN_FILE`         | on                      |
-| `LLM_API_KEY` | `/var/run/secrets/sous/LLM_API_KEY` | `LLM_API_KEY_FILE`       | off (commented out)     |
+| `LLM_API_KEY` | `/var/run/secrets/sous/LLM_API_KEY` | `LLM_API_KEY_FILE`       | off (has a `#` mark)    |
 
 The Secret itself is optional. If a `*_FILE` variable is set and its file does not exist, Sous does
-not start and the log names the variable and the path. Comment out the variable for each key that
-the Secret does not have, for example `GIT_TOKEN_FILE` for an SSH remote. Do not set `GIT_TOKEN` or
-`LLM_API_KEY` in `config.env` as well: Sous refuses to start if both forms are set.
+not start and the log names the variable and the path. Add a `#` mark to the variable for each key
+that the Secret does not have, for example `GIT_TOKEN_FILE` for an SSH remote. Do not set `GIT_TOKEN` or
+`LLM_API_KEY` in `config.env` as well: Sous does not start if both forms are set.
 
 Credentials go to git only through these Secrets. Do not put a token in `GIT_REMOTE_URL`. Use a
 token or key that gives access only to the recipe repository.
