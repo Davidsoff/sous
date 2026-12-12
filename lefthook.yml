@@ -1,0 +1,45 @@
+# Pre-commit checks on the staged files. Run `npm run verify` for the full set.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: prettier
+      glob: '*.{js,mjs,cjs,ts,svelte,json,jsonc,css,html,md,yml,yaml}'
+      run: npx prettier --check {staged_files}
+    - name: eslint
+      glob: '*.{js,mjs,cjs,ts,svelte}'
+      run: npx eslint --max-warnings 0 {staged_files}
+    - name: secretlint
+      run: npx secretlint {staged_files}
+    - name: cspell
+      run: npx cspell --no-progress --no-summary --no-must-find-files {staged_files}
+    - name: markdownlint
+      glob: '*.md'
+      run: npx markdownlint-cli2 {staged_files}
+    - name: stylelint
+      glob: '*.{css,svelte}'
+      run: npx stylelint {staged_files}
+    - name: editorconfig-checker
+      run: .tools/bin/editorconfig-checker -no-color {staged_files}
+    - name: yamllint
+      glob: '*.{yml,yaml}'
+      run: .tools/venv/bin/yamllint --strict --config-file .yamllint.yml {staged_files}
+    - name: hadolint
+      glob: '{Dockerfile,**/Dockerfile,*.dockerfile}'
+      run: .tools/venv/bin/hadolint --no-color --config .hadolint.yaml {staged_files}
+    - name: actionlint
+      glob: '.github/workflows/*.{yml,yaml}'
+      run: PATH="$PWD/.tools/venv/bin:$PATH" .tools/bin/actionlint {staged_files}
+    - name: zizmor
+      glob: '.github/workflows/*.{yml,yaml}'
+      run: .tools/venv/bin/zizmor --offline --no-progress {staged_files}
+    - name: shellcheck
+      glob: '*.sh'
+      exclude: '.claude/skills/[!b]*/**'
+      run: .tools/venv/bin/shellcheck {staged_files}
+    - name: shfmt
+      glob: '*.sh'
+      exclude: '.claude/skills/[!b]*/**'
+      run: .tools/bin/shfmt --diff {staged_files}
+    - name: lint-infra
+      glob: '{deploy/**,Dockerfile,.github/**}'
+      run: bash scripts/lint-infra.sh

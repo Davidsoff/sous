@@ -2,8 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { seededStore } from '#lib/server/services/test-store.ts';
 import type { PantryItem } from '#lib/cooklang/pantry.ts';
 import { load } from './+page.server';
-
-type Event = Parameters<typeof load>[0];
+import type { PageData } from './$types';
 
 let cleanup: (() => Promise<void>) | null = null;
 afterEach(async () => {
@@ -15,7 +14,7 @@ afterEach(async () => {
 async function run(files: Record<string, string>) {
 	const seeded = await seededStore(files);
 	cleanup = seeded.cleanup;
-	return (await load({ locals: { app: { store: seeded.store } } } as unknown as Event)) as Exclude<Awaited<ReturnType<typeof load>>, void>;
+	return (await load({ locals: { app: { store: seeded.store } } } as unknown as Parameters<typeof load>[0])) as PageData;
 }
 
 describe('pantry page load', () => {
@@ -38,6 +37,6 @@ describe('pantry page load', () => {
 	it('reports a pantry file that is not valid TOML', async () => {
 		const data = await run({ 'config/pantry.conf': '[fridge\nmilk = 1\n' });
 		expect(data.pantry.items).toEqual([]);
-		expect(data.pantry.error).toMatch(/^config\/pantry\.conf is not valid TOML/);
+		expect(data.pantry.error).toMatch(/^config\/pantry\.conf is not valid TOML/v);
 	});
 });

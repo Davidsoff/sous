@@ -18,6 +18,6 @@ export function pageData(overrides: Partial<Data> = {}): Data {
 export function pantryView(text: string, count: number) {
 	return {
 		pantry: { items: [], error: null },
-		aisles: { text, categories: Array.from({ length: count }, (_, index) => ({ name: `Aisle ${index}`, items: [] })) }
+		aisles: { text, categories: Array.from({ length: count }, (_, index) => ({ name: `Aisle ${String(index)}`, items: [] })) }
 	};
 }

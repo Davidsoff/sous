@@ -9,7 +9,7 @@ describe('EmptyState', () => {
 		expect(screen.getByRole('heading', { level: 2, name: 'No recipes yet' })).toBeTruthy();
 		const icon = container.querySelector('svg');
 		expect(icon?.getAttribute('aria-hidden')).toBe('true');
-		expect(icon?.dataset['icon']).toBe('pot');
+		expect(icon?.dataset.icon).toBe('pot');
 		expect(container.querySelector('p')).toBeNull();
 		expect(container.querySelector('.actions')).toBeNull();
 	});
@@ -23,7 +23,7 @@ describe('EmptyState', () => {
 			children
 		});
 		expect(screen.getByText('Add a recipe to a day to start.')).toBeTruthy();
-		expect(container.querySelector('svg')?.dataset['icon']).toBe('plan');
+		expect(container.querySelector('svg')?.dataset.icon).toBe('plan');
 		expect(screen.getByRole('link', { name: 'Import a recipe' })).toBeTruthy();
 	});
 });

@@ -25,7 +25,7 @@ const agent = createAgent({ allow: (step) => !step.confirm || isApprove });
 
 function lastBody(): unknown {
 	const [, init] = fetch.mock.calls.at(-1) as [string, RequestInit];
-	return JSON.parse(String(init.body));
+	return JSON.parse(typeof init.body === 'string' ? init.body : '');
 }
 
 test('an agent can plan a recipe for a day', async () => {
@@ -88,7 +88,8 @@ test('an agent can move a meal, and removing one needs the person', async () => 
 	const remove = await agent.act({ steps: [{ ref: 'Actions for Bread on Tuesday', action: 'press', args: ['Remove'] }] });
 	expect(remove.ok, remove.error?.message).toBe(true);
 	const confirm = { steps: [{ ref: 'Remove from plan', action: 'press' }] };
-	expect((await agent.act(confirm)).ok).toBe(false);
+	const refused = await agent.act(confirm);
+	expect(refused.ok).toBe(false);
 	expect(fetch).not.toHaveBeenCalled();
 	isApprove = true;
 	const confirmed = await agent.act(confirm);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { expectLinear } from '../../test/linear';
 import { amountText, ingredientToken, normalizeFractions, parseAmountText, parseIngredientLine } from './ingredient-line';
 
 const number_ = (value: number, unit: string | null = null) => ({ value: { kind: 'number', value }, unit, scalable: true });
@@ -183,14 +184,6 @@ describe('parseAmountText', () => {
 	});
 });
 
-const LONG = 50_000;
-
-const isFast = (run: () => unknown): boolean => {
-	const start = performance.now();
-	run();
-	return performance.now() - start < 100;
-};
-
 describe('amounts that do not parse', () => {
 	it('reads a zero denominator as no amount', () => {
 		expect(parseIngredientLine('1/0 cup flour')).toEqual({ name: '1/0 cup flour', quantity: null, note: null, optional: false });
@@ -200,12 +193,12 @@ describe('amounts that do not parse', () => {
 
 describe('linear time on long lines', () => {
 	it('reads ingredient lines', () => {
-		expect(isFast(() => parseIngredientLine(`flour${'('.repeat(LONG)}`))).toBe(true);
-		expect(isFast(() => parseIngredientLine(`flour${' ('.repeat(LONG / 2)}`))).toBe(true);
-		expect(isFast(() => parseIngredientLine(`salt${' a'.repeat(LONG / 2)}`))).toBe(true);
-		expect(isFast(() => ingredientToken({ name: `a${'.'.repeat(LONG)}b`, quantity: null }))).toBe(true);
-		expect(isFast(() => parseAmountText(`1 ${'1 '.repeat(LONG / 2)}x`))).toBe(true);
-		expect(isFast(() => normalizeFractions(`1${' '.repeat(LONG)}x`))).toBe(true);
+		expectLinear((n) => parseIngredientLine(`flour${'('.repeat(n)}`));
+		expectLinear((n) => parseIngredientLine(`flour${' ('.repeat(n / 2)}`));
+		expectLinear((n) => parseIngredientLine(`salt${' a'.repeat(n / 2)}`));
+		expectLinear((n) => ingredientToken({ name: `a${'.'.repeat(n)}b`, quantity: null }));
+		expectLinear((n) => parseAmountText(`1 ${'1 '.repeat(n / 2)}x`));
+		expectLinear((n) => normalizeFractions(`1${' '.repeat(n)}x`));
 	});
 });
 

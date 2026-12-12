@@ -8,7 +8,7 @@ export default defineConfig({
 		sveltekit({
 			compilerOptions: {
 				// Force runes mode for the project, except for libraries. Can be removed in Svelte 6.
-				runes: ({ filename }) => (filename.split(/[/\\]/).includes('node_modules') ? undefined : true)
+				runes: ({ filename }) => (filename.split(/[\/\\]/v).includes('node_modules') ? undefined : true)
 			},
 			adapter: adapter({ precompress: true })
 		})
@@ -20,8 +20,9 @@ export default defineConfig({
 		env: { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
 		coverage: {
 			provider: 'v8',
-			include: ['src/lib/**/*.ts'],
-			exclude: ['src/lib/**/*.test.ts', 'src/lib/**/types.ts', 'src/lib/**/*.svelte.ts']
+			include: ['src/lib/**/*.{ts,svelte}', 'src/routes/**/*.{ts,svelte}'],
+			thresholds: { statements: 97, branches: 94, functions: 97, lines: 97 },
+			exclude: ['src/**/*.test.ts', 'src/**/test-*.ts', 'src/**/fixtures/**', 'src/lib/**/types.ts', 'src/routes/**/$types.d.ts']
 		},
 		projects: [
 			{

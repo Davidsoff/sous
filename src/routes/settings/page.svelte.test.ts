@@ -5,7 +5,6 @@ import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UNIT_STORAGE_KEY } from '#lib/ui/recipe-page.ts';
 import Page from './+page.svelte';
-import type { PageProps } from './$types';
 import { pageData, pantryView } from './fixtures';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
@@ -30,8 +29,9 @@ function refreshTo(view: ReturnType<typeof show>, overrides: Parameters<typeof p
 	kit.refresh.mockImplementation(() => view.rerender({ data: pageData(overrides) }));
 }
 
-function body(fetch: ReturnType<typeof vi.fn>, call = 0) {
-	return JSON.parse(String((fetch.mock.calls[call][1] as RequestInit).body));
+function body(fetch: ReturnType<typeof vi.fn>, call = 0): unknown {
+	const [, init] = fetch.mock.calls[call] as [string, RequestInit];
+	return JSON.parse(typeof init.body === 'string' ? init.body : '');
 }
 
 describe('aisles', () => {
@@ -39,7 +39,7 @@ describe('aisles', () => {
 		show();
 		expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
 		expect(screen.getByLabelText<HTMLTextAreaElement>('Aisle list').value).toBe('[Produce]\ntomato\n');
-		expect(screen.getByText(/one ingredient per line/)).toBeTruthy();
+		expect(screen.getByText(/one ingredient per line/v)).toBeTruthy();
 		expect(screen.queryByRole('status', { name: 'Problems in the aisle list' })).toBeNull();
 	});
 
@@ -130,7 +130,8 @@ describe('sync', () => {
 	});
 
 	it('syncs now and shows the new status', async () => {
-		const status = { remote: true, lastSync: new Date().toISOString(), lastError: null, pendingChanges: 0, syncing: false };
+		const now = new Date();
+		const status = { remote: true, lastSync: now.toISOString(), lastError: null, pendingChanges: 0, syncing: false };
 		const fetch = vi.fn(async () => Response.json(status));
 		vi.stubGlobal('fetch', fetch);
 		refreshTo(show(), { sync: status });
@@ -179,17 +180,17 @@ describe('sync', () => {
 	it('explains that there is no remote and offers no sync', () => {
 		show(pageData({ sync: { remote: false, lastSync: null, lastError: null, pendingChanges: 3, syncing: false } }));
 		const section = screen.getByRole('region', { name: 'Sync' });
-		expect(within(section).getByText(/No remote is set/).textContent).toContain('GIT_REMOTE_URL');
+		expect(within(section).getByText(/No remote is set/v).textContent).toContain('GIT_REMOTE_URL');
 		expect(within(section).getByText('3 files waiting to be committed')).toBeTruthy();
 		expect(screen.queryByRole('button', { name: 'Sync now' })).toBeNull();
 	});
 });
 
-describe('preferences', () => {
-	function unitRadio(name: string) {
-		return screen.getByRole('radio', { name });
-	}
+function unitRadio(name: string) {
+	return screen.getByRole('radio', { name });
+}
 
+describe('preferences', () => {
 	it('starts on the stored unit system and saves a new choice for the recipe page', async () => {
 		localStorage.setItem(UNIT_STORAGE_KEY, 'metric');
 		show();
@@ -224,7 +225,7 @@ describe('about', () => {
 		show();
 		const section = screen.getByRole('region', { name: 'About' });
 		expect(within(section).getByText('Ada Lovelace (ada@example.com)')).toBeTruthy();
-		expect(within(section).getByText(/Off\. Set LLM_MODEL/)).toBeTruthy();
+		expect(within(section).getByText(/Off\. Set LLM_MODEL/v)).toBeTruthy();
 		expect(within(section).getByText('12')).toBeTruthy();
 		expect(within(section).getByText('Sous 1.2.3')).toBeTruthy();
 	});

@@ -2,15 +2,14 @@ import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import Page from './+page.svelte';
 import { pantryData, pantryItems } from './fixtures';
-import type { PageProps } from './$types';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);
 
-let fetch: ReturnType<typeof vi.fn>;
+let fetch: Mock<(url: string, init?: RequestInit) => Promise<Response>>;
 beforeEach(() => {
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(new Date(2026, 11, 5, 12));
@@ -29,15 +28,16 @@ function show(data = pantryData()) {
 	return render(Page, { data, params: {}, form: undefined });
 }
 
-function posted(call = 0) {
-	const [url, init] = fetch.mock.calls[call] as [string, { method: string; body: string }];
-	return { url, method: init.method, body: JSON.parse(init.body) };
+function posted() {
+	const [url, init] = fetch.mock.calls[0];
+	const body = typeof init?.body === 'string' ? init.body : '';
+	return { url, method: init?.method, body: JSON.parse(body) as unknown };
 }
 
 const rowText = (region: HTMLElement) => {
 	return within(region)
 		.getAllByRole('listitem')
-		.map((li) => li.textContent?.replaceAll(/\s+/g, ' ').trim());
+		.map((li) => li.textContent.replaceAll(/\s+/gv, ' ').trim());
 };
 
 describe('pantry page', () => {
@@ -50,8 +50,8 @@ describe('pantry page', () => {
 			'Butter 250 g Expires in 2 days Expires 7 Dec 2026'
 		]);
 		expect(rowText(screen.getByRole('region', { name: 'cupboard' }))).toEqual(['Rice 400 g Running low Low at 500 g']);
-		expect(within(fridge).getByText('Expired').getAttribute('data-tone')).toBe('danger');
-		expect(within(fridge).getByText('Expires in 2 days').getAttribute('data-tone')).toBe('warning');
+		expect(within(fridge).getByText('Expired').dataset.tone).toBe('danger');
+		expect(within(fridge).getByText('Expires in 2 days').dataset.tone).toBe('warning');
 		expect(screen.getByRole('button', { name: 'Actions for Milk' })).toBeTruthy();
 		expect(screen.getByRole('button', { name: 'Add item' }).hasAttribute('disabled')).toBe(false);
 		expect(screen.queryByRole('alert')).toBeNull();
@@ -153,7 +153,7 @@ describe('pantry page', () => {
 		await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
 		const confirm = await screen.findByRole('alertdialog', { name: 'Remove Rice from the pantry?' });
 		const remove = within(confirm).getByRole('button', { name: 'Remove from pantry' });
-		expect(remove.getAttribute('data-agent-confirm')).toBe('Removes Rice (cupboard) from the pantry');
+		expect(remove.dataset.agentConfirm).toBe('Removes Rice (cupboard) from the pantry');
 		await user.click(remove);
 		await screen.findByText('Removed Rice from the pantry');
 		expect(posted()).toEqual({ url: '/api/pantry', method: 'POST', body: { action: 'delete', name: 'Rice', section: 'cupboard' } });

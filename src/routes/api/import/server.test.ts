@@ -1,8 +1,6 @@
 import { expect, it } from 'vitest';
 import { POST } from './+server';
 
-type Event = Parameters<typeof POST>[0];
-
 const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
 
 function importPhotos(files: [Uint8Array<ArrayBuffer>, string][]) {
@@ -12,7 +10,7 @@ function importPhotos(files: [Uint8Array<ArrayBuffer>, string][]) {
 		locals: { app: { config: { maxImageBytes: 4 }, importer: { visionModel: null, textModel: null, maxOutputTokens: 100 } } },
 		request: new Request('http://sous.test/api/import', { method: 'POST', body: form })
 	};
-	return POST(event as unknown as Event);
+	return POST(event as unknown as Parameters<typeof POST>[0]);
 }
 
 it('names the photo that is too large or not a photo', async () => {

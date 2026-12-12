@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { expectLinear } from '../../../test/linear';
 import { findRecipe, findRecipeNode, isoMinutes } from './jsonld';
 
 const page = (data: unknown, head = '') =>
@@ -46,9 +47,7 @@ describe('findRecipeNode', () => {
 		}
 		expect(findRecipeNode({ '@type': 'a/b:Recipe' })).toEqual({ '@type': 'a/b:Recipe' });
 		expect(findRecipeNode({ '@type': 'a:b/Recipe' })).toEqual({ '@type': 'a:b/Recipe' });
-		const start = performance.now();
-		findRecipeNode({ '@type': 'a'.repeat(50_000) });
-		expect(performance.now() - start).toBeLessThan(100);
+		expectLinear((size) => findRecipeNode({ '@type': 'a'.repeat(size) }));
 		expect(findRecipeNode({ '@type': 'RecipeCollection' })).toBeNull();
 		expect(findRecipeNode('Recipe')).toBeNull();
 		expect(findRecipeNode({ '@type': 'WebPage', mainEntityOfPage: recipe })).toBe(recipe);

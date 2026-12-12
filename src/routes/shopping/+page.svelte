@@ -6,7 +6,8 @@
 	import { toast } from '@ui-sdk/svelte/toast';
 	import { onMount } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
-	import ConfirmDialog, { createConfirmDialog } from '#lib/components/ConfirmDialog.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import { createConfirmDialog } from '#lib/components/confirm-dialog.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import MoveToAisleDialog from '#lib/components/MoveToAisleDialog.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -41,7 +42,7 @@
 	let saving = 0;
 	let latest = 0;
 	let isHideChecked = $state(false);
-	let newItems = $state('');
+	let extraItems = $state('');
 	let moving = $state<ShoppingRow | null>(null);
 	let isMoveOpen = $state(false);
 	const ask = createConfirmDialog();
@@ -50,7 +51,7 @@
 	const counts = $derived(countRows(view.groups, overrides));
 	const listed = $derived(view.entries.filter((entry) => entry.kind !== 'item'));
 	const isEmpty = $derived(view.entries.length === 0);
-	const description = $derived(isEmpty ? undefined : `${counts.total - counts.checked} of ${counts.total} left to buy`);
+	const description = $derived(isEmpty ? undefined : `${String(counts.total - counts.checked)} of ${String(counts.total)} left to buy`);
 
 	onMount(() => {
 		return startAutoRefresh({
@@ -62,7 +63,7 @@
 		});
 	});
 
-	async function send(body: Record<string, unknown>, failure: string, success?: string): Promise<boolean> {
+	async function didSend(body: Record<string, unknown>, failure: string, success?: string): Promise<boolean> {
 		const isAlone = saving === 0;
 		const id = ++latest;
 		saving++;
@@ -85,7 +86,7 @@
 	async function check(row: ShoppingRow, checked: boolean) {
 		overrides.set(row.key, checked);
 		// Unchecking sends every synonym, since another client may have checked it under one.
-		const isSent = await send(
+		const isSent = await didSend(
 			{ action: 'check', names: checked ? [row.name] : row.names, checked },
 			`Couldn’t ${checked ? 'check off' : 'uncheck'} ${row.name}`
 		);
@@ -95,57 +96,57 @@
 
 	async function addItems(event: SubmitEvent) {
 		event.preventDefault();
-		const items = splitItems(newItems);
+		const items = splitItems(extraItems);
 		if (items.length === 0) return;
-		if (await send({ action: 'add-items', items }, 'Couldn’t add the items')) newItems = '';
+		if (await didSend({ action: 'add-items', items }, 'Couldn’t add the items')) extraItems = '';
 	}
 
 	async function setServings(entry: ListEntry, servings: number | null) {
 		if (servings === null || servings <= 0 || servings === listServings(entry.quantity, data.servings[entry.path ?? ''] ?? null)) return;
-		await send(
+		await didSend(
 			{ action: 'update', index: entry.index, quantity: servingsQuantity(servings) },
 			`Couldn’t change the servings of ${entry.label}`
 		);
 	}
 
 	async function clearList() {
-		const yes = await ask({
+		const isYes = await ask({
 			title: 'Clear the shopping list?',
 			description: 'This removes every recipe, menu and item from the list, and all check-offs.',
 			confirmLabel: 'Clear everything',
 			agentConfirm: 'Removes every recipe and item from the shopping list'
 		});
-		if (yes) await send({ action: 'clear' }, 'Couldn’t clear the list');
+		if (isYes) await didSend({ action: 'clear' }, 'Couldn’t clear the list');
 	}
 
 	async function removeChecked() {
-		const yes = await ask({
+		const isYes = await ask({
 			title: 'Remove the checked items?',
-			description: `This removes ${counts.checked} checked ${counts.checked === 1 ? 'item' : 'items'} from the list.`,
+			description: `This removes ${String(counts.checked)} checked ${counts.checked === 1 ? 'item' : 'items'} from the list.`,
 			confirmLabel: 'Remove checked items',
 			agentConfirm: 'Removes every checked item from the shopping list'
 		});
-		if (yes) await send({ action: 'remove-checked' }, 'Couldn’t remove the checked items');
+		if (isYes) await didSend({ action: 'remove-checked' }, 'Couldn’t remove the checked items');
 	}
 
 	async function removeEntry(entry: ListEntry) {
-		const yes = await ask({
+		const isYes = await ask({
 			title: `Remove ${entry.label} from the list?`,
 			description: 'Its ingredients leave the shopping list too.',
 			confirmLabel: 'Remove from list',
 			agentConfirm: `Removes ${entry.label} and its ingredients from the shopping list`
 		});
-		if (yes) await send({ action: 'remove', index: entry.index }, `Couldn’t remove ${entry.label} from the list`);
+		if (isYes) await didSend({ action: 'remove', index: entry.index }, `Couldn’t remove ${entry.label} from the list`);
 	}
 
 	async function removeItem(row: ShoppingRow) {
-		const yes = await ask({
+		const isYes = await ask({
 			title: `Remove ${row.name} from the list?`,
 			confirmLabel: 'Remove item',
 			agentConfirm: `Removes ${row.name} from the shopping list`
 		});
-		if (!yes) return;
-		await send(
+		if (!isYes) return;
+		await didSend(
 			{ action: 'remove-items', names: row.names },
 			`Couldn’t remove ${row.name} from the list`,
 			`Removed ${row.name} from the list`
@@ -185,7 +186,7 @@
 <form class="add" onsubmit={addItems} data-print-hide>
 	<Field class="add-field">
 		<FieldLabel>Add items</FieldLabel>
-		<Input bind:value={newItems} placeholder="2 kg potatoes, 1 l milk" autocomplete="off" />
+		<Input bind:value={extraItems} placeholder="2 kg potatoes, 1 l milk" autocomplete="off" />
 		<FieldDescription>Separate several items with commas. Press Enter to add.</FieldDescription>
 	</Field>
 	<Button type="submit" data-variant="solid">Add to list</Button>
@@ -229,8 +230,8 @@
 				</Field>
 			</div>
 			{#each groups as group, index (group.name)}
-				<section class="group" aria-labelledby={`aisle-${index}`}>
-					<h2 id={`aisle-${index}`}>{group.name}</h2>
+				<section class="group" aria-labelledby={`aisle-${String(index)}`}>
+					<h2 id={`aisle-${String(index)}`}>{group.name}</h2>
 					<ul>
 						{#each group.rows as row (row.key)}
 							<ShoppingItem {row} onCheckedChange={check} onMove={startMove} onRemove={removeItem} />
@@ -270,7 +271,7 @@
 										value={servings}
 										label={`Servings for ${entry.label}`}
 										class="servings"
-										onCommit={(next) => setServings(entry, next)}
+										onCommit={(next: number | null) => setServings(entry, next)}
 									/>
 								{:else if week}
 									<Button data-size="sm">
@@ -327,6 +328,12 @@
 		color: var(--sous-warning);
 	}
 
+	ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
 	.notice ul {
 		margin: 0;
 		padding-inline-start: 1.25rem;
@@ -338,7 +345,7 @@
 		align-items: start;
 	}
 
-	@media (min-width: 56rem) {
+	@media (width >= 56rem) {
 		.layout {
 			grid-template-columns: minmax(0, 1fr) 20rem;
 		}
@@ -373,12 +380,6 @@
 	.listed h2 {
 		font-size: 1.125rem;
 		margin-bottom: 0.25rem;
-	}
-
-	ul {
-		margin: 0;
-		padding: 0;
-		list-style: none;
 	}
 
 	.all-done {

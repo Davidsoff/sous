@@ -194,7 +194,7 @@
 		color: var(--ui-destructive);
 	}
 
-	@media (max-width: 40rem) {
+	@media (width <= 40rem) {
 		dl {
 			grid-template-columns: minmax(0, 1fr);
 			gap: 0.25rem;

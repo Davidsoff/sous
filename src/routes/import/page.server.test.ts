@@ -1,9 +1,7 @@
 import { expect, it } from 'vitest';
 import { load } from './+page.server';
 
-type Event = Parameters<typeof load>[0];
-
-const event = (search = '') => ({ url: new URL(`https://sous.example/import${search}`) }) as unknown as Event;
+const event = (search = '') => ({ url: new URL(`https://sous.example/import${search}`) }) as unknown as Parameters<typeof load>[0];
 
 it('loads the shared address and the origin for the bookmarklet', async () => {
 	expect(await load(event())).toEqual({ sharedUrl: null, origin: 'https://sous.example' });

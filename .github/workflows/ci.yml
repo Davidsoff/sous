@@ -15,8 +15,102 @@ concurrency:
 
 env:
   GIT_CONFIG_NOSYSTEM: '1'
+  # Lefthook installs git hooks in npm ci. CI does not need them.
+  LEFTHOOK: '0'
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.24'
+          cache: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tools
+          key: tools-${{ runner.os }}-${{ hashFiles('scripts/install-tools.sh', 'tools/requirements.txt') }}
+      - run: npm ci
+      - run: npm run tools:install
+      - name: format:check
+        run: npm run format:check
+      - name: lint
+        run: npm run lint
+      - name: lint:deps
+        run: npm run lint:deps
+      - name: lint:unused
+        run: npm run lint:unused
+      - name: lint:md
+        run: npm run lint:md
+      - name: lint:spell
+        run: npm run lint:spell
+      - name: lint:secrets
+        run: npm run lint:secrets
+      - name: lint:editorconfig
+        run: npm run lint:editorconfig
+      - name: lint:css
+        run: npm run lint:css
+      - name: lint:html
+        run: npm run lint:html
+      - name: lint:manifest
+        run: npm run lint:manifest
+      - name: lint:lockfile
+        run: npm run lint:lockfile
+      - name: lint:licenses
+        run: npm run lint:licenses
+      - name: lint:infra
+        run: npm run lint:infra
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build --tag sous:ci .
+      - name: Smoke-test the image
+        run: |
+          recipes="$(mktemp -d)"
+          sudo chown 10001:10001 "$recipes"
+          trap 'docker rm --force sous-ci >/dev/null 2>&1 || true' EXIT
+          docker run --detach --name sous-ci --publish 3000:3000 \
+            --env AUTH_MODE=none --env RECIPES_DIR=/recipes --env ORIGIN=http://localhost:3000 \
+            --volume "$recipes:/recipes" sous:ci
+          for _ in $(seq 1 30); do
+            if curl --fail --silent --show-error http://localhost:3000/healthz; then
+              healthy=1
+              break
+            fi
+            sleep 2
+          done
+          if [ -z "${healthy:-}" ]; then
+            docker logs sous-ci
+            echo '/healthz did not answer within 60 seconds.' >&2
+            exit 1
+          fi
+          uid="$(docker exec sous-ci id -u)"
+          if [ "$uid" != 10001 ]; then
+            echo "The container runs as uid $uid, not 10001." >&2
+            exit 1
+          fi
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20

@@ -97,7 +97,8 @@ test('an agent needs a person to delete the recipe', async () => {
 		]
 	};
 	isApprove = false;
-	expect((await agent.act(remove)).ok).toBe(false);
+	const refused = await agent.act(remove);
+	expect(refused.ok).toBe(false);
 	expect(fetch).not.toHaveBeenCalled();
 
 	isApprove = true;

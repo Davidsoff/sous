@@ -5,7 +5,6 @@ import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, expect, test, vi } from 'vitest';
 import Page from './+page.svelte';
 import { pantryData } from './fixtures';
-import type { PageProps } from './$types';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);
@@ -23,8 +22,9 @@ function show() {
 	render(Page, { data: pantryData(), params: {}, form: undefined });
 }
 
-function body(fetch: ReturnType<typeof vi.fn>) {
-	return JSON.parse((fetch.mock.calls[0] as unknown as [string, { body: string }])[1].body);
+function body(fetch: ReturnType<typeof vi.fn>): unknown {
+	const [, init] = fetch.mock.calls[0] as [string, { body: string }];
+	return JSON.parse(init.body);
 }
 
 test('an agent can add an item to the pantry', async () => {
@@ -74,7 +74,8 @@ test('an agent needs a person to delete an item', async () => {
 		]
 	};
 	isApprove = false;
-	expect((await agent.act(remove)).ok).toBe(false);
+	const refused = await agent.act(remove);
+	expect(refused.ok).toBe(false);
 	expect(fetch).not.toHaveBeenCalled();
 
 	isApprove = true;

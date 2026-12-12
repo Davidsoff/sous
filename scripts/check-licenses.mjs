@@ -24,28 +24,34 @@ const DEV_ALLOWED = new Set([...PROD_ALLOWED, 'MIT-0', 'PSF-2.0', 'LGPL-3.0-only
 const root = fileURLToPath(new URL('..', import.meta.url));
 const nodes = JSON.parse(execFileSync('npm', ['query', '*'], { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }));
 
+/**
+@type {Map<string, string>}
+*/
 const findings = new Map();
 const counts = { prod: 0, dev: 0 };
 for (const node of nodes) {
 	if (node.location === '') continue;
 	if (!node.name || !node.version) {
-		console.warn(`warning: skipped ${node.location}: it has no package.json name and version (not in package-lock.json?)`);
+		console.warn(`warning: skipped ${String(node.location)}: it has no package.json name and version (not in package-lock.json?)`);
 		continue;
 	}
 	const kind = node.dev ? 'dev' : 'prod';
 	counts[kind] += 1;
 	const expression = licenseOf(node);
 	const allowed = kind === 'dev' ? DEV_ALLOWED : PROD_ALLOWED;
-	let problem;
-	if (expression === undefined) problem = 'has no license field';
-	else {
-		try {
-			if (!satisfies(parse(expression), allowed)) problem = `has the license "${expression}", which is not allowed`;
-		} catch (error) {
-			problem = `has the license "${expression}", which is not a valid SPDX expression (${error.message})`;
-		}
+	const problem = problemOf(expression, allowed);
+	if (problem) findings.set(`${kind} ${String(node.name)}@${String(node.version)} ${problem}`, node.location);
+}
+
+function problemOf(expression, allowed) {
+	if (expression === undefined) return 'has no license field';
+	let isAllowed;
+	try {
+		isAllowed = satisfies(parse(expression), allowed);
+	} catch (error) {
+		return `has the license "${String(expression)}", which is not a valid SPDX expression (${error instanceof Error ? error.message : String(error)})`;
 	}
-	if (problem) findings.set(`${kind} ${node.name}@${node.version} ${problem}`, node.location);
+	return isAllowed ? undefined : `has the license "${String(expression)}", which is not allowed`;
 }
 
 function licenseOf(node) {
@@ -60,7 +66,7 @@ function licenseOf(node) {
 
 // SPDX license expression: id[+] [WITH exception], combined with AND, OR and parentheses (AND binds tighter).
 function parse(expression) {
-	const tokens = expression.match(/\(|\)|[^\s()]+/g) ?? [];
+	const tokens = expression.match(/\(|\)|[^\s\(\)]+/gv) ?? [];
 	let at = 0;
 	const peek = () => tokens[at]?.toUpperCase();
 	const or = () => {
@@ -79,15 +85,21 @@ function parse(expression) {
 		}
 		return terms.length === 1 ? terms[0] : { op: 'AND', terms };
 	};
+	const expectClose = () => {
+		if (tokens[at++] !== ')') throw new Error('missing ")"');
+	};
+	const expectEnd = () => {
+		if (at !== tokens.length) throw new Error(`unexpected "${String(tokens[at])}"`);
+	};
 	const primary = () => {
 		const token = tokens[at++];
 		if (token === undefined) throw new Error('unexpected end');
 		if (token === '(') {
 			const inner = or();
-			if (tokens[at++] !== ')') throw new Error('missing ")"');
+			expectClose();
 			return inner;
 		}
-		if (token === ')' || ['AND', 'OR', 'WITH'].includes(token.toUpperCase())) throw new Error(`unexpected "${token}"`);
+		if (token === ')' || ['AND', 'OR', 'WITH'].includes(token.toUpperCase())) throw new Error(`unexpected "${String(token)}"`);
 		if (peek() === 'WITH') {
 			at++;
 			if (tokens[at] === undefined) throw new Error('missing exception after WITH');
@@ -96,7 +108,7 @@ function parse(expression) {
 		return { id: token };
 	};
 	const tree = or();
-	if (at !== tokens.length) throw new Error(`unexpected "${tokens[at]}"`);
+	expectEnd();
 	return tree;
 }
 
@@ -105,10 +117,10 @@ function satisfies(tree, allowed) {
 	return tree.op === 'OR' ? tree.terms.some((term) => satisfies(term, allowed)) : tree.terms.every((term) => satisfies(term, allowed));
 }
 
-console.log(`Checked ${counts.prod} production and ${counts.dev} dev packages.`);
+console.log(`Checked ${String(counts.prod)} production and ${String(counts.dev)} dev packages.`);
 if (findings.size > 0) {
 	for (const [finding, location] of findings) console.error(`${finding} (${location})`);
-	console.error(`\n${findings.size} license problem(s).`);
+	console.error(`\n${String(findings.size)} license problem(s).`);
 	process.exit(1);
 }
 console.log('All licenses are allowed.');

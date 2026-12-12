@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { expectLinear } from '../../../test/linear';
 import { cleanReport, hideTimersWithoutAmount, parseRecipe, parserErrors, parseServings, referencePath } from './parse';
 import type { ParsedRecipe } from '../../cooklang/types';
 
@@ -282,12 +283,10 @@ describe('linear scans', () => {
 	});
 
 	it.each([
-		['timers', () => hideTimersWithoutAmount('~{'.repeat(25_000))],
-		['servings', () => parseServings(`${'1'.repeat(50_000)}\n`)],
-		['report tags', () => cleanReport('<'.repeat(50_000))]
-	])('reads 50,000 characters of %s in under 100 ms', (_, run) => {
-		const start = performance.now();
-		run();
-		expect(performance.now() - start).toBeLessThan(100);
+		['timers', (size: number) => hideTimersWithoutAmount('~{'.repeat(size / 2))],
+		['servings', (size: number) => parseServings(`${'1'.repeat(size)}\n`)],
+		['report tags', (size: number) => cleanReport('<'.repeat(size))]
+	])('reads 50,000 characters of %s in linear time', (_, run) => {
+		expectLinear(run);
 	});
 });

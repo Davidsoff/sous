@@ -4,9 +4,9 @@ Copy this text into a scratch file. Fill in the parts in angle brackets. Give ea
 
 ---
 
-Your worktree: <worktree path>. It is a git worktree of /home/user (Sous) for your lane only. Run every command from it, and edit only files under it. Never edit files under /home/user. Read CLAUDE.md in your worktree first and obey it (conventions, ui-sdk rules, test rules, STE style for docs and for full-sentence comments, rare comments).
+Your worktree: `<worktree path>`. It is a git worktree of /home/user (Sous) for your lane only. Run every command from it, and edit only files under it. Never edit files under /home/user. Read CLAUDE.md in your worktree first and obey it (conventions, ui-sdk rules, test rules, STE style for docs and for full-sentence comments, rare comments).
 
-You do some beads under the epic <epic id>. Read each bead with `bd show <id>`.
+You do some beads under the epic `<epic id>`. Read each bead with `bd show <id>`.
 
 ## Rules
 

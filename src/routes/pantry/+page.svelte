@@ -5,7 +5,8 @@
 	import { Input } from '@ui-sdk/svelte/input';
 	import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/svelte/menu';
 	import { toast } from '@ui-sdk/svelte/toast';
-	import ConfirmDialog, { createConfirmDialog } from '#lib/components/ConfirmDialog.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import { createConfirmDialog } from '#lib/components/confirm-dialog.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -49,14 +50,14 @@
 	}
 
 	async function remove(item: PantryItem) {
-		const yes = await confirmDelete({
+		const isYes = await confirmDelete({
 			title: `Remove ${item.name} from the pantry?`,
 			description: 'It’s taken out of config/pantry.conf. Its earlier versions stay in the git history.',
 			confirmLabel: 'Remove from pantry',
 			cancelLabel: 'Keep it',
 			agentConfirm: `Removes ${item.name} (${item.section}) from the pantry`
 		});
-		if (!yes) return;
+		if (!isYes) return;
 		await mutate(() => api('/api/pantry', { json: { action: 'delete', name: item.name, section: item.section } }), {
 			failure: `Couldn’t remove ${item.name}`,
 			success: `Removed ${item.name} from the pantry`
@@ -119,8 +120,8 @@
 	{/if}
 
 	{#each groups as group, index (group.name)}
-		<section class="section" aria-labelledby={`pantry-section-${index}`}>
-			<h2 id={`pantry-section-${index}`}>{group.name}</h2>
+		<section class="section" aria-labelledby={`pantry-section-${String(index)}`}>
+			<h2 id={`pantry-section-${String(index)}`}>{group.name}</h2>
 			<ul>
 				{#each group.items as item (itemId(item))}
 					{const badges = $derived(pantryBadges(item, today))}
@@ -255,7 +256,7 @@
 
 	.badge {
 		padding: 0.0625rem 0.5rem;
-		border: 1px solid currentColor;
+		border: 1px solid currentcolor;
 		border-radius: 999px;
 		font-size: 0.75rem;
 		font-weight: 600;

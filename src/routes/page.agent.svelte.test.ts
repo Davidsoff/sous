@@ -83,7 +83,7 @@ function names() {
 }
 
 function shownTitles() {
-	return screen.queryAllByRole('article').map((card) => card.querySelector('h2')?.textContent?.trim());
+	return screen.queryAllByRole('article').map((card) => card.querySelector('h2')?.textContent.trim());
 }
 
 test('an agent can search, filter, sort and open a recipe', async () => {
