@@ -1,4 +1,4 @@
-import type { IconName } from '../components/Icon.svelte';
+import type { IconName } from '../components/icon-paths';
 
 export interface NavItem {
 	href: string;

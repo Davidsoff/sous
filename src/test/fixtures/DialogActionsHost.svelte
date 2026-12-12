@@ -4,7 +4,7 @@
 
 	interface Props {
 		action: () => Promise<void>;
-		error?: string | undefined;
+		error?: string;
 	}
 
 	let { action, error = '' }: Props = $props();

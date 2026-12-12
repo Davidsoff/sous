@@ -32,8 +32,8 @@ test('asks the question and marks only the confirm button for agents', async () 
 	const buttons = dialog.getAllByRole('button');
 	expect(buttons.map((button) => button.textContent.trim())).toEqual(['Keep it', 'Delete forever']);
 	expect(buttons.at(0)?.dataset).not.toHaveProperty('agentConfirm');
-	expect(buttons.at(1)?.dataset['agentConfirm']).toBe('Deletes the recipe Pancakes');
-	expect(buttons.at(1)?.dataset['variant']).toBe('destructive');
+	expect(buttons.at(1)?.dataset.agentConfirm).toBe('Deletes the recipe Pancakes');
+	expect(buttons.at(1)?.dataset.variant).toBe('destructive');
 });
 
 test('resolves true when confirmed', async () => {
