@@ -2,11 +2,18 @@ import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
-const manifest = JSON.parse(read('../static/manifest.webmanifest'));
+interface Manifest {
+	theme_color: string;
+	background_color: string;
+	icons: { src: string; sizes: string; type: string; purpose: string }[];
+	share_target: unknown;
+}
+
+const manifest = JSON.parse(read('../static/manifest.webmanifest')) as Manifest;
 
 test('the manifest makes Sous installable', () => {
 	expect(manifest).toMatchObject({ name: 'Sous', short_name: 'Sous', start_url: '/', scope: '/', display: 'standalone' });
-	expect(manifest.theme_color).toMatch(/^#[0-9a-f]{6}$/);
+	expect(manifest.theme_color).toMatch(/^#[0-9a-f]{6}$/v);
 	expect(manifest.background_color).toBe(manifest.theme_color);
 });
 
@@ -18,7 +25,7 @@ test('the manifest colours match the light theme', () => {
 });
 
 test('every manifest icon exists, with plain and maskable icons at 192 and 512 pixels', () => {
-	const icons: { src: string; sizes: string; type: string; purpose: string }[] = manifest.icons;
+	const { icons } = manifest;
 	for (const icon of icons) {
 		expect(icon.type).toBe('image/png');
 		expect(existsSync(new URL(`../static${icon.src}`, import.meta.url)), icon.src).toBe(true);
