@@ -152,8 +152,9 @@ For SSH, also do these steps in `config.env`:
 
 1. Set `GIT_REMOTE_URL` to an `ssh://` or `git@host:path` URL.
 2. Remove the `#` mark from `GIT_SSH_KEY_FILE` and `GIT_KNOWN_HOSTS_FILE`.
-3. Add a `#` mark to `GIT_TOKEN_FILE`. The `sous-env` Secret of an SSH remote has no `GIT_TOKEN` key.
-   If you leave this line active, Sous does not start.
+
+Sous ignores `GIT_TOKEN_FILE` when `GIT_SSH_KEY_FILE` is set. The `sous-env` Secret of an SSH remote
+does not need a `GIT_TOKEN` key.
 
 Sous reads `sous-env` as files, not as environment variables. The Deployment mounts the Secret
 read-only at `/var/run/secrets/sous` with mode 0400. Each key is a file:
@@ -165,7 +166,8 @@ read-only at `/var/run/secrets/sous` with mode 0400. Each key is a file:
 
 The Secret itself is optional. If a `*_FILE` variable is set and its file does not exist, Sous does
 not start and the log names the variable and the path. Add a `#` mark to the variable for each key
-that the Secret does not have, for example `GIT_TOKEN_FILE` for an SSH remote. Do not set `GIT_TOKEN` or
+that the Secret does not have. The exception is `GIT_TOKEN_FILE`: Sous ignores it when
+`GIT_SSH_KEY_FILE` is set. Do not set `GIT_TOKEN` or
 `LLM_API_KEY` in `config.env` as well: Sous does not start if both forms are set.
 
 Credentials go to git only through these Secrets. Do not put a token in `GIT_REMOTE_URL`. Use a

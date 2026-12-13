@@ -101,14 +101,16 @@ export function loadConfig(env: Environment): AppConfig {
 		throw new ConfigError('AUTH_MODE must be "forward-auth" or "none"');
 	}
 	const developmentId = text(env, 'DEV_USER') ?? 'cook';
+	const sshKeyFile = text(env, 'GIT_SSH_KEY_FILE');
 	return {
 		git: {
 			dir: text(env, 'RECIPES_DIR') ?? './data/recipes',
 			remote: text(env, 'GIT_REMOTE_URL'),
 			branch: text(env, 'GIT_BRANCH') ?? 'main',
-			token: secret(env, 'GIT_TOKEN'),
+			// git.ts prefers the SSH key, so GIT_TOKEN_FILE is not read when a key is set
+			token: sshKeyFile === null ? secret(env, 'GIT_TOKEN') : text(env, 'GIT_TOKEN'),
 			tokenUser: text(env, 'GIT_TOKEN_USER') ?? 'x-access-token',
-			sshKeyFile: text(env, 'GIT_SSH_KEY_FILE'),
+			sshKeyFile,
 			knownHostsFile: text(env, 'GIT_KNOWN_HOSTS_FILE'),
 			committer: {
 				name: text(env, 'GIT_COMMITTER_NAME') ?? 'Sous',

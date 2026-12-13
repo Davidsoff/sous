@@ -146,7 +146,7 @@ Numbers must be 0 or more.
 | `GIT_TOKEN`             | unset                                     | The token for an HTTPS remote. Secret.                                                                  |
 | `GIT_TOKEN_FILE`        | unset                                     | The path of a file with the token. Use it instead of `GIT_TOKEN`. If both are set, Sous does not start. |
 | `GIT_TOKEN_USER`        | `x-access-token`                          | The username that Sous sends with `GIT_TOKEN`. The default is correct for GitHub.                       |
-| `GIT_SSH_KEY_FILE`      | unset                                     | The private key file for an SSH remote. If set, Sous uses it instead of `GIT_TOKEN`.                    |
+| `GIT_SSH_KEY_FILE`      | unset                                     | The private key file for an SSH remote. If set, Sous uses it and ignores `GIT_TOKEN_FILE`.              |
 | `GIT_KNOWN_HOSTS_FILE`  | unset                                     | A pinned `known_hosts` file. If set, git does strict host key checking.                                 |
 | `GIT_COMMITTER_NAME`    | `Sous`                                    | The committer name (the author is the signed-in user).                                                  |
 | `GIT_COMMITTER_EMAIL`   | `sous@localhost`                          | The committer email.                                                                                    |

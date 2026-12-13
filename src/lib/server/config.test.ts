@@ -199,4 +199,39 @@ describe('secrets from files', () => {
 			expect(() => loadConfig({ [fileName]: directory })).toThrow(`${fileName} cannot be read: ${directory}`);
 		});
 	});
+
+	describe('with an SSH key', () => {
+		const ssh = '/etc/sous/git/ssh-privatekey';
+		it('ignores a missing GIT_TOKEN_FILE file', () => {
+			const missing = path.join(directory, 'ssh-missing');
+			const config = loadConfig({ GIT_SSH_KEY_FILE: ssh, GIT_TOKEN_FILE: missing });
+			expect(config.git.token).toBeNull();
+			expect(config.git.sshKeyFile).toBe(ssh);
+		});
+		it('ignores an empty GIT_TOKEN_FILE file and a directory', () => {
+			const empty = file('ssh-empty', '\n');
+			expect(loadConfig({ GIT_SSH_KEY_FILE: ssh, GIT_TOKEN_FILE: empty }).git.token).toBeNull();
+			expect(loadConfig({ GIT_SSH_KEY_FILE: ssh, GIT_TOKEN_FILE: directory }).git.token).toBeNull();
+		});
+		it('does not read a valid GIT_TOKEN_FILE file', () => {
+			const valid = file('ssh-valid', `${secret}\n`);
+			expect(loadConfig({ GIT_SSH_KEY_FILE: ssh, GIT_TOKEN_FILE: valid }).git.token).toBeNull();
+		});
+		it('skips the both-set error', () => {
+			const valid = file('ssh-both', secret);
+			const config = loadConfig({ GIT_SSH_KEY_FILE: ssh, GIT_TOKEN: secret, GIT_TOKEN_FILE: valid });
+			expect(config.git.token).toBe(secret);
+		});
+		it('keeps a plain GIT_TOKEN', () => {
+			expect(loadConfig({ GIT_SSH_KEY_FILE: ssh, GIT_TOKEN: secret }).git.token).toBe(secret);
+		});
+		it('counts a whitespace-only GIT_SSH_KEY_FILE as unset', () => {
+			const missing = path.join(directory, 'ws-missing');
+			expect(() => loadConfig({ GIT_SSH_KEY_FILE: '  ', GIT_TOKEN_FILE: missing })).toThrow(`GIT_TOKEN_FILE cannot be read: ${missing}`);
+		});
+		it('still reads GIT_TOKEN_FILE without an SSH key', () => {
+			const valid = file('no-ssh', secret);
+			expect(loadConfig({ GIT_TOKEN_FILE: valid }).git.token).toBe(secret);
+		});
+	});
 });
