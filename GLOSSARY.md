@@ -27,7 +27,7 @@ The meals of one ISO week in the **meal plan**, with the meals of each day.
 _Avoid_: Weekly plan, menu (alone), week plan
 
 **Dinner servings**:
-The number of servings to cook for the dinner of one day in a **week menu**. The **week default** applies to each day, and a **day override** replaces it for one date.
+The number of servings to cook for the dinner of one day in a **week menu**. The week default applies to each day, and a day override replaces it for one date.
 _Avoid_: Portions, people count
 
 ## Shopping

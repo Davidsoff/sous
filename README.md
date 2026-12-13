@@ -77,13 +77,13 @@ browser ──> Traefik ──forward auth──> Authelia
 | `<folder>/<name>.cook`                   | a recipe                                                                                  | immediately, as "Add …", "Update …", "Rename …" or "Delete …" (or your own message) |
 | `<folder>/<name>.jpg` / `.png` / `.webp` | the photo of the recipe, next to the `.cook` file                                         | immediately                                                                         |
 | `.shopping-list`                         | the shopping list (Cooklang shopping-list format)                                         | grouped (see below)                                                                 |
-| `.shopping-checked`                      | checked items, append-only                                                                | grouped                                                                             |
+| `.shopping-checked`                      | check-offs, one line for each                                                             | grouped                                                                             |
 | `config/aisle.conf`                      | aisles, to sort the shopping list                                                         | grouped                                                                             |
 | `config/pantry.conf`                     | pantry stock                                                                              | grouped                                                                             |
 | `Plans/<YYYY-Www>.menu`                  | the meal plan for one week (`PLANS_DIR` changes the folder)                               | grouped                                                                             |
 | `.gitattributes`                         | the line `.shopping-checked merge=union`, so that check-offs from different devices merge | at start, if the line is not there                                                  |
 
-Sous commits recipe and photo changes immediately. Sous groups most edits to the other data files:
+Sous commits recipe and photo changes immediately. Sous groups most edits to the data files:
 
 1. Each edit starts the timer again.
 2. When `COMMIT_DELAY_SECONDS` go by without an edit, Sous puts the grouped edits into one commit.
