@@ -124,7 +124,8 @@ placeholders only. Keep the source files outside the repository.
 
 1. Create the namespace.
 2. Create the `sous-env` Secret. If you upgrade from a version that used environment variables, keep
-   the key names. Only `config.env` changes (see below).
+   the key names. If you keep your own `config.env`, add `GIT_TOKEN_FILE` to it (and `LLM_API_KEY_FILE`
+   if you use AI import). Without these lines, Sous starts without a token and fails at the first push.
 3. For an SSH remote, create a deploy key and a `known_hosts` file, then create the `sous-git-ssh`
    Secret.
 
@@ -151,6 +152,8 @@ For SSH, also do these steps in `config.env`:
 
 1. Set `GIT_REMOTE_URL` to an `ssh://` or `git@host:path` URL.
 2. Remove the `#` mark from `GIT_SSH_KEY_FILE` and `GIT_KNOWN_HOSTS_FILE`.
+3. Add a `#` mark to `GIT_TOKEN_FILE`. The `sous-env` Secret of an SSH remote has no `GIT_TOKEN` key.
+   If you leave this line active, Sous does not start.
 
 Sous reads `sous-env` as files, not as environment variables. The Deployment mounts the Secret
 read-only at `/var/run/secrets/sous` with mode 0400. Each key is a file:
