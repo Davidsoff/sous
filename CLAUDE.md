@@ -120,7 +120,7 @@ The vitest coverage thresholds are 97% for statements, functions and lines, and 
   - `data.user` (`{ name, email }`)
   - `data.aiEnabled` (true when an LLM model is set)
   - `data.sync` (`store.syncStatus()`)
-- Data files in the recipe repository: `*.cook` (+ a `.jpg/.png/.webp` photo with the same name), `.shopping-list`, `.shopping-checked` (append-only, `merge=union`), `config/aisle.conf`, `config/pantry.conf`, `Plans/<YYYY-Www>.menu`.
+- Files in the recipe repository: `*.cook` (+ a `.jpg/.png/.webp` photo with the same name), `.shopping-list`, `.shopping-checked` (a log of check-offs that Sous appends to, `merge=union`), `config/aisle.conf`, `config/pantry.conf`, `Plans/<YYYY-Www>.menu`.
 - Dinner servings in a week menu: the front matter keeps `dinner servings: 3` (the week default) and `dinner servings by day:` (overrides, ISO dates as keys). Sous also writes the result as `%servings` on each dinner recipe entry (`src/lib/cooklang/dinner.ts`). A new week file gets the default of the most recent earlier week file that has one.
 
 ### HTTP API
