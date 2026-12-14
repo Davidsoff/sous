@@ -25,7 +25,7 @@ test('an agent can check off an item, add one and change servings', async () => 
 	const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
 		const view = shoppingView();
 		if ((JSON.parse(typeof init?.body === 'string' ? init.body : '') as { action: string }).action === 'check')
-			view.groups[0].rows[1].checked = true;
+			view.aisles[0].items[1].checked = true;
 		return Response.json(view);
 	});
 	vi.stubGlobal('fetch', fetch);
@@ -159,7 +159,7 @@ for (const removal of removals) {
 
 test('an agent needs a person to clear the list', async () => {
 	isApprove = false;
-	const fetch = vi.fn(async () => Response.json(shoppingView({ entries: [], groups: [] })));
+	const fetch = vi.fn(async () => Response.json(shoppingView({ entries: [], aisles: [] })));
 	vi.stubGlobal('fetch', fetch);
 	render(OverlayHost);
 	render(Page, { data: pageData(), params: {}, form: undefined });

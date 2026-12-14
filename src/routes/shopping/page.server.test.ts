@@ -26,11 +26,11 @@ describe('shopping page load', () => {
 		expect(data.aisles).toEqual(['produce', 'dairy']);
 		expect(data.servings).toEqual({ Pasta: 2 });
 		expect(data.view.entries.map((entry: { label: string }) => entry.label)).toEqual(['Pasta', 'milk']);
-		expect(data.view.groups.map((group: { name: string }) => group.name)).toEqual(['dairy', 'Other']);
+		expect(data.view.aisles.map((aisle: { name: string }) => aisle.name)).toEqual(['dairy', 'Other']);
 	});
 
 	it('loads an empty list', async () => {
 		const data = await run({});
-		expect(data).toEqual({ view: { entries: [], groups: [], atHome: [], missing: [], warnings: [] }, aisles: [], servings: {} });
+		expect(data).toEqual({ view: { entries: [], aisles: [], atHome: [], missing: [], warnings: [] }, aisles: [], servings: {} });
 	});
 });

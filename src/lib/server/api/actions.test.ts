@@ -74,10 +74,18 @@ describe('shopping actions', () => {
 		await shoppingAction(store, alice, { action: 'add-items', items: ['eggs'] });
 		await shoppingAction(store, alice, { action: 'remove-items', names: ['Eggs'] });
 		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Mains/Pasta{3}\nmilk\n');
-		await shoppingAction(store, alice, { action: 'check', names: ['milk'], checked: true });
-		await shoppingAction(store, alice, { action: 'remove-checked' });
+		const milk = async (checked: boolean) => {
+			const view = await shoppingAction(store, alice, { action: 'check', names: ['milk'], checked });
+			return view.aisles.flatMap((aisle) => aisle.items).find((item) => item.name === 'milk')?.checked;
+		};
+		expect(await milk(true)).toBe(true);
+		expect(await milk(false)).toBe(false);
+		await milk(true);
+		const view = await shoppingAction(store, alice, { action: 'remove-checked' });
+		expect(view.entries.map((entry) => entry.label)).toEqual(['Soup', 'Pasta']);
 		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Mains/Pasta{3}\n');
-		await shoppingAction(store, alice, { action: 'clear' });
+		const cleared = await shoppingAction(store, alice, { action: 'clear' });
+		expect(cleared.entries).toEqual([]);
 		expect(await store.readData('.shopping-list')).toBe('');
 	});
 

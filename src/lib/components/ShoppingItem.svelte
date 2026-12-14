@@ -2,15 +2,15 @@
 	import { Checkbox, CheckboxIndicator } from '@ui-sdk/svelte/checkbox';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/svelte/menu';
-	import { ADDED_BY_HAND, type ShoppingRow } from '../cooklang/shopping-list';
+	import { ADDED_BY_HAND, type ShoppingItem } from '../cooklang/shopping-view';
 	import { rowNotes } from '../ui/shopping';
 	import Icon from './Icon.svelte';
 
 	interface Props {
-		row: ShoppingRow;
-		onCheckedChange: (row: ShoppingRow, checked: boolean) => void;
-		onMove: (row: ShoppingRow) => void;
-		onRemove?: (row: ShoppingRow) => void;
+		row: ShoppingItem;
+		onCheckedChange: (row: ShoppingItem, checked: boolean) => void;
+		onMove: (row: ShoppingItem) => void;
+		onRemove?: (row: ShoppingItem) => void;
 	}
 
 	let { row, onCheckedChange, onMove, onRemove }: Props = $props();

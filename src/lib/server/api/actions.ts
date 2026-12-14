@@ -6,11 +6,12 @@ import type { RecipeStore } from '../store';
 import { addToPlan, checkDate, moveInPlan, removeFromPlan, setDinnerServings } from '../services/plan';
 import { setPantrySubtraction } from '../services/household';
 import { deletePantryItem, saveAisleText, savePantryItem, setAisle } from '../services/pantry';
-import { addItems, addReferences, clearList, removeChecked, removeEntry, removeItems, setChecked, updateEntry } from '../services/shopping';
+import { addLooseItems, addRecipes, check, clear, removeChecked, removeEntry, removeLooseItem, setQuantity, uncheck } from '../shopping';
 import { MAX_SERVINGS } from '../../cooklang/dinner';
 import { PANTRY_SUBTRACTION_MODES } from '../../cooklang/household';
 import { mealLabelProblem } from '../../cooklang/menu';
 import { parsePantryDate, type PantryItem } from '../../cooklang/pantry';
+import type { ShoppingView } from '../../cooklang/shopping-view';
 
 const MAX_RECIPE = 500_000;
 
@@ -40,7 +41,7 @@ export async function updateRecipe(store: RecipeStore, author: Author, path: str
 
 const SHOPPING_ACTIONS = ['add-recipes', 'add-items', 'update', 'remove', 'remove-items', 'check', 'clear', 'remove-checked'] as const;
 
-export async function shoppingAction(store: RecipeStore, author: Author, body: Body): Promise<void> {
+export async function shoppingAction(store: RecipeStore, author: Author, body: Body): Promise<ShoppingView> {
 	switch (oneOf(body, 'action', SHOPPING_ACTIONS)) {
 		case 'add-recipes': {
 			const { recipes: list } = body;
@@ -49,29 +50,30 @@ export async function shoppingAction(store: RecipeStore, author: Author, body: B
 				const ref = asObject(item, 'Each recipe');
 				return { path: text(ref, 'path', { max: 1000 }), quantity: quantity(ref, 'quantity') };
 			});
-			return addReferences(store, author, refs);
+			return addRecipes(store, author, refs);
 		}
 		case 'add-items': {
-			return addItems(
+			return addLooseItems(
 				store,
 				author,
 				textList(body, 'items', 200).map((item) => item.slice(0, 300))
 			);
 		}
 		case 'update': {
-			return updateEntry(store, author, integer(body, 'index'), quantity(body, 'quantity'));
+			return setQuantity(store, author, integer(body, 'index'), quantity(body, 'quantity'));
 		}
 		case 'remove': {
 			return removeEntry(store, author, integer(body, 'index'));
 		}
 		case 'remove-items': {
-			return removeItems(store, author, textList(body, 'names'));
+			return removeLooseItem(store, author, textList(body, 'names'));
 		}
 		case 'check': {
-			return setChecked(store, author, textList(body, 'names'), hasFlag(body, 'checked'));
+			const names = textList(body, 'names');
+			return hasFlag(body, 'checked') ? check(store, author, names) : uncheck(store, author, names);
 		}
 		case 'clear': {
-			return clearList(store, author);
+			return clear(store, author);
 		}
 		case 'remove-checked': {
 			return removeChecked(store, author);

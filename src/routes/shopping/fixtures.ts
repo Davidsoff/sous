@@ -1,7 +1,6 @@
-import type { ShoppingRow } from '#lib/cooklang/shopping-list.ts';
-import type { ShoppingView } from '#lib/server/services/shopping.ts';
+import type { ShoppingItem, ShoppingView } from '#lib/cooklang/shopping-view.ts';
 
-function row(name: string, extra: Partial<ShoppingRow> = {}): ShoppingRow {
+function row(name: string, extra: Partial<ShoppingItem> = {}): ShoppingItem {
 	return {
 		key: name.toLowerCase(),
 		name,
@@ -37,10 +36,10 @@ export function shoppingView(extra: Partial<ShoppingView> = {}): ShoppingView {
 				found: true
 			}
 		],
-		groups: [
+		aisles: [
 			{
 				name: 'Produce',
-				rows: [
+				items: [
 					row('Carrots', { checked: true, sources: ['Beef stew'], names: ['carrots', 'carrot'] }),
 					row('Potatoes', {
 						quantities: [{ value: { kind: 'number', value: 2 }, unit: 'kg', scalable: true }],
@@ -49,7 +48,7 @@ export function shoppingView(extra: Partial<ShoppingView> = {}): ShoppingView {
 					})
 				]
 			},
-			{ name: 'Dairy', rows: [row('Milk', { sources: ['Added by hand'] })] }
+			{ name: 'Dairy', items: [row('Milk', { sources: ['Added by hand'] })] }
 		],
 		atHome: [],
 		missing: [],

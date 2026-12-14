@@ -1,0 +1,662 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import type { ShoppingItem, ShoppingView } from '../../cooklang/shopping-view';
+import { holdFirstRead, seededStore } from '../services/test-store';
+import type { RecipeStore } from '../store';
+import { alice, git } from '../test-helpers';
+import {
+	addLooseItems,
+	addRecipes,
+	check,
+	clear,
+	removeChecked,
+	removeEntry,
+	removeLooseItem,
+	setQuantity,
+	shoppingView,
+	uncheck
+} from '.';
+
+const bob = { name: 'Bob', email: 'bob@test' };
+const TODAY = new Date('2026-12-12T00:00:00Z');
+
+let cleanup: (() => Promise<void>) | null = null;
+afterEach(async () => {
+	await cleanup?.();
+	cleanup = null;
+});
+
+async function bare(files: Record<string, string>): Promise<RecipeStore> {
+	await cleanup?.();
+	const seeded = await seededStore(files);
+	cleanup = seeded.cleanup;
+	return seeded.store;
+}
+
+async function setup(files: Record<string, string> = {}): Promise<RecipeStore> {
+	return bare({
+		'Pasta.cook': '---\ntitle: Pasta\nservings: 2\n---\nCook @spaghetti{200%g} with @courgette{1}.\n',
+		'Soup.cook': '---\nservings: 4\n---\nBoil @water{1%l} with @salt and @carrots{4}.\n',
+		'Plans/2026-W49.menu': '== Monday (2026-11-30) ==\nDinner: @./Pasta{4%servings}, @bread{1}\n',
+		'config/aisle.conf': '[produce]\nzucchini|courgette\ncarrots\n\n[pantry]\nsalt\n',
+		'config/pantry.conf': '[pantry]\nsalt = "1%kg"\n',
+		...files
+	});
+}
+
+// Recipes for the amounts: a sub-recipe, optional and hidden ingredients, and a loop.
+const kitchen = {
+	'Pasta.cook':
+		'---\ntitle: Pasta\nservings: 2\n---\nCook @spaghetti{200%g} with @salt{=1%tsp}, @?parmesan{50%g}, @-water{2%l} and @./sauces/Tomato Sauce{1}.\n',
+	'sauces/Tomato Sauce.cook': 'Simmer @tomatoes{400%g} and @garlic{2%cloves}.\n',
+	'Salad.cook': '---\ntitle: Salad\nservings: 4\n---\nToss @lettuce{1} with @Garlic{1%clove}.\n',
+	'Loop.cook': '---\ntitle: Loop\nservings: 1\n---\nUse @./Loop{1}.\n',
+	'Plans/Week.menu': '---\nservings: 4\n---\n== Monday ==\nDinner: @./Pasta{}, @bread{1}\n\n== Tuesday ==\n@./Salad{2}\n'
+};
+
+async function viewOf(files: Record<string, string>, today = TODAY): Promise<ShoppingView> {
+	return shoppingView(await bare({ ...kitchen, ...files }), today);
+}
+
+const items = (view: ShoppingView): ShoppingItem[] => view.aisles.flatMap((aisle) => aisle.items);
+const item = (view: ShoppingView, name: string) => items(view).find((each) => each.name === name);
+const amounts = (view: ShoppingView, name: string) => item(view, name)?.quantities;
+const names = (list: { name: string }[]) => list.map((each) => each.name);
+const lastCommit = (store: RecipeStore) => git(store.root, 'log', '-1', '--format=%s').trim();
+const grams = (value: number) => ({ value: { kind: 'number', value }, unit: 'g', scalable: true });
+const count = (value: number) => ({ value: { kind: 'number' as const, value }, unit: null, scalable: true });
+
+describe('every change returns the view under the same lock', () => {
+	it('returns the list as it was after the change, without a later change of another user', async () => {
+		const store = await setup({ '.shopping-list': 'apples\n' });
+		// A check-off does not read the list, so the held read is the first read of its view.
+		const { reached, release } = holdFirstRead(store, '.shopping-list');
+		const first = check(store, alice, ['apples']);
+		await reached;
+		const second = uncheck(store, bob, ['apples']);
+		// Under the lock the second change waits for the first, so it cannot finish before the release.
+		await Promise.race([second, new Promise((resolve) => setTimeout(resolve, 500))]);
+		release();
+		const [mine, theirs] = await Promise.all([first, second]);
+		expect(mine.aisles).toMatchObject([{ items: [{ name: 'apples', checked: true }] }]);
+		expect(theirs.aisles).toMatchObject([{ items: [{ name: 'apples', checked: false }] }]);
+	});
+
+	it('returns the same view as a read after each change', async () => {
+		const store = await setup({ '.shopping-list': './Soup\nmilk\n' });
+		const changes = [
+			() => addRecipes(store, alice, [{ path: 'Pasta', quantity: null }]),
+			() => addLooseItems(store, alice, ['2 eggs']),
+			() => setQuantity(store, alice, 0, count(2)),
+			() => check(store, alice, ['carrots']),
+			() => uncheck(store, alice, ['carrots']),
+			() => check(store, alice, ['milk']),
+			() => removeChecked(store, alice),
+			() => removeLooseItem(store, alice, ['eggs']),
+			() => removeEntry(store, alice, 1),
+			() => clear(store, alice)
+		];
+		for (const change of changes) {
+			const view = await change();
+			expect(view).toEqual(await shoppingView(store));
+		}
+		const last = await shoppingView(store);
+		expect(last.entries).toEqual([]);
+	});
+
+	it('keeps both of two additions made at the same time', async () => {
+		const store = await setup({ '.shopping-list': '' });
+		const { reached, release } = holdFirstRead(store, '.shopping-list');
+		const first = addLooseItems(store, alice, ['apples']);
+		await reached;
+		const second = addLooseItems(store, bob, ['bananas']);
+		release();
+		const [mine, theirs] = await Promise.all([first, second]);
+		expect(names(items(mine))).toEqual(['apples']);
+		expect(names(items(theirs))).toEqual(['apples', 'bananas']);
+		expect(await store.readData('.shopping-list')).toBe('apples\nbananas\n');
+		await store.flush();
+		expect(git(store.root, 'log', '-2', '--format=%an %s').trim().split('\n')).toEqual([
+			'Bob Add bananas to the shopping list',
+			'Alice Add apples to the shopping list'
+		]);
+	});
+});
+
+describe('list entries', () => {
+	it('starts empty', async () => {
+		const store = await setup();
+		expect(await shoppingView(store)).toEqual({ entries: [], aisles: [], atHome: [], missing: [], warnings: [] });
+	});
+
+	it('adds recipes, week menus and loose items and groups the shopping items by aisle', async () => {
+		const store = await setup();
+		await addRecipes(store, alice, [
+			{ path: 'Soup', quantity: count(2) },
+			{ path: 'Plans/2026-W49.menu', quantity: null }
+		]);
+		await addRecipes(store, alice, [{ path: 'Plans/2026-W49.menu', quantity: null }]);
+		const view = await addLooseItems(store, alice, ['2 l milk', '  ', 'carrots']);
+		expect(view.entries).toEqual([
+			{ index: 0, kind: 'recipe', path: 'Soup', label: 'Soup', quantity: count(2), found: true },
+			{ index: 1, kind: 'menu', path: 'Plans/2026-W49.menu', label: '2026-W49', quantity: null, found: true },
+			{
+				index: 2,
+				kind: 'item',
+				path: null,
+				label: 'milk',
+				quantity: { value: { kind: 'number', value: 2 }, unit: 'l', scalable: true },
+				found: true
+			},
+			{ index: 3, kind: 'item', path: null, label: 'carrots', quantity: null, found: true }
+		]);
+		expect(view.aisles.map((aisle) => [aisle.name, names(aisle.items)])).toEqual([
+			['produce', ['zucchini', 'carrots']],
+			['pantry', ['salt']],
+			['Other', ['bread', 'milk', 'spaghetti', 'water']]
+		]);
+		expect(item(view, 'carrots')?.sources).toEqual(['Soup', 'Added by hand']);
+		expect(amounts(view, 'spaghetti')).toEqual([grams(400)]);
+		expect(item(view, 'salt')?.pantry).toBe('1 kg');
+		expect(git(store.root, 'log', '--format=%s').split('\n', 1)[0]).toBe('Merge shopping check-offs from every device');
+		await store.flush();
+		expect(lastCommit(store)).toBe('Add Soup, 2026-W49 to the shopping list; Add milk, carrots to the shopping list');
+		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Plans/2026-W49.menu\nmilk{2%l}\ncarrots\n');
+	});
+
+	it('adds a week menu when a loose item has the same text as its path', async () => {
+		const store = await setup();
+		await addLooseItems(store, alice, ['Plans/2026-W49.menu']);
+		const view = await addRecipes(store, alice, [{ path: 'Plans/2026-W49.menu', quantity: null }]);
+		expect(view.entries.map((e) => e.kind)).toEqual(['item', 'menu']);
+		expect(await store.readData('.shopping-list')).toBe('Plans/2026-W49.menu\n./Plans/2026-W49.menu\n');
+	});
+
+	it('refuses recipes, week menus and list entries that do not exist', async () => {
+		const store = await setup({ '.shopping-list': 'milk\n' });
+		await expect(addRecipes(store, alice, [{ path: 'Nope', quantity: null }])).rejects.toMatchObject({
+			status: 404,
+			message: 'Nope does not exist'
+		});
+		await expect(addRecipes(store, alice, [{ path: 'Plans/Nope.menu', quantity: null }])).rejects.toMatchObject({
+			status: 404,
+			message: 'Plans/Nope.menu does not exist'
+		});
+		for (const index of [1, -1]) {
+			const gone = { status: 404, message: 'That item is no longer on the list' };
+			await expect(setQuantity(store, alice, index, null)).rejects.toMatchObject(gone);
+			await expect(removeEntry(store, alice, index)).rejects.toMatchObject(gone);
+		}
+		expect(await store.readData('.shopping-list')).toBe('milk\n');
+	});
+
+	it('makes no commit for an empty addition', async () => {
+		const store = await setup();
+		const noItems = await addLooseItems(store, alice, ['', ' ']);
+		const noRecipes = await addRecipes(store, alice, []);
+		expect([noItems.entries, noRecipes.entries]).toEqual([[], []]);
+		expect(store.syncStatus().pendingChanges).toBe(0);
+	});
+
+	it('keeps the list as it was when a change fails', async () => {
+		const store = await setup({ '.shopping-list': 'milk\n' });
+		await expect(
+			addRecipes(store, alice, [
+				{ path: 'Soup', quantity: null },
+				{ path: 'Nope', quantity: null }
+			])
+		).rejects.toMatchObject({ status: 404 });
+		expect(await store.readData('.shopping-list')).toBe('milk\n');
+		expect(store.syncStatus().pendingChanges).toBe(0);
+	});
+
+	it('marks missing recipes and week menus and broken files', async () => {
+		const store = await setup({ '.shopping-list': './Gone\n./Plans/Gone.menu\n./../x.menu\n', 'config/pantry.conf': 'not toml [' });
+		const view = await shoppingView(store);
+		expect(view.entries.map((e) => [e.kind, e.label, e.found])).toEqual([
+			['recipe', 'Gone', false],
+			['menu', 'Gone', false],
+			['menu', 'x', false]
+		]);
+		expect(view.missing).toEqual(['Gone', 'Plans/Gone.menu', '../x.menu']);
+		expect(view.warnings).toEqual(['config/pantry.conf could not be read, so pantry stock is not shown']);
+	});
+
+	it('changes the amount of a list entry and removes list entries', async () => {
+		const store = await setup({ '.shopping-list': './Soup\n./Plans/2026-W49.menu\nmilk\n' });
+		const view = await setQuantity(store, alice, 0, count(3));
+		expect(amounts(view, 'carrots')).toEqual([count(12)]);
+		await removeEntry(store, alice, 2);
+		const left = await removeEntry(store, alice, 1);
+		expect(left.entries.map((e) => e.label)).toEqual(['Soup']);
+		expect(await store.readData('.shopping-list')).toBe('./Soup{3}\n');
+		await store.flush();
+		expect(lastCommit(store)).toBe('Update shopping list; Remove milk from the shopping list; Remove 2026-W49 from the shopping list');
+	});
+
+	it('drops only the final .menu from the name of a week menu', async () => {
+		const store = await setup({ 'Plans/x.menu-2.menu': '== Monday (2026-11-30) ==\n@bread{1}\n', '.shopping-list': './Plans/Gone.menu\n' });
+		const view = await addRecipes(store, alice, [{ path: 'Plans/x.menu-2.menu', quantity: null }]);
+		expect(await store.readData('.shopping-list')).toBe('./Plans/Gone.menu\n./Plans/x.menu-2.menu\n');
+		expect(view.entries.map((e) => [e.label, e.found])).toEqual([
+			['Gone', false],
+			['x.menu-2', true]
+		]);
+		expect(item(view, 'bread')?.sources).toEqual(['Plans/x.menu-2']);
+		await removeEntry(store, alice, 1);
+		await store.flush();
+		expect(lastCommit(store)).toBe('Add x.menu-2 to the shopping list; Remove x.menu-2 from the shopping list');
+	});
+
+	it('removes loose items, also under a synonym', async () => {
+		const store = await setup({ '.shopping-list': './Pasta\ncourgette{2}\nmilk\nZucchini\n' });
+		const view = await removeLooseItem(store, alice, ['Zucchini ']);
+		expect(item(view, 'zucchini')).toMatchObject({ quantities: [count(1)], sources: ['Pasta'] });
+		expect(await store.readData('.shopping-list')).toBe('./Pasta\nmilk\n');
+		await store.flush();
+		expect(lastCommit(store)).toBe('Remove courgette, Zucchini from the shopping list');
+		await expect(removeLooseItem(store, alice, ['zucchini', ' '])).rejects.toThrow('That item is no longer on the list');
+		await removeLooseItem(store, alice, ['', 'MILK']);
+		expect(await store.readData('.shopping-list')).toBe('./Pasta\n');
+	});
+});
+
+describe('check-offs', () => {
+	it('checks off, unchecks, removes checked loose items and clears the list', async () => {
+		const store = await setup({ '.shopping-list': './Soup\nmilk\nbutter\n' });
+		await check(store, alice, ['carrots', 'Milk', ' ']);
+		await check(store, alice, []);
+		let view = await uncheck(store, alice, ['carrots']);
+		expect(await store.readData('.shopping-checked')).toBe('+ carrots\n+ Milk\n- carrots\n');
+		expect(item(view, 'milk')?.checked).toBe(true);
+		expect(item(view, 'carrots')?.checked).toBe(false);
+
+		await check(store, alice, ['zucchini', 'water', 'gone']);
+		view = await removeChecked(store, alice);
+		expect(await store.readData('.shopping-list')).toBe('./Soup\nbutter\n');
+		expect(await store.readData('.shopping-checked')).toBe('+ water\n');
+		expect(item(view, 'water')?.checked).toBe(true);
+
+		view = await clear(store, alice);
+		expect(view).toEqual({ entries: [], aisles: [], atHome: [], missing: [], warnings: [] });
+		expect(await store.readData('.shopping-list')).toBe('');
+		expect(await store.readData('.shopping-checked')).toBe('');
+		expect(lastCommit(store)).toBe('Clear the shopping list');
+	});
+
+	it('commits check-offs with a message for each direction and skips empty ones', async () => {
+		const store = await setup();
+		await check(store, alice, [' ', '']);
+		await uncheck(store, alice, []);
+		expect(store.syncStatus().pendingChanges).toBe(0);
+		await check(store, alice, ['milk']);
+		await store.flush();
+		expect(lastCommit(store)).toBe('Check off shopping');
+		await uncheck(store, alice, ['milk']);
+		await store.flush();
+		expect(lastCommit(store)).toBe('Uncheck shopping');
+	});
+
+	it('names every synonym that a shopping item merges, so all of them can be unchecked', async () => {
+		const store = await setup({ '.shopping-list': './Pasta\n' });
+		let zucchini = item(await check(store, alice, ['courgette']), 'zucchini');
+		expect(zucchini).toMatchObject({ checked: true, names: ['zucchini', 'courgette'] });
+		zucchini = item(await uncheck(store, alice, zucchini!.names), 'zucchini');
+		expect(zucchini?.checked).toBe(false);
+	});
+
+	it('keeps check-offs made under a common name', async () => {
+		const store = await setup({ '.shopping-list': './Pasta\n' });
+		await check(store, alice, ['zucchini']);
+		await removeChecked(store, alice);
+		expect(await store.readData('.shopping-checked')).toBe('+ zucchini\n');
+	});
+
+	it('removes checked loose items through their common names', async () => {
+		const store = await setup({
+			'config/aisle.conf': '[Dairy]\nMilk|whole milk\n',
+			'.shopping-list': 'whole milk{1%l}\n',
+			'.shopping-checked': '+ milk\n'
+		});
+		expect(item(await shoppingView(store), 'Milk')?.checked).toBe(true);
+		const view = await removeChecked(store, alice);
+		expect(await store.readData('.shopping-list')).toBe('');
+		expect(item(view, 'Milk')).toBeUndefined();
+		expect(await store.readData('.shopping-checked')).toBe('');
+	});
+
+	it('removes a checked shopping item by any merged name and keeps recipe ingredients and unchecked items', async () => {
+		const store = await setup({
+			'config/aisle.conf': '[produce]\nzucchini|courgette\n\n[Dairy]\nMilk|whole milk|skim milk\n',
+			'.shopping-list': './Pasta\nwhole milk\nskim milk{1%l}\nZucchini\nbutter\nflour\n',
+			'.shopping-checked': '+ skim milk\n+ courgette\n+ butter\n+ flour\n- flour\n'
+		});
+		const view = await removeChecked(store, alice);
+		expect(await store.readData('.shopping-list')).toBe('./Pasta\nflour\n');
+		expect(await store.readData('.shopping-checked')).toBe('+ courgette\n');
+		expect(item(view, 'zucchini')?.checked).toBe(true);
+		expect(lastCommit(store)).toBe('Remove checked items from the shopping list');
+	});
+
+	it('matches a check-off under any merged name', async () => {
+		const view = await viewOf({
+			'config/aisle.conf': '[produce]\ntomatoes|tomato\ngarlic\n',
+			'.shopping-list': 'Tomato{200%g}\ngarlic\nGarlic\n',
+			'.shopping-checked': '+ tomato\n+ garlic\n- tomatoes\n'
+		});
+		expect(view.aisles.at(0)?.items).toMatchObject([
+			{ name: 'tomatoes', checked: true, names: ['tomatoes', 'tomato'] },
+			{ name: 'garlic', checked: true, names: ['garlic'] }
+		]);
+	});
+});
+
+describe('amounts', () => {
+	it('expands recipes and sub-recipes, without optional and hidden ingredients', async () => {
+		const view = await viewOf({ '.shopping-list': './Pasta{2}\nolive oil{1%l}\n' });
+		expect(view.aisles.map((aisle) => aisle.name)).toEqual(['Other']);
+		expect(items(view).map((each) => [each.name, each.quantities, each.sources])).toEqual([
+			['garlic', [{ value: { kind: 'number', value: 4 }, unit: 'cloves', scalable: true }], ['Tomato Sauce']],
+			['olive oil', [{ value: { kind: 'number', value: 1 }, unit: 'l', scalable: true }], ['Added by hand']],
+			['salt', [{ value: { kind: 'number', value: 1 }, unit: 'tsp', scalable: true }], ['Pasta']],
+			['spaghetti', [grams(400)], ['Pasta']],
+			['tomatoes', [grams(800)], ['Tomato Sauce']]
+		]);
+		expect(view.missing).toEqual([]);
+		expect(view.warnings).toEqual([]);
+	});
+
+	it('adds accepted optional ingredients and optional recipes', async () => {
+		const view = await viewOf({ '.shopping-list': './Pasta\n  ? parmesan{50%g}\n  ? ./Salad{1}\n  ./Salad{1}\n' });
+		const optional = items(view).filter((each) => each.optionalQuantities.length > 0 || each.optionalOnly);
+		expect(optional.map((each) => [each.name, each.optionalQuantities, each.optionalOnly, each.sources])).toEqual([
+			['garlic', [{ value: { kind: 'number', value: 1 }, unit: 'clove', scalable: true }], false, ['Tomato Sauce', 'Salad']],
+			['lettuce', [count(1)], true, ['Salad']],
+			['parmesan', [grams(50)], true, ['Pasta']]
+		]);
+	});
+
+	it('expands week menus with their default servings', async () => {
+		const view = await viewOf({ '.shopping-list': './Plans/Week.menu\n' });
+		expect(amounts(view, 'spaghetti')).toEqual([grams(400)]);
+		expect(item(view, 'bread')).toMatchObject({ quantities: [count(1)], sources: ['Plans/Week'], optionalOnly: false });
+		expect(amounts(view, 'lettuce')).toEqual([count(2)]);
+		expect(amounts(view, 'tomatoes')).toEqual([grams(800)]);
+	});
+
+	it('multiplies a whole week menu by a plain number', async () => {
+		const view = await viewOf({ '.shopping-list': './Plans/Week.menu{2}\n' });
+		expect(amounts(view, 'spaghetti')).toEqual([grams(800)]);
+		expect(amounts(view, 'bread')).toEqual([count(2)]);
+		expect(amounts(view, 'lettuce')).toEqual([count(4)]);
+		expect(amounts(view, 'tomatoes')).toEqual([{ value: { kind: 'number', value: 1.6 }, unit: 'kg', scalable: true }]);
+		expect(view.warnings).toEqual([]);
+	});
+
+	it('sets the default servings of a week menu with %servings', async () => {
+		const view = await viewOf({ '.shopping-list': './Plans/Week.menu{6%servings}\n' });
+		expect(amounts(view, 'spaghetti')).toEqual([grams(600)]);
+		expect(amounts(view, 'bread')).toEqual([count(1)]);
+		expect(amounts(view, 'lettuce')).toEqual([count(2)]);
+	});
+
+	it('warns about a week menu amount in another unit and keeps the week menu as planned', async () => {
+		const view = await viewOf({ '.shopping-list': './Plans/Week.menu{2%kg}\n' });
+		expect(amounts(view, 'spaghetti')).toEqual([grams(400)]);
+		expect(view.warnings).toEqual(["Can't scale Plans/Week by kg, only by a number or servings"]);
+	});
+
+	it('keeps a week menu as planned for a text amount or servings that are not a number', async () => {
+		const view = await viewOf({
+			'Plans/Odd.menu': '---\nservings: lots\n---\n== Monday ==\n@./Pasta{}\n',
+			'.shopping-list': './Plans/Odd.menu{some}\n'
+		});
+		expect(amounts(view, 'spaghetti')).toEqual([grams(200)]);
+	});
+
+	it('scales a week menu by its amount on the list', async () => {
+		const store = await setup({ '.shopping-list': './Plans/2026-W49.menu{2}\n' });
+		const view = await shoppingView(store);
+		expect(view.entries[0]).toMatchObject({ kind: 'menu', quantity: count(2) });
+		expect(amounts(view, 'spaghetti')).toEqual([grams(800)]);
+		expect(amounts(view, 'bread')).toEqual([count(2)]);
+	});
+
+	it.each([
+		['a plain number', '3', 600],
+		['a plain number with a blank unit', '3% ', 600],
+		['the start of a range', '2-3', 400],
+		['servings', '6%servings', 600],
+		['one serving', '1%serving', 100],
+		['a text amount', 'a lot', 200]
+	])('scales a recipe by %s', async (_, amount, spaghetti) => {
+		const view = await viewOf({ '.shopping-list': `./Pasta{${amount}}\n` });
+		expect(amounts(view, 'spaghetti')).toEqual([grams(spaghetti)]);
+		expect(view.warnings).toEqual([]);
+	});
+
+	it('counts a recipe without servings as one serving', async () => {
+		const view = await viewOf({
+			'Plans/Sauce.menu': '---\nservings: 3\n---\n== Monday ==\n@./sauces/Tomato Sauce{}\n',
+			'.shopping-list': './Plans/Sauce.menu\n./sauces/Tomato Sauce{2%Servings}\n'
+		});
+		expect(amounts(view, 'tomatoes')).toEqual([{ value: { kind: 'number', value: 2 }, unit: 'kg', scalable: true }]);
+	});
+
+	// The parser keeps `yield` only as a number, so a recipe never has a yield with a unit.
+	it.each([
+		['a recipe without a title', 'sauces/Tomato Sauce', '250%ml', 'No yield in ml to scale a recipe by'],
+		['a recipe with a title', 'Pasta', '2%cups', 'No yield in cups to scale Pasta by']
+	])('warns and keeps the amounts for an amount in a unit other than servings: %s', async (_, path, amount, warning) => {
+		const view = await viewOf({ '.shopping-list': `./${path}{${amount}}\n` });
+		expect(view.warnings).toEqual([warning]);
+		expect(amounts(view, 'tomatoes')).toEqual([grams(400)]);
+	});
+
+	it('reports missing recipes and recipes that refer back to themselves', async () => {
+		const view = await viewOf({ '.shopping-list': './Nope\n./Loop\n' });
+		expect(view.missing).toEqual(['Nope']);
+		expect(view.warnings).toEqual(['Skipped Loop: it refers back to itself']);
+	});
+
+	it.each(['./R0\n', './Plans/Chain.menu\n'])('follows references up to eight recipes deep from %s', async (list) => {
+		const chain: Record<string, string> = { 'Plans/Chain.menu': '== Monday ==\n@./R0{}\n', '.shopping-list': list };
+		for (let n = 0; n < 10; n++) {
+			chain[`R${String(n)}.cook`] = `---\ntitle: R${String(n)}\nservings: 1\n---\nUse @food ${String(n)}{1} and @./R${String(n + 1)}{1}.\n`;
+		}
+		const view = await viewOf(chain);
+		expect(names(items(view))).toEqual(['food 0', 'food 1', 'food 2', 'food 3', 'food 4', 'food 5', 'food 6', 'food 7']);
+		expect(view.warnings).toEqual(['Skipped R8: it refers back to itself']);
+	});
+
+	it('names loose items of a week menu after the week menu and selections after the recipe', async () => {
+		const view = await viewOf({
+			'Plans/Next.menu': '== Monday ==\n@bread{1}\n@./Gone{}\n',
+			'Old.menu/Week.menu': '== Monday ==\n@jam{1}\n',
+			'.shopping-list': './Plans/Next.menu\n./Mains/Pasta\n  ? basil\n./Old.menu/Week.menu\n'
+		});
+		expect(items(view).map((each) => [each.name, each.sources])).toEqual([
+			['basil', ['Pasta']],
+			['bread', ['Plans/Next']],
+			['jam', ['Old.menu/Week']]
+		]);
+		expect(view.missing).toEqual(['Gone', 'Mains/Pasta']);
+	});
+});
+
+describe('aisles', () => {
+	const aisleFile = '[produce]\ntomatoes|tomato\ngarlic\n[dairy]\nmilk\n';
+
+	it('groups shopping items by aisle in file order, with Other last and sorted by name', async () => {
+		const view = await viewOf({
+			'config/aisle.conf': aisleFile,
+			'.shopping-list': 'zucchini\nmilk\ngarlic\nbasil\nolive oil\nTomato\nsalt\n'
+		});
+		expect(view.aisles.map((aisle) => [aisle.name, names(aisle.items)])).toEqual([
+			['produce', ['tomatoes', 'garlic']],
+			['dairy', ['milk']],
+			['Other', ['basil', 'olive oil', 'salt', 'zucchini']]
+		]);
+	});
+
+	it('keeps the order of the aisle list for aisles that are not in alphabetical order', async () => {
+		const view = await viewOf({ 'config/aisle.conf': '[b]\nx\n[a]\ny\n', '.shopping-list': 'y\nx\n' });
+		expect(view.aisles.map((aisle) => aisle.name)).toEqual(['b', 'a']);
+	});
+
+	it('adds the amounts of one shopping item and keeps optional amounts apart', async () => {
+		const view = await viewOf({
+			'config/aisle.conf': aisleFile,
+			'A.cook': '---\ntitle: A\n---\n@garlic{2%cloves} @Tomato{200%g} @oil{3%el}\n',
+			'B.cook': '---\ntitle: B\n---\n@tomatoes{0.5%kg} @oil{2%el}\n',
+			'.shopping-list': './A\n./B\n  ? garlic{1%cloves}\n  ? basil\n'
+		});
+		expect(item(view, 'tomatoes')).toMatchObject({ quantities: [grams(700)], sources: ['A', 'B'], optionalOnly: false });
+		expect(item(view, 'garlic')).toMatchObject({
+			quantities: [{ value: { kind: 'number', value: 2 }, unit: 'cloves', scalable: true }],
+			optionalQuantities: [{ value: { kind: 'number', value: 1 }, unit: 'cloves', scalable: true }],
+			optionalOnly: false
+		});
+		expect(item(view, 'basil')).toMatchObject({ optionalOnly: true, quantities: [], optionalQuantities: [] });
+		expect(amounts(view, 'oil')).toEqual([{ value: { kind: 'number', value: 5 }, unit: 'el', scalable: true }]);
+	});
+
+	it('trims names and lists each source once', async () => {
+		const view = await viewOf({ '.shopping-list': 'basil\n basil \n' });
+		expect(items(view)).toMatchObject([{ name: 'basil', sources: ['Added by hand'], names: ['basil'] }]);
+	});
+});
+
+describe('the pantry', () => {
+	const files = {
+		'.shopping-list': './Pasta\n./Soup\n',
+		'config/pantry.conf': '[pantry]\nsalt = "1%kg"\nspaghetti = "500%g"\ncarrots = "1"\n'
+	};
+
+	it('adds a pantry note to each shopping item', async () => {
+		const view = await viewOf({
+			'.shopping-list': 'basil\nolive oil\nsalt\n',
+			'config/pantry.conf': '[pantry]\nsalt = "1%kg"\nolive_oil = { expire = "01.01.2030" }\n'
+		});
+		expect(items(view).map((each) => [each.name, each.pantry])).toEqual([
+			['basil', null],
+			['olive oil', 'in stock'],
+			['salt', '1 kg']
+		]);
+	});
+
+	it('shows the list without pantry stock when the pantry file is broken', async () => {
+		const store = await setup({ '.shopping-list': 'salt\n', 'config/pantry.conf': 'not toml [' });
+		const view = await shoppingView(store);
+		expect(item(view, 'salt')).toMatchObject({ pantry: null });
+		expect(view.warnings).toEqual(['config/pantry.conf could not be read, so pantry stock is not shown']);
+	});
+
+	it('takes the pantry off the list when config/sous.toml says subtract', async () => {
+		const store = await setup({ ...files, 'config/sous.toml': 'pantry_subtraction = "subtract"\n' });
+		const view = await shoppingView(store);
+		expect(names(view.atHome)).toEqual(['salt', 'spaghetti']);
+		expect(view.atHome.at(1)).toMatchObject({ pantry: '500 g', sources: ['Pasta'] });
+		expect(amounts(view, 'carrots')).toEqual([count(3)]);
+		expect(view.warnings).toEqual([]);
+	});
+
+	it('only adds a pantry note in Show mode', async () => {
+		const store = await setup({ ...files, 'config/sous.toml': 'pantry_subtraction = "show"\n' });
+		const view = await shoppingView(store);
+		expect(view.atHome).toEqual([]);
+		expect(item(view, 'spaghetti')).toMatchObject({ pantry: '500 g' });
+		expect(amounts(view, 'carrots')).toEqual([count(4)]);
+	});
+
+	it('uses Show mode and warns when config/sous.toml cannot be read', async () => {
+		const store = await setup({ ...files, 'config/sous.toml': 'pantry_subtraction = "hide"\n' });
+		const view = await shoppingView(store);
+		expect(view.atHome).toEqual([]);
+		expect(item(view, 'spaghetti')).toMatchObject({ pantry: '500 g' });
+		expect(view.warnings).toEqual([
+			'config/sous.toml cannot be read, so pantry subtraction is off: pantry_subtraction is "hide", but it must be "show" or "subtract"'
+		]);
+	});
+
+	it('moves a covered shopping item to Already at home in aisle order, and finds the pantry item under a synonym', async () => {
+		const view = await viewOf({
+			'config/sous.toml': 'pantry_subtraction = "subtract"\n',
+			'config/aisle.conf': '[produce]\ntomatoes|tomato\nonions\n[dairy]\nmilk|whole milk\n[dry goods]\nrice\n',
+			'config/pantry.conf': '[pantry]\nrice = "1000%g"\nmilk = "1%l"\ntomato = "100%g"\n',
+			'Risotto.cook': '---\ntitle: Risotto\n---\n@rice{500%g} @whole milk{1%l} @onions{2} @Tomato{200%g}\n',
+			'.shopping-list': './Risotto\n',
+			'.shopping-checked': '+ rice\n'
+		});
+		expect(view.aisles.map((aisle) => [aisle.name, names(aisle.items)])).toEqual([['produce', ['tomatoes', 'onions']]]);
+		expect(amounts(view, 'tomatoes')).toEqual([grams(100)]);
+		expect(view.atHome).toEqual([
+			{
+				key: 'milk',
+				name: 'milk',
+				quantities: [],
+				optionalQuantities: [],
+				sources: ['Risotto'],
+				optionalOnly: false,
+				checked: false,
+				pantry: '1 l',
+				names: ['milk', 'whole milk']
+			},
+			{
+				key: 'rice',
+				name: 'rice',
+				quantities: [],
+				optionalQuantities: [],
+				sources: ['Risotto'],
+				optionalOnly: false,
+				checked: true,
+				pantry: '1000 g',
+				names: ['rice']
+			}
+		]);
+	});
+
+	it('never reduces a loose item, and reduces only the recipe part of a shopping item that merges one', async () => {
+		const view = await viewOf({
+			'config/sous.toml': 'pantry_subtraction = "subtract"\n',
+			'config/pantry.conf': '[pantry]\nrice = "500%g"\nmilk = {}\n',
+			'Risotto.cook': '---\ntitle: Risotto\n---\n@rice{500%g}\n',
+			'.shopping-list': './Risotto\nrice{1%kg}\nmilk\n'
+		});
+		expect(view.atHome).toEqual([]);
+		expect(items(view)).toMatchObject([
+			{ name: 'milk', quantities: [], pantry: 'in stock' },
+			{ name: 'rice', quantities: [{ value: { kind: 'number', value: 1 }, unit: 'kg' }], sources: ['Risotto', 'Added by hand'] }
+		]);
+	});
+
+	it.each([
+		['on the day it expires', TODAY, ['milk']],
+		['not on the day after', new Date('2026-12-13T00:00:00Z'), []]
+	])('counts a pantry item %s', async (_, today, atHome) => {
+		const view = await viewOf(
+			{
+				'config/sous.toml': 'pantry_subtraction = "subtract"\n',
+				'config/pantry.conf': '[pantry]\nmilk = { quantity = "2%l", expire = "12.12.2026" }\n',
+				'.shopping-list': './Shake\n',
+				'Shake.cook': '---\ntitle: Shake\n---\n@milk{1%l}\n'
+			},
+			today
+		);
+		expect(names(view.atHome)).toEqual(atHome);
+	});
+
+	it('checks off and removes checked shopping items that are already at home', async () => {
+		const store = await setup({
+			...files,
+			'.shopping-list': './Pasta\nbutter\n',
+			'config/sous.toml': 'pantry_subtraction = "subtract"\n'
+		});
+		let view = await check(store, alice, ['spaghetti', 'butter']);
+		expect(view.atHome).toMatchObject([{ name: 'spaghetti', checked: true, sources: ['Pasta'] }]);
+		view = await removeChecked(store, alice);
+		expect(await store.readData('.shopping-list')).toBe('./Pasta\n');
+		expect(view.atHome).toMatchObject([{ name: 'spaghetti', checked: true, sources: ['Pasta'] }]);
+		view = await uncheck(store, alice, ['spaghetti']);
+		expect(view.atHome).toMatchObject([{ name: 'spaghetti', checked: false }]);
+	});
+});

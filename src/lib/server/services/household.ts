@@ -13,9 +13,12 @@ function firstLine(error: unknown): string {
 	return (error instanceof Error ? error.message : String(error)).split('\n', 1)[0];
 }
 
-export async function readHouseholdSettings(store: RecipeStore): Promise<{ settings: HouseholdSettings; error: string | null }> {
+export async function readHouseholdSettings(
+	store: Pick<RecipeStore, 'readData'>
+): Promise<{ settings: HouseholdSettings; error: string | null }> {
+	const text = await store.readData(HOUSEHOLD_SETTINGS_FILE);
 	try {
-		return { settings: parseHouseholdSettings(await store.readData(HOUSEHOLD_SETTINGS_FILE)), error: null };
+		return { settings: parseHouseholdSettings(text), error: null };
 	} catch (error) {
 		return {
 			settings: { ...DEFAULT_HOUSEHOLD_SETTINGS },

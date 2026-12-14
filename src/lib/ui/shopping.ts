@@ -1,7 +1,7 @@
 import { normalizeName } from '../cooklang/aisle';
 import { isServingsUnit } from '../cooklang/dinner';
 import { firstNumber, quantityText } from '../cooklang/quantity';
-import { ADDED_BY_HAND, OTHER, type ShoppingGroup, type ShoppingRow } from '../cooklang/shopping-list';
+import { ADDED_BY_HAND, OTHER, type AisleGroup, type ShoppingItem } from '../cooklang/shopping-view';
 import type { Quantity } from '../cooklang/types';
 import { isPlanWeek } from './plan';
 
@@ -13,32 +13,28 @@ export function splitItems(text: string): string[] {
 		.filter(Boolean);
 }
 
-export function isChecked(row: ShoppingRow, overrides: ReadonlyMap<string, boolean>): boolean {
+export function isChecked(row: ShoppingItem, overrides: ReadonlyMap<string, boolean>): boolean {
 	return overrides.get(row.key) ?? row.checked;
 }
 
-export function arrangeGroups(
-	groups: ShoppingGroup[],
-	overrides: ReadonlyMap<string, boolean>,
-	shouldHideChecked: boolean
-): ShoppingGroup[] {
-	const arranged: ShoppingGroup[] = [];
+export function arrangeGroups(groups: AisleGroup[], overrides: ReadonlyMap<string, boolean>, shouldHideChecked: boolean): AisleGroup[] {
+	const arranged: AisleGroup[] = [];
 	for (const group of groups) {
-		const rows = group.rows.map((row) => ({ ...row, checked: isChecked(row, overrides) }));
-		const open = rows.filter((row) => !row.checked);
-		const done = shouldHideChecked ? [] : rows.filter((row) => row.checked);
-		if (open.length + done.length > 0) arranged.push({ name: group.name, rows: [...open, ...done] });
+		const items = group.items.map((item) => ({ ...item, checked: isChecked(item, overrides) }));
+		const open = items.filter((item) => !item.checked);
+		const done = shouldHideChecked ? [] : items.filter((item) => item.checked);
+		if (open.length + done.length > 0) arranged.push({ name: group.name, items: [...open, ...done] });
 	}
 	return arranged;
 }
 
-export function countRows(groups: ShoppingGroup[], overrides: ReadonlyMap<string, boolean>): { total: number; checked: number } {
+export function countRows(groups: AisleGroup[], overrides: ReadonlyMap<string, boolean>): { total: number; checked: number } {
 	let total = 0;
 	let checked = 0;
 	for (const group of groups) {
-		for (const row of group.rows) {
+		for (const item of group.items) {
 			total++;
-			if (isChecked(row, overrides)) checked++;
+			if (isChecked(item, overrides)) checked++;
 		}
 	}
 	return { total, checked };
@@ -51,7 +47,7 @@ export function quantitiesText(quantities: Quantity[]): string {
 		.join(' + ');
 }
 
-export function rowNotes(row: ShoppingRow): string[] {
+export function rowNotes(row: ShoppingItem): string[] {
 	const notes: string[] = [];
 	const amount = quantitiesText(row.quantities);
 	const optional = quantitiesText(row.optionalQuantities);
@@ -86,7 +82,7 @@ export function menuWeek(path: string): string | null {
 	return week && isPlanWeek(week) ? week : null;
 }
 
-export function aisleOptions(categories: string[], groups: ShoppingGroup[]): string[] {
+export function aisleOptions(categories: string[], groups: AisleGroup[]): string[] {
 	const seen = new Set<string>();
 	const options: string[] = [];
 	const add = (name: string) => {
@@ -100,8 +96,8 @@ export function aisleOptions(categories: string[], groups: ShoppingGroup[]): str
 	return options;
 }
 
-export function aisleOf(groups: ShoppingGroup[], key: string): string | null {
-	const group = groups.find((g) => g.rows.some((row) => row.key === key));
+export function aisleOf(groups: AisleGroup[], key: string): string | null {
+	const group = groups.find((g) => g.items.some((item) => item.key === key));
 	return group && group.name !== OTHER ? group.name : null;
 }
 

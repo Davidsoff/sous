@@ -16,7 +16,7 @@ import {
 	setDinnerServings,
 	weekFile
 } from './plan';
-import { addReferences, shoppingView } from './shopping';
+import { addRecipes } from '../shopping';
 import { holdFirstRead, seededStore } from './test-store';
 
 // The folder order of readdir() depends on the file system; one test fixes it.
@@ -404,10 +404,9 @@ describe('dinner servings', () => {
 		await addToPlan(store, alice, 'Plans', '2026-12-11', 'Dinner', { kind: 'recipe', path: 'Stew', quantity: null });
 		await setDinnerServings(store, alice, 'Plans', '2026-W50', null, 2);
 		await setDinnerServings(store, alice, 'Plans', '2026-W50', '2026-12-11', 6);
-		await addReferences(store, alice, [{ path: 'Plans/2026-W50.menu', quantity: null }]);
+		const view = await addRecipes(store, alice, [{ path: 'Plans/2026-W50.menu', quantity: null }]);
 		// 500 g serves 4: Monday cooks 2 (250 g), Friday cooks 6 (750 g).
-		const view = await shoppingView(store);
-		const beef = view.groups.flatMap((g) => g.rows).find((row) => row.name === 'beef');
+		const beef = view.aisles.flatMap((aisle) => aisle.items).find((item) => item.name === 'beef');
 		expect(beef?.quantities).toEqual([{ value: { kind: 'number', value: 1 }, unit: 'kg', scalable: true }]);
 	});
 

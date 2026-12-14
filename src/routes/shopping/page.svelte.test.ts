@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ShoppingView } from '#lib/server/services/shopping.ts';
+import type { ShoppingView } from '#lib/cooklang/shopping-view.ts';
 import Page from './+page.svelte';
 import { atHomeView, pageData, shoppingView } from './fixtures';
 
@@ -91,7 +91,7 @@ describe('shopping list page', () => {
 		expect(sent(fetch)).toEqual({ url: '/api/shopping', method: 'POST', body: { action: 'check', names: ['Potatoes'], checked: true } });
 
 		const saved = shoppingView();
-		saved.groups[0].rows[1].checked = true;
+		saved.aisles[0].items[1].checked = true;
 		respond.resolve(Response.json(saved));
 		await waitFor(() => {
 			expect(kit.refreshSync).toHaveBeenCalled();
@@ -147,7 +147,7 @@ describe('shopping list page', () => {
 	it('keeps the saved view when only the sync status refreshes, and takes a full refresh', async () => {
 		const user = userEvent.setup();
 		const saved = shoppingView();
-		saved.groups[0].rows[1].checked = true;
+		saved.aisles[0].items[1].checked = true;
 		stubFetch(saved);
 		const view = shoppingView();
 		const page = show(view);
@@ -191,7 +191,7 @@ describe('shopping list page', () => {
 	it('says when every item is checked off and hidden', async () => {
 		const user = userEvent.setup();
 		const view = shoppingView();
-		view.groups = [{ name: 'Produce', rows: [{ ...view.groups[0].rows[0] }] }];
+		view.aisles = [{ name: 'Produce', items: [{ ...view.aisles[0].items[0] }] }];
 		show(view);
 		await user.click(screen.getByRole('switch', { name: 'Hide checked' }));
 		expect(screen.getByText('Everything is checked off.')).toBeTruthy();
@@ -372,7 +372,7 @@ describe('shopping list page', () => {
 	it('offers every aisle when moving an item from Other', async () => {
 		const user = userEvent.setup();
 		const view = shoppingView();
-		view.groups.push({ name: 'Other', rows: [{ ...view.groups[1].rows[0], key: 'glue', name: 'Glue' }] });
+		view.aisles.push({ name: 'Other', items: [{ ...view.aisles[1].items[0], key: 'glue', name: 'Glue' }] });
 		show(view);
 		await user.click(screen.getByRole('button', { name: 'Actions for Glue' }));
 		await user.click(await screen.findByRole('menuitem', { name: 'Move to aisle…' }));
@@ -412,14 +412,14 @@ describe('shopping list page', () => {
 
 	it('turns off Remove checked while nothing is checked', () => {
 		const view = shoppingView();
-		view.groups[0].rows[0].checked = false;
+		view.aisles[0].items[0].checked = false;
 		show(view);
 		expect(screen.getByRole('button', { name: 'Remove checked' }).hasAttribute('disabled')).toBe(true);
 	});
 
 	it('clears the list only after confirming', async () => {
 		const user = userEvent.setup();
-		const fetch = stubFetch(shoppingView({ entries: [], groups: [] }));
+		const fetch = stubFetch(shoppingView({ entries: [], aisles: [] }));
 		show();
 		await user.click(screen.getByRole('button', { name: 'Clear list' }));
 		await user.click(await screen.findByRole('button', { name: 'Cancel' }));
@@ -455,7 +455,7 @@ describe('shopping list page', () => {
 	});
 
 	it('shows an empty state that leads to recipes and the planner', () => {
-		show(shoppingView({ entries: [], groups: [] }));
+		show(shoppingView({ entries: [], aisles: [] }));
 		expect(screen.getByRole('heading', { level: 2, name: 'Your shopping list is empty' })).toBeTruthy();
 		expect(screen.getByRole('link', { name: 'Browse recipes' }).getAttribute('href')).toBe('/');
 		expect(screen.getByRole('link', { name: 'Open the planner' }).getAttribute('href')).toBe('/plan');
@@ -525,7 +525,7 @@ describe('shopping list page', () => {
 		it('checks off a shopping item that is already at home, and lets Remove checked remove it', async () => {
 			const user = userEvent.setup();
 			const view = atHomeView();
-			view.groups[0].rows[0].checked = false;
+			view.aisles[0].items[0].checked = false;
 			const fetch = stubFetch(new Promise<Response>(() => {}));
 			show(view);
 			expect(screen.getByRole('button', { name: 'Remove checked' }).hasAttribute('disabled')).toBe(true);
@@ -544,7 +544,7 @@ describe('shopping list page', () => {
 		});
 
 		it('says when the pantry covers the whole list', () => {
-			show({ ...atHomeView(), groups: [] });
+			show({ ...atHomeView(), aisles: [] });
 			expect(screen.getByText('The pantry covers the whole list.')).toBeTruthy();
 			expect(screen.queryByText('Nothing to buy yet.')).toBeNull();
 			expect(within(atHome()).getByText('2 items')).toBeTruthy();

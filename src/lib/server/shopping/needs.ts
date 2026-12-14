@@ -1,12 +1,10 @@
-import { matchAisle, normalizeName, type AisleIndex, type AisleMatch } from './aisle';
-import { isServingsUnit } from './dinner';
-import type { Menu } from './menu';
-import { findPantryItem, type PantryItem } from './pantry';
-import { subtractPantry, type SubtractionModeAndDate, type RequiredAmount } from './pantry-subtraction';
-import { firstNumber, parseQuantity, scaleQuantity } from './quantity';
-import type { ShoppingEntry, ShoppingReference } from './shopping';
-import type { ParsedRecipe, Quantity } from './types';
-import { amountInBase, unitKey } from './units';
+import { isServingsUnit } from '../../cooklang/dinner';
+import type { Menu } from '../../cooklang/menu';
+import { firstNumber, parseQuantity, scaleQuantity } from '../../cooklang/quantity';
+import type { ShoppingEntry, ShoppingReference } from '../../cooklang/shopping';
+import { ADDED_BY_HAND } from '../../cooklang/shopping-view';
+import type { ParsedRecipe, Quantity } from '../../cooklang/types';
+import { amountInBase, unitKey } from '../../cooklang/units';
 
 export interface ShoppingLoader {
 	recipe(path: string): Promise<ParsedRecipe | null>;
@@ -20,7 +18,7 @@ export interface Need {
 	source: string;
 }
 
-export interface CollectResult {
+interface CollectResult {
 	needs: Need[];
 	missing: string[];
 	warnings: string[];
@@ -37,7 +35,7 @@ function yields(recipe: ParsedRecipe): Quantity[] {
 
 // A plain number multiplies the recipe, `%servings` targets a number of servings,
 // any other unit is matched against the recipe's `yield`.
-export function referenceFactor(
+function referenceFactor(
 	recipe: ParsedRecipe,
 	quantity: Quantity | null,
 	defaultServings: number | null = null
@@ -58,7 +56,7 @@ export function referenceFactor(
 
 // A plain number multiplies the whole menu; `%servings` replaces the menu's default
 // servings, used by recipes in it that have no amount of their own.
-export function menuScale(
+function menuScale(
 	menu: Menu,
 	quantity: Quantity | null,
 	label: string
@@ -154,126 +152,4 @@ export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoa
 		}
 	}
 	return result;
-}
-
-export interface ShoppingRow {
-	key: string;
-	name: string;
-	quantities: Quantity[];
-	optionalQuantities: Quantity[];
-	sources: string[];
-	optionalOnly: boolean;
-	checked: boolean;
-	pantry: string | null;
-	// Every normalized name merged into this row, so check-offs under a synonym can be undone.
-	names: string[];
-}
-
-export interface ShoppingGroup {
-	name: string;
-	rows: ShoppingRow[];
-}
-
-export interface ShoppingList {
-	groups: ShoppingGroup[];
-	atHome: ShoppingRow[];
-}
-
-interface Building {
-	key: string;
-	name: string;
-	sources: string[];
-	optionalOnly: boolean;
-	required: RequiredAmount[];
-	optional: (Quantity | null)[];
-	categoryIndex: number;
-	itemIndex: number;
-	category: string;
-	names: Set<string>;
-}
-
-export const ADDED_BY_HAND = 'Added by hand';
-export const OTHER = 'Other';
-
-function emptyBuilding(key: string, need: Need, match: AisleMatch | null): Building {
-	return {
-		key,
-		name: match ? match.commonName : need.name.trim(),
-		sources: [],
-		optionalOnly: true,
-		required: [],
-		optional: [],
-		categoryIndex: match ? match.categoryIndex : Number.MAX_SAFE_INTEGER,
-		itemIndex: match ? match.itemIndex : 0,
-		category: match ? match.category : OTHER,
-		names: new Set()
-	};
-}
-
-function toRow(
-	building: Building,
-	pantry: PantryItem[],
-	checked: Map<string, boolean>,
-	subtraction: SubtractionModeAndDate
-): { row: ShoppingRow; isAtHome: boolean } {
-	const { key, name, sources, optionalOnly } = building;
-	const names = [...new Set([key, ...building.names])];
-	const inPantry = [name, ...building.names].map((n) => findPantryItem(pantry, n)).find(Boolean) ?? null;
-	const { quantities, optionalQuantities, isAtHome, note } = subtractPantry(building, inPantry, subtraction);
-	const row = {
-		key,
-		name,
-		quantities,
-		optionalQuantities,
-		sources,
-		optionalOnly,
-		checked: names.some((n) => checked.get(n) === true),
-		pantry: note,
-		names
-	};
-	return { row, isAtHome };
-}
-
-export function buildShoppingList(
-	needs: Need[],
-	aisle: AisleIndex,
-	pantry: PantryItem[],
-	checked: Map<string, boolean>,
-	subtraction: SubtractionModeAndDate
-): ShoppingList {
-	const rows = new Map<string, Building>();
-	for (const need of needs) {
-		const match = matchAisle(aisle, need.name);
-		const key = normalizeName(match ? match.commonName : need.name);
-		const building = rows.get(key) ?? emptyBuilding(key, need, match);
-		rows.set(key, building);
-		building.names.add(normalizeName(need.name));
-		if (need.optional) building.optional.push(need.quantity);
-		else building.required.push({ quantity: need.quantity, isLoose: need.source === ADDED_BY_HAND });
-		if (!need.optional) building.optionalOnly = false;
-		if (!building.sources.includes(need.source)) building.sources.push(need.source);
-	}
-
-	const groups = new Map<string, { index: number; rows: { itemIndex: number; row: ShoppingRow; isAtHome: boolean }[] }>();
-	for (const building of rows.values()) {
-		const group = groups.get(building.category) ?? { index: building.categoryIndex, rows: [] };
-		group.rows.push({ itemIndex: building.itemIndex, ...toRow(building, pantry, checked, subtraction) });
-		groups.set(building.category, group);
-	}
-
-	const sorted = [...groups]
-		.toSorted(([a, ga], [b, gb]) => ga.index - gb.index || a.localeCompare(b))
-		.map(([name, group]) => {
-			return {
-				name,
-				rows: group.rows.toSorted((a, b) => a.itemIndex - b.itemIndex || a.row.name.localeCompare(b.row.name))
-			};
-		});
-	// "Already at home" keeps the aisle order, but it is not an aisle.
-	return {
-		groups: sorted
-			.map(({ name, rows: built }) => ({ name, rows: built.filter((b) => !b.isAtHome).map((b) => b.row) }))
-			.filter((group) => group.rows.length > 0),
-		atHome: sorted.flatMap((group) => group.rows.filter((b) => b.isAtHome).map((b) => b.row))
-	};
 }

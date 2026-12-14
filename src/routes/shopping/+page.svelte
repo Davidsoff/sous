@@ -15,9 +15,8 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import ServingsInput from '#lib/components/ServingsInput.svelte';
 	import ShoppingItem from '#lib/components/ShoppingItem.svelte';
-	import type { ShoppingRow } from '#lib/cooklang/shopping-list.ts';
 	import { quantityText } from '#lib/cooklang/quantity.ts';
-	import type { ListEntry, ShoppingView } from '#lib/server/services/shopping.ts';
+	import type { ListEntry, ShoppingItem as ShoppingItemData, ShoppingView } from '#lib/cooklang/shopping-view.ts';
 	import { api, recipeUrl } from '#lib/ui/api.ts';
 	import { refresh, refreshSync } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
@@ -48,15 +47,15 @@
 	let latest = 0;
 	let isHideChecked = $state(false);
 	let extraItems = $state('');
-	let moving = $state<ShoppingRow | null>(null);
+	let moving = $state<ShoppingItemData | null>(null);
 	let isMoveOpen = $state(false);
 	const ask = createConfirmDialog();
 
-	const groups = $derived(arrangeGroups(view.groups, overrides, isHideChecked));
-	const atHomeGroup = $derived({ name: AT_HOME, rows: view.atHome });
-	const atHome = $derived(arrangeGroups([atHomeGroup], overrides, isHideChecked).at(0)?.rows ?? []);
+	const groups = $derived(arrangeGroups(view.aisles, overrides, isHideChecked));
+	const atHomeGroup = $derived({ name: AT_HOME, items: view.atHome });
+	const atHome = $derived(arrangeGroups([atHomeGroup], overrides, isHideChecked).at(0)?.items ?? []);
 	// "Already at home" is not to buy, but Remove checked still counts it.
-	const counts = $derived(countRows(view.groups, overrides));
+	const counts = $derived(countRows(view.aisles, overrides));
 	const checkedCount = $derived(counts.checked + countRows([atHomeGroup], overrides).checked);
 	const doneText = $derived.by(() => {
 		if (counts.total > 0) return 'Everything is checked off.';
@@ -85,7 +84,7 @@
 				failure,
 				success,
 				after: (result) => {
-					// The server builds each view outside the lock, so a send that overlapped another can return an old list.
+					// Two sends can finish out of order, so a send that overlapped another can return an older list.
 					if (!isAlone || id !== latest || saving > 1) return refresh();
 					view = result;
 					return refreshSync();
@@ -96,7 +95,7 @@
 		}
 	}
 
-	async function check(row: ShoppingRow, checked: boolean) {
+	async function check(row: ShoppingItemData, checked: boolean) {
 		overrides.set(row.key, checked);
 		// Unchecking sends every synonym, since another client may have checked it under one.
 		const isSent = await didSend(
@@ -152,7 +151,7 @@
 		if (isYes) await didSend({ action: 'remove', index: entry.index }, `Couldn’t remove ${entry.label} from the list`);
 	}
 
-	async function removeItem(row: ShoppingRow) {
+	async function removeItem(row: ShoppingItemData) {
 		const isYes = await ask({
 			title: `Remove ${row.name} from the list?`,
 			confirmLabel: 'Remove item',
@@ -166,7 +165,7 @@
 		);
 	}
 
-	function startMove(row: ShoppingRow) {
+	function startMove(row: ShoppingItemData) {
 		moving = row;
 		isMoveOpen = true;
 	}
@@ -246,7 +245,7 @@
 				<section class="group" aria-labelledby={`aisle-${String(index)}`}>
 					<h2 id={`aisle-${String(index)}`}>{group.name}</h2>
 					<ul>
-						{#each group.rows as row (row.key)}
+						{#each group.items as row (row.key)}
 							<ShoppingItem {row} onCheckedChange={check} onMove={startMove} onRemove={removeItem} />
 						{/each}
 					</ul>
@@ -328,8 +327,8 @@
 <MoveToAisleDialog
 	bind:open={isMoveOpen}
 	item={moving?.name ?? ''}
-	current={moving ? aisleOf(view.groups, moving.key) : null}
-	aisles={aisleOptions(data.aisles, view.groups)}
+	current={moving ? aisleOf(view.aisles, moving.key) : null}
+	aisles={aisleOptions(data.aisles, view.aisles)}
 	onMove={moveTo}
 />
 

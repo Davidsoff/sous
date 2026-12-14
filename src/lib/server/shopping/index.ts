@@ -1,0 +1,268 @@
+import { indexAisle, matchAisle, normalizeName, parseAisle, type AisleIndex } from '../../cooklang/aisle';
+import { parseIngredientLine } from '../../cooklang/ingredient-line';
+import { parseMenu, type Menu } from '../../cooklang/menu';
+import { parsePantry } from '../../cooklang/pantry';
+import {
+	checkLine,
+	compactChecked,
+	parseChecked,
+	parseShoppingList,
+	serializeShoppingList,
+	type ShoppingEntry,
+	type ShoppingFree
+} from '../../cooklang/shopping';
+import type { ListEntry, ShoppingView } from '../../cooklang/shopping-view';
+import type { Quantity } from '../../cooklang/types';
+import type { Author } from '../git';
+import { AISLE_FILE, baseName, cleanPath, PANTRY_FILE, SHOPPING_CHECKED, SHOPPING_LIST } from '../paths';
+import { readHouseholdSettings } from '../services/household';
+import { itemAt } from '../services/item-at';
+import { StoreError, type DataEdit, type RecipeStore } from '../store';
+import { buildShoppingList } from './build';
+import { collectNeeds, type ShoppingLoader } from './needs';
+
+// The data files as one reader sees them: the store outside the lock, or a transaction inside it.
+type Files = Pick<DataEdit, 'read' | 'exists'>;
+
+function entryLabel(path: string): string {
+	return baseName(path).replace(/\.menu$/v, '');
+}
+
+function isMenuPath(path: string): boolean {
+	return path.endsWith('.menu');
+}
+
+async function readMenu(files: Files, path: string): Promise<Menu | null> {
+	let file: string;
+	try {
+		file = cleanPath(path);
+	} catch {
+		return null;
+	}
+	return isMenuPath(file) && files.exists(file) ? parseMenu(await files.read(file)) : null;
+}
+
+function loader(store: RecipeStore, files: Files): ShoppingLoader {
+	return {
+		recipe: (path) => store.parsed(path),
+		menu: (path) => readMenu(files, path)
+	};
+}
+
+async function readList(files: Files): Promise<ShoppingEntry[]> {
+	return parseShoppingList(await files.read(SHOPPING_LIST));
+}
+
+async function writeList(tx: DataEdit, entries: ShoppingEntry[], message: string): Promise<void> {
+	await tx.write(SHOPPING_LIST, serializeShoppingList(entries), message);
+}
+
+async function listEntries(store: RecipeStore, files: Files, entries: ShoppingEntry[]): Promise<ListEntry[]> {
+	const titles = new Map(store.list().map((s) => [s.path, s.title]));
+	const view: ListEntry[] = [];
+	for (const [index, entry] of entries.entries()) {
+		if (entry.kind === 'item') {
+			view.push({ index, kind: 'item', path: null, label: entry.name, quantity: entry.quantity, found: true });
+		} else if (isMenuPath(entry.path)) {
+			const isFound = (await readMenu(files, entry.path)) !== null;
+			view.push({ index, kind: 'menu', path: entry.path, label: entryLabel(entry.path), quantity: entry.quantity, found: isFound });
+		} else {
+			const title = titles.get(entry.path);
+			view.push({
+				index,
+				kind: 'recipe',
+				path: entry.path,
+				label: title ?? entryLabel(entry.path),
+				quantity: entry.quantity,
+				found: title !== undefined
+			});
+		}
+	}
+	return view;
+}
+
+async function buildView(store: RecipeStore, files: Files, today: Date): Promise<ShoppingView> {
+	const entries = await readList(files);
+	const [checkedText, aisleText, pantryText, household] = await Promise.all([
+		files.read(SHOPPING_CHECKED),
+		files.read(AISLE_FILE),
+		files.read(PANTRY_FILE),
+		readHouseholdSettings({ readData: (file) => files.read(file) })
+	]);
+	const { needs, missing, warnings } = await collectNeeds(entries, loader(store, files));
+	let pantry: ReturnType<typeof parsePantry> = [];
+	try {
+		pantry = parsePantry(pantryText);
+	} catch {
+		warnings.push(`${PANTRY_FILE} could not be read, so pantry stock is not shown`);
+	}
+	if (household.error) warnings.push(household.error);
+	const { aisles, atHome } = buildShoppingList(needs, indexAisle(parseAisle(aisleText)), pantry, parseChecked(checkedText), {
+		pantrySubtraction: household.settings.pantrySubtraction,
+		today
+	});
+	return { entries: await listEntries(store, files, entries), aisles, atHome, missing, warnings };
+}
+
+// Builds the view in the same transaction as the change, so a change that runs later is not in it.
+async function change(
+	store: RecipeStore,
+	author: Author,
+	edit: (tx: DataEdit) => Promise<void>,
+	mode?: 'now' | 'later'
+): Promise<ShoppingView> {
+	return store.update(
+		author,
+		async (tx) => {
+			await edit(tx);
+			return buildView(store, tx, new Date());
+		},
+		mode
+	);
+}
+
+export async function shoppingView(store: RecipeStore, today = new Date()): Promise<ShoppingView> {
+	return buildView(store, { read: (file) => store.readData(file), exists: (file) => store.dataExists(file) }, today);
+}
+
+export async function addRecipes(
+	store: RecipeStore,
+	author: Author,
+	refs: { path: string; quantity: Quantity | null }[]
+): Promise<ShoppingView> {
+	return change(store, author, async (tx) => {
+		const entries = await readList(tx);
+		const added: string[] = [];
+		for (const ref of refs) {
+			const path = cleanPath(ref.path);
+			if (isMenuPath(path)) {
+				if ((await readMenu(tx, path)) === null) throw new StoreError(`${path} does not exist`, 404);
+				if (entries.some((e) => e.kind === 'ref' && e.path === path)) continue;
+			} else if (!store.exists(path)) {
+				throw new StoreError(`${path} does not exist`, 404);
+			}
+			entries.push({ kind: 'ref', path, quantity: ref.quantity, optional: false, selections: [], children: [] });
+			added.push(entryLabel(path));
+		}
+		if (added.length > 0) await writeList(tx, entries, `Add ${added.join(', ')} to the shopping list`);
+	});
+}
+
+export async function addLooseItems(store: RecipeStore, author: Author, lines: string[]): Promise<ShoppingView> {
+	return change(store, author, async (tx) => {
+		const entries = await readList(tx);
+		const names: string[] = [];
+		for (const line of lines) {
+			if (!line.trim()) continue;
+			const { name, quantity } = parseIngredientLine(line);
+			entries.push({ kind: 'item', name, quantity });
+			names.push(name);
+		}
+		if (names.length > 0) await writeList(tx, entries, `Add ${names.join(', ')} to the shopping list`);
+	});
+}
+
+export async function setQuantity(store: RecipeStore, author: Author, index: number, quantity: Quantity | null): Promise<ShoppingView> {
+	return change(store, author, async (tx) => {
+		const entries = await readList(tx);
+		const entry = itemAt(entries, index);
+		if (!entry) throw new StoreError('That item is no longer on the list', 404);
+		entries[index] = { ...entry, quantity };
+		await writeList(tx, entries, 'Update shopping list');
+	});
+}
+
+export async function removeEntry(store: RecipeStore, author: Author, index: number): Promise<ShoppingView> {
+	return change(store, author, async (tx) => {
+		const entries = await readList(tx);
+		const entry = itemAt(entries, index);
+		if (!entry) throw new StoreError('That item is no longer on the list', 404);
+		entries.splice(index, 1);
+		const name = entry.kind === 'item' ? entry.name : entryLabel(entry.path);
+		await writeList(tx, entries, `Remove ${name} from the shopping list`);
+	});
+}
+
+// The names a loose item answers to: its own and its common name, so "whole milk" is also "Milk".
+function aliases(aisle: AisleIndex, name: string): string[] {
+	return [name, matchAisle(aisle, name)?.commonName ?? name].map((alias) => normalizeName(alias));
+}
+
+export async function removeLooseItem(store: RecipeStore, author: Author, names: string[]): Promise<ShoppingView> {
+	const wanted = new Set(names.map((name) => normalizeName(name)));
+	return change(store, author, async (tx) => {
+		const aisle = indexAisle(parseAisle(await tx.read(AISLE_FILE)));
+		const entries = await readList(tx);
+		const removed = entries.filter(
+			(entry): entry is ShoppingFree => entry.kind === 'item' && aliases(aisle, entry.name).some((n) => wanted.has(n))
+		);
+		if (removed.length === 0) throw new StoreError('That item is no longer on the list', 404);
+		const gone = new Set<ShoppingEntry>(removed);
+		const kept = entries.filter((entry) => !gone.has(entry));
+		const label = [...new Set(removed.map((entry) => entry.name))].join(', ');
+		await writeList(tx, kept, `Remove ${label} from the shopping list`);
+	});
+}
+
+async function setChecked(store: RecipeStore, author: Author, names: string[], checked: boolean): Promise<ShoppingView> {
+	const lines = names.filter((n) => n.trim()).map((n) => checkLine(n, checked));
+	return change(store, author, async (tx) => {
+		if (lines.length > 0) await tx.append(SHOPPING_CHECKED, lines.join(''), checked ? 'Check off shopping' : 'Uncheck shopping');
+	});
+}
+
+export async function check(store: RecipeStore, author: Author, names: string[]): Promise<ShoppingView> {
+	return setChecked(store, author, names, true);
+}
+
+export async function uncheck(store: RecipeStore, author: Author, names: string[]): Promise<ShoppingView> {
+	return setChecked(store, author, names, false);
+}
+
+export async function clear(store: RecipeStore, author: Author): Promise<ShoppingView> {
+	return change(
+		store,
+		author,
+		async (tx) => {
+			await tx.write(SHOPPING_LIST, '', 'Clear the shopping list');
+			await tx.write(SHOPPING_CHECKED, '', 'Clear the shopping list');
+		},
+		'now'
+	);
+}
+
+function itemKey(aisle: AisleIndex, name: string): string {
+	return normalizeName(matchAisle(aisle, name)?.commonName ?? name);
+}
+
+// The same rule as buildShoppingList(): a shopping item is checked when its common name or any merged name is.
+function checkedItems(needs: { name: string }[], aisle: AisleIndex, state: Map<string, boolean>): Set<string> {
+	const items = new Set<string>();
+	for (const need of needs) {
+		const key = itemKey(aisle, need.name);
+		if ([key, normalizeName(need.name)].some((name) => state.get(name) === true)) items.add(key);
+	}
+	return items;
+}
+
+// Also drops check-offs for things no longer on the list, so the log stays short.
+export async function removeChecked(store: RecipeStore, author: Author): Promise<ShoppingView> {
+	return change(
+		store,
+		author,
+		async (tx) => {
+			const state = parseChecked(await tx.read(SHOPPING_CHECKED));
+			const aisle = indexAisle(parseAisle(await tx.read(AISLE_FILE)));
+			const all = await readList(tx);
+			const before = await collectNeeds(all, loader(store, tx));
+			const checked = checkedItems(before.needs, aisle, state);
+			const entries = all.filter((entry) => entry.kind !== 'item' || !checked.has(itemKey(aisle, entry.name)));
+			const message = 'Remove checked items from the shopping list';
+			await writeList(tx, entries, message);
+			const { needs } = await collectNeeds(entries, loader(store, tx));
+			const names = needs.flatMap((need) => [need.name, itemKey(aisle, need.name)]);
+			await tx.write(SHOPPING_CHECKED, compactChecked(state, names), message);
+		},
+		'now'
+	);
+}
