@@ -41,13 +41,17 @@ Create files lazily: only when you have something to write. If no `GLOSSARY.md` 
 
 ## During the session
 
+### Asking the user
+
+Put every challenge and offer below to the user with the `AskUserQuestion` tool: one question per conflict, the candidate meanings or answers as `options`, and your recommended one first with " (Recommended)" at the end of its label. The question names the term and the evidence, because the user may see only the dialog. If the `grilling` skill is also running, the question joins its current round instead of interrupting it. If `AskUserQuestion` is not available, ask in chat.
+
 ### Challenge against the glossary
 
-When the user uses a term that conflicts with the existing language in `GLOSSARY.md`, call it out immediately. "Your glossary defines 'cancellation' as X, but you seem to mean Y. Which is it?"
+When the user uses a term that conflicts with the existing language in `GLOSSARY.md`, call it out at once. "Your glossary defines 'cancellation' as X, but you seem to mean Y. Which is it?", with X and Y as the options.
 
 ### Sharpen fuzzy language
 
-When the user uses vague or overloaded terms, propose a precise canonical term. "You're saying 'account': do you mean the Customer or the User? Those are different things."
+When the user uses vague or overloaded terms, propose a precise canonical term. "You're saying 'account': do you mean the Customer or the User? Those are different things.", with Customer and User as the options.
 
 ### Discuss concrete scenarios
 
@@ -55,7 +59,7 @@ When domain relationships are being discussed, stress-test them with specific sc
 
 ### Cross-reference with code
 
-When the user states how something works, check whether the code agrees. If you find a contradiction, surface it: "Your code cancels entire Orders, but you just said partial cancellation is possible. Which is right?"
+When the user states how something works, check whether the code agrees. If you find a contradiction, surface it: "Your code cancels entire Orders, but you just said partial cancellation is possible. Which is right?", with the code's behaviour and the user's statement as the options.
 
 ### Update GLOSSARY.md inline
 
@@ -71,4 +75,4 @@ Only offer to create an ADR when all three are true:
 2. **Surprising without context**: a future reader will wonder "why did they do it this way?"
 3. **The result of a real trade-off**: there were genuine alternatives and you picked one for specific reasons
 
-If any of the three is missing, skip the ADR. Use the format in [ADR-FORMAT.md](./ADR-FORMAT.md).
+If any of the three is missing, skip the ADR. Offer it as a question that names the decision and its trade-off, with "Write the ADR" and "Skip it" as the options. Use the format in [ADR-FORMAT.md](./ADR-FORMAT.md).
