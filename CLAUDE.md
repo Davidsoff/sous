@@ -25,7 +25,7 @@ bd close <id>         # Complete work
 - Run `bd prime` for detailed command reference and session close protocol
 - Use `bd remember` for persistent knowledge — do NOT use MEMORY.md files
 
-**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md for details and anti-patterns.
+**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See <https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md> for details and anti-patterns.
 
 ## Agent Context Profiles
 
@@ -43,6 +43,7 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 2. **Run quality gates** (if code changed) - Tests, linters, builds
 3. **Update issue status** - Close finished work, update in-progress items
 4. **Handle git/sync by active profile**:
+
    ```bash
    # Conservative/minimal/default: report status and proposed commands; wait for approval.
    git status
@@ -52,6 +53,7 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
    git push
    git status
    ```
+
 5. **Hand off** - Summarize changes, validation, issue status, and any blocked sync/commit/push step
 
 **Critical rules:**
@@ -71,7 +73,32 @@ npx vitest run --project client  # only component and agent tests
 npx vitest run src/lib/ui        # one folder
 npm run build                    # adapter-node build into build/
 npx stryker run                  # mutation testing; break threshold 80%, CI fails below it
+npm run verify                   # every check below, then the tests with coverage, then the build
+npm run tools:install            # install the pinned Python and Go lint tools into .tools/
 ```
+
+Run `npm run verify` before handoff. It stops at the first failing step. To run one check, use its script:
+
+| Script                      | Check                                                                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run format:check`      | Prettier                                                                                                                        |
+| `npm run lint`              | ESLint with `--max-warnings 0`                                                                                                  |
+| `npm run lint:deps`         | dependency-cruiser layer rules (see "Conventions & Patterns")                                                                   |
+| `npm run lint:unused`       | knip: unused files, exports and dependencies                                                                                    |
+| `npm run lint:md`           | markdownlint                                                                                                                    |
+| `npm run lint:spell`        | cspell                                                                                                                          |
+| `npm run lint:secrets`      | secretlint                                                                                                                      |
+| `npm run lint:editorconfig` | editorconfig-checker (needs `npm run tools:install`)                                                                            |
+| `npm run lint:css`          | stylelint                                                                                                                       |
+| `npm run lint:html`         | html-validate on `src/app.html`                                                                                                 |
+| `npm run lint:manifest`     | the web app manifest                                                                                                            |
+| `npm run lint:lockfile`     | lockfile-lint                                                                                                                   |
+| `npm run lint:licenses`     | the licenses of the dependencies                                                                                                |
+| `npm run lint:infra`        | hadolint, checkov, kubeconform, kube-linter, actionlint, zizmor, yamllint, shellcheck and shfmt (needs `npm run tools:install`) |
+
+`npm run tools:install` installs the Python and Go lint tools into `.tools/`. It needs Python 3.11 or later, Go 1.21 or later, and network access. Lefthook runs a pre-commit hook (`lefthook.yml`) on the staged files. `npm run prepare` installs the hook. Run `npm run verify` as well.
+
+The vitest coverage thresholds are 97% for statements, functions and lines, and 94% for branches. `vitest run --coverage` fails below them. CI runs the `lint`, `image`, `test` and `mutation` jobs (`.github/workflows/ci.yml`). The workflow sets `LEFTHOOK=0`.
 
 `vite.config.ts` sets `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1` for the tests that use git. To smoke-test the built server, run `AUTH_MODE=none RECIPES_DIR=<tmp dir> ORIGIN=http://localhost:3000 node build`.
 
@@ -93,7 +120,7 @@ npx stryker run                  # mutation testing; break threshold 80%, CI fai
   - `data.user` (`{ name, email }`)
   - `data.aiEnabled` (true when an LLM model is set)
   - `data.sync` (`store.syncStatus()`)
-- Data files in the recipe repository: `*.cook` (+ a `.jpg/.jpeg/.png/.webp/.heic` photo with the same name), `.shopping-list`, `.shopping-checked` (append-only, `merge=union`), `config/aisle.conf`, `config/pantry.conf`, `config/sous.toml`, `Plans/<YYYY-Www>.menu`.
+- Files in the recipe repository: `*.cook` (+ a `.jpg/.jpeg/.png/.webp/.heic` photo with the same name), `.shopping-list`, `.shopping-checked` (a log of check-offs that Sous appends to, `merge=union`), `config/aisle.conf`, `config/pantry.conf`, `config/sous.toml`, `Plans/<YYYY-Www>.menu`.
 - `config/sous.toml` holds the household settings. Its first key is `pantry_subtraction` (`show` or `subtract`), the pantry subtraction mode. If the file or the key is missing, Sous uses `show`. If Sous cannot read the file, it uses `show`, and `GET /api/settings` gives the reason in `error`.
 - Dinner servings in a week menu: the front matter keeps `dinner servings: 3` (the week default) and `dinner servings by day:` (overrides, ISO dates as keys). Sous also writes the result as `%servings` on each dinner recipe entry (`src/lib/cooklang/dinner.ts`). A new week file gets the default of the most recent earlier week file that has one.
 
@@ -101,21 +128,21 @@ npx stryker run                  # mutation testing; break threshold 80%, CI fai
 
 All routes use JSON. An error response is `{ message }` with the correct HTTP status.
 
-| Route                    | Methods                                                                                                                      |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `/api/recipes`           | GET `{recipes: RecipeSummary[], folders}`; POST `{text, path?, title?, folder?, message?}` → 201 summary                     |
-| `/api/recipes/[...path]` | GET `{text, parsed, summary}`; PUT `{text, path? (rename), message?}`; DELETE → 204                                          |
-| `/api/preview`           | POST `{text}` → `ParsedRecipe`                                                                                               |
-| `/api/history/[...path]` | GET `{history}`; `?rev=<hash>` → `{text, parsed}`                                                                            |
-| `/api/photos/[...path]`  | PUT raw image body (jpg/png/webp/heic); POST `{url}` downloads one                                                           |
-| `/images/[...file]`      | GET a photo from the recipe repository                                                                                       |
-| `/api/shopping`          | GET `ShoppingView`; POST `{action: add-recipes                                                                               | add-items | update                                                                      | remove                                                                                                 | remove-items | check | clear | remove-checked, ...}` → view |
-| `/api/plan/[week]`       | GET `WeekView` (week like `2026-W49`)                                                                                        |
-| `/api/plan`              | POST `{action: add                                                                                                           | remove    | move, ...}`; `{action: 'set-dinner-servings', week, date?, servings: number | null}`sets the dinner servings of the week, or of one day if`date` is given (`null` removes the value) |
-| `/api/pantry`            | GET/POST `{pantry, aisles}`; actions save, delete, aisles, set-aisle                                                         |
-| `/api/settings`          | GET `{household: {settings: {pantrySubtraction}, error}}`; POST `{action: 'set-pantry-subtraction', mode: 'show' \| 'subtract'}` → the same view. Sous commits the change as the user at once. |
-| `/api/sync`              | GET status; POST sync now                                                                                                    |
-| `/api/import`            | POST `{url, ai?}` or `{text}` or multipart `photos` + `note` → `Draft {text, title, imageUrl, warnings, method: 'structured' \| 'ai'}` (not saved) |
+| Route                    | Methods                                                                                                                                                                                                           |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/recipes`           | GET `{recipes: RecipeSummary[], folders}`; POST `{text, path?, title?, folder?, message?}` → 201 summary                                                                                                          |
+| `/api/recipes/[...path]` | GET `{text, parsed, summary}`; PUT `{text, path? (rename), message?}`; DELETE → 204                                                                                                                               |
+| `/api/preview`           | POST `{text}` → `ParsedRecipe`                                                                                                                                                                                    |
+| `/api/history/[...path]` | GET `{history}`; `?rev=<hash>` → `{text, parsed}`                                                                                                                                                                 |
+| `/api/photos/[...path]`  | PUT raw image body (jpg/png/webp/heic); POST `{url}` downloads one                                                                                                                                                |
+| `/images/[...file]`      | GET a photo from the recipe repository                                                                                                                                                                            |
+| `/api/shopping`          | GET `ShoppingView`; POST `{action: add-recipes\|add-items\|update\|remove\|remove-items\|check\|clear\|remove-checked, ...}` → view                                                                               |
+| `/api/plan/[week]`       | GET `WeekView` (week like `2026-W49`)                                                                                                                                                                             |
+| `/api/plan`              | POST `{action: add\|remove\|move, ...}`; `{action: 'set-dinner-servings', week, date?, servings: number\|null}` sets the dinner servings of the week, or of one day if `date` is given (`null` removes the value) |
+| `/api/pantry`            | GET/POST `{pantry, aisles}`; actions save, delete, aisles, set-aisle                                                                                                                                              |
+| `/api/settings`          | GET `{household: {settings: {pantrySubtraction}, error}}`; POST `{action: 'set-pantry-subtraction', mode: 'show'\|'subtract'}` → the same view. Sous commits the change as the user at once.                      |
+| `/api/sync`              | GET status; POST sync now                                                                                                                                                                                         |
+| `/api/import`            | POST `{url, ai?}` or `{text}` or multipart `photos` + `note` → `Draft {text, title, imageUrl, warnings, method: 'structured'\|'ai'}` (not saved)                                                                  |
 
 Before you call an action, read the request validation in `src/lib/server/api/actions.ts`. It gives the exact body shapes.
 
@@ -146,6 +173,20 @@ Before you call an action, read the request validation in `src/lib/server/api/ac
   - Give every interface a component test (`*.svelte.test.ts`, @testing-library/svelte, jsdom) and an agent test (`createAgent` from `@ui-sdk/svelte/agent`). In the agent test, `snapshot()` has a label for every non-offPage entry, and `act()` drives the main task.
   - Mock `fetch` and `#lib/ui/kit.ts` (navigation) rather than the network.
   - Mutation testing is mandatory. New logic in `src/lib/**/*.ts` must keep the Stryker score at or above 80%.
+- **Disable comments need a reason.** Write `// eslint-disable-next-line rule -- reason`. ESLint fails on a disable comment without a `--` reason or without an effect.
+- **Layer rules** (`.dependency-cruiser.cjs`, run by `npm run lint:deps`). Every rule is an error:
+  - `src/lib/cooklang` does not import `src/lib/server`, `src/lib/ui`, `src/lib/components`, Svelte or `@sveltejs/*`.
+  - `src/lib/ui` and `src/lib/components` do not import `src/lib/server`, except in tests.
+  - Only `src/lib/server`, `*.server.ts`, `+server.ts`, `hooks.server.ts`, `app.d.ts` and tests import `src/lib/server`.
+  - No circular imports and no orphan modules. Entry points and tests are not orphans.
+  - Production code does not import a devDependency. Svelte and `@sveltejs/kit` are the exceptions.
+  - Every import resolves, and every package is in `package.json` once.
+  - No deprecated Node.js core modules and no deprecated npm packages.
+- **ESLint decisions.**
+  - The core `no-useless-escape` allows `\&`. A lone `&` in a `v`-flag character class needs the escape, because TypeScript reports error TS1508 for it.
+  - `regexp/no-useless-escape` is on. It is off only for `src/lib/v-flag-regex.test.ts`, which tests that escape.
+  - typescript-eslint cannot read named exports of `.svelte` files. For this reason, `createConfirmDialog` is in `confirm-dialog.svelte.ts` and the icon paths are in `icon-paths.ts`.
+- **Regex timing tests.** To test that a regex runs in linear time, call `expectLinear(run, size?, label?)` from `src/test/linear.ts`.
 - **Comments are rare.** Do not write JSDoc blocks on app code. Write a short `//` comment only where the code cannot say it. A comment has two lines or fewer.
 - **Errors:** Throw `StoreError`/`InputError`/`ImportError` with a status. Never swallow errors silently. Write user-facing text in plain, specific English.
 - **Documentation style:** Follow "Writing documentation" below. It applies to every document that you write or change.
@@ -173,26 +214,26 @@ Rules:
 
 ## UI building blocks
 
-- **`PageHeader`** `{ title, description?, actions?: Snippet }`: the only `<h1>` of the page. It sets `<title>` to "<title> · Sous". Use it on every page.
+- **`PageHeader`** `{ title, description?, actions?: Snippet }`: the only `<h1>` of the page. It sets `<title>` to "`<title>` · Sous". Use it on every page.
 - **`EmptyState`** `{ title, description?, icon?: IconName, children?: Snippet }`: an `<h2>` box for empty lists and placeholders. Put its actions in `children`.
-- **`RecipeImage`** `{ src: string | null | undefined, alt, aspect? = '4 / 3', loading? = 'lazy' }`: a recipe photo (`summary.image`) or a warm placeholder. It also shows the placeholder when the photo fails to load. Pass `alt=""` when the title is next to the image.
+- **`RecipeImage`** `{ src: string | null | undefined, alt, aspect? = '4 / 3', loading? = 'lazy' }`: a recipe photo (`summary.image`) or a warm placeholder. It also shows the placeholder when the photo fails to load. Pass `alt=""` when the title is next to the image. The component sets `--sous-image-aspect` from `aspect`.
 - **`RecipeBody`**, **`RecipeMeta`** and **`StepText`**: reuse these components for previews, history and cook mode.
   - **`RecipeBody`** `{ recipe, factor? = 1, units? = 'original' }`: ingredients + steps.
   - **`RecipeMeta`** `{ recipe, factor? = 1, showServings? = true }`: facts, source, tags, parser warnings.
   - **`StepText`** `{ pieces, timer?: Snippet }`: one step. To make timers clickable, pass `timer`.
 - **`ConfirmDialog`** `{ ask }`: the alert dialog for destructive actions. Use it in this sequence:
-  1. Create `const ask = createConfirmDialog()` (exported from `ConfirmDialog.svelte`).
+  1. Create `const ask = createConfirmDialog()` (exported from `confirm-dialog.svelte.ts`).
   2. Render `<ConfirmDialog {ask} />` once.
   3. Call `if (!(await ask({ title, description?, confirmLabel, cancelLabel? = 'Cancel', agentConfirm })) return;`.
 
   `agentConfirm` is the sentence that a person approves for an agent ("Deletes the recipe Pasta"). Give the confirm button a text that is different from the text of the trigger ("Delete forever" for "Delete").
 
-- **`CreatableCombobox`** `{ label, placeholder, noun, options, value (bindable), query (bindable), maxlength? }`: a combobox for "pick one or type a new one". It shows "New <noun> “<query>”" when no option matches. Read the result as `query.trim() || value`.
+- **`CreatableCombobox`** `{ label, placeholder, noun, options, value (bindable), query (bindable), maxlength? }`: a combobox for "pick one or type a new one". It shows "New `<noun>` “`<query>`”" when no option matches. Read the result as `query.trim() || value`.
 - **`DialogActions`** `{ error (bindable), confirmLabel, action }`: the footer of a form dialog. It shows `error` as an alert, a Cancel button and the confirm button. If `action` throws, the dialog stays open and the error message shows. Throw an `Error` with a plain message for a validation problem.
 - **`ServingsInput`** `{ value (bindable), label?, disabled?, placeholder?, onCommit?, class? }`: a number input for servings (1 to 100) with the "Fewer servings" and "More servings" buttons. Put it in a `Field` with a `FieldLabel`, or give it a `label`. `onCommit` gets the value when the edit ends. `class` goes on the input group.
 - **`UnitsField`** `{ units? (bindable), label? = 'Units', description? }`: the Original, Metric and Imperial choice. It loads the choice from the browser storage and saves each change. If the browser does not keep the choice, it shows a toast.
-- **`Logo`** `{ size?, wordmark? = true }`: the pot mark in `--ui-primary` and the word "Sous" as text. The mark is decorative (`aria-hidden`). `size` is the CSS height of the mark (default `1.75rem`, or the inherited `--logo-size`). The header uses it in the home link. `static/logo.svg` and `static/logo-dark.svg` are standalone copies with the text as paths. The app icon stays `src/lib/assets/favicon.svg`.
-- **`Icon`** `{ name: IconName, class? }`: decorative 24px stroke icons (`aria-hidden`). The names are in `Icon.svelte`. To add an icon, append a path there.
+- **`Logo`** `{ size?, wordmark? = true }`: the pot mark in `--ui-primary` and the word "Sous" as text. The mark is decorative (`aria-hidden`). `size` is the CSS height of the mark (default `1.75rem`, or the inherited `--logo-size`). The component sets `--logo-mark-size` on the mark. The header uses it in the home link. `static/logo.svg` and `static/logo-dark.svg` are standalone copies with the text as paths. The app icon stays `src/lib/assets/favicon.svg`.
+- **`Icon`** `{ name: IconName, class? }`: decorative 24px stroke icons (`aria-hidden`). The names and paths are in `icon-paths.ts`. `Icon.svelte` re-exports `IconName`. To add an icon, append a path to `icon-paths.ts`.
 - **Links an agent should follow**: make each one a `Button` that renders as a link: `<Button>{#snippet render({ props })}<a {...props} href="/new">New recipe</a>{/snippet}</Button>`. `createAgent` cannot see a plain `<a>`. `data-variant="solid"` on the `Button` marks the main action of the page.
 - **Theme** (`src/app.css`): these tokens are available:
   - the `--ui-*` tokens
@@ -203,7 +244,7 @@ Rules:
   - `--sous-page-width` and `--sous-gutter`
   - `--sous-tabbar-height`: keep fixed or sticky UI at the bottom above the phone tab bar
 
-  Phones are `(max-width: 40rem)`. `data-print-hide` removes an element from print. `.visually-hidden` hides text but keeps it for screen readers.
+  Phones are `(width <= 40rem)`. `data-print-hide` removes an element from print. `.visually-hidden` hides text but keeps it for screen readers.
 
 - After a mutation, call `refresh()` from `#lib/ui/kit.ts`. Then the page data and the sync indicator in the header update.
   - If the response already holds the new page data, put it in the page and call `refreshSync()` instead. It reruns only the root layout load (`depends('sous:sync')`). The page data stays the same, and the sync indicator updates. The shopping page does this.

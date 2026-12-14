@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { parseRecipe } from '#lib/server/cooklang/parse.ts';
 import { UNIT_STORAGE_KEY } from '#lib/ui/recipe-page.ts';
 import Page from './+page.svelte';
@@ -57,7 +57,7 @@ function show(data = pageData()) {
 function ingredients() {
 	return within(screen.getByRole('region', { name: 'Ingredients' }))
 		.getAllByRole('listitem')
-		.map((li) => li.textContent?.replaceAll(/\s+/g, ' ').trim());
+		.map((li) => li.textContent.replaceAll(/\s+/gv, ' ').trim());
 }
 
 async function openMenuItem(user: ReturnType<typeof userEvent.setup>, name: string) {
@@ -65,7 +65,7 @@ async function openMenuItem(user: ReturnType<typeof userEvent.setup>, name: stri
 	await user.click(await screen.findByRole('menuitem', { name }));
 }
 
-let fetch: ReturnType<typeof vi.fn>;
+let fetch: Mock<(url: string, init?: RequestInit) => Promise<Response>>;
 beforeEach(() => {
 	localStorage.clear();
 	fetch = vi.fn(async () => Response.json({}));
@@ -91,7 +91,7 @@ describe('recipe page', () => {
 	it('scales ingredient and in-step amounts with the servings', async () => {
 		const user = userEvent.setup();
 		show();
-		const servings = screen.getByRole('textbox', { name: 'Servings' }) as HTMLInputElement;
+		const servings = screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings' });
 		expect(servings.value).toBe('2');
 		await user.click(screen.getByRole('button', { name: 'More servings' }));
 		await user.click(screen.getByRole('button', { name: 'More servings' }));
@@ -115,7 +115,7 @@ describe('recipe page', () => {
 			expect(ingredients()).toEqual(['400 g flour', '500 ml milk']);
 		});
 		await rerender({ data: pageData(text, 3) });
-		expect((screen.getByRole('textbox', { name: 'Servings' }) as HTMLInputElement).value).toBe('4');
+		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings' }).value).toBe('4');
 		expect(ingredients()).toEqual(['400 g flour', '500 ml milk']);
 	});
 
@@ -127,13 +127,13 @@ describe('recipe page', () => {
 			expect(ingredients()).toEqual(['300 g flour', '375 ml milk']);
 		});
 		await rerender({ data: { ...pageData(), path: 'Breakfast/Waffles' } });
-		expect((screen.getByRole('textbox', { name: 'Servings' }) as HTMLInputElement).value).toBe('2');
+		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings' }).value).toBe('2');
 		expect(ingredients()).toEqual(['200 g flour', '250 ml milk']);
 	});
 
 	it('explains why a recipe without servings can’t be scaled', () => {
 		show(pageData('Whisk @flour{200%g}.'));
-		expect((screen.getByRole('textbox', { name: 'Servings' }) as HTMLInputElement).disabled).toBe(true);
+		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings' }).disabled).toBe(true);
 		expect(screen.getByText('This recipe doesn’t say how many it serves, so it can’t be scaled.')).toBeTruthy();
 		expect(screen.getByRole('link', { name: 'Cook' }).getAttribute('href')).toBe('/cook/Breakfast/Pancakes');
 	});
@@ -143,9 +143,9 @@ describe('recipe page', () => {
 		show();
 		await user.click(screen.getByRole('radio', { name: 'Imperial' }));
 		await waitFor(() => {
-			expect(ingredients()[1]).toMatch(/cup/);
+			expect(ingredients()[1]).toMatch(/cup/v);
 		});
-		expect(document.querySelector('.step')?.textContent).toMatch(/milk \(.*cup/);
+		expect(document.querySelector('.step')?.textContent).toMatch(/milk \(.*cup/v);
 		expect(localStorage.getItem(UNIT_STORAGE_KEY)).toBe('imperial');
 	});
 
@@ -155,7 +155,7 @@ describe('recipe page', () => {
 		await waitFor(() => {
 			expect(screen.getByRole('radio', { name: 'Imperial' }).getAttribute('aria-checked')).toBe('true');
 		});
-		expect(ingredients()[1]).toMatch(/cup/);
+		expect(ingredients()[1]).toMatch(/cup/v);
 	});
 
 	it('adds the chosen servings to the shopping list', async () => {
@@ -167,8 +167,11 @@ describe('recipe page', () => {
 		});
 		const [url, init] = fetch.mock.calls[0];
 		expect(url).toBe('/api/shopping');
-		expect(init.method).toBe('POST');
-		expect(JSON.parse(init.body)).toEqual({ action: 'add-recipes', recipes: [{ path: 'Breakfast/Pancakes', quantity: '4%servings' }] });
+		expect(init?.method).toBe('POST');
+		expect(JSON.parse(init?.body as string)).toEqual({
+			action: 'add-recipes',
+			recipes: [{ path: 'Breakfast/Pancakes', quantity: '4%servings' }]
+		});
 		expect(await screen.findByText('Added Pancakes to the shopping list')).toBeTruthy();
 		expect(screen.getByRole('link', { name: 'Open shopping list' }).getAttribute('href')).toBe('/shopping');
 	});
@@ -188,7 +191,7 @@ describe('recipe page', () => {
 		show(pageData(text, 3));
 		await user.click(screen.getByRole('button', { name: 'Add to plan' }));
 		const dialog = await screen.findByRole('dialog', { name: 'Plan Pancakes' });
-		expect((within(dialog).getByRole('textbox', { name: 'Servings to plan' }) as HTMLInputElement).value).toBe('3');
+		expect(within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Servings to plan' }).value).toBe('3');
 		await user.click(within(dialog).getByRole('combobox', { name: 'Meal' }));
 		await user.click(await screen.findByRole('option', { name: 'Lunch' }));
 		const date = within(dialog).getByRole('textbox', { name: 'Date' });
@@ -200,7 +203,7 @@ describe('recipe page', () => {
 		});
 		const [url, init] = fetch.mock.calls[0];
 		expect(url).toBe('/api/plan');
-		expect(JSON.parse(init.body)).toEqual({
+		expect(JSON.parse(init?.body as string)).toEqual({
 			action: 'add',
 			date: '2026-12-24',
 			label: 'Lunch',
@@ -222,7 +225,8 @@ describe('recipe page', () => {
 		await user.click(await screen.findByRole('option', { name: 'Something else…' }));
 		await user.type(within(dialog).getByRole('textbox', { name: 'Meal name' }), 'Tea: late');
 		await user.click(within(dialog).getByRole('button', { name: 'Plan meal' }));
-		expect((await within(dialog).findByRole('alert')).textContent).toBe('The meal name cannot contain @ or :.');
+		const alert = await within(dialog).findByRole('alert');
+		expect(alert.textContent).toBe('The meal name cannot contain @ or :.');
 		expect(fetch).not.toHaveBeenCalled();
 		expect(screen.getByRole('dialog', { name: 'Plan Pancakes' })).toBeTruthy();
 	});
@@ -255,7 +259,7 @@ describe('recipe page', () => {
 	it('shares through the share sheet', async () => {
 		const user = userEvent.setup();
 		const share = vi.fn(async () => {});
-		vi.stubGlobal('navigator', { ...navigator, share });
+		vi.stubGlobal('navigator', { share });
 		show();
 		await openMenuItem(user, 'Share');
 		await waitFor(() => {
@@ -294,7 +298,8 @@ describe('recipe page', () => {
 		await openMenuItem(user, 'Print');
 		expect(print).toHaveBeenCalled();
 		await user.click(screen.getByRole('button', { name: 'More actions' }));
-		expect((await screen.findByRole('menuitem', { name: 'History' })).getAttribute('href')).toBe('/history/Breakfast/Pancakes');
+		const history = await screen.findByRole('menuitem', { name: 'History' });
+		expect(history.getAttribute('href')).toBe('/history/Breakfast/Pancakes');
 	});
 
 	it('deletes only after confirming', async () => {
@@ -312,7 +317,7 @@ describe('recipe page', () => {
 		await openMenuItem(user, 'Delete');
 		dialog = await screen.findByRole('alertdialog', { name: 'Delete Pancakes?' });
 		const confirm = within(dialog).getByRole('button', { name: 'Delete forever' });
-		expect(confirm.getAttribute('data-agent-confirm')).toBe('Deletes the recipe Pancakes');
+		expect(confirm.dataset.agentConfirm).toBe('Deletes the recipe Pancakes');
 		await user.click(confirm);
 		await waitFor(() => {
 			expect(kit.navigate).toHaveBeenCalledWith('/');

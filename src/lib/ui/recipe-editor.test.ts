@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LONG, expectLinear } from '../../test/linear';
 import {
 	cleanFolder,
 	DRAFT_KEY,
@@ -175,24 +176,22 @@ describe('paths', () => {
 	});
 });
 
-function elapsed(run: () => unknown): number {
-	const start = performance.now();
-	run();
-	return performance.now() - start;
+function front(size: number) {
+	const blanks = ' \t'.repeat(size / 2);
+	return { blanks, text: `---\ntitle:${blanks}x${blanks}!\n---\n` };
 }
 
 describe('long lines', () => {
 	it('reads and sets a title on a 50,000 character line in linear time', () => {
-		const blanks = ' \t'.repeat(25_000);
-		const text = `---\ntitle:${blanks}x${blanks}!\n---\n`;
-		expect(elapsed(() => frontMatterTitle(text))).toBeLessThan(100);
+		expectLinear((size) => frontMatterTitle(front(size).text));
+		expectLinear((size) => setFrontMatterTitle(front(size).text, 'Tea'));
+		const { blanks, text } = front(LONG);
 		expect(frontMatterTitle(text)).toBe(`x${blanks}!`);
-		expect(elapsed(() => setFrontMatterTitle(text, 'Tea'))).toBeLessThan(100);
 	});
 
 	it('cleans a folder of 50,000 slashes in linear time', () => {
-		const slashes = '/'.repeat(50_000);
-		expect(elapsed(() => cleanFolder(`${slashes}a${slashes}b`))).toBeLessThan(100);
+		expectLinear((size) => cleanFolder(`${'/'.repeat(size)}a${'/'.repeat(size)}b`));
+		const slashes = '/'.repeat(LONG);
 		expect(cleanFolder(`${slashes}a${slashes}b${slashes}`)).toBe(`a${slashes}b`);
 	});
 });

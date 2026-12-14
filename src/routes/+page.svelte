@@ -25,7 +25,8 @@
 	const filter = $derived<LibraryFilter>({ query, folder: folder || null, tag: tag || null, sort: sort ?? 'title' });
 	const index = $derived(searchIndex(data.recipes));
 	const results = $derived(filterRecipes(index, filter));
-	const filtered = $derived(isFiltered(filter));
+	const space = ' ';
+	const hasFilter = $derived(isFiltered(filter));
 	const folders = $derived(folderOptions(data.folders, filter.folder));
 	const tags = $derived(withCurrent(allTags(data.recipes), filter.tag));
 	const folderItems = $derived([{ value: '', label: 'All folders' }, ...folders.map(({ value, label }) => ({ value, label }))]);
@@ -35,20 +36,20 @@
 	let ownNavigations = 0;
 
 	$effect(() => {
-		const next = parseLibraryParams(page.url.searchParams);
 		if (ownNavigations > 0) return;
+		const next = parseLibraryParams(page.url.searchParams);
 		query = next.query;
 		folder = next.folder ?? '';
 		tag = next.tag ?? '';
 		sort = next.sort;
 	});
 
-	async function show(next: LibraryFilter, replace: boolean) {
+	async function show(next: LibraryFilter, shouldReplace: boolean) {
 		const href = libraryHref(next);
 		if (href === `${page.url.pathname}${page.url.search}`) return;
 		ownNavigations++;
 		try {
-			await navigate(href, { replace, reset: false });
+			await navigate(href, { replace: shouldReplace, reset: false });
 		} finally {
 			ownNavigations--;
 		}
@@ -108,7 +109,7 @@
 						<SelectItem value="">All folders<SelectItemIndicator /></SelectItem>
 						{#each folders as option (option.value)}
 							<SelectItem value={option.value}>
-								{#if option.parent}<span class="parent">{option.parent} /</span>{' '}{/if}{option.name}<SelectItemIndicator />
+								{#if option.parent}<span class="parent">{option.parent} /</span>{space}{/if}{option.name}<SelectItemIndicator />
 							</SelectItem>
 						{/each}
 					</SelectContent>
@@ -155,7 +156,7 @@
 
 	<div class="summary">
 		<p class="count" aria-live="polite">{countLabel(results.length, data.recipes.length)}</p>
-		{#if filtered && results.length > 0}
+		{#if hasFilter && results.length > 0}
 			<Button onclick={clearFilters}>Clear filters</Button>
 		{/if}
 	</div>
@@ -220,7 +221,7 @@
 		list-style: none;
 	}
 
-	@media (max-width: 40rem) {
+	@media (width <= 40rem) {
 		.filters {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}

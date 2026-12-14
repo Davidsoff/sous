@@ -14,7 +14,7 @@
 	const photo = $derived(src && src !== failed ? src : null);
 </script>
 
-<div class="recipe-image" style:--aspect={aspect}>
+<div class="recipe-image" style:--sous-image-aspect={aspect}>
 	{#if photo}
 		<img src={photo} {alt} {loading} decoding="async" onerror={() => (failed = photo)} />
 	{:else}
@@ -28,7 +28,7 @@
 	.recipe-image {
 		position: relative;
 		overflow: hidden;
-		aspect-ratio: var(--aspect);
+		aspect-ratio: var(--sous-image-aspect);
 		border-radius: var(--ui-radius);
 		background: var(--ui-muted);
 	}

@@ -1,7 +1,7 @@
 import { parseRecipe } from '#lib/server/cooklang/parse.ts';
 import type { PageProps } from './$types';
 
-export const current = `---
+const current = `---
 title: Pancakes
 ---
 Whisk @flour{200%g} with @milk{300%ml}.
@@ -43,8 +43,11 @@ export function pageData(versions = history): PageProps['data'] {
 }
 
 export function revisions(url: string): Response {
-	const rev = new URL(url, 'http://x').searchParams.get('rev');
-	const text = rev === history[0].hash ? current : rev === history[1].hash ? older : null;
+	const { searchParams } = new URL(url, 'https://example.test');
+	const rev = searchParams.get('rev');
+	let text: string | null = null;
+	if (rev === history[0].hash) text = current;
+	else if (rev === history[1].hash) text = older;
 	return text === null
 		? Response.json({ message: 'Unknown version' }, { status: 404 })
 		: Response.json({ text, parsed: parseRecipe(text) });

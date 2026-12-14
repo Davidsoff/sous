@@ -57,7 +57,7 @@ function pageData(overrides: Partial<PageProps['data']> = {}): PageProps['data']
 }
 
 function shownTitles() {
-	return screen.queryAllByRole('article').map((card) => within(card).getByRole('heading', { level: 2 }).textContent?.trim());
+	return screen.queryAllByRole('article').map((card) => within(card).getByRole('heading', { level: 2 }).textContent.trim());
 }
 
 async function choose(label: string, option: string) {
@@ -132,7 +132,7 @@ describe('recipe library', () => {
 	it('restores the filters from the URL, as after a reload', () => {
 		nav.url = new URL('http://localhost/?q=spanish&folder=Soups&tag=vegan&sort=time');
 		render(Page, { data: pageData(), params: {}, form: undefined });
-		expect((screen.getByRole('searchbox', { name: 'Search recipes' }) as HTMLInputElement).value).toBe('spanish');
+		expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search recipes' }).value).toBe('spanish');
 		expect(screen.getByRole('combobox', { name: 'Folder' }).textContent).toContain('Soups');
 		expect(screen.getByRole('combobox', { name: 'Tag' }).textContent).toContain('vegan');
 		expect(screen.getByRole('combobox', { name: 'Sort by' }).textContent).toContain('Total time');
@@ -161,7 +161,7 @@ describe('recipe library', () => {
 
 		await userEvent.setup().click(screen.getByRole('button', { name: 'Clear filters' }));
 		expect(shownTitles()).toHaveLength(4);
-		expect((screen.getByRole('searchbox', { name: 'Search recipes' }) as HTMLInputElement).value).toBe('');
+		expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search recipes' }).value).toBe('');
 		expect(kit.navigate).toHaveBeenLastCalledWith('/', { replace: false, reset: false });
 	});
 

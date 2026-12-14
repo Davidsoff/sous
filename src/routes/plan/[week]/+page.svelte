@@ -2,7 +2,8 @@
 	import { onMount } from 'svelte';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { createDialogController } from '@ui-sdk/svelte/dialog';
-	import ConfirmDialog, { createConfirmDialog } from '#lib/components/ConfirmDialog.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import { createConfirmDialog } from '#lib/components/confirm-dialog.svelte.ts';
 	import Icon from '#lib/components/Icon.svelte';
 	import MoveMealDialog, { type MovePayload } from '#lib/components/MoveMealDialog.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -11,6 +12,7 @@
 	import { servingsLabel } from '#lib/cooklang/dinner.ts';
 	import { api, recipeUrl } from '#lib/ui/api.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
+	import { weekTitle } from '#lib/cooklang/calendar.ts';
 	import {
 		currentWeek,
 		dinnerServingsBody,
@@ -21,8 +23,7 @@
 		planUrl,
 		plannedCount,
 		shortDate,
-		weekRange,
-		weekTitle
+		weekRange
 	} from '#lib/ui/plan.ts';
 	import type { PageProps } from './$types';
 
@@ -133,13 +134,13 @@
 		<h2 id="other-days">Other days in this plan</h2>
 		<p class="hint">These days in {view.file} aren't in {title}. Edit the file to change them.</p>
 		<ul>
-			{#each view.other as day, d (`${d}-${day.date ?? day.name}`)}
+			{#each view.other as day, d (`${String(d)}-${day.date ?? day.name ?? ''}`)}
 				<li>
 					<h3>{[day.name, day.date ? shortDate(day.date) : null].filter(Boolean).join(' ') || 'No day given'}</h3>
-					{#each day.meals as meal, m (`${m}-${meal.label}`)}
+					{#each day.meals as meal, m (`${String(m)}-${meal.label ?? ''}`)}
 						<p>
 							<span class="label">{mealHeading(meal.label)}:</span>
-							{#each meal.entries as entry, e (`${e}-${entry.path ?? entry.name}`)}
+							{#each meal.entries as entry, e (`${String(e)}-${entry.path ?? entry.name}`)}
 								{const amount = $derived(entryAmount(entry.kind, entry.quantity, entry.path ? (servingsOf.get(entry.path) ?? null) : null))}
 								{#if e > 0},{/if}
 								{#if entry.kind === 'recipe' && entry.found && entry.path}
@@ -187,6 +188,11 @@
 		width: 8.5rem;
 	}
 
+	.hint,
+	.amount {
+		color: var(--ui-muted-foreground);
+	}
+
 	.dinner-week .hint {
 		font-size: 0.875rem;
 	}
@@ -197,13 +203,13 @@
 		grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
 	}
 
-	@media (min-width: 72rem) {
+	@media (width >= 72rem) {
 		.week {
 			grid-template-columns: repeat(7, minmax(0, 1fr));
 		}
 	}
 
-	@media (max-width: 40rem) {
+	@media (width <= 40rem) {
 		.week {
 			grid-template-columns: minmax(0, 1fr);
 		}
@@ -213,11 +219,6 @@
 		display: grid;
 		gap: 0.5rem;
 		margin-top: 2rem;
-	}
-
-	.hint,
-	.amount {
-		color: var(--ui-muted-foreground);
 	}
 
 	.other ul {

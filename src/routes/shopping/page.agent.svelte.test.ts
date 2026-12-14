@@ -4,7 +4,6 @@ import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, expect, test, vi } from 'vitest';
 import Page from './+page.svelte';
-import type { PageProps } from './$types';
 import { atHomeView, pageData, shoppingView } from './fixtures';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}), refreshSync: vi.fn(async () => {}) }));
@@ -14,13 +13,19 @@ afterEach(() => {
 	toast.dismiss();
 });
 
+function bodyOf(call: [string, RequestInit?]): unknown {
+	const body = call[1]?.body;
+	return JSON.parse(typeof body === 'string' ? body : '');
+}
+
 let isApprove = false;
 const agent = createAgent({ allow: (step) => !step.confirm || isApprove });
 
 test('an agent can check off an item, add one and change servings', async () => {
 	const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
 		const view = shoppingView();
-		if (JSON.parse(String(init?.body)).action === 'check') view.groups[0].rows[1].checked = true;
+		if ((JSON.parse(typeof init?.body === 'string' ? init.body : '') as { action: string }).action === 'check')
+			view.groups[0].rows[1].checked = true;
 		return Response.json(view);
 	});
 	vi.stubGlobal('fetch', fetch);
@@ -57,7 +62,7 @@ test('an agent can check off an item, add one and change servings', async () => 
 	await waitFor(() => {
 		expect(fetch).toHaveBeenCalledTimes(2);
 	});
-	const bodies = fetch.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+	const bodies = fetch.mock.calls.map(([, init]) => JSON.parse(typeof init?.body === 'string' ? init.body : '') as unknown);
 	expect(bodies).toEqual([
 		{ action: 'check', names: ['Potatoes'], checked: true },
 		{ action: 'add-items', items: ['6 eggs'] }
@@ -69,7 +74,7 @@ test('an agent can check off an item, add one and change servings', async () => 
 	await waitFor(() => {
 		expect(fetch).toHaveBeenCalledTimes(3);
 	});
-	expect(JSON.parse(String(fetch.mock.calls[2][1]?.body))).toEqual({ action: 'update', index: 0, quantity: '8%servings' });
+	expect(bodyOf(fetch.mock.calls[2])).toEqual({ action: 'update', index: 0, quantity: '8%servings' });
 });
 
 test('an agent can open Already at home and check off a shopping item in it', async () => {
@@ -138,7 +143,8 @@ for (const removal of removals) {
 		const opened = await agent.act({ steps: [removal.open] });
 		expect(opened.ok, opened.error?.message).toBe(true);
 		const confirm = { steps: [{ ref: removal.dialog, action: 'press', args: [removal.confirm] }] };
-		expect((await agent.act(confirm)).ok).toBe(false);
+		const refused = await agent.act(confirm);
+		expect(refused.ok).toBe(false);
 		expect(fetch).not.toHaveBeenCalled();
 
 		isApprove = true;
@@ -147,7 +153,7 @@ for (const removal of removals) {
 		await waitFor(() => {
 			expect(fetch).toHaveBeenCalledTimes(1);
 		});
-		expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual(removal.body);
+		expect(bodyOf(fetch.mock.calls[0])).toEqual(removal.body);
 	});
 }
 
@@ -161,7 +167,8 @@ test('an agent needs a person to clear the list', async () => {
 	const opened = await agent.act({ steps: [{ ref: 'Clear list', action: 'press' }] });
 	expect(opened.ok, opened.error?.message).toBe(true);
 	const clear = { steps: [{ ref: 'Clear the shopping list?', action: 'press', args: ['Clear everything'] }] };
-	expect((await agent.act(clear)).ok).toBe(false);
+	const refused = await agent.act(clear);
+	expect(refused.ok).toBe(false);
 	expect(fetch).not.toHaveBeenCalled();
 
 	isApprove = true;

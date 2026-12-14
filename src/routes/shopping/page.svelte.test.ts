@@ -5,7 +5,6 @@ import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ShoppingView } from '#lib/server/services/shopping.ts';
 import Page from './+page.svelte';
-import type { PageProps } from './$types';
 import { atHomeView, pageData, shoppingView } from './fixtures';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}), refreshSync: vi.fn(async () => {}) }));
@@ -20,9 +19,10 @@ afterEach(() => {
 type Reply = ShoppingView | Promise<Response> | { status: number; message: string };
 
 function stubFetch(...replies: Reply[]) {
-	const queue = [...replies];
+	let served = 0;
 	const fetch = vi.fn(async (_url: string, _init?: RequestInit) => {
-		const reply = queue.shift() ?? shoppingView();
+		const reply = replies.at(served) ?? shoppingView();
+		served += 1;
 		if (reply instanceof Promise) return reply;
 		if ('status' in reply) return Response.json({ message: reply.message }, { status: reply.status });
 		return Response.json(reply);
@@ -31,9 +31,9 @@ function stubFetch(...replies: Reply[]) {
 	return fetch;
 }
 
-function sent(fetch: ReturnType<typeof stubFetch>, call = 0) {
-	const [url, init] = fetch.mock.calls[call];
-	return { url, method: init?.method, body: JSON.parse(String(init?.body)) };
+function sent(fetch: ReturnType<typeof stubFetch>) {
+	const [url, init] = fetch.mock.calls[0];
+	return { url, method: init?.method, body: JSON.parse(typeof init?.body === 'string' ? init.body : '') as unknown };
 }
 
 function show(view = shoppingView()) {
@@ -55,7 +55,7 @@ const rowNames = (group: string) => {
 		.getAllByRole('checkbox')
 		.map(
 			(box) =>
-				`${box.closest('li')?.querySelector('[data-slot="field-label"]')?.textContent?.trim()}${box.getAttribute('aria-checked') === 'true' ? '+' : ''}`
+				`${box.closest('li')?.querySelector('[data-slot="field-label"]')?.textContent.trim() ?? ''}${box.getAttribute('aria-checked') === 'true' ? '+' : ''}`
 		);
 };
 
@@ -82,8 +82,8 @@ describe('shopping list page', () => {
 
 	it('checks an item off right away and saves it', async () => {
 		const user = userEvent.setup();
-		let respond: (response: Response) => void = () => {};
-		const fetch = stubFetch(new Promise<Response>((resolve) => (respond = resolve)));
+		const respond = Promise.withResolvers<Response>();
+		const fetch = stubFetch(respond.promise);
 		show();
 		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
 		expect(rowNames('Produce')).toEqual(['Carrots+', 'Potatoes+']);
@@ -92,7 +92,7 @@ describe('shopping list page', () => {
 
 		const saved = shoppingView();
 		saved.groups[0].rows[1].checked = true;
-		respond(Response.json(saved));
+		respond.resolve(Response.json(saved));
 		await waitFor(() => {
 			expect(kit.refreshSync).toHaveBeenCalled();
 		});
@@ -103,18 +103,18 @@ describe('shopping list page', () => {
 
 	it('takes a full refresh, not an old view, when two check-offs overlap', async () => {
 		const user = userEvent.setup();
-		let first: (response: Response) => void = () => {};
-		let second: (response: Response) => void = () => {};
-		stubFetch(new Promise<Response>((resolve) => (first = resolve)), new Promise<Response>((resolve) => (second = resolve)));
+		const first = Promise.withResolvers<Response>();
+		const second = Promise.withResolvers<Response>();
+		stubFetch(first.promise, second.promise);
 		show();
 		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
 		await user.click(screen.getByRole('checkbox', { name: 'Milk' }));
 
-		second(Response.json(shoppingView({ warnings: ['Second view'] })));
+		second.resolve(Response.json(shoppingView({ warnings: ['Second view'] })));
 		await waitFor(() => {
 			expect(kit.refresh).toHaveBeenCalledTimes(1);
 		});
-		first(Response.json(shoppingView({ warnings: ['First view'] })));
+		first.resolve(Response.json(shoppingView({ warnings: ['First view'] })));
 		await waitFor(() => {
 			expect(kit.refresh).toHaveBeenCalledTimes(2);
 		});
@@ -125,18 +125,18 @@ describe('shopping list page', () => {
 
 	it('takes a full refresh when the earlier of two overlapping check-offs finishes first', async () => {
 		const user = userEvent.setup();
-		let first: (response: Response) => void = () => {};
-		let second: (response: Response) => void = () => {};
-		stubFetch(new Promise<Response>((resolve) => (first = resolve)), new Promise<Response>((resolve) => (second = resolve)));
+		const first = Promise.withResolvers<Response>();
+		const second = Promise.withResolvers<Response>();
+		stubFetch(first.promise, second.promise);
 		show();
 		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
 		await user.click(screen.getByRole('checkbox', { name: 'Milk' }));
 
-		first(Response.json(shoppingView({ warnings: ['First view'] })));
+		first.resolve(Response.json(shoppingView({ warnings: ['First view'] })));
 		await waitFor(() => {
 			expect(kit.refresh).toHaveBeenCalledTimes(1);
 		});
-		second(Response.json(shoppingView({ warnings: ['Second view'] })));
+		second.resolve(Response.json(shoppingView({ warnings: ['Second view'] })));
 		await waitFor(() => {
 			expect(kit.refresh).toHaveBeenCalledTimes(2);
 		});
@@ -277,7 +277,7 @@ describe('shopping list page', () => {
 		await user.click(screen.getByRole('button', { name: 'Remove Beef stew' }));
 		expect(await screen.findByRole('alertdialog', { name: 'Remove Beef stew from the list?' })).toBeTruthy();
 		const confirm = screen.getByRole('button', { name: 'Remove from list' });
-		expect(confirm.getAttribute('data-agent-confirm')).toBe('Removes Beef stew and its ingredients from the shopping list');
+		expect(confirm.dataset.agentConfirm).toBe('Removes Beef stew and its ingredients from the shopping list');
 		await user.click(confirm);
 		await waitFor(() => {
 			expect(fetch).toHaveBeenCalledTimes(1);
@@ -301,7 +301,7 @@ describe('shopping list page', () => {
 		await user.click(await screen.findByRole('menuitem', { name: 'Remove from list' }));
 		expect(await screen.findByRole('alertdialog', { name: 'Remove Milk from the list?' })).toBeTruthy();
 		const confirm = screen.getByRole('button', { name: 'Remove item' });
-		expect(confirm.getAttribute('data-agent-confirm')).toBe('Removes Milk from the shopping list');
+		expect(confirm.dataset.agentConfirm).toBe('Removes Milk from the shopping list');
 		await user.click(confirm);
 		await waitFor(() => {
 			expect(fetch).toHaveBeenCalledTimes(1);
@@ -338,8 +338,8 @@ describe('shopping list page', () => {
 		show(view);
 		const listed = within(screen.getByRole('region', { name: 'On this list' }));
 		expect(listed.getByRole('link', { name: 'Open Week 49, 2026 in planner' }).getAttribute('href')).toBe('/plan/2026-W49');
-		expect(listed.getAllByRole('link', { name: /in planner/ })).toHaveLength(1);
-		expect(listed.getAllByRole('textbox', { name: /^Servings for/ })).toHaveLength(1);
+		expect(listed.getAllByRole('link', { name: /in planner/v })).toHaveLength(1);
+		expect(listed.getAllByRole('textbox', { name: /^Servings for/v })).toHaveLength(1);
 	});
 
 	it('moves an item to another aisle', async () => {
@@ -360,7 +360,7 @@ describe('shopping list page', () => {
 		});
 		const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
 		expect(url).toBe('/api/pantry');
-		expect(JSON.parse(String(init.body))).toEqual({ action: 'set-aisle', ingredient: 'Milk', aisle: 'Fridge' });
+		expect(JSON.parse(init.body as string)).toEqual({ action: 'set-aisle', ingredient: 'Milk', aisle: 'Fridge' });
 		expect(await screen.findByText('Moved Milk to Fridge')).toBeTruthy();
 		expect(kit.refresh).toHaveBeenCalled();
 		expect(kit.refreshSync).not.toHaveBeenCalled();
@@ -383,7 +383,7 @@ describe('shopping list page', () => {
 		expect(
 			within(dialog)
 				.getAllByRole('option')
-				.map((option) => option.textContent?.trim())
+				.map((option) => option.textContent.trim())
 		).toEqual(['Produce', 'Dairy', 'Bakery']);
 	});
 
@@ -399,7 +399,7 @@ describe('shopping list page', () => {
 		const dialog = await screen.findByRole('alertdialog', { name: 'Remove the checked items?' });
 		expect(within(dialog).getByText('This removes 1 checked item from the list.')).toBeTruthy();
 		const confirm = screen.getByRole('button', { name: 'Remove checked items' });
-		expect(confirm.getAttribute('data-agent-confirm')).toBe('Removes every checked item from the shopping list');
+		expect(confirm.dataset.agentConfirm).toBe('Removes every checked item from the shopping list');
 		await user.click(confirm);
 		await waitFor(() => {
 			expect(fetch).toHaveBeenCalledTimes(1);
@@ -431,7 +431,7 @@ describe('shopping list page', () => {
 		await user.click(screen.getByRole('button', { name: 'Clear list' }));
 		expect(await screen.findByRole('alertdialog', { name: 'Clear the shopping list?' })).toBeTruthy();
 		const confirm = screen.getByRole('button', { name: 'Clear everything' });
-		expect(confirm.getAttribute('data-agent-confirm')).toBe('Removes every recipe and item from the shopping list');
+		expect(confirm.dataset.agentConfirm).toBe('Removes every recipe and item from the shopping list');
 		await user.click(confirm);
 		await waitFor(() => {
 			expect(fetch).toHaveBeenCalled();
@@ -460,7 +460,7 @@ describe('shopping list page', () => {
 		expect(screen.getByRole('link', { name: 'Browse recipes' }).getAttribute('href')).toBe('/');
 		expect(screen.getByRole('link', { name: 'Open the planner' }).getAttribute('href')).toBe('/plan');
 		expect(screen.queryByRole('button', { name: 'Clear list' })).toBeNull();
-		expect(screen.queryByText(/left to buy/)).toBeNull();
+		expect(screen.queryByText(/left to buy/v)).toBeNull();
 		expect(screen.getByRole('textbox', { name: 'Add items' })).toBeTruthy();
 	});
 
@@ -478,10 +478,10 @@ describe('shopping list page', () => {
 
 	it('refreshes when the window gets focus, but not while a check-off is saving', async () => {
 		const user = userEvent.setup();
-		let respond: (response: Response) => void = () => {};
-		stubFetch(new Promise<Response>((resolve) => (respond = resolve)));
+		const respond = Promise.withResolvers<Response>();
+		stubFetch(respond.promise);
 		show();
-		globalThis.dispatchEvent(new Event('focus'));
+		dispatchEvent(new Event('focus'));
 		expect(kit.refresh).toHaveBeenCalledTimes(1);
 		await waitFor(() => {
 			expect(kit.refresh.mock.results[0]).toBeTruthy();
@@ -490,9 +490,9 @@ describe('shopping list page', () => {
 		kit.refresh.mockClear();
 
 		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
-		globalThis.dispatchEvent(new Event('focus'));
+		dispatchEvent(new Event('focus'));
 		expect(kit.refresh).not.toHaveBeenCalled();
-		respond(Response.json(shoppingView()));
+		respond.resolve(Response.json(shoppingView()));
 		await waitFor(() => {
 			expect(kit.refreshSync).toHaveBeenCalledTimes(1);
 		});

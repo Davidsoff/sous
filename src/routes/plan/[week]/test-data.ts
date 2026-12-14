@@ -4,7 +4,7 @@ import type { PageProps } from './$types';
 
 const servings = (n: number) => ({ value: { kind: 'number' as const, value: n }, unit: 'servings', scalable: true });
 
-export const recipes: PlanRecipe[] = [
+const recipes: PlanRecipe[] = [
 	{
 		path: 'Mains/Pasta',
 		title: 'Pasta',
@@ -74,7 +74,7 @@ export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 	};
 }
 
-export function pageData(view: WeekView = weekView()): PageProps['data'] {
+function pageData(view: WeekView = weekView()): PageProps['data'] {
 	return {
 		user: { name: 'Ada Lovelace', email: 'ada@example.com' },
 		aiEnabled: false,

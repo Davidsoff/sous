@@ -94,7 +94,7 @@
 		align-items: start;
 	}
 
-	@media (max-width: 48rem) {
+	@media (width <= 48rem) {
 		.recipe-body {
 			grid-template-columns: 1fr;
 		}
@@ -120,6 +120,19 @@
 		border: 1px solid var(--ui-border);
 		border-radius: calc(var(--ui-radius) * 2);
 		background: var(--sous-surface);
+	}
+
+	.cookware-list {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.375rem;
+	}
+
+	.cookware-list li {
+		padding: 0.125rem 0.625rem;
+		border-radius: 999px;
+		background: var(--ui-muted);
+		font-size: 0.875rem;
 	}
 
 	.ingredient-list li {
@@ -165,19 +178,6 @@
 		font: inherit;
 		text-decoration: underline;
 		text-underline-offset: 0.2em;
-	}
-
-	.cookware-list {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.375rem;
-	}
-
-	.cookware-list li {
-		padding: 0.125rem 0.625rem;
-		border-radius: 999px;
-		background: var(--ui-muted);
-		font-size: 0.875rem;
 	}
 
 	.step {
@@ -229,7 +229,7 @@
 		.number {
 			background: none;
 			color: inherit;
-			border: 1px solid currentColor;
+			border: 1px solid currentcolor;
 		}
 	}
 </style>

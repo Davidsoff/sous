@@ -15,5 +15,5 @@ test('an agent can set the servings', async () => {
 
 	const result = await agent.act({ steps: [{ ref: 'Servings for Soup', action: 'setValue', args: [6] }] });
 	expect(result.ok, result.error?.message).toBe(true);
-	expect(agent.snapshot().find((entry) => entry.label === 'Servings for Soup')?.['value']).toBe(6);
+	expect(agent.snapshot().find((entry) => entry.label === 'Servings for Soup')?.value).toBe(6);
 });

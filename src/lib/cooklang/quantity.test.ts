@@ -1,4 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
+import { expectLinear } from '../../test/linear';
 import {
 	addQuantities,
 	convertQuantity,
@@ -398,18 +399,10 @@ describe('formatClock', () => {
 	});
 });
 
-const LONG = 50_000;
-
-const isFast = (run: () => unknown): boolean => {
-	const start = performance.now();
-	run();
-	return performance.now() - start < 100;
-};
-
 describe('linear time on long text', () => {
 	it('parses amounts and ranges', () => {
-		expect(isFast(() => parseAmount(`${'1'.repeat(LONG)} x`))).toBe(true);
-		expect(isFast(() => parseQuantity(`${'1 '.repeat(LONG / 2)}-x`))).toBe(true);
+		expectLinear((n) => parseAmount(`${'1'.repeat(n)} x`));
+		expectLinear((n) => parseQuantity(`${'1 '.repeat(n / 2)}-x`));
 	});
 });
 

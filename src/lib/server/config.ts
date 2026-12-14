@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { Author } from './git';
 
 type AuthMode = 'forward-auth' | 'none';
@@ -58,6 +59,23 @@ function text(env: Environment, key: string): string | null {
 	return value === '' ? null : value;
 }
 
+function secret(env: Environment, key: string): string | null {
+	const fileKey = `${key}_FILE`;
+	const path = text(env, fileKey);
+	const value = text(env, key);
+	if (path === null) return value;
+	if (value !== null) throw new ConfigError(`Set only one of ${key} and ${fileKey}`);
+	let content: string;
+	try {
+		content = readFileSync(path, 'utf8');
+	} catch (error) {
+		throw new ConfigError(`${fileKey} cannot be read: ${path}`, { cause: error });
+	}
+	const trimmed = content.trim();
+	if (trimmed === '') throw new ConfigError(`${fileKey} is empty: ${path}`);
+	return trimmed;
+}
+
 function number(env: Environment, key: string, fallback: number): number {
 	const value = text(env, key);
 	if (value === null) return fallback;
@@ -83,14 +101,16 @@ export function loadConfig(env: Environment): AppConfig {
 		throw new ConfigError('AUTH_MODE must be "forward-auth" or "none"');
 	}
 	const developmentId = text(env, 'DEV_USER') ?? 'cook';
+	const sshKeyFile = text(env, 'GIT_SSH_KEY_FILE');
 	return {
 		git: {
 			dir: text(env, 'RECIPES_DIR') ?? './data/recipes',
 			remote: text(env, 'GIT_REMOTE_URL'),
 			branch: text(env, 'GIT_BRANCH') ?? 'main',
-			token: text(env, 'GIT_TOKEN'),
+			// git.ts prefers the SSH key, so GIT_TOKEN_FILE is not read when a key is set
+			token: sshKeyFile === null ? secret(env, 'GIT_TOKEN') : text(env, 'GIT_TOKEN'),
 			tokenUser: text(env, 'GIT_TOKEN_USER') ?? 'x-access-token',
-			sshKeyFile: text(env, 'GIT_SSH_KEY_FILE'),
+			sshKeyFile,
 			knownHostsFile: text(env, 'GIT_KNOWN_HOSTS_FILE'),
 			committer: {
 				name: text(env, 'GIT_COMMITTER_NAME') ?? 'Sous',
@@ -115,7 +135,7 @@ export function loadConfig(env: Environment): AppConfig {
 			model: text(env, 'LLM_MODEL'),
 			visionModel: text(env, 'LLM_VISION_MODEL'),
 			baseUrl: text(env, 'LLM_BASE_URL'),
-			apiKey: text(env, 'LLM_API_KEY'),
+			apiKey: secret(env, 'LLM_API_KEY'),
 			maxOutputTokens: number(env, 'LLM_MAX_OUTPUT_TOKENS', 16_000)
 		},
 		plansDir: text(env, 'PLANS_DIR') ?? 'Plans',

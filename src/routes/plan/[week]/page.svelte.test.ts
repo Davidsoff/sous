@@ -25,7 +25,7 @@ afterEach(() => {
 
 function sent(): { url: string; body: Record<string, unknown> } {
 	const [url, init] = fetch.mock.calls.at(-1) as [string, RequestInit];
-	return { url, body: JSON.parse(String(init.body)) };
+	return { url, body: JSON.parse(typeof init.body === 'string' ? init.body : '') as Record<string, unknown> };
 }
 
 function show(view = weekView()) {
@@ -42,12 +42,12 @@ describe('week plan page', () => {
 		for (const day of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']) {
 			expect(screen.getByRole('region', { name: new RegExp(`^${day}`) })).toBeTruthy();
 		}
-		const today = screen.getByRole('region', { name: /^Wednesday/ });
+		const today = screen.getByRole('region', { name: /^Wednesday/v });
 		expect(today.getAttribute('aria-current')).toBe('date');
 		expect(within(today).getByText('Today')).toBeTruthy();
-		expect(screen.getByRole('region', { name: /^Tuesday/ }).getAttribute('aria-current')).toBeNull();
+		expect(screen.getByRole('region', { name: /^Tuesday/v }).getAttribute('aria-current')).toBeNull();
 
-		const tuesday = within(screen.getByRole('region', { name: /^Tuesday/ }));
+		const tuesday = within(screen.getByRole('region', { name: /^Tuesday/v }));
 		expect(tuesday.getByRole('heading', { level: 3, name: 'Dinner' })).toBeTruthy();
 		expect(tuesday.getByRole('heading', { level: 3, name: 'Meal' })).toBeTruthy();
 		expect(tuesday.getByRole('link', { name: 'Pasta' }).getAttribute('href')).toBe('/recipes/Mains/Pasta');
@@ -202,8 +202,8 @@ describe('week plan page', () => {
 		show();
 		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Dinner servings for this week' }).value).toBe('4');
 		expect(screen.getByText('Every dinner recipe this week uses this number. Change a single day on its card.')).toBeTruthy();
-		expect(within(screen.getByRole('region', { name: /^Friday/ })).getByText('Dinner for 6 (changed)')).toBeTruthy();
-		expect(within(screen.getByRole('region', { name: /^Monday/ })).getByText('Dinner for 4')).toBeTruthy();
+		expect(within(screen.getByRole('region', { name: /^Friday/v })).getByText('Dinner for 6 (changed)')).toBeTruthy();
+		expect(within(screen.getByRole('region', { name: /^Monday/v })).getByText('Dinner for 4')).toBeTruthy();
 		expect(screen.getByRole('button', { name: 'Change dinner on Sunday' })).toBeTruthy();
 	});
 

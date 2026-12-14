@@ -5,7 +5,6 @@ import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, expect, test, vi } from 'vitest';
 import { UNIT_STORAGE_KEY } from '#lib/ui/recipe-page.ts';
 import Page from './+page.svelte';
-import type { PageProps } from './$types';
 import { householdView, pageData, pantryView } from './fixtures';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
@@ -20,11 +19,11 @@ const agent = createAgent({ allow: () => true });
 
 test('an agent can edit and save the aisles, choose default units and sync', async () => {
 	const text = '[Produce]\ntomato\n[Dairy]\nmilk\n';
-	const fetch = vi.fn(async (url: string) =>
-		Response.json(
+	const fetch = vi.fn(async (url: string) => {
+		return Response.json(
 			url === '/api/sync' ? { remote: true, lastSync: null, lastError: null, pendingChanges: 0, syncing: false } : pantryView(text, 2)
-		)
-	);
+		);
+	});
 	vi.stubGlobal('fetch', fetch);
 	render(OverlayHost);
 	render(Page, { data: pageData(), params: {}, form: undefined });

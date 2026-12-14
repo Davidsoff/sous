@@ -63,21 +63,24 @@
 		void importPage();
 	});
 
+	async function openDraft(draft: Draft, signal: AbortSignal) {
+		if (signal.aborted) return;
+		if (!storeDraft(sessionStorage, draft)) {
+			failure = {
+				title: 'Couldn’t open the draft',
+				message: 'This browser won’t keep the imported recipe. Allow site storage and try again.'
+			};
+			return;
+		}
+		await navigate('/new?draft=1', { replace: isFromShare });
+	}
+
 	async function run(request: (signal: AbortSignal) => Promise<Draft>) {
 		const current = new AbortController();
 		controller = current;
 		failure = null;
 		try {
-			const draft = await request(current.signal);
-			if (current.signal.aborted) return;
-			if (!storeDraft(sessionStorage, draft)) {
-				failure = {
-					title: 'Couldn’t open the draft',
-					message: 'This browser won’t keep the imported recipe. Allow site storage and try again.'
-				};
-				return;
-			}
-			await navigate('/new?draft=1', { replaceState: isFromShare });
+			await openDraft(await request(current.signal), current.signal);
 		} catch (error) {
 			if (!isAbort(error) && !current.signal.aborted) failure = { title: importErrorTitle(error), message: errorMessage(error) };
 		} finally {
@@ -141,7 +144,7 @@
 		const isTooMany = rejected.some((entry) => entry.reasons.includes('too-many-files'));
 		const names = rejected.map((entry) => entry.file.name).join(', ');
 		photoProblem = isTooMany
-			? `Add at most ${MAX_IMPORT_PHOTOS} photos. Left out: ${names}`
+			? `Add at most ${String(MAX_IMPORT_PHOTOS)} photos. Left out: ${names}`
 			: `Only JPEG, PNG, WebP or HEIC photos can be imported. Left out: ${names}`;
 	}
 </script>
@@ -152,7 +155,7 @@
 />
 
 <div class="import">
-	<Tabs bind:value={() => tab, (next) => (tab = next ?? 'web')}>
+	<Tabs bind:value={() => tab, (next: ImportSource | null) => (tab = next ?? 'web')}>
 		<TabsList aria-label="Import from">
 			<TabsTab value="web" disabled={busy}>Web page</TabsTab>
 			<TabsTab value="text" disabled={busy}>Text</TabsTab>

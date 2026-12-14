@@ -92,7 +92,7 @@
 			<div>
 				<FieldLabel>Pantry subtraction</FieldLabel>
 				<FieldDescription>
-					When it is on, Sous takes the pantry quantities off the shopping items from recipes and week plans. When it is off, the pantry
+					When it is on, Sous takes the pantry quantities off the shopping items from recipes and week menus. When it is off, the pantry
 					only adds a note to each shopping item.
 				</FieldDescription>
 			</div>
@@ -228,7 +228,7 @@
 		color: var(--ui-destructive);
 	}
 
-	@media (max-width: 40rem) {
+	@media (width <= 40rem) {
 		dl {
 			grid-template-columns: minmax(0, 1fr);
 			gap: 0.25rem;

@@ -1,4 +1,5 @@
 import { generateText } from 'ai';
+import { expectLinear } from '../../../test/linear';
 import { MockLanguageModelV4 } from 'ai/test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { askForCooklang, createModel, createModels, extractCooklang, parseModelSpec, problems } from './llm';
@@ -107,10 +108,8 @@ describe('extractCooklang', () => {
 		expect(extractCooklang('a```b\nc```d```')).toBe('c\n');
 	});
 
-	it('reads 50,000 backticks in under 100 ms', () => {
-		const start = performance.now();
-		extractCooklang('`'.repeat(50_000));
-		expect(performance.now() - start).toBeLessThan(100);
+	it('reads 50,000 backticks in linear time', () => {
+		expectLinear((size) => extractCooklang('`'.repeat(size)));
 	});
 });
 

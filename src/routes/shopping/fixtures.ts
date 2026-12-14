@@ -1,7 +1,7 @@
 import type { ShoppingRow } from '#lib/cooklang/shopping-list.ts';
 import type { ShoppingView } from '#lib/server/services/shopping.ts';
 
-export function row(name: string, extra: Partial<ShoppingRow> = {}): ShoppingRow {
+function row(name: string, extra: Partial<ShoppingRow> = {}): ShoppingRow {
 	return {
 		key: name.toLowerCase(),
 		name,

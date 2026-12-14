@@ -15,7 +15,7 @@
 		text: string;
 		title: string;
 		parsed?: ParsedRecipe | null;
-		error?: string | undefined;
+		error?: string;
 		onTextChange: (text: string) => void;
 	}
 
@@ -166,7 +166,7 @@
 		font-weight: 600;
 	}
 
-	@media (min-width: 40.0625rem) {
+	@media (width >= 40.0625rem) {
 		:global(.workspace) {
 			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 			align-items: start;
@@ -188,7 +188,7 @@
 		}
 	}
 
-	@media (max-width: 40rem) {
+	@media (width <= 40rem) {
 		:global(.workspace .views) {
 			display: flex;
 		}

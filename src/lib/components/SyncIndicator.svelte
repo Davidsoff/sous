@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button } from '@ui-sdk/svelte/button';
-	import Icon, { type IconName } from './Icon.svelte';
+	import Icon from './Icon.svelte';
+	import type { IconName } from './icon-paths';
 	import { api } from '../ui/api';
 	import { watchOnline } from '../ui/offline';
 	import { syncIndicator, watchSync, type SyncState, type SyncTone } from '../ui/shell';
@@ -77,7 +78,7 @@
 		color: var(--sous-success);
 	}
 
-	@media (max-width: 40rem) {
+	@media (width <= 40rem) {
 		.sync {
 			width: calc(var(--ui-spacing) * 9);
 			padding: 0;

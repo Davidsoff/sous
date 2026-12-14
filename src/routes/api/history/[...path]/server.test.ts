@@ -24,10 +24,12 @@ async function event(rev: string | null) {
 describe('GET /api/history/[...path]', () => {
 	it('lists the history and reads an old version', async () => {
 		const { head, event: list } = await event(null);
-		const { history } = await (await GET(list)).json();
-		expect(history.map((entry: { hash: string }) => entry.hash)).toEqual([head]);
+		const listed = await GET(list);
+		const { history } = (await listed.json()) as { history: { hash: string }[] };
+		expect(history.map((entry) => entry.hash)).toEqual([head]);
 		const read = { ...list, url: new URL(`http://sous.test/api/history/Pasta?rev=${head}`) } as Event;
-		const version = await (await GET(read)).json();
+		const response = await GET(read);
+		const version = (await response.json()) as { text: string; parsed: { ingredients: { name: string }[] } };
 		expect(version.text).toBe('Boil @water{1%l}.\n');
 		expect(version.parsed.ingredients[0].name).toBe('water');
 	});
@@ -37,7 +39,12 @@ describe('GET /api/history/[...path]', () => {
 		['0123456789abcdef0123456789abcdef01234567', 'This version of the recipe does not exist']
 	])('answers 400 for the revision %s', async (rev, message) => {
 		const { event: read } = await event(rev);
-		const thrown = await Promise.resolve(GET(read)).catch((error: unknown) => error);
+		let thrown: unknown;
+		try {
+			thrown = await GET(read);
+		} catch (error) {
+			thrown = error;
+		}
 		expect(statusFor(thrown)).toBe(400);
 		expect(messageFor(thrown)).toBe(message);
 	});

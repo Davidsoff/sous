@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { load } from './+page.server';
 
-type Event = Parameters<typeof load>[0];
-
 const recipe = { text: 'Boil @water{}.', parsed: { meta: { title: 'Soup' } }, summary: { path: 'Mains/Soup', title: 'Soup' } };
 
 function event(path: string, search = '') {
 	const store = { get: async (p: string) => (p === 'Mains/Soup' ? recipe : null) };
-	return { locals: { app: { store } }, params: { path }, url: new URL(`http://x/cook/${path}${search}`) } as unknown as Event;
+	return { locals: { app: { store } }, params: { path }, url: new URL(`http://x/cook/${path}${search}`) } as unknown as Parameters<
+		typeof load
+	>[0];
 }
 
 describe('cook page load', () => {

@@ -30,7 +30,8 @@ describe('household settings service', () => {
 		const store = await setup({ 'config/sous.toml': 'pantry_subtraction = "hide"\n' });
 		expect(await readHouseholdSettings(store)).toEqual({
 			settings: { pantrySubtraction: 'show' },
-			error: 'config/sous.toml cannot be read, so pantry subtraction is off: pantry_subtraction is "hide", but it must be "show" or "subtract"'
+			error:
+				'config/sous.toml cannot be read, so pantry subtraction is off: pantry_subtraction is "hide", but it must be "show" or "subtract"'
 		});
 		const broken = await setup({ 'config/sous.toml': 'pantry_subtraction = \nmore' });
 		const { error } = await readHouseholdSettings(broken);

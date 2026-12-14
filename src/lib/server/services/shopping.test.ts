@@ -268,6 +268,13 @@ describe('shopping service', () => {
 		await expect(removeEntry(store, alice, 1)).rejects.toThrow('That item is no longer on the list');
 	});
 
+	it('refuses a negative index and keeps the list', async () => {
+		const store = await setup({ '.shopping-list': 'milk\neggs\n' });
+		await expect(updateEntry(store, alice, -1, null)).rejects.toMatchObject({ status: 404 });
+		await expect(removeEntry(store, alice, -1)).rejects.toMatchObject({ status: 404 });
+		expect(await store.readData('.shopping-list')).toBe('milk\neggs\n');
+	});
+
 	it('drops only the final .menu from a menu name', async () => {
 		const store = await setup({ 'Plans/x.menu-2.menu': '== Monday (2026-11-30) ==\n@bread{1}\n', '.shopping-list': './Plans/Gone.menu\n' });
 		await addReferences(store, alice, [{ path: 'Plans/x.menu-2.menu', quantity: null }]);

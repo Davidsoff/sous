@@ -99,6 +99,7 @@
 
 	.brand {
 		--logo-size: 1.75rem;
+
 		display: inline-flex;
 		align-items: center;
 		padding-block: 0.25rem;
@@ -177,7 +178,7 @@
 		outline: none;
 	}
 
-	@media (max-width: 60rem) {
+	@media (width <= 60rem) {
 		.header {
 			flex-wrap: wrap;
 			row-gap: 0.25rem;
@@ -199,7 +200,7 @@
 		}
 	}
 
-	@media (max-width: 40rem) {
+	@media (width <= 40rem) {
 		.header {
 			gap: 0.5rem;
 		}

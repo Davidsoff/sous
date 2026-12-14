@@ -1,11 +1,9 @@
 import { expect, it } from 'vitest';
 import { load } from './+page.server';
 
-type Event = Parameters<typeof load>[0];
-
 function event(search = '') {
 	const locals = { app: { store: { folders: () => ['Mains'] }, config: { maxImageBytes: 1024 } } };
-	return { locals, url: new URL(`http://x/new${search}`) } as unknown as Event;
+	return { locals, url: new URL(`http://x/new${search}`) } as unknown as Parameters<typeof load>[0];
 }
 
 it('loads the folders, the photo limit and whether to open an import draft', async () => {

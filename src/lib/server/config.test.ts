@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig } from './config';
 
 describe('loadConfig', () => {
@@ -121,5 +124,114 @@ describe('loadConfig', () => {
 		expect(() => loadConfig({ SYNC_DELAY_SECONDS: 'Infinity' })).toThrow(ConfigError);
 		const error = new ConfigError('x');
 		expect(error.name).toBe('ConfigError');
+	});
+});
+
+describe('secrets from files', () => {
+	const directory = mkdtempSync(path.join(tmpdir(), 'sous-config-'));
+	afterAll(() => {
+		rmSync(directory, { recursive: true, force: true });
+	});
+	const file = (name: string, content: string) => {
+		const secretPath = path.join(directory, name);
+		writeFileSync(secretPath, content);
+		return secretPath;
+	};
+	type Config = ReturnType<typeof loadConfig>;
+	const secret = 'tok-SECRET-123';
+	const cases = [
+		['GIT_TOKEN', (c: Config) => c.git.token],
+		['LLM_API_KEY', (c: Config) => c.llm.apiKey]
+	] as const;
+
+	describe.each(cases)('%s', (name, read) => {
+		const fileName = `${name}_FILE`;
+		it('is null if unset', () => {
+			expect(read(loadConfig({}))).toBeNull();
+		});
+		it('reads the variable', () => {
+			expect(read(loadConfig({ [name]: 'from-env' }))).toBe('from-env');
+		});
+		it('reads the file', () => {
+			const config = loadConfig({ [fileName]: file(`${name}-plain`, 'from-file') });
+			expect(read(config)).toBe('from-file');
+		});
+		it('removes the trailing newline', () => {
+			const unix = loadConfig({ [fileName]: file(`${name}-unix`, 'from-file\n') });
+			const windows = loadConfig({ [fileName]: file(`${name}-windows`, 'from-file\r\n') });
+			expect(read(unix)).toBe('from-file');
+			expect(read(windows)).toBe('from-file');
+		});
+		it('removes white space at both ends', () => {
+			const both = loadConfig({ [fileName]: file(`${name}-both`, ' x ') });
+			const lead = loadConfig({ [fileName]: file(`${name}-lead`, '\n\t x') });
+			expect(read(both)).toBe('x');
+			expect(read(lead)).toBe('x');
+		});
+		it('keeps the lines of a multi-line file', () => {
+			const config = loadConfig({ [fileName]: file(`${name}-multi`, '\na\nb\n') });
+			expect(read(config)).toBe('a\nb');
+		});
+		it('treats a blank path as unset', () => {
+			expect(read(loadConfig({ [fileName]: '  ', [name]: 'from-env' }))).toBe('from-env');
+		});
+		it('rejects both forms and never shows the value', () => {
+			const secretPath = file(`${name}-both-forms`, secret);
+			const call = () => loadConfig({ [name]: secret, [fileName]: secretPath });
+			expect(call).toThrow(ConfigError);
+			expect(call).toThrow(`Set only one of ${name} and ${fileName}`);
+			expect(call).not.toThrow(secret);
+		});
+		it('rejects a missing file and names the path', () => {
+			const secretPath = path.join(directory, `${name}-missing`);
+			const call = () => loadConfig({ [fileName]: secretPath });
+			expect(call).toThrow(ConfigError);
+			expect(call).toThrow(`${fileName} cannot be read: ${secretPath}`);
+			expect(call).not.toThrow(secret);
+		});
+		it('rejects an empty file and never shows contents', () => {
+			const secretPath = file(`${name}-empty`, ' \n');
+			const call = () => loadConfig({ [fileName]: secretPath });
+			expect(call).toThrow(`${fileName} is empty: ${secretPath}`);
+			expect(call).not.toThrow(secret);
+		});
+		it('rejects a directory', () => {
+			expect(() => loadConfig({ [fileName]: directory })).toThrow(`${fileName} cannot be read: ${directory}`);
+		});
+	});
+
+	describe('with an SSH key', () => {
+		const ssh = '/etc/sous/git/ssh-privatekey';
+		it('ignores a missing GIT_TOKEN_FILE file', () => {
+			const missing = path.join(directory, 'ssh-missing');
+			const config = loadConfig({ GIT_SSH_KEY_FILE: ssh, GIT_TOKEN_FILE: missing });
+			expect(config.git.token).toBeNull();
+			expect(config.git.sshKeyFile).toBe(ssh);
+		});
+		it('ignores an empty GIT_TOKEN_FILE file and a directory', () => {
+			const empty = file('ssh-empty', '\n');
+			expect(loadConfig({ GIT_SSH_KEY_FILE: ssh, GIT_TOKEN_FILE: empty }).git.token).toBeNull();
+			expect(loadConfig({ GIT_SSH_KEY_FILE: ssh, GIT_TOKEN_FILE: directory }).git.token).toBeNull();
+		});
+		it('does not read a valid GIT_TOKEN_FILE file', () => {
+			const valid = file('ssh-valid', `${secret}\n`);
+			expect(loadConfig({ GIT_SSH_KEY_FILE: ssh, GIT_TOKEN_FILE: valid }).git.token).toBeNull();
+		});
+		it('skips the both-set error', () => {
+			const valid = file('ssh-both', secret);
+			const config = loadConfig({ GIT_SSH_KEY_FILE: ssh, GIT_TOKEN: secret, GIT_TOKEN_FILE: valid });
+			expect(config.git.token).toBe(secret);
+		});
+		it('keeps a plain GIT_TOKEN', () => {
+			expect(loadConfig({ GIT_SSH_KEY_FILE: ssh, GIT_TOKEN: secret }).git.token).toBe(secret);
+		});
+		it('counts a whitespace-only GIT_SSH_KEY_FILE as unset', () => {
+			const missing = path.join(directory, 'ws-missing');
+			expect(() => loadConfig({ GIT_SSH_KEY_FILE: '  ', GIT_TOKEN_FILE: missing })).toThrow(`GIT_TOKEN_FILE cannot be read: ${missing}`);
+		});
+		it('still reads GIT_TOKEN_FILE without an SSH key', () => {
+			const valid = file('no-ssh', secret);
+			expect(loadConfig({ GIT_TOKEN_FILE: valid }).git.token).toBe(secret);
+		});
 	});
 });

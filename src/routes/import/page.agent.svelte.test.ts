@@ -4,7 +4,6 @@ import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, expect, test, vi } from 'vitest';
 import Page from './+page.svelte';
-import type { PageProps } from './$types';
 import { draft, pageData } from './fixtures';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
@@ -16,6 +15,11 @@ afterEach(() => {
 });
 
 const agent = createAgent({ allow: () => true });
+
+function bodyOf(call: [string, RequestInit?]): unknown {
+	const body = call[1]?.body;
+	return JSON.parse(typeof body === 'string' ? body : '');
+}
 
 test('an agent can import a web page with AI, and paste text', async () => {
 	const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(draft));
@@ -40,9 +44,9 @@ test('an agent can import a web page with AI, and paste text', async () => {
 	});
 	expect(page.ok, page.error?.message).toBe(true);
 	await vi.waitFor(() => {
-		expect(kit.navigate).toHaveBeenCalledWith('/new?draft=1', { replaceState: false });
+		expect(kit.navigate).toHaveBeenCalledWith('/new?draft=1', { replace: false });
 	});
-	expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({ url: 'https://recipes.example/pie', ai: true });
+	expect(bodyOf(fetch.mock.calls[0])).toEqual({ url: 'https://recipes.example/pie', ai: true });
 	expect(JSON.parse(sessionStorage.getItem('sous:import-draft') ?? 'null')).toEqual(draft);
 
 	const text = await agent.act({
@@ -56,5 +60,5 @@ test('an agent can import a web page with AI, and paste text', async () => {
 	await vi.waitFor(() => {
 		expect(fetch).toHaveBeenCalledTimes(2);
 	});
-	expect(JSON.parse(String(fetch.mock.calls[1][1]?.body))).toEqual({ text: 'Apple pie. 3 apples.' });
+	expect(bodyOf(fetch.mock.calls[1])).toEqual({ text: 'Apple pie. 3 apples.' });
 });

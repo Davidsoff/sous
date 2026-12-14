@@ -16,7 +16,7 @@
 		options: string[];
 		value: string | null;
 		query: string;
-		maxlength?: number | undefined;
+		maxlength?: number;
 	}
 
 	let { label, placeholder, noun, options, value = $bindable(), query = $bindable(), maxlength }: Props = $props();

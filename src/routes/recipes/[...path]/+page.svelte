@@ -3,7 +3,8 @@
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/svelte/menu';
 	import { toast } from '@ui-sdk/svelte/toast';
-	import ConfirmDialog, { createConfirmDialog } from '#lib/components/ConfirmDialog.svelte';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import { createConfirmDialog } from '#lib/components/confirm-dialog.svelte.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import RecipeBody from '#lib/components/RecipeBody.svelte';
 	import RecipeImage from '#lib/components/RecipeImage.svelte';
@@ -26,11 +27,8 @@
 	const path = $derived(data.path);
 	const base = $derived(data.parsed.meta.servings);
 	const linked = $derived(data.servings);
-	let servings = $derived.by<number | null>(() => {
-		// Reads path so that another recipe starts again from its own servings.
-		path;
-		return base ? (linked ?? base) : null;
-	});
+	// Reads path so that another recipe starts again from its own servings.
+	let servings = $derived<number | null>(base && path ? (linked ?? base) : null);
 	let units = $state<UnitSystem>('original');
 	const factor = $derived(servingsFactor(base, servings));
 	const confirmDelete = createConfirmDialog();
@@ -44,32 +42,35 @@
 	}
 
 	async function share() {
+		let result;
 		try {
-			const result = await shareLink(navigator, title, location.href);
-			if (result === 'copied') toast.success('Link copied');
+			result = await shareLink(navigator, title, location.href);
 		} catch (error) {
 			toast.error('Couldn’t share the recipe', { description: errorMessage(error) });
+			return;
 		}
+		if (result === 'copied') toast.success('Link copied');
 	}
 
 	async function copyCooklang() {
 		try {
 			await copyText(navigator, data.text);
-			toast.success('Cooklang copied');
 		} catch (error) {
 			toast.error('Couldn’t copy the recipe', { description: errorMessage(error) });
+			return;
 		}
+		toast.success('Cooklang copied');
 	}
 
 	async function remove() {
-		const yes = await confirmDelete({
+		const isYes = await confirmDelete({
 			title: `Delete ${title}?`,
 			description: 'The recipe and its photo are removed. Its earlier versions stay in the history.',
 			confirmLabel: 'Delete forever',
 			cancelLabel: 'Keep it',
 			agentConfirm: `Deletes the recipe ${title}`
 		});
-		if (!yes) return;
+		if (!isYes) return;
 		await mutate(() => api(recipeUrl(data.path, '/api/recipes'), { method: 'DELETE' }), {
 			failure: `Couldn’t delete ${title}`,
 			success: `Deleted ${title}`,
@@ -88,7 +89,7 @@
 				break;
 			}
 			case 'print': {
-				globalThis.print();
+				print();
 				break;
 			}
 			case 'delete': {
@@ -167,7 +168,7 @@
 		margin-bottom: 2rem;
 	}
 
-	@media (max-width: 40rem) {
+	@media (width <= 40rem) {
 		.overview {
 			grid-template-columns: 1fr;
 		}

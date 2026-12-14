@@ -5,5 +5,3 @@ skip-download: true
 skip-check:
   # The image has a digest (kustomization.yaml). With a digest, pullPolicy Always only adds a registry call per start.
   - CKV_K8S_15
-  # Sous reads GIT_TOKEN and LLM_API_KEY only from environment variables, not from files.
-  - CKV_K8S_35

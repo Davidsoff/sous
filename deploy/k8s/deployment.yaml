@@ -41,13 +41,10 @@ spec:
               containerPort: 3000
               protocol: TCP
           # The image sets HOST, PORT, BODY_SIZE_LIMIT=128M, RECIPES_DIR=/data/recipes and HOME.
+          # The Secret sous-env is not an environment source: it is mounted as files (see volumes).
           envFrom:
             - configMapRef:
                 name: sous-config
-            # GIT_TOKEN, LLM_API_KEY. Optional because every key in it is optional.
-            - secretRef:
-                name: sous-env
-                optional: true
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -93,6 +90,10 @@ spec:
             - name: git-ssh
               mountPath: /etc/sous/git
               readOnly: true
+            # Files GIT_TOKEN and LLM_API_KEY. config.env points GIT_TOKEN_FILE and LLM_API_KEY_FILE here.
+            - name: env-secrets
+              mountPath: /var/run/secrets/sous
+              readOnly: true
       volumes:
         - name: data
           persistentVolumeClaim:
@@ -108,5 +109,11 @@ spec:
         - name: git-ssh
           secret:
             secretName: sous-git-ssh
+            optional: true
+            defaultMode: 0400
+        # Every key is optional. A key is a file named like the key, for example GIT_TOKEN.
+        - name: env-secrets
+          secret:
+            secretName: sous-env
             optional: true
             defaultMode: 0400
