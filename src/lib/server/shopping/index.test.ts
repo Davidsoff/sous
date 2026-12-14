@@ -68,11 +68,11 @@ const count = (value: number) => ({ value: { kind: 'number' as const, value }, u
 describe('every change returns the view under the same lock', () => {
 	it('returns the list as it was after the change, without a later change of another user', async () => {
 		const store = await setup({ '.shopping-list': 'apples\n' });
-		// A check-off does not read the list, so the held read is the first read of its view.
-		const { reached, release } = holdFirstRead(store, '.shopping-list');
-		const first = check(store, alice, ['apples']);
+		// A check-off reads the list once to find the shopping item, so the second read is the first read of its view.
+		const { reached, release } = holdFirstRead(store, '.shopping-list', 1);
+		const first = check(store, alice, 'apples');
 		await reached;
-		const second = uncheck(store, bob, ['apples']);
+		const second = uncheck(store, bob, 'apples');
 		// Under the lock the second change waits for the first, so it cannot finish before the release.
 		await Promise.race([second, new Promise((resolve) => setTimeout(resolve, 500))]);
 		release();
@@ -87,11 +87,11 @@ describe('every change returns the view under the same lock', () => {
 			() => addRecipes(store, alice, [{ path: 'Pasta', quantity: null }]),
 			() => addLooseItems(store, alice, ['2 eggs']),
 			() => setQuantity(store, alice, 0, count(2)),
-			() => check(store, alice, ['carrots']),
-			() => uncheck(store, alice, ['carrots']),
-			() => check(store, alice, ['milk']),
+			() => check(store, alice, 'carrots'),
+			() => uncheck(store, alice, 'carrots'),
+			() => check(store, alice, 'milk'),
 			() => removeChecked(store, alice),
-			() => removeLooseItem(store, alice, ['eggs']),
+			() => removeLooseItem(store, alice, 'eggs'),
 			() => removeEntry(store, alice, 1),
 			() => clear(store, alice)
 		];
@@ -247,30 +247,53 @@ describe('list entries', () => {
 		expect(lastCommit(store)).toBe('Add x.menu-2 to the shopping list; Remove x.menu-2 from the shopping list');
 	});
 
-	it('removes loose items, also under a synonym', async () => {
+	it('removes the loose items of a shopping item under every synonym and keeps its recipe part', async () => {
 		const store = await setup({ '.shopping-list': './Pasta\ncourgette{2}\nmilk\nZucchini\n' });
-		const view = await removeLooseItem(store, alice, ['Zucchini ']);
+		const view = await removeLooseItem(store, alice, 'zucchini');
 		expect(item(view, 'zucchini')).toMatchObject({ quantities: [count(1)], sources: ['Pasta'] });
 		expect(await store.readData('.shopping-list')).toBe('./Pasta\nmilk\n');
 		await store.flush();
 		expect(lastCommit(store)).toBe('Remove courgette, Zucchini from the shopping list');
-		await expect(removeLooseItem(store, alice, ['zucchini', ' '])).rejects.toThrow('That item is no longer on the list');
-		await removeLooseItem(store, alice, ['', 'MILK']);
+		await removeLooseItem(store, alice, 'milk');
 		expect(await store.readData('.shopping-list')).toBe('./Pasta\n');
+	});
+
+	it('removes a loose item that the user typed under a synonym', async () => {
+		const store = await setup({
+			'config/aisle.conf': '[Dairy]\nMilk|whole milk\n',
+			'.shopping-list': 'Whole  Milk{1%l}\nbutter\n'
+		});
+		const before = await shoppingView(store);
+		expect(names(items(before))).toEqual(['Milk', 'butter']);
+		const view = await removeLooseItem(store, alice, 'milk');
+		expect(names(items(view))).toEqual(['butter']);
+		expect(await store.readData('.shopping-list')).toBe('butter\n');
+	});
+
+	it('refuses to remove a shopping item that has no loose item or is no longer on the list', async () => {
+		const store = await setup({ '.shopping-list': './Pasta\nmilk\n' });
+		for (const key of ['zucchini', 'eggs', 'Milk', ' milk', '']) {
+			await expect(removeLooseItem(store, alice, key)).rejects.toMatchObject({
+				message: 'That item is no longer on the list',
+				status: 404
+			});
+		}
+		expect(await store.readData('.shopping-list')).toBe('./Pasta\nmilk\n');
 	});
 });
 
 describe('check-offs', () => {
 	it('checks off, unchecks, removes checked loose items and clears the list', async () => {
 		const store = await setup({ '.shopping-list': './Soup\nmilk\nbutter\n' });
-		await check(store, alice, ['carrots', 'Milk', ' ']);
-		await check(store, alice, []);
-		let view = await uncheck(store, alice, ['carrots']);
-		expect(await store.readData('.shopping-checked')).toBe('+ carrots\n+ Milk\n- carrots\n');
+		await check(store, alice, 'carrots');
+		await check(store, alice, 'milk');
+		let view = await uncheck(store, alice, 'carrots');
+		expect(await store.readData('.shopping-checked')).toBe('+ carrots\n+ milk\n- carrots\n');
 		expect(item(view, 'milk')?.checked).toBe(true);
 		expect(item(view, 'carrots')?.checked).toBe(false);
 
-		await check(store, alice, ['zucchini', 'water', 'gone']);
+		await check(store, alice, 'water');
+		await store.update(alice, (tx) => tx.append('.shopping-checked', '+ gone\n', 'Check off shopping'));
 		view = await removeChecked(store, alice);
 		expect(await store.readData('.shopping-list')).toBe('./Soup\nbutter\n');
 		expect(await store.readData('.shopping-checked')).toBe('+ water\n');
@@ -283,30 +306,48 @@ describe('check-offs', () => {
 		expect(lastCommit(store)).toBe('Clear the shopping list');
 	});
 
-	it('commits check-offs with a message for each direction and skips empty ones', async () => {
-		const store = await setup();
-		await check(store, alice, [' ', '']);
-		await uncheck(store, alice, []);
-		expect(store.syncStatus().pendingChanges).toBe(0);
-		await check(store, alice, ['milk']);
+	it('commits check-offs with a message for each direction', async () => {
+		const store = await setup({ '.shopping-list': 'milk\n' });
+		await check(store, alice, 'milk');
 		await store.flush();
 		expect(lastCommit(store)).toBe('Check off shopping');
-		await uncheck(store, alice, ['milk']);
+		await uncheck(store, alice, 'milk');
 		await store.flush();
 		expect(lastCommit(store)).toBe('Uncheck shopping');
 	});
 
-	it('names every synonym that a shopping item merges, so all of them can be unchecked', async () => {
+	it('checks off a shopping item under its common name or its ingredient name as written', async () => {
+		const store = await setup({ '.shopping-list': './Pasta\n  Whole  Milk {1%l}\n' });
+		await check(store, alice, 'zucchini');
+		const view = await check(store, alice, 'whole milk');
+		expect(await store.readData('.shopping-checked')).toBe('+ zucchini\n+ Whole  Milk\n');
+		expect(item(view, 'zucchini')?.checked).toBe(true);
+		expect(item(view, 'Whole  Milk')?.checked).toBe(true);
+	});
+
+	it('unchecks a shopping item under every name it merges, also a check-off of another user under a synonym', async () => {
+		const store = await setup({ '.shopping-list': './Pasta\nCourgette\n' });
+		await store.update(bob, (tx) => tx.append('.shopping-checked', '+ courgette\n', 'Check off shopping'));
+		expect(item(await shoppingView(store), 'zucchini')?.checked).toBe(true);
+		const view = await uncheck(store, alice, 'zucchini');
+		expect(item(view, 'zucchini')?.checked).toBe(false);
+		expect(await store.readData('.shopping-checked')).toBe('+ courgette\n- zucchini\n- courgette\n');
+	});
+
+	it('refuses a check-off or an uncheck for a key that is no longer on the list', async () => {
 		const store = await setup({ '.shopping-list': './Pasta\n' });
-		let zucchini = item(await check(store, alice, ['courgette']), 'zucchini');
-		expect(zucchini).toMatchObject({ checked: true, names: ['zucchini', 'courgette'] });
-		zucchini = item(await uncheck(store, alice, zucchini!.names), 'zucchini');
-		expect(zucchini?.checked).toBe(false);
+		for (const change of [check, uncheck]) {
+			for (const key of ['milk', 'courgette', 'Zucchini']) {
+				await expect(change(store, alice, key)).rejects.toMatchObject({ message: 'That item is no longer on the list', status: 404 });
+			}
+		}
+		expect(await store.readData('.shopping-checked')).toBe('');
+		expect(store.syncStatus().pendingChanges).toBe(0);
 	});
 
 	it('keeps check-offs made under a common name', async () => {
 		const store = await setup({ '.shopping-list': './Pasta\n' });
-		await check(store, alice, ['zucchini']);
+		await check(store, alice, 'zucchini');
 		await removeChecked(store, alice);
 		expect(await store.readData('.shopping-checked')).toBe('+ zucchini\n');
 	});
@@ -344,9 +385,10 @@ describe('check-offs', () => {
 			'.shopping-checked': '+ tomato\n+ garlic\n- tomatoes\n'
 		});
 		expect(view.aisles.at(0)?.items).toMatchObject([
-			{ name: 'tomatoes', checked: true, names: ['tomatoes', 'tomato'] },
-			{ name: 'garlic', checked: true, names: ['garlic'] }
+			{ name: 'tomatoes', checked: true },
+			{ name: 'garlic', checked: true }
 		]);
+		expect(view.aisles.at(0)?.items.at(0)).not.toHaveProperty('names');
 	});
 });
 
@@ -522,7 +564,7 @@ describe('aisles', () => {
 
 	it('trims names and lists each source once', async () => {
 		const view = await viewOf({ '.shopping-list': 'basil\n basil \n' });
-		expect(items(view)).toMatchObject([{ name: 'basil', sources: ['Added by hand'], names: ['basil'] }]);
+		expect(items(view)).toMatchObject([{ name: 'basil', sources: ['Added by hand'] }]);
 	});
 });
 
@@ -598,8 +640,7 @@ describe('the pantry', () => {
 				sources: ['Risotto'],
 				optionalOnly: false,
 				checked: false,
-				pantry: '1 l',
-				names: ['milk', 'whole milk']
+				pantry: '1 l'
 			},
 			{
 				key: 'rice',
@@ -609,8 +650,7 @@ describe('the pantry', () => {
 				sources: ['Risotto'],
 				optionalOnly: false,
 				checked: true,
-				pantry: '1000 g',
-				names: ['rice']
+				pantry: '1000 g'
 			}
 		]);
 	});
@@ -651,12 +691,13 @@ describe('the pantry', () => {
 			'.shopping-list': './Pasta\nbutter\n',
 			'config/sous.toml': 'pantry_subtraction = "subtract"\n'
 		});
-		let view = await check(store, alice, ['spaghetti', 'butter']);
+		await check(store, alice, 'spaghetti');
+		let view = await check(store, alice, 'butter');
 		expect(view.atHome).toMatchObject([{ name: 'spaghetti', checked: true, sources: ['Pasta'] }]);
 		view = await removeChecked(store, alice);
 		expect(await store.readData('.shopping-list')).toBe('./Pasta\n');
 		expect(view.atHome).toMatchObject([{ name: 'spaghetti', checked: true, sources: ['Pasta'] }]);
-		view = await uncheck(store, alice, ['spaghetti']);
+		view = await uncheck(store, alice, 'spaghetti');
 		expect(view.atHome).toMatchObject([{ name: 'spaghetti', checked: false }]);
 	});
 });

@@ -28,18 +28,17 @@ export async function seededStore(files: Record<string, string>): Promise<{ stor
 	};
 }
 
-// A barrier: the first read of `file` returns only after release(), so a second caller can try to read the old text.
-export function holdFirstRead(store: RecipeStore, file: string): { reached: Promise<void>; release: () => void } {
+// A barrier: the first read of `file` after `skip` reads returns only after release(), so a second caller can try to read the old text.
+export function holdFirstRead(store: RecipeStore, file: string, skip = 0): { reached: Promise<void>; release: () => void } {
 	let release!: () => void;
 	let reach!: () => void;
 	const gate = new Promise<void>((resolve) => (release = resolve));
 	const reached = new Promise<void>((resolve) => (reach = resolve));
 	const read = store.readData.bind(store);
-	let isHeld = false;
+	let reads = 0;
 	vi.spyOn(store, 'readData').mockImplementation(async (name) => {
 		const text = await read(name);
-		if (name === file && !isHeld) {
-			isHeld = true;
+		if (name === file && reads++ === skip) {
 			reach();
 			await gate;
 		}

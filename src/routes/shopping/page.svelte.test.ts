@@ -88,7 +88,7 @@ describe('shopping list page', () => {
 		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
 		expect(rowNames('Produce')).toEqual(['Carrots+', 'Potatoes+']);
 		expect(screen.getByRole('button', { name: 'Remove checked' })).toBeTruthy();
-		expect(sent(fetch)).toEqual({ url: '/api/shopping', method: 'POST', body: { action: 'check', names: ['Potatoes'], checked: true } });
+		expect(sent(fetch)).toEqual({ url: '/api/shopping', method: 'POST', body: { action: 'check', key: 'potatoes', checked: true } });
 
 		const saved = shoppingView();
 		saved.aisles[0].items[1].checked = true;
@@ -167,7 +167,7 @@ describe('shopping list page', () => {
 		const fetch = stubFetch({ status: 500, message: 'The repository is busy' });
 		show();
 		await user.click(screen.getByRole('checkbox', { name: 'Carrots' }));
-		expect(sent(fetch).body).toEqual({ action: 'check', names: ['carrots', 'carrot'], checked: false });
+		expect(sent(fetch).body).toEqual({ action: 'check', key: 'carrots', checked: false });
 		expect(await screen.findByText('Couldn’t uncheck Carrots')).toBeTruthy();
 		expect(screen.getByText('The repository is busy')).toBeTruthy();
 		await waitFor(() => {
@@ -306,7 +306,7 @@ describe('shopping list page', () => {
 		await waitFor(() => {
 			expect(fetch).toHaveBeenCalledTimes(1);
 		});
-		expect(sent(fetch).body).toEqual({ action: 'remove-items', names: ['milk'] });
+		expect(sent(fetch).body).toEqual({ action: 'remove-items', key: 'milk' });
 		expect(await screen.findByText('Removed Milk from the list')).toBeTruthy();
 		expect(kit.refreshSync).toHaveBeenCalled();
 	});
@@ -532,7 +532,7 @@ describe('shopping list page', () => {
 			await user.click(within(atHome()).getByRole('button', { name: 'Already at home' }));
 			await user.click(screen.getByRole('checkbox', { name: 'Salt' }));
 			expect(rowNames('Already at home')).toEqual(['Rice', 'Salt+']);
-			expect(sent(fetch).body).toEqual({ action: 'check', names: ['Salt'], checked: true });
+			expect(sent(fetch).body).toEqual({ action: 'check', key: 'salt', checked: true });
 			expect(screen.getByRole('button', { name: 'Remove checked' }).hasAttribute('disabled')).toBe(false);
 			expect(screen.getByText('3 of 3 left to buy')).toBeTruthy();
 

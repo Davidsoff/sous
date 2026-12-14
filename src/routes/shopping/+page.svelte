@@ -97,11 +97,7 @@
 
 	async function check(row: ShoppingItemData, checked: boolean) {
 		overrides.set(row.key, checked);
-		// Unchecking sends every synonym, since another client may have checked it under one.
-		const isSent = await didSend(
-			{ action: 'check', names: checked ? [row.name] : row.names, checked },
-			`Couldn’t ${checked ? 'check off' : 'uncheck'} ${row.name}`
-		);
+		const isSent = await didSend({ action: 'check', key: row.key, checked }, `Couldn’t ${checked ? 'check off' : 'uncheck'} ${row.name}`);
 		if (overrides.get(row.key) === checked) overrides.delete(row.key);
 		if (!isSent) await refresh();
 	}
@@ -159,7 +155,7 @@
 		});
 		if (!isYes) return;
 		await didSend(
-			{ action: 'remove-items', names: row.names },
+			{ action: 'remove-items', key: row.key },
 			`Couldn’t remove ${row.name} from the list`,
 			`Removed ${row.name} from the list`
 		);

@@ -72,10 +72,10 @@ describe('shopping actions', () => {
 		await shoppingAction(store, alice, { action: 'remove', index: 3 });
 		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Mains/Pasta{3}\nmilk\n');
 		await shoppingAction(store, alice, { action: 'add-items', items: ['eggs'] });
-		await shoppingAction(store, alice, { action: 'remove-items', names: ['Eggs'] });
+		await shoppingAction(store, alice, { action: 'remove-items', key: 'eggs' });
 		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Mains/Pasta{3}\nmilk\n');
 		const milk = async (checked: boolean) => {
-			const view = await shoppingAction(store, alice, { action: 'check', names: ['milk'], checked });
+			const view = await shoppingAction(store, alice, { action: 'check', key: 'milk', checked });
 			return view.aisles.flatMap((aisle) => aisle.items).find((item) => item.name === 'milk')?.checked;
 		};
 		expect(await milk(true)).toBe(true);
@@ -103,10 +103,15 @@ describe('shopping actions', () => {
 			'Each recipe must be a JSON object'
 		);
 		await expect(shoppingAction(store, alice, { action: 'remove', index: -1 })).rejects.toThrow('"index"');
-		await expect(shoppingAction(store, alice, { action: 'remove-items', names: 'milk' })).rejects.toThrow('"names" must be a list of text');
-		await expect(
-			shoppingAction(store, alice, { action: 'remove-items', names: Array.from({ length: 501 }, () => 'milk') })
-		).rejects.toThrow('"names" has more than 500');
+		await expect(shoppingAction(store, alice, { action: 'remove-items', names: ['milk'] })).rejects.toThrow('"key" must be text');
+		await expect(shoppingAction(store, alice, { action: 'check', key: ' ', checked: true })).rejects.toThrow('"key" is empty');
+		await expect(shoppingAction(store, alice, { action: 'check', key: 'x'.repeat(1001) })).rejects.toThrow(
+			'"key" is longer than 1000 characters'
+		);
+		await expect(shoppingAction(store, alice, { action: 'check', key: 'milk', checked: true })).rejects.toMatchObject({
+			message: 'That item is no longer on the list',
+			status: 404
+		});
 	});
 });
 

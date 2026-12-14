@@ -1,4 +1,4 @@
-import { indexAisle, matchAisle, normalizeName, parseAisle, type AisleIndex } from '../../cooklang/aisle';
+import { indexAisle, normalizeName, parseAisle, type AisleIndex } from '../../cooklang/aisle';
 import { parseIngredientLine } from '../../cooklang/ingredient-line';
 import { parseMenu, type Menu } from '../../cooklang/menu';
 import { parsePantry } from '../../cooklang/pantry';
@@ -19,6 +19,7 @@ import { readHouseholdSettings } from '../services/household';
 import { itemAt } from '../services/item-at';
 import { StoreError, type DataEdit, type RecipeStore } from '../store';
 import { buildShoppingList } from './build';
+import { isChecked, mergeNeeds, type MergedItem } from './items';
 import { collectNeeds, type ShoppingLoader } from './needs';
 
 // The data files as one reader sees them: the store outside the lock, or a transaction inside it.
@@ -183,19 +184,26 @@ export async function removeEntry(store: RecipeStore, author: Author, index: num
 	});
 }
 
-// The names a loose item answers to: its own and its common name, so "whole milk" is also "Milk".
-function aliases(aisle: AisleIndex, name: string): string[] {
-	return [name, matchAisle(aisle, name)?.commonName ?? name].map((alias) => normalizeName(alias));
+async function mergedItems(store: RecipeStore, files: Files, entries: ShoppingEntry[], aisle: AisleIndex): Promise<MergedItem[]> {
+	const { needs } = await collectNeeds(entries, loader(store, files));
+	return mergeNeeds(needs, aisle);
 }
 
-export async function removeLooseItem(store: RecipeStore, author: Author, names: string[]): Promise<ShoppingView> {
-	const wanted = new Set(names.map((name) => normalizeName(name)));
+// Finds the shopping item in the list as the transaction sees it.
+async function itemByKey(store: RecipeStore, tx: DataEdit, key: string): Promise<MergedItem> {
+	const aisle = indexAisle(parseAisle(await tx.read(AISLE_FILE)));
+	const items = await mergedItems(store, tx, await readList(tx), aisle);
+	const item = items.find((each) => each.key === key);
+	if (!item) throw new StoreError('That item is no longer on the list', 404);
+	return item;
+}
+
+// Removes only the loose items: the recipe part of the shopping item stays.
+export async function removeLooseItem(store: RecipeStore, author: Author, key: string): Promise<ShoppingView> {
 	return change(store, author, async (tx) => {
-		const aisle = indexAisle(parseAisle(await tx.read(AISLE_FILE)));
+		const { names } = await itemByKey(store, tx, key);
 		const entries = await readList(tx);
-		const removed = entries.filter(
-			(entry): entry is ShoppingFree => entry.kind === 'item' && aliases(aisle, entry.name).some((n) => wanted.has(n))
-		);
+		const removed = entries.filter((entry): entry is ShoppingFree => entry.kind === 'item' && names.includes(normalizeName(entry.name)));
 		if (removed.length === 0) throw new StoreError('That item is no longer on the list', 404);
 		const gone = new Set<ShoppingEntry>(removed);
 		const kept = entries.filter((entry) => !gone.has(entry));
@@ -204,19 +212,20 @@ export async function removeLooseItem(store: RecipeStore, author: Author, names:
 	});
 }
 
-async function setChecked(store: RecipeStore, author: Author, names: string[], checked: boolean): Promise<ShoppingView> {
-	const lines = names.filter((n) => n.trim()).map((n) => checkLine(n, checked));
+// A check-off goes under the name of the shopping item. An uncheck goes under every merged name,
+// so it also undoes a check-off that another user made under a synonym.
+export async function check(store: RecipeStore, author: Author, key: string): Promise<ShoppingView> {
 	return change(store, author, async (tx) => {
-		if (lines.length > 0) await tx.append(SHOPPING_CHECKED, lines.join(''), checked ? 'Check off shopping' : 'Uncheck shopping');
+		const { name } = await itemByKey(store, tx, key);
+		await tx.append(SHOPPING_CHECKED, checkLine(name, true), 'Check off shopping');
 	});
 }
 
-export async function check(store: RecipeStore, author: Author, names: string[]): Promise<ShoppingView> {
-	return setChecked(store, author, names, true);
-}
-
-export async function uncheck(store: RecipeStore, author: Author, names: string[]): Promise<ShoppingView> {
-	return setChecked(store, author, names, false);
+export async function uncheck(store: RecipeStore, author: Author, key: string): Promise<ShoppingView> {
+	return change(store, author, async (tx) => {
+		const { names } = await itemByKey(store, tx, key);
+		await tx.append(SHOPPING_CHECKED, names.map((name) => checkLine(name, false)).join(''), 'Uncheck shopping');
+	});
 }
 
 export async function clear(store: RecipeStore, author: Author): Promise<ShoppingView> {
@@ -231,20 +240,6 @@ export async function clear(store: RecipeStore, author: Author): Promise<Shoppin
 	);
 }
 
-function itemKey(aisle: AisleIndex, name: string): string {
-	return normalizeName(matchAisle(aisle, name)?.commonName ?? name);
-}
-
-// The same rule as buildShoppingList(): a shopping item is checked when its common name or any merged name is.
-function checkedItems(needs: { name: string }[], aisle: AisleIndex, state: Map<string, boolean>): Set<string> {
-	const items = new Set<string>();
-	for (const need of needs) {
-		const key = itemKey(aisle, need.name);
-		if ([key, normalizeName(need.name)].some((name) => state.get(name) === true)) items.add(key);
-	}
-	return items;
-}
-
 // Also drops check-offs for things no longer on the list, so the log stays short.
 export async function removeChecked(store: RecipeStore, author: Author): Promise<ShoppingView> {
 	return change(
@@ -254,13 +249,13 @@ export async function removeChecked(store: RecipeStore, author: Author): Promise
 			const state = parseChecked(await tx.read(SHOPPING_CHECKED));
 			const aisle = indexAisle(parseAisle(await tx.read(AISLE_FILE)));
 			const all = await readList(tx);
-			const before = await collectNeeds(all, loader(store, tx));
-			const checked = checkedItems(before.needs, aisle, state);
-			const entries = all.filter((entry) => entry.kind !== 'item' || !checked.has(itemKey(aisle, entry.name)));
+			const before = await mergedItems(store, tx, all, aisle);
+			const checked = new Set(before.filter((item) => isChecked(item, state)).flatMap((item) => item.names));
+			const entries = all.filter((entry) => entry.kind !== 'item' || !checked.has(normalizeName(entry.name)));
 			const message = 'Remove checked items from the shopping list';
 			await writeList(tx, entries, message);
-			const { needs } = await collectNeeds(entries, loader(store, tx));
-			const names = needs.flatMap((need) => [need.name, itemKey(aisle, need.name)]);
+			const after = await mergedItems(store, tx, entries, aisle);
+			const names = after.flatMap((item) => item.names);
 			await tx.write(SHOPPING_CHECKED, compactChecked(state, names), message);
 		},
 		'now'

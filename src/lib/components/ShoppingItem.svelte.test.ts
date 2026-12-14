@@ -14,7 +14,6 @@ function row(extra: Partial<ShoppingItemData> = {}): ShoppingItemData {
 		optionalOnly: false,
 		checked: false,
 		pantry: '500 g',
-		names: ['potatoes'],
 		...extra
 	};
 }

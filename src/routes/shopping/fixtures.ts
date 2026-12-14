@@ -10,7 +10,6 @@ function row(name: string, extra: Partial<ShoppingItem> = {}): ShoppingItem {
 		optionalOnly: false,
 		checked: false,
 		pantry: null,
-		names: [name.toLowerCase()],
 		...extra
 	};
 }
@@ -40,7 +39,7 @@ export function shoppingView(extra: Partial<ShoppingView> = {}): ShoppingView {
 			{
 				name: 'Produce',
 				items: [
-					row('Carrots', { checked: true, sources: ['Beef stew'], names: ['carrots', 'carrot'] }),
+					row('Carrots', { checked: true, sources: ['Beef stew'] }),
 					row('Potatoes', {
 						quantities: [{ value: { kind: 'number', value: 2 }, unit: 'kg', scalable: true }],
 						sources: ['Beef stew'],

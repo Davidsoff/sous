@@ -22,8 +22,6 @@ export interface ShoppingItem {
 	optionalOnly: boolean;
 	checked: boolean;
 	pantry: string | null;
-	// Every normalized name merged into this shopping item, so check-offs under a synonym can be undone.
-	names: string[];
 }
 
 export interface AisleGroup {

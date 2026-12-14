@@ -28,7 +28,6 @@ function row(name: string, extra: Partial<ShoppingItem> = {}): ShoppingItem {
 		optionalOnly: false,
 		checked: false,
 		pantry: null,
-		names: [name.toLowerCase()],
 		...extra
 	};
 }

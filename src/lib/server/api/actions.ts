@@ -39,6 +39,10 @@ export async function updateRecipe(store: RecipeStore, author: Author, path: str
 	return store.save(target, content, author, { previousPath: path, message: optionalText(body, 'message', { max: 500 }) });
 }
 
+function itemKey(body: Body): string {
+	return text(body, 'key', { max: 1000 });
+}
+
 const SHOPPING_ACTIONS = ['add-recipes', 'add-items', 'update', 'remove', 'remove-items', 'check', 'clear', 'remove-checked'] as const;
 
 export async function shoppingAction(store: RecipeStore, author: Author, body: Body): Promise<ShoppingView> {
@@ -66,11 +70,11 @@ export async function shoppingAction(store: RecipeStore, author: Author, body: B
 			return removeEntry(store, author, integer(body, 'index'));
 		}
 		case 'remove-items': {
-			return removeLooseItem(store, author, textList(body, 'names'));
+			return removeLooseItem(store, author, itemKey(body));
 		}
 		case 'check': {
-			const names = textList(body, 'names');
-			return hasFlag(body, 'checked') ? check(store, author, names) : uncheck(store, author, names);
+			const key = itemKey(body);
+			return hasFlag(body, 'checked') ? check(store, author, key) : uncheck(store, author, key);
 		}
 		case 'clear': {
 			return clear(store, author);

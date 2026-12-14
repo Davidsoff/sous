@@ -64,7 +64,7 @@ test('an agent can check off an item, add one and change servings', async () => 
 	});
 	const bodies = fetch.mock.calls.map(([, init]) => JSON.parse(typeof init?.body === 'string' ? init.body : '') as unknown);
 	expect(bodies).toEqual([
-		{ action: 'check', names: ['Potatoes'], checked: true },
+		{ action: 'check', key: 'potatoes', checked: true },
 		{ action: 'add-items', items: ['6 eggs'] }
 	]);
 	expect(kit.refreshSync).toHaveBeenCalled();
@@ -107,7 +107,7 @@ test('an agent can open Already at home and check off a shopping item in it', as
 	});
 	expect(fetch).toHaveBeenCalledWith(
 		'/api/shopping',
-		expect.objectContaining({ body: JSON.stringify({ action: 'check', names: ['Rice'], checked: true }) })
+		expect.objectContaining({ body: JSON.stringify({ action: 'check', key: 'rice', checked: true }) })
 	);
 });
 
@@ -128,7 +128,7 @@ const removals = [
 		open: { ref: 'Actions for Milk', action: 'press', args: ['Remove from list'] },
 		dialog: 'Remove Milk from the list?',
 		confirm: 'Remove item',
-		body: { action: 'remove-items', names: ['milk'] }
+		body: { action: 'remove-items', key: 'milk' }
 	}
 ];
 
