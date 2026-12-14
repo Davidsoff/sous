@@ -15,14 +15,14 @@ describe('ShoppingClient', () => {
 		const onView = vi.fn();
 		const client = new ShoppingClient({ onView });
 
-		const result = await client.send({ action: 'check', names: ['Milk'], checked: true });
+		const result = await client.send({ action: 'check', key: 'milk', checked: true });
 
 		expect(result).toEqual(view('After the check-off'));
 		expect(onView).toHaveBeenCalledExactlyOnceWith(view('After the check-off'));
 		const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
 		expect(url).toBe('/api/shopping');
 		expect(init.method).toBe('POST');
-		expect(JSON.parse(init.body as string)).toEqual({ action: 'check', names: ['Milk'], checked: true });
+		expect(JSON.parse(init.body as string)).toEqual({ action: 'check', key: 'milk', checked: true });
 	});
 
 	test('sends one change at a time, in order, and each response replaces the view', async () => {
@@ -36,8 +36,8 @@ describe('ShoppingClient', () => {
 			}
 		});
 
-		const first = client.send({ action: 'check', names: ['Potatoes'], checked: true });
-		const second = client.send({ action: 'check', names: ['Milk'], checked: true });
+		const first = client.send({ action: 'check', key: 'potatoes', checked: true });
+		const second = client.send({ action: 'check', key: 'milk', checked: true });
 		await vi.waitFor(() => {
 			expect(fetch).toHaveBeenCalledTimes(1);
 		});
@@ -55,8 +55,8 @@ describe('ShoppingClient', () => {
 		expect(views).toEqual(['First view', 'Second view']);
 		const bodies = fetch.mock.calls.map(([, init]) => JSON.parse(init?.body as string) as unknown);
 		expect(bodies).toEqual([
-			{ action: 'check', names: ['Potatoes'], checked: true },
-			{ action: 'check', names: ['Milk'], checked: true }
+			{ action: 'check', key: 'potatoes', checked: true },
+			{ action: 'check', key: 'milk', checked: true }
 		]);
 	});
 
@@ -69,7 +69,7 @@ describe('ShoppingClient', () => {
 		const onView = vi.fn();
 		const client = new ShoppingClient({ onView });
 
-		const failed = client.send({ action: 'remove-items', names: ['milk'] });
+		const failed = client.send({ action: 'remove-items', key: 'milk' });
 		const next = client.send({ action: 'add-items', items: ['eggs'] });
 
 		await expect(failed).rejects.toThrow('That item is no longer on the list');

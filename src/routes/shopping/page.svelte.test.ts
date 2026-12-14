@@ -119,7 +119,7 @@ describe('shopping list page', () => {
 		await waitFor(() => {
 			expect(fetch).toHaveBeenCalledTimes(2);
 		});
-		expect(JSON.parse(fetch.mock.calls[1][1]?.body as string)).toEqual({ action: 'check', names: ['Milk'], checked: true });
+		expect(JSON.parse(fetch.mock.calls[1][1]?.body as string)).toEqual({ action: 'check', key: 'milk', checked: true });
 		expect(rowNames('Dairy')).toEqual(['Milk+']);
 
 		const afterSecond = shoppingView({ warnings: ['Second view'] });
