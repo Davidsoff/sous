@@ -16,7 +16,7 @@
 	import ServingsInput from '#lib/components/ServingsInput.svelte';
 	import ShoppingItem from '#lib/components/ShoppingItem.svelte';
 	import { quantityText } from '#lib/cooklang/quantity.ts';
-	import type { ListEntry, ShoppingItem as ShoppingItemData, ShoppingView } from '#lib/cooklang/shopping-view.ts';
+	import type { ListEntry, ShoppingItem as ShoppingItemData } from '#lib/cooklang/shopping-view.ts';
 	import { api, recipeUrl } from '#lib/ui/api.ts';
 	import { refresh, refreshSync } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
@@ -33,6 +33,7 @@
 		splitItems,
 		startAutoRefresh
 	} from '#lib/ui/shopping.ts';
+	import { ShoppingClient, type ShoppingChange } from '#lib/ui/shopping-client.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -43,8 +44,11 @@
 	const serverView = $derived(data.view);
 	let view = $derived(serverView);
 	const overrides = new SvelteMap<string, boolean>();
-	let saving = 0;
-	let latest = 0;
+	const client = new ShoppingClient({
+		onView: (result) => {
+			view = result;
+		}
+	});
 	let isHideChecked = $state(false);
 	let extraItems = $state('');
 	let moving = $state<ShoppingItemData | null>(null);
@@ -67,39 +71,23 @@
 
 	onMount(() => {
 		return startAutoRefresh({
-			refresh,
-			busy: () => saving > 0 || overrides.size > 0,
+			refresh: () => client.run(refresh),
+			busy: () => client.busy,
 			onError: (error) => {
 				console.warn('Could not refresh the shopping list', error);
 			}
 		});
 	});
 
-	async function didSend(body: Record<string, unknown>, failure: string, success?: string): Promise<boolean> {
-		const isAlone = saving === 0;
-		const id = ++latest;
-		saving++;
-		try {
-			return await mutate(() => api<ShoppingView>('/api/shopping', { json: body }), {
-				failure,
-				success,
-				after: (result) => {
-					// Two sends can finish out of order, so a send that overlapped another can return an older list.
-					if (!isAlone || id !== latest || saving > 1) return refresh();
-					view = result;
-					return refreshSync();
-				}
-			});
-		} finally {
-			saving--;
-		}
+	function didSend(change: ShoppingChange, failure: string, success?: string): Promise<boolean> {
+		return mutate(() => client.send(change), { failure, success, after: refreshSync });
 	}
 
 	async function check(row: ShoppingItemData, checked: boolean) {
 		overrides.set(row.key, checked);
 		const isSent = await didSend({ action: 'check', key: row.key, checked }, `Couldn’t ${checked ? 'check off' : 'uncheck'} ${row.name}`);
 		if (overrides.get(row.key) === checked) overrides.delete(row.key);
-		if (!isSent) await refresh();
+		if (!isSent) await client.run(refresh);
 	}
 
 	async function addItems(event: SubmitEvent) {
@@ -169,16 +157,12 @@
 	async function moveTo(aisle: string) {
 		const name = moving?.name;
 		if (!name) return;
-		latest++;
-		saving++;
 		// No toast on failure: MoveToAisleDialog shows the error.
-		try {
+		await client.run(async () => {
 			await api('/api/pantry', { json: { action: 'set-aisle', ingredient: name, aisle } });
-		} finally {
-			saving--;
-		}
-		toast.success(`Moved ${name} to ${aisle}`);
-		await refresh();
+			toast.success(`Moved ${name} to ${aisle}`);
+			await refresh();
+		});
 	}
 </script>
 
