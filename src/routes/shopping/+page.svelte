@@ -27,6 +27,7 @@
 		aisleOptions,
 		arrangeGroups,
 		countRows,
+		isChecked,
 		listServings,
 		menuHint,
 		menuWeek,
@@ -61,6 +62,10 @@
 	// "Already at home" is not to buy, but Remove checked still counts it.
 	const counts = $derived(countRows(view.aisles, overrides));
 	const checkedCount = $derived(counts.checked + countRows([atHomeGroup], overrides).checked);
+	// Remove checked takes only loose items. Checked recipe ingredients stay.
+	const checkedLooseCount = $derived(
+		[...view.aisles.flatMap((group) => group.items), ...view.atHome].filter((row) => row.loose && isChecked(row, overrides)).length
+	);
 	const doneText = $derived.by(() => {
 		if (counts.total > 0) return 'Everything is checked off.';
 		return view.atHome.length > 0 ? 'The pantry covers the whole list.' : 'Nothing to buy yet.';
@@ -116,11 +121,16 @@
 	}
 
 	async function removeChecked() {
+		const noun = checkedLooseCount === 1 ? 'item' : 'items';
+		const removes =
+			checkedLooseCount === 0
+				? 'No checked item was added by hand.'
+				: `This removes ${String(checkedLooseCount)} checked ${noun} that you added by hand.`;
 		const isYes = await ask({
-			title: 'Remove the checked items?',
-			description: `This removes ${String(checkedCount)} checked ${checkedCount === 1 ? 'item' : 'items'} from the list.`,
+			title: 'Remove the checked items you added by hand?',
+			description: `${removes} Checked ingredients of recipes and week menus stay on the list.`,
 			confirmLabel: 'Remove checked items',
-			agentConfirm: 'Removes every checked item from the shopping list'
+			agentConfirm: 'Removes the checked items added by hand from the shopping list. Checked recipe and week menu ingredients stay.'
 		});
 		if (isYes) await didSend({ action: 'remove-checked' }, 'Couldn’t remove the checked items');
 	}
@@ -135,17 +145,29 @@
 		if (isYes) await didSend({ action: 'remove', index: entry.index }, `Couldn’t remove ${entry.label} from the list`);
 	}
 
+	// A shopping item that a recipe also needs keeps the recipe part, so the texts say what goes.
 	async function removeItem(row: ShoppingItemData) {
-		const isYes = await ask({
-			title: `Remove ${row.name} from the list?`,
-			confirmLabel: 'Remove item',
-			agentConfirm: `Removes ${row.name} from the shopping list`
-		});
+		const recipes = row.sources.join(', ');
+		const isPartly = recipes !== '';
+		const isYes = await ask(
+			isPartly
+				? {
+						title: `Remove the ${row.name} you added by hand?`,
+						description: `The amount for ${recipes} stays on the list.`,
+						confirmLabel: 'Remove item',
+						agentConfirm: `Removes the ${row.name} added by hand from the shopping list. The amount for ${recipes} stays.`
+					}
+				: {
+						title: `Remove ${row.name} from the list?`,
+						confirmLabel: 'Remove item',
+						agentConfirm: `Removes ${row.name} from the shopping list`
+					}
+		);
 		if (!isYes) return;
 		await didSend(
 			{ action: 'remove-items', key: row.key },
 			`Couldn’t remove ${row.name} from the list`,
-			`Removed ${row.name} from the list`
+			isPartly ? `Removed the ${row.name} you added by hand` : `Removed ${row.name} from the list`
 		);
 	}
 

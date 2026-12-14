@@ -4,7 +4,7 @@ import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, expect, test, vi } from 'vitest';
 import Page from './+page.svelte';
-import { atHomeView, pageData, shoppingView } from './fixtures';
+import { atHomeView, pageData, partlyLooseView, shoppingView } from './fixtures';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}), refreshSync: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);
@@ -19,7 +19,14 @@ function bodyOf(call: [string, RequestInit?]): unknown {
 }
 
 let isApprove = false;
-const agent = createAgent({ allow: (step) => !step.confirm || isApprove });
+// The sentences that a person was asked to approve.
+const asked: string[] = [];
+const agent = createAgent({
+	allow: (step) => {
+		if (step.confirm) asked.push(step.confirm);
+		return !step.confirm || isApprove;
+	}
+});
 
 test('an agent can check off an item, add one and change servings', async () => {
 	const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
@@ -113,38 +120,54 @@ test('an agent can open Already at home and check off a shopping item in it', as
 
 const removals = [
 	{
+		view: shoppingView(),
 		open: { ref: 'Remove checked', action: 'press' },
-		dialog: 'Remove the checked items?',
+		dialog: 'Remove the checked items you added by hand?',
 		confirm: 'Remove checked items',
+		sentence: 'Removes the checked items added by hand from the shopping list. Checked recipe and week menu ingredients stay.',
 		body: { action: 'remove-checked' }
 	},
 	{
+		view: shoppingView(),
 		open: { ref: 'Remove Beef stew', action: 'press' },
 		dialog: 'Remove Beef stew from the list?',
 		confirm: 'Remove from list',
+		sentence: 'Removes Beef stew and its ingredients from the shopping list',
 		body: { action: 'remove', index: 0 }
 	},
 	{
+		view: shoppingView(),
 		open: { ref: 'Actions for Milk', action: 'press', args: ['Remove from list'] },
 		dialog: 'Remove Milk from the list?',
 		confirm: 'Remove item',
+		sentence: 'Removes Milk from the shopping list',
 		body: { action: 'remove-items', key: 'milk' }
+	},
+	{
+		view: partlyLooseView(),
+		open: { ref: 'Actions for Potatoes', action: 'press', args: ['Remove from list'] },
+		dialog: 'Remove the Potatoes you added by hand?',
+		confirm: 'Remove item',
+		sentence: 'Removes the Potatoes added by hand from the shopping list. The amount for Beef stew stays.',
+		body: { action: 'remove-items', key: 'potatoes' }
 	}
 ];
 
 for (const removal of removals) {
 	test(`an agent needs a person to confirm: ${removal.dialog}`, async () => {
 		isApprove = false;
+		asked.length = 0;
 		const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(shoppingView()));
 		vi.stubGlobal('fetch', fetch);
 		render(OverlayHost);
-		render(Page, { data: pageData(), params: {}, form: undefined });
+		render(Page, { data: pageData(removal.view), params: {}, form: undefined });
 
 		const opened = await agent.act({ steps: [removal.open] });
 		expect(opened.ok, opened.error?.message).toBe(true);
 		const confirm = { steps: [{ ref: removal.dialog, action: 'press', args: [removal.confirm] }] };
 		const refused = await agent.act(confirm);
 		expect(refused.ok).toBe(false);
+		expect(asked).toEqual([removal.sentence]);
 		expect(fetch).not.toHaveBeenCalled();
 
 		isApprove = true;

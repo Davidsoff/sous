@@ -1,7 +1,7 @@
 import type { AisleIndex } from '../../cooklang/aisle';
 import { findPantryItem, type PantryItem } from '../../cooklang/pantry';
 import { subtractPantry, type SubtractionModeAndDate } from '../../cooklang/pantry-subtraction';
-import { ADDED_BY_HAND, OTHER, type AisleGroup, type ShoppingItem } from '../../cooklang/shopping-view';
+import { OTHER, type AisleGroup, type ShoppingItem } from '../../cooklang/shopping-view';
 import { isChecked, mergeNeeds, type MergedItem } from './items';
 import type { Need } from './needs';
 
@@ -18,7 +18,7 @@ function toItem(
 ): { item: ShoppingItem; isAtHome: boolean } {
 	const { key, name, names, needs } = merged;
 	const amounts = {
-		required: needs.filter((need) => !need.optional).map((need) => ({ quantity: need.quantity, isLoose: need.source === ADDED_BY_HAND })),
+		required: needs.filter((need) => !need.optional).map((need) => ({ quantity: need.quantity, isLoose: need.loose })),
 		optional: needs.filter((need) => need.optional).map((need) => need.quantity)
 	};
 	const inPantry = [name, ...names].map((n) => findPantryItem(pantry, n)).find(Boolean) ?? null;
@@ -28,7 +28,8 @@ function toItem(
 		name,
 		quantities,
 		optionalQuantities,
-		sources: [...new Set(needs.map((need) => need.source))],
+		sources: [...new Set(needs.filter((need) => !need.loose).map((need) => need.source))],
+		loose: needs.some((need) => need.loose),
 		optionalOnly: needs.every((need) => need.optional),
 		checked: isChecked(merged, checked),
 		pantry: note

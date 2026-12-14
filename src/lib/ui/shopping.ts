@@ -1,7 +1,7 @@
 import { normalizeName } from '../cooklang/aisle';
 import { isServingsUnit } from '../cooklang/dinner';
 import { firstNumber, quantityText } from '../cooklang/quantity';
-import { ADDED_BY_HAND, OTHER, type AisleGroup, type ShoppingItem } from '../cooklang/shopping-view';
+import { OTHER, type AisleGroup, type ShoppingItem } from '../cooklang/shopping-view';
 import type { Quantity } from '../cooklang/types';
 import { isPlanWeek } from './plan';
 
@@ -54,9 +54,8 @@ export function rowNotes(row: ShoppingItem): string[] {
 	if (amount) notes.push(amount);
 	if (optional) notes.push(`${optional} optional`);
 	else if (row.optionalOnly) notes.push('Optional');
-	const recipes = row.sources.filter((source) => source !== ADDED_BY_HAND);
-	if (recipes.length > 0) notes.push(`For ${recipes.join(', ')}`);
-	if (recipes.length < row.sources.length) notes.push(ADDED_BY_HAND);
+	if (row.sources.length > 0) notes.push(`For ${row.sources.join(', ')}`);
+	if (row.loose) notes.push('Added by hand');
 	if (row.pantry) notes.push(`In pantry: ${row.pantry}`);
 	return notes;
 }

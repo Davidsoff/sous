@@ -154,7 +154,9 @@ describe('list entries', () => {
 			['pantry', ['salt']],
 			['Other', ['bread', 'milk', 'spaghetti', 'water']]
 		]);
-		expect(item(view, 'carrots')?.sources).toEqual(['Soup', 'Added by hand']);
+		expect(item(view, 'carrots')).toMatchObject({ sources: ['Soup'], loose: true });
+		expect(item(view, 'milk')).toMatchObject({ sources: [], loose: true });
+		expect(item(view, 'spaghetti')?.loose).toBe(false);
 		expect(amounts(view, 'spaghetti')).toEqual([grams(400)]);
 		expect(item(view, 'salt')?.pantry).toBe('1 kg');
 		expect(git(store.root, 'log', '--format=%s').split('\n', 1)[0]).toBe('Merge shopping check-offs from every device');
@@ -250,7 +252,7 @@ describe('list entries', () => {
 	it('removes the loose items of a shopping item under every synonym and keeps its recipe part', async () => {
 		const store = await setup({ '.shopping-list': './Pasta\ncourgette{2}\nmilk\nZucchini\n' });
 		const view = await removeLooseItem(store, alice, 'zucchini');
-		expect(item(view, 'zucchini')).toMatchObject({ quantities: [count(1)], sources: ['Pasta'] });
+		expect(item(view, 'zucchini')).toMatchObject({ quantities: [count(1)], sources: ['Pasta'], loose: false });
 		expect(await store.readData('.shopping-list')).toBe('./Pasta\nmilk\n');
 		await store.flush();
 		expect(lastCommit(store)).toBe('Remove courgette, Zucchini from the shopping list');
@@ -398,7 +400,7 @@ describe('amounts', () => {
 		expect(view.aisles.map((aisle) => aisle.name)).toEqual(['Other']);
 		expect(items(view).map((each) => [each.name, each.quantities, each.sources])).toEqual([
 			['garlic', [{ value: { kind: 'number', value: 4 }, unit: 'cloves', scalable: true }], ['Tomato Sauce']],
-			['olive oil', [{ value: { kind: 'number', value: 1 }, unit: 'l', scalable: true }], ['Added by hand']],
+			['olive oil', [{ value: { kind: 'number', value: 1 }, unit: 'l', scalable: true }], []],
 			['salt', [{ value: { kind: 'number', value: 1 }, unit: 'tsp', scalable: true }], ['Pasta']],
 			['spaghetti', [grams(400)], ['Pasta']],
 			['tomatoes', [grams(800)], ['Tomato Sauce']]
@@ -562,9 +564,17 @@ describe('aisles', () => {
 		expect(amounts(view, 'oil')).toEqual([{ value: { kind: 'number', value: 5 }, unit: 'el', scalable: true }]);
 	});
 
-	it('trims names and lists each source once', async () => {
+	it('trims the names of loose items', async () => {
 		const view = await viewOf({ '.shopping-list': 'basil\n basil \n' });
-		expect(items(view)).toMatchObject([{ name: 'basil', sources: ['Added by hand'] }]);
+		expect(items(view)).toMatchObject([{ name: 'basil', sources: [], loose: true }]);
+	});
+
+	it('lists each source once', async () => {
+		const view = await viewOf({
+			'Pesto.cook': '---\ntitle: Pesto\n---\nCrush @basil{1}, then add @basil{1}.\n',
+			'.shopping-list': './Pesto\n'
+		});
+		expect(items(view)).toMatchObject([{ name: 'basil', sources: ['Pesto'], loose: false }]);
 	});
 });
 
@@ -638,6 +648,7 @@ describe('the pantry', () => {
 				quantities: [],
 				optionalQuantities: [],
 				sources: ['Risotto'],
+				loose: false,
 				optionalOnly: false,
 				checked: false,
 				pantry: '1 l'
@@ -648,6 +659,7 @@ describe('the pantry', () => {
 				quantities: [],
 				optionalQuantities: [],
 				sources: ['Risotto'],
+				loose: false,
 				optionalOnly: false,
 				checked: true,
 				pantry: '1000 g'
@@ -665,8 +677,19 @@ describe('the pantry', () => {
 		expect(view.atHome).toEqual([]);
 		expect(items(view)).toMatchObject([
 			{ name: 'milk', quantities: [], pantry: 'in stock' },
-			{ name: 'rice', quantities: [{ value: { kind: 'number', value: 1 }, unit: 'kg' }], sources: ['Risotto', 'Added by hand'] }
+			{ name: 'rice', quantities: [{ value: { kind: 'number', value: 1 }, unit: 'kg' }], sources: ['Risotto'], loose: true }
 		]);
+	});
+
+	it('reduces a recipe titled "Added by hand", because only the loose flag makes a loose item', async () => {
+		const view = await viewOf({
+			'config/sous.toml': 'pantry_subtraction = "subtract"\n',
+			'config/pantry.conf': '[pantry]\nrice = "500%g"\n',
+			'Hand.cook': '---\ntitle: Added by hand\n---\n@rice{500%g}\n',
+			'.shopping-list': './Hand\n'
+		});
+		expect(items(view)).toEqual([]);
+		expect(view.atHome).toMatchObject([{ name: 'rice', sources: ['Added by hand'], loose: false, pantry: '500 g' }]);
 	});
 
 	it.each([

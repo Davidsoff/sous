@@ -25,6 +25,7 @@ function row(name: string, extra: Partial<ShoppingItem> = {}): ShoppingItem {
 		quantities: [],
 		optionalQuantities: [],
 		sources: [],
+		loose: false,
 		optionalOnly: false,
 		checked: false,
 		pantry: null,
@@ -116,9 +117,10 @@ describe('quantitiesText and rowNotes', () => {
 		expect(rowNotes(flour)).toEqual(['500 g', '1 tbsp optional', 'For Bread, Pizza', 'In pantry: 1 kg']);
 	});
 
-	it('says an item was added by hand instead of listing it as a recipe', () => {
-		expect(rowNotes(row('Milk', { sources: ['Added by hand'] }))).toEqual(['Added by hand']);
-		expect(rowNotes(row('Carrots', { sources: ['Soup', 'Added by hand'] }))).toEqual(['For Soup', 'Added by hand']);
+	it('says a loose item was added by hand, and lists a recipe titled "Added by hand" as a recipe', () => {
+		expect(rowNotes(row('Milk', { loose: true }))).toEqual(['Added by hand']);
+		expect(rowNotes(row('Carrots', { sources: ['Soup'], loose: true }))).toEqual(['For Soup', 'Added by hand']);
+		expect(rowNotes(row('Rice', { sources: ['Added by hand'] }))).toEqual(['For Added by hand']);
 	});
 
 	it('marks an item only some recipes may want as optional', () => {

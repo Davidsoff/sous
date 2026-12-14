@@ -5,7 +5,7 @@ import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ShoppingView } from '#lib/cooklang/shopping-view.ts';
 import Page from './+page.svelte';
-import { atHomeView, pageData, shoppingView } from './fixtures';
+import { atHomeView, pageData, partlyLooseView, shoppingView } from './fixtures';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}), refreshSync: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);
@@ -301,6 +301,24 @@ describe('shopping list page', () => {
 		expect(kit.refreshSync).toHaveBeenCalled();
 	});
 
+	it('says that only the part added by hand goes when a recipe also needs the item', async () => {
+		const user = userEvent.setup();
+		const fetch = stubFetch();
+		show(partlyLooseView());
+		await user.click(screen.getByRole('button', { name: 'Actions for Potatoes' }));
+		await user.click(await screen.findByRole('menuitem', { name: 'Remove from list' }));
+		const dialog = await screen.findByRole('alertdialog', { name: 'Remove the Potatoes you added by hand?' });
+		expect(within(dialog).getByText('The amount for Beef stew stays on the list.')).toBeTruthy();
+		const confirm = screen.getByRole('button', { name: 'Remove item' });
+		expect(confirm.dataset.agentConfirm).toBe('Removes the Potatoes added by hand from the shopping list. The amount for Beef stew stays.');
+		await user.click(confirm);
+		await waitFor(() => {
+			expect(fetch).toHaveBeenCalledTimes(1);
+		});
+		expect(sent(fetch).body).toEqual({ action: 'remove-items', key: 'potatoes' });
+		expect(await screen.findByText('Removed the Potatoes you added by hand')).toBeTruthy();
+	});
+
 	it('keeps quiet when removing an item fails', async () => {
 		const user = userEvent.setup();
 		stubFetch({ status: 404, message: 'That item is no longer on the list' });
@@ -377,19 +395,28 @@ describe('shopping list page', () => {
 		).toEqual(['Produce', 'Dairy', 'Bakery']);
 	});
 
-	it('removes checked items only after confirming', async () => {
+	it('removes checked items only after confirming, and says that only items added by hand go', async () => {
 		const user = userEvent.setup();
 		const fetch = stubFetch();
-		show();
+		const view = partlyLooseView();
+		view.aisles[0].items[1].checked = true;
+		view.aisles[1].items[0].checked = true;
+		show(view);
 		await user.click(screen.getByRole('button', { name: 'Remove checked' }));
 		await cancel(user);
 		expect(fetch).not.toHaveBeenCalled();
 
 		await user.click(screen.getByRole('button', { name: 'Remove checked' }));
-		const dialog = await screen.findByRole('alertdialog', { name: 'Remove the checked items?' });
-		expect(within(dialog).getByText('This removes 1 checked item from the list.')).toBeTruthy();
+		const dialog = await screen.findByRole('alertdialog', { name: 'Remove the checked items you added by hand?' });
+		expect(
+			within(dialog).getByText(
+				'This removes 2 checked items that you added by hand. Checked ingredients of recipes and week menus stay on the list.'
+			)
+		).toBeTruthy();
 		const confirm = screen.getByRole('button', { name: 'Remove checked items' });
-		expect(confirm.dataset.agentConfirm).toBe('Removes every checked item from the shopping list');
+		expect(confirm.dataset.agentConfirm).toBe(
+			'Removes the checked items added by hand from the shopping list. Checked recipe and week menu ingredients stay.'
+		);
 		await user.click(confirm);
 		await waitFor(() => {
 			expect(fetch).toHaveBeenCalledTimes(1);
@@ -398,6 +425,17 @@ describe('shopping list page', () => {
 		await waitFor(() => {
 			expect(kit.refreshSync).toHaveBeenCalled();
 		});
+	});
+
+	it('counts one checked item added by hand in the Remove checked confirm', async () => {
+		const user = userEvent.setup();
+		stubFetch();
+		const view = shoppingView();
+		view.aisles[1].items[0].checked = true;
+		show(view);
+		await user.click(screen.getByRole('button', { name: 'Remove checked' }));
+		const dialog = await screen.findByRole('alertdialog', { name: 'Remove the checked items you added by hand?' });
+		expect(within(dialog).getByText(/^This removes 1 checked item that you added by hand\./v)).toBeTruthy();
 	});
 
 	it('turns off Remove checked while nothing is checked', () => {
@@ -528,8 +566,10 @@ describe('shopping list page', () => {
 			await user.click(screen.getByRole('switch', { name: 'Hide checked' }));
 			expect(rowNames('Already at home')).toEqual(['Rice']);
 			await user.click(screen.getByRole('button', { name: 'Remove checked' }));
-			const dialog = await screen.findByRole('alertdialog', { name: 'Remove the checked items?' });
-			expect(within(dialog).getByText('This removes 1 checked item from the list.')).toBeTruthy();
+			const dialog = await screen.findByRole('alertdialog', { name: 'Remove the checked items you added by hand?' });
+			expect(
+				within(dialog).getByText('No checked item was added by hand. Checked ingredients of recipes and week menus stay on the list.')
+			).toBeTruthy();
 		});
 
 		it('says when the pantry covers the whole list', () => {
