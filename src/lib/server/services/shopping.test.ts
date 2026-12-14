@@ -38,6 +38,8 @@ async function setup(files: Record<string, string> = {}): Promise<RecipeStore> {
 	return seeded.store;
 }
 
+const names = (rows: { name: string }[]) => rows.map((r) => r.name);
+
 const row = (view: Awaited<ReturnType<typeof shoppingView>>, name: string) =>
 	view.groups.flatMap((g) => g.rows).find((r) => r.name === name);
 
@@ -53,7 +55,7 @@ describe('entryLabel', () => {
 describe('shopping service', () => {
 	it('starts empty', async () => {
 		const store = await setup();
-		expect(await shoppingView(store)).toEqual({ entries: [], groups: [], missing: [], warnings: [] });
+		expect(await shoppingView(store)).toEqual({ entries: [], groups: [], atHome: [], missing: [], warnings: [] });
 	});
 
 	it('loads recipes and menus', async () => {
@@ -319,5 +321,58 @@ describe('shopping service', () => {
 		await expect(updateEntry(store, alice, 3, null)).rejects.toMatchObject({ status: 404 });
 		expect(await store.readData('.shopping-list')).toBe('milk\n');
 		expect(store.syncStatus().pendingChanges).toBe(0);
+	});
+
+	describe('with pantry subtraction', () => {
+		const files = {
+			'.shopping-list': './Pasta\n./Soup\n',
+			'config/pantry.conf': '[pantry]\nsalt = "1%kg"\nspaghetti = "500%g"\ncarrots = "1"\n'
+		};
+
+		it('takes the pantry off the list when config/sous.toml says subtract', async () => {
+			const store = await setup({ ...files, 'config/sous.toml': 'pantry_subtraction = "subtract"\n' });
+			const view = await shoppingView(store);
+			expect(names(view.atHome)).toEqual(['salt', 'spaghetti']);
+			expect(view.atHome.at(1)).toMatchObject({ pantry: '500 g', sources: ['Pasta'] });
+			expect(row(view, 'carrots')?.quantities).toEqual([{ value: { kind: 'number', value: 3 }, unit: null, scalable: true }]);
+			expect(view.warnings).toEqual([]);
+		});
+
+		it('only adds a pantry note in Show mode', async () => {
+			const store = await setup({ ...files, 'config/sous.toml': 'pantry_subtraction = "show"\n' });
+			const view = await shoppingView(store);
+			expect(view.atHome).toEqual([]);
+			expect(row(view, 'spaghetti')).toMatchObject({ pantry: '500 g' });
+			expect(row(view, 'carrots')?.quantities).toEqual([{ value: { kind: 'number', value: 4 }, unit: null, scalable: true }]);
+		});
+
+		it('uses Show mode and warns when config/sous.toml cannot be read', async () => {
+			const store = await setup({ ...files, 'config/sous.toml': 'pantry_subtraction = "hide"\n' });
+			const view = await shoppingView(store);
+			expect(view.atHome).toEqual([]);
+			expect(row(view, 'spaghetti')).toMatchObject({ pantry: '500 g' });
+			expect(view.warnings).toEqual([
+				'config/sous.toml cannot be read, so pantry subtraction is off: pantry_subtraction is "hide", but it must be "show" or "subtract"'
+			]);
+		});
+
+		it('checks off and removes checked shopping items that are already at home', async () => {
+			const store = await setup({
+				...files,
+				'.shopping-list': './Pasta\nbutter\n',
+				'config/sous.toml': 'pantry_subtraction = "subtract"\n'
+			});
+			const atHome = async () => {
+				const view = await shoppingView(store);
+				return view.atHome;
+			};
+			await setChecked(store, alice, ['spaghetti', 'butter'], true);
+			expect(await atHome()).toMatchObject([{ name: 'spaghetti', checked: true, sources: ['Pasta'] }]);
+			await removeChecked(store, alice);
+			expect(await store.readData('.shopping-list')).toBe('./Pasta\n');
+			expect(await atHome()).toMatchObject([{ name: 'spaghetti', checked: true, sources: ['Pasta'] }]);
+			await setChecked(store, alice, ['spaghetti'], false);
+			expect(await atHome()).toMatchObject([{ name: 'spaghetti', checked: false }]);
+		});
 	});
 });

@@ -29,15 +29,17 @@ memory, not from the Crouton documentation. Thus, it is not an accurate descript
   LLM is configured, Sous also imports pages without structured data, pasted text, or up to eight
   photos of a recipe. An import gives a draft that you examine in the editor. Sous saves nothing
   until you save the draft.
-- **Meal plan**: One week at a time (`2026-W49`). Add recipes or plain ingredients to each day and
-  meal. Move or remove meals. Add the full week to the shopping list.
-- **Shopping list**: Add recipes (with servings), the plan for a week, or free-text items such as
+- **Meal plan**: One week menu at a time (`2026-W49`). Add recipes or loose items to each meal of
+  a day. Move or remove planned dishes. Add the full week menu to the shopping list.
+- **Shopping list**: Add recipes (with servings), a week menu, or loose items such as
   `2 kg potatoes`. Sous adds together the amounts of the same item and groups the items by aisle.
   Check items off. Hide or remove the checked items. If the pantry has an item, the list shows the
-  pantry stock next to it.
+  pantry stock next to it. If pantry subtraction is on, Sous subtracts the pantry stock from the
+  items of recipes and week menus. An item that the pantry covers completely goes to the group
+  "Already at home".
 - **Pantry**: The food you have at home, with quantities and sections. The pantry shows the items
   that are low and the items that expire soon.
-- **Settings**: The aisle list, the default units, the sync status (last sync, last error, pending
+- **Settings**: The pantry subtraction switch, the aisle list, the default units, the sync status (last sync, last error, pending
   changes) and a "Sync now" button.
 - **PWA and print**: You can install Sous as a PWA. A printed recipe does not include the app's
   navigation.
@@ -59,7 +61,7 @@ browser ──> Traefik ──forward auth──> Authelia
             Sous (SvelteKit, adapter-node)
                │  reads/writes files, runs the git CLI
                v
-            /data/recipes (a clone of your recipe repo) <──pull --rebase / push──> git remote
+            /data/recipes (the working copy)           <──fetch, rebase / push──> recipe repository
 ```
 
 - `src/lib/cooklang/`: Domain code that the browser and the server both use (quantities, units,
@@ -72,25 +74,28 @@ browser ──> Traefik ──forward auth──> Authelia
 
 ### What Sous writes in the recipe repository
 
-| Path                                     | What                                                                                      | Committed                                                                           |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `<folder>/<name>.cook`                   | a recipe                                                                                  | immediately, as "Add …", "Update …", "Rename …" or "Delete …" (or your own message) |
-| `<folder>/<name>.jpg` / `.png` / `.webp` | the photo of the recipe, next to the `.cook` file                                         | immediately                                                                         |
-| `.shopping-list`                         | the shopping list (Cooklang shopping-list format)                                         | grouped (see below)                                                                 |
-| `.shopping-checked`                      | check-offs, one line for each                                                             | grouped                                                                             |
-| `config/aisle.conf`                      | aisles, to sort the shopping list                                                         | grouped                                                                             |
-| `config/pantry.conf`                     | pantry stock                                                                              | grouped                                                                             |
-| `Plans/<YYYY-Www>.menu`                  | the meal plan for one week (`PLANS_DIR` changes the folder)                               | grouped                                                                             |
-| `.gitattributes`                         | the line `.shopping-checked merge=union`, so that check-offs from different devices merge | at start, if the line is not there                                                  |
+| Path                                                         | What                                                                                      | Committed                                                                           |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `<folder>/<name>.cook`                                       | a recipe                                                                                  | immediately, as "Add …", "Update …", "Rename …" or "Delete …" (or your own message) |
+| `<folder>/<name>.jpg` / `.jpeg` / `.png` / `.webp` / `.heic` | the photo of the recipe, next to the `.cook` file                                         | immediately                                                                         |
+| `.shopping-list`                                             | the shopping list (Cooklang shopping-list format)                                         | grouped (see below)                                                                 |
+| `.shopping-checked`                                          | check-offs, one line for each                                                             | grouped                                                                             |
+| `config/aisle.conf`                                          | aisles, to sort the shopping list                                                         | grouped                                                                             |
+| `config/pantry.conf`                                         | pantry stock                                                                              | grouped                                                                             |
+| `config/sous.toml`                                           | the household settings (pantry subtraction)                                               | immediately                                                                         |
+| `Plans/<YYYY-Www>.menu`                                      | the week menu of one week (`PLANS_DIR` changes the folder)                                | grouped                                                                             |
+| `.gitattributes`                                             | the line `.shopping-checked merge=union`, so that check-offs from different devices merge | at start, if the line is not there                                                  |
 
 Sous commits recipe and photo changes immediately. Sous groups most edits to the data files:
 
 1. Each edit starts the timer again.
 2. When `COMMIT_DELAY_SECONDS` go by without an edit, Sous puts the grouped edits into one commit.
-3. The author of that commit is the user who made the last edit.
+3. Each commit has one author. Before Sous accepts an edit from a different user, it commits the
+   grouped edits of the previous user.
 
 These actions commit immediately, together with all pending grouped edits: save the aisle list,
-clear the shopping list, remove the checked items, and delete a data file.
+change the pantry subtraction setting, clear the shopping list, remove the checked items, and
+delete a data file.
 
 The commit author is the signed-in user (the name and email from the Authelia headers). The
 committer is `GIT_COMMITTER_NAME` / `GIT_COMMITTER_EMAIL`. Sous commits with `--no-verify`.

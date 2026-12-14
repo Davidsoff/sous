@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
+	import { Switch, SwitchThumb } from '@ui-sdk/svelte/switch';
 	import { Textarea } from '@ui-sdk/svelte/textarea';
 	import { toast } from '@ui-sdk/svelte/toast';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -18,6 +19,9 @@
 	let aisleText = $derived(savedText);
 	const sync = $derived(data.sync);
 	const problems = $derived(aisleProblems(savedText));
+	const household = $derived(data.household);
+	const isSavedSubtract = $derived(household.settings.pantrySubtraction === 'subtract');
+	let isSubtract = $derived(isSavedSubtract);
 
 	interface PantryView {
 		aisles: { text: string; categories: unknown[] };
@@ -28,6 +32,14 @@
 			failure: 'Couldn’t save the aisles',
 			success: (view) => aislesSavedText(view.aisles.categories.length)
 		});
+	}
+
+	async function setPantrySubtraction(isOn: boolean) {
+		const isSaved = await mutate(
+			() => api('/api/settings', { json: { action: 'set-pantry-subtraction', mode: isOn ? 'subtract' : 'show' } }),
+			{ failure: 'Couldn’t change pantry subtraction', success: `Pantry subtraction is ${isOn ? 'on' : 'off'}` }
+		);
+		if (!isSaved) isSubtract = isSavedSubtract;
 	}
 
 	async function syncNow() {
@@ -42,7 +54,7 @@
 	}
 </script>
 
-<PageHeader title="Settings" description="Aisles, sync and details about this Sous." />
+<PageHeader title="Settings" description="Aisles, household settings, sync and details about this Sous." />
 
 <div class="sections">
 	<section aria-labelledby="aisles-heading">
@@ -69,6 +81,28 @@
 		<div class="actions">
 			<Button data-variant="solid" onclick={saveAisles} pendingAnnouncement="Saving">Save aisles</Button>
 		</div>
+	</section>
+
+	<section aria-labelledby="household-heading">
+		<h2 id="household-heading">For the whole household</h2>
+		<p class="help">
+			These settings apply to everyone in the household, on every device. Sous saves them to config/sous.toml in the recipe repository.
+		</p>
+		<Field class="switch-field">
+			<div>
+				<FieldLabel>Pantry subtraction</FieldLabel>
+				<FieldDescription>
+					When it is on, Sous takes the pantry quantities off the shopping items from recipes and week menus. When it is off, the pantry
+					only adds a note to each shopping item.
+				</FieldDescription>
+			</div>
+			<Switch bind:checked={isSubtract} onCheckedChange={(isOn) => void setPantrySubtraction(isOn)}>
+				<SwitchThumb />
+			</Switch>
+		</Field>
+		{#if household.error}
+			<p class="notice" role="status" aria-label="Problem in the household settings">{household.error}</p>
+		{/if}
 	</section>
 
 	<section aria-labelledby="sync-heading">
