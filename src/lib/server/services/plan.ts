@@ -1,6 +1,6 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { addDays, isCalendarDate, isIsoWeek, isoWeek, weekDates, weekdayName, weekStart } from '../../cooklang/calendar';
+import { addDays, isCalendarDate, isIsoWeek, isoWeek, weekDates, weekdayName, weekStart, weekTitle } from '../../cooklang/calendar';
 import {
 	applyDinnerServings,
 	dinnerEntry,
@@ -82,10 +82,6 @@ export function dateDays(menu: Menu, week: string): Menu {
 			return date ? { ...day, name: weekdayName(date), date } : day;
 		})
 	};
-}
-
-function weekTitle(week: string): string {
-	return `Week ${week.slice(6)}, ${week.slice(0, 4)}`;
 }
 
 function titled(meta: Record<string, unknown>, week: string): Record<string, unknown> {

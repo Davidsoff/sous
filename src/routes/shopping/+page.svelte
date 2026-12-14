@@ -19,7 +19,8 @@
 	import { api, recipeUrl } from '#lib/ui/api.ts';
 	import { refresh, refreshSync } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
-	import { planUrl, servingsQuantity, weekTitle } from '#lib/ui/plan.ts';
+	import { weekTitle } from '#lib/cooklang/calendar.ts';
+	import { planUrl, servingsQuantity } from '#lib/ui/plan.ts';
 	import {
 		aisleOf,
 		aisleOptions,

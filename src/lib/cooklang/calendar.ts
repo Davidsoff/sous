@@ -66,3 +66,7 @@ export function weekDates(week: string): string[] {
 	const start = weekStart(week);
 	return Array.from({ length: 7 }, (_, index) => addDays(start, index));
 }
+
+export function weekTitle(week: string): string {
+	return `Week ${String(Number(week.slice(6)))}, ${week.slice(0, 4)}`;
+}

@@ -26,10 +26,6 @@ export function planUrl(week: string): string {
 	return `/plan/${week}`;
 }
 
-export function weekTitle(week: string): string {
-	return `Week ${String(Number(week.slice(6)))}, ${week.slice(0, 4)}`;
-}
-
 function parts(date: string): { day: string; month: string; year: string } {
 	const d = parseIsoDate(date);
 	return { day: String(d.getUTCDate()), month: MONTHS.at(d.getUTCMonth()) ?? '', year: String(d.getUTCFullYear()) };
