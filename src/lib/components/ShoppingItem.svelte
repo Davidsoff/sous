@@ -2,7 +2,7 @@
 	import { Checkbox, CheckboxIndicator } from '@ui-sdk/svelte/checkbox';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/svelte/menu';
-	import { ADDED_BY_HAND, type ShoppingItem } from '../cooklang/shopping-view';
+	import type { ShoppingItem } from '../cooklang/shopping-view';
 	import { rowNotes } from '../ui/shopping';
 	import Icon from './Icon.svelte';
 
@@ -16,7 +16,7 @@
 	let { row, onCheckedChange, onMove, onRemove }: Props = $props();
 
 	const notes = $derived(rowNotes(row));
-	const isRemovable = $derived(onRemove !== undefined && row.sources.includes(ADDED_BY_HAND));
+	const isRemovable = $derived(onRemove !== undefined && row.loose);
 
 	function act(value: string) {
 		if (value === 'remove') onRemove?.(row);

@@ -1,7 +1,6 @@
 import type { Quantity } from './types';
 
-// The source of a loose item, and the aisle of a shopping item that the aisle list does not name.
-export const ADDED_BY_HAND = 'Added by hand';
+// The aisle of a shopping item that the aisle list does not name.
 export const OTHER = 'Other';
 
 export interface ListEntry {
@@ -18,7 +17,10 @@ export interface ShoppingItem {
 	name: string;
 	quantities: Quantity[];
 	optionalQuantities: Quantity[];
+	// The recipes and week menus that need this shopping item. A loose item is not a source.
 	sources: string[];
+	// True when the shopping item contains a loose item.
+	loose: boolean;
 	optionalOnly: boolean;
 	checked: boolean;
 	pantry: string | null;

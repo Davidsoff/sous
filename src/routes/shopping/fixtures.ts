@@ -7,6 +7,7 @@ function row(name: string, extra: Partial<ShoppingItem> = {}): ShoppingItem {
 		quantities: [],
 		optionalQuantities: [],
 		sources: [],
+		loose: false,
 		optionalOnly: false,
 		checked: false,
 		pantry: null,
@@ -48,7 +49,7 @@ export function shoppingView(extra: Partial<ShoppingView> = {}): ShoppingView {
 					})
 				]
 			},
-			{ name: 'Dairy', items: [row('Milk', { sources: ['Added by hand'] })] }
+			{ name: 'Dairy', items: [row('Milk', { loose: true })] }
 		],
 		atHome: [],
 		missing: [],
@@ -66,6 +67,13 @@ export function pageData(view: ShoppingView = shoppingView()) {
 		aisles: ['Produce', 'Dairy', 'Bakery'],
 		servings: { 'Mains/Stew': 4 }
 	};
+}
+
+// Potatoes for the stew, and more potatoes that the user typed.
+export function partlyLooseView(): ShoppingView {
+	const view = shoppingView();
+	view.aisles[0].items[1] = { ...view.aisles[0].items[1], loose: true };
+	return view;
 }
 
 export function atHomeView(): ShoppingView {

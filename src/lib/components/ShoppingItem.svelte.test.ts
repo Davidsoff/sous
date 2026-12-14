@@ -11,6 +11,7 @@ function row(extra: Partial<ShoppingItemData> = {}): ShoppingItemData {
 		quantities: [{ value: { kind: 'number', value: 2 }, unit: 'kg', scalable: true }],
 		optionalQuantities: [],
 		sources: ['Stew'],
+		loose: false,
 		optionalOnly: false,
 		checked: false,
 		pantry: '500 g',
@@ -75,16 +76,16 @@ describe('ShoppingItem', () => {
 
 	it('offers Remove from list only for items typed by hand', async () => {
 		const user = userEvent.setup();
-		const { onRemove, onMove } = setup({ sources: ['Stew', 'Added by hand'] });
+		const { onRemove, onMove } = setup({ loose: true });
 		await user.click(screen.getByRole('button', { name: 'Actions for Potatoes' }));
 		await user.click(await screen.findByRole('menuitem', { name: 'Remove from list' }));
 		expect(onRemove).toHaveBeenCalledWith(expect.objectContaining({ name: 'Potatoes' }));
 		expect(onMove).not.toHaveBeenCalled();
 	});
 
-	it('leaves Remove from list out for recipe ingredients', async () => {
+	it('leaves Remove from list out for recipe ingredients, also of a recipe titled "Added by hand"', async () => {
 		const user = userEvent.setup();
-		setup();
+		setup({ sources: ['Added by hand'] });
 		await user.click(screen.getByRole('button', { name: 'Actions for Potatoes' }));
 		await screen.findByRole('menuitem', { name: 'Move to aisle…' });
 		expect(screen.queryByRole('menuitem', { name: 'Remove from list' })).toBeNull();
@@ -92,7 +93,7 @@ describe('ShoppingItem', () => {
 
 	it('does not offer removal without a handler', async () => {
 		const user = userEvent.setup();
-		setup({ sources: ['Added by hand'] }, false);
+		setup({ loose: true }, false);
 		await user.click(screen.getByRole('button', { name: 'Actions for Potatoes' }));
 		await screen.findByRole('menuitem', { name: 'Move to aisle…' });
 		expect(screen.queryByRole('menuitem', { name: 'Remove from list' })).toBeNull();

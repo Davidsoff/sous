@@ -2,7 +2,6 @@ import { isServingsUnit } from '../../cooklang/dinner';
 import type { Menu } from '../../cooklang/menu';
 import { firstNumber, parseQuantity, scaleQuantity } from '../../cooklang/quantity';
 import type { ShoppingEntry, ShoppingReference } from '../../cooklang/shopping';
-import { ADDED_BY_HAND } from '../../cooklang/shopping-view';
 import type { ParsedRecipe, Quantity } from '../../cooklang/types';
 import { amountInBase, unitKey } from '../../cooklang/units';
 
@@ -11,12 +10,8 @@ export interface ShoppingLoader {
 	menu(path: string): Promise<Menu | null>;
 }
 
-export interface Need {
-	name: string;
-	quantity: Quantity | null;
-	optional: boolean;
-	source: string;
-}
+// A loose item has no source: the user typed it on the shopping list.
+export type Need = { name: string; quantity: Quantity | null; optional: boolean } & ({ loose: true } | { loose: false; source: string });
 
 interface CollectResult {
 	needs: Need[];
@@ -86,7 +81,7 @@ export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoa
 				await expandPath(ingredient.reference, quantity, isOptional, trail, null);
 				continue;
 			}
-			result.needs.push({ name: ingredient.name, quantity, optional: isOptional, source });
+			result.needs.push({ name: ingredient.name, quantity, optional: isOptional, loose: false, source });
 		}
 	};
 
@@ -122,7 +117,7 @@ export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoa
 				await expandPath(entry.path, entry.quantity, ref.optional, [], servings, scale);
 			} else {
 				const quantity = scaleQuantity(entry.quantity, scale);
-				result.needs.push({ name: entry.name, quantity, optional: ref.optional, source: label });
+				result.needs.push({ name: entry.name, quantity, optional: ref.optional, loose: false, source: label });
 			}
 		}
 	};
@@ -137,7 +132,7 @@ export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoa
 		}
 		const source = ref.path.split('/').pop() ?? ref.path;
 		for (const selection of ref.selections) {
-			result.needs.push({ name: selection.name, quantity: selection.quantity, optional: true, source });
+			result.needs.push({ name: selection.name, quantity: selection.quantity, optional: true, loose: false, source });
 		}
 		for (const child of ref.children) {
 			if (child.optional) await expandReference(child);
@@ -146,7 +141,7 @@ export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoa
 
 	for (const entry of entries) {
 		if (entry.kind === 'item') {
-			result.needs.push({ name: entry.name, quantity: entry.quantity, optional: false, source: ADDED_BY_HAND });
+			result.needs.push({ name: entry.name, quantity: entry.quantity, optional: false, loose: true });
 		} else {
 			await expandReference(entry);
 		}

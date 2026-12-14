@@ -1,7 +1,7 @@
 import { matchAisle, normalizeName, type AisleIndex, type AisleMatch } from '../../cooklang/aisle';
 import { findPantryItem, type PantryItem } from '../../cooklang/pantry';
 import { subtractPantry, type RequiredAmount, type SubtractionModeAndDate } from '../../cooklang/pantry-subtraction';
-import { ADDED_BY_HAND, OTHER, type AisleGroup, type ShoppingItem } from '../../cooklang/shopping-view';
+import { OTHER, type AisleGroup, type ShoppingItem } from '../../cooklang/shopping-view';
 import type { Quantity } from '../../cooklang/types';
 import type { Need } from './needs';
 
@@ -14,6 +14,7 @@ interface Building {
 	key: string;
 	name: string;
 	sources: string[];
+	loose: boolean;
 	optionalOnly: boolean;
 	required: RequiredAmount[];
 	optional: (Quantity | null)[];
@@ -28,6 +29,7 @@ function emptyBuilding(key: string, need: Need, match: AisleMatch | null): Build
 		key,
 		name: match ? match.commonName : need.name.trim(),
 		sources: [],
+		loose: false,
 		optionalOnly: true,
 		required: [],
 		optional: [],
@@ -44,7 +46,7 @@ function toItem(
 	checked: Map<string, boolean>,
 	subtraction: SubtractionModeAndDate
 ): { item: ShoppingItem; isAtHome: boolean } {
-	const { key, name, sources, optionalOnly } = building;
+	const { key, name, sources, loose, optionalOnly } = building;
 	const names = [...new Set([key, ...building.names])];
 	const inPantry = [name, ...building.names].map((n) => findPantryItem(pantry, n)).find(Boolean) ?? null;
 	const { quantities, optionalQuantities, isAtHome, note } = subtractPantry(building, inPantry, subtraction);
@@ -54,6 +56,7 @@ function toItem(
 		quantities,
 		optionalQuantities,
 		sources,
+		loose,
 		optionalOnly,
 		checked: names.some((n) => checked.get(n) === true),
 		pantry: note,
@@ -77,9 +80,10 @@ export function buildShoppingList(
 		items.set(key, building);
 		building.names.add(normalizeName(need.name));
 		if (need.optional) building.optional.push(need.quantity);
-		else building.required.push({ quantity: need.quantity, isLoose: need.source === ADDED_BY_HAND });
+		else building.required.push({ quantity: need.quantity, isLoose: need.loose });
 		if (!need.optional) building.optionalOnly = false;
-		if (!building.sources.includes(need.source)) building.sources.push(need.source);
+		if (need.loose) building.loose = true;
+		else if (!building.sources.includes(need.source)) building.sources.push(need.source);
 	}
 
 	const aisles = new Map<string, { index: number; items: { itemIndex: number; item: ShoppingItem; isAtHome: boolean }[] }>();
