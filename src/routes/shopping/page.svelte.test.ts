@@ -101,47 +101,37 @@ describe('shopping list page', () => {
 		expect(screen.getByText('1 of 3 left to buy')).toBeTruthy();
 	});
 
-	it('takes a full refresh, not an old view, when two check-offs overlap', async () => {
+	it('sends two quick check-offs one after the other, keeps both checked and shows the second result', async () => {
 		const user = userEvent.setup();
 		const first = Promise.withResolvers<Response>();
 		const second = Promise.withResolvers<Response>();
-		stubFetch(first.promise, second.promise);
+		const fetch = stubFetch(first.promise, second.promise);
 		show();
 		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
 		await user.click(screen.getByRole('checkbox', { name: 'Milk' }));
+		expect(rowNames('Produce')).toEqual(['Carrots+', 'Potatoes+']);
+		expect(rowNames('Dairy')).toEqual(['Milk+']);
+		expect(fetch).toHaveBeenCalledTimes(1);
 
-		second.resolve(Response.json(shoppingView({ warnings: ['Second view'] })));
+		const afterFirst = shoppingView({ warnings: ['First view'] });
+		afterFirst.aisles[0].items[1].checked = true;
+		first.resolve(Response.json(afterFirst));
 		await waitFor(() => {
-			expect(kit.refresh).toHaveBeenCalledTimes(1);
+			expect(fetch).toHaveBeenCalledTimes(2);
 		});
-		first.resolve(Response.json(shoppingView({ warnings: ['First view'] })));
-		await waitFor(() => {
-			expect(kit.refresh).toHaveBeenCalledTimes(2);
-		});
-		expect(kit.refreshSync).not.toHaveBeenCalled();
+		expect(JSON.parse(fetch.mock.calls[1][1]?.body as string)).toEqual({ action: 'check', names: ['Milk'], checked: true });
+		expect(rowNames('Dairy')).toEqual(['Milk+']);
+
+		const afterSecond = shoppingView({ warnings: ['Second view'] });
+		afterSecond.aisles[0].items[1].checked = true;
+		afterSecond.aisles[1].items[0].checked = true;
+		second.resolve(Response.json(afterSecond));
+		expect(await screen.findByText('Second view')).toBeTruthy();
 		expect(screen.queryByText('First view')).toBeNull();
-		expect(screen.queryByText('Second view')).toBeNull();
-	});
-
-	it('takes a full refresh when the earlier of two overlapping check-offs finishes first', async () => {
-		const user = userEvent.setup();
-		const first = Promise.withResolvers<Response>();
-		const second = Promise.withResolvers<Response>();
-		stubFetch(first.promise, second.promise);
-		show();
-		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
-		await user.click(screen.getByRole('checkbox', { name: 'Milk' }));
-
-		first.resolve(Response.json(shoppingView({ warnings: ['First view'] })));
-		await waitFor(() => {
-			expect(kit.refresh).toHaveBeenCalledTimes(1);
-		});
-		second.resolve(Response.json(shoppingView({ warnings: ['Second view'] })));
-		await waitFor(() => {
-			expect(kit.refresh).toHaveBeenCalledTimes(2);
-		});
-		expect(kit.refreshSync).not.toHaveBeenCalled();
-		expect(screen.queryByText('Second view')).toBeNull();
+		expect(rowNames('Produce')).toEqual(['Carrots+', 'Potatoes+']);
+		expect(rowNames('Dairy')).toEqual(['Milk+']);
+		expect(screen.getByText('0 of 3 left to buy')).toBeTruthy();
+		expect(kit.refresh).not.toHaveBeenCalled();
 	});
 
 	it('keeps the saved view when only the sync status refreshes, and takes a full refresh', async () => {
@@ -482,20 +472,19 @@ describe('shopping list page', () => {
 		stubFetch(respond.promise);
 		show();
 		dispatchEvent(new Event('focus'));
-		expect(kit.refresh).toHaveBeenCalledTimes(1);
 		await waitFor(() => {
-			expect(kit.refresh.mock.results[0]).toBeTruthy();
+			expect(kit.refresh).toHaveBeenCalledTimes(1);
 		});
-		await Promise.resolve();
+		await new Promise((resolve) => setTimeout(resolve, 0));
 		kit.refresh.mockClear();
 
 		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
 		dispatchEvent(new Event('focus'));
-		expect(kit.refresh).not.toHaveBeenCalled();
 		respond.resolve(Response.json(shoppingView()));
 		await waitFor(() => {
 			expect(kit.refreshSync).toHaveBeenCalledTimes(1);
 		});
+		await new Promise((resolve) => setTimeout(resolve, 0));
 		expect(kit.refresh).not.toHaveBeenCalled();
 	});
 
