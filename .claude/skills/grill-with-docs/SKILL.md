@@ -5,3 +5,5 @@ disable-model-invocation: true
 ---
 
 Call the Skill tool twice, for "grilling" and "domain-modeling".
+
+Ask every question from both skills with the `AskUserQuestion` tool, in the grilling rounds: a glossary challenge or an ADR offer joins the current round's frontier.
