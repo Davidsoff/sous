@@ -90,6 +90,14 @@ _Avoid_: Item (alone), row, need
 The part of the shop where the **household** buys an ingredient. Sous groups **shopping items** by aisle.
 _Avoid_: Category, section
 
+**Common name**:
+The name of an ingredient in the aisle list. A **shopping item** has the common name of its ingredient, if the aisle list has one.
+_Avoid_: Canonical name, main name, display name
+
+**Synonym**:
+A different name for the ingredient of a **common name**, in the aisle list. The ingredients under a common name and its synonyms make one **shopping item**.
+_Avoid_: Alias, alternative name
+
 **Check-off**:
 The record that a **shopping item** is bought, or is no longer bought. A later check-off for the same item replaces an earlier one.
 _Avoid_: Tick, checked state, done
