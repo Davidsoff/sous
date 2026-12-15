@@ -8,6 +8,7 @@ import unicorn from 'eslint-plugin-unicorn';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+import { plugin as sous } from './tooling/eslint-plugin.ts';
 
 const sourceFiles = ['**/*.{js,mjs,cjs,ts,mts,cts,svelte}'];
 const testFiles = ['**/*.test.ts', 'src/test/**'];
@@ -65,6 +66,7 @@ export default defineConfig(
 	},
 	{
 		files: sourceFiles,
+		plugins: { sous },
 		rules: {
 			// CLAUDE.md conventions.
 			'svelte/require-each-key': 'error',
@@ -95,6 +97,8 @@ export default defineConfig(
 				}
 			],
 			'@eslint-community/eslint-comments/require-description': 'error',
+			// A coverage ignore hint needs a reason, as a disable comment does: "v8 ignore next -- reason".
+			'sous/coverage-ignore-reason': 'error',
 
 			// Framework and API contracts.
 			// SvelteKit route files start with "+" (+page.svelte, +layout.server.ts).

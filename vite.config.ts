@@ -20,9 +20,9 @@ export default defineConfig({
 		env: { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
 		coverage: {
 			provider: 'v8',
-			include: ['src/lib/**/*.{ts,svelte}', 'src/routes/**/*.{ts,svelte}'],
+			include: ['src/lib/**/*.{ts,svelte}', 'src/routes/**/*.{ts,svelte}', 'tooling/**/*.ts'],
 			thresholds: { statements: 97, branches: 94, functions: 97, lines: 97 },
-			exclude: ['src/**/*.test.ts', 'src/**/test-*.ts', 'src/**/fixtures/**', 'src/lib/**/types.ts', 'src/routes/**/$types.d.ts']
+			exclude: ['**/*.test.ts', 'src/**/test-*.ts', '**/fixtures/**', 'src/lib/**/types.ts', 'src/routes/**/$types.d.ts']
 		},
 		projects: [
 			{
@@ -30,7 +30,7 @@ export default defineConfig({
 				test: {
 					name: 'server',
 					environment: 'node',
-					include: ['src/**/*.test.ts'],
+					include: ['src/**/*.test.ts', 'tooling/**/*.test.ts'],
 					exclude: ['src/**/*.svelte.test.ts']
 				}
 			},

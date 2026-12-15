@@ -8,6 +8,8 @@ export default {
 	vitest: { configFile: 'vitest.stryker.config.ts' },
 	mutate: [
 		'src/lib/**/*.ts',
+		'tooling/**/*.ts',
+		'!tooling/**/*.test.ts',
 		'!src/lib/**/*.test.ts',
 		'!src/lib/**/*.d.ts',
 		'!src/lib/**/types.ts',
