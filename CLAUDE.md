@@ -147,7 +147,8 @@ This section is the only source of git authority for agents in the code reposito
 - A cloud session also has a Stop hook from the cloud environment, outside the code repository. When the tree has changes, the hook asks the session to commit and push. The table above gives the branch.
 - Issues are beads (`bd`). The SessionStart hook runs `bd prime`, which prints `.beads/PRIME.md`.
 - Beads travel between clones only in `.beads/issues.jsonl`. `bd` exports this file after each change, and a fresh clone imports it. Commit the export with the work.
-- `sync.remote` in `.beads/config.yaml` names the code repository, but no clone adds it as a Dolt remote, and the code repository holds no Dolt data. Do not run `bd dolt remote add`, `bd dolt push` or `bd dolt pull`, even when `bd` suggests it.
+- `sync.remote` in `.beads/config.yaml` names the code repository, but no clone adds it as a Dolt remote, and the code repository holds no Dolt data. Keep the line: without it, `bd` warns on each write.
+- Do not run `bd dolt remote add`, `bd dolt push` or `bd dolt pull`, even when `bd` suggests it. A cloud session can push only to its own branch, so GitHub refuses a push to `refs/dolt/data` with HTTP 403 (sous-yzq).
 
 ## Writing documentation
 
