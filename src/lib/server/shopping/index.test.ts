@@ -8,6 +8,7 @@ import {
 	addRecipes,
 	check,
 	clear,
+	moveToAisle,
 	removeChecked,
 	removeEntry,
 	removeLooseItem,
@@ -575,6 +576,47 @@ describe('aisles', () => {
 			'.shopping-list': './Pesto\n'
 		});
 		expect(items(view)).toMatchObject([{ name: 'basil', sources: ['Pesto'], loose: false }]);
+	});
+});
+
+describe('move to aisle', () => {
+	it('moves a shopping item to another aisle and returns it there, committed as the user', async () => {
+		const store = await setup({ '.shopping-list': './Soup\n' });
+		const view = await moveToAisle(store, bob, 'carrots', 'roots');
+		expect(view.aisles.map((aisle) => [aisle.name, names(aisle.items)])).toEqual([
+			['pantry', ['salt']],
+			['roots', ['carrots']],
+			['Other', ['water']]
+		]);
+		expect(await store.readData('config/aisle.conf')).toBe('[produce]\nzucchini|courgette\n\n[pantry]\nsalt\n\n[roots]\ncarrots\n');
+		await store.flush();
+		expect(git(store.root, 'log', '-1', '--format=%an %s').trim()).toBe('Bob Put carrots in roots');
+	});
+
+	it('moves a common name with its synonyms, and a name outside the aisle list as it is written', async () => {
+		const store = await setup({ '.shopping-list': './Pasta\nOat Milk\n' });
+		await moveToAisle(store, alice, 'zucchini', ' Pantry ');
+		const view = await moveToAisle(store, alice, 'oat milk', 'dairy');
+		expect(await store.readData('config/aisle.conf')).toBe(
+			'[produce]\ncarrots\n\n[pantry]\nsalt\nzucchini|courgette\n\n[dairy]\nOat Milk\n'
+		);
+		expect(view.aisles.map((aisle) => [aisle.name, names(aisle.items)])).toEqual([
+			['pantry', ['zucchini']],
+			['dairy', ['Oat Milk']],
+			['Other', ['spaghetti']]
+		]);
+	});
+
+	it('changes nothing when the shopping item is gone or the aisle is not valid', async () => {
+		const store = await setup({ '.shopping-list': 'milk\n' });
+		const before = await store.readData('config/aisle.conf');
+		await expect(moveToAisle(store, alice, 'bread', 'bakery')).rejects.toMatchObject({
+			message: 'That item is no longer on the list',
+			status: 404
+		});
+		await expect(moveToAisle(store, alice, 'milk', ' ')).rejects.toMatchObject({ message: 'Pick an aisle', status: 400 });
+		await expect(moveToAisle(store, alice, 'milk', 'a[b')).rejects.toMatchObject({ status: 400 });
+		expect(await store.readData('config/aisle.conf')).toBe(before);
 	});
 });
 

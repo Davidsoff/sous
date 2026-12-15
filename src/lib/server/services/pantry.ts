@@ -3,7 +3,7 @@ import { parsePantry, serializePantry, type PantryItem } from '../../cooklang/pa
 import type { Author } from '../git';
 import { InputError } from '../input';
 import { AISLE_FILE, PANTRY_FILE } from '../paths';
-import { StoreError, type RecipeStore } from '../store';
+import { StoreError, type DataEdit, type RecipeStore } from '../store';
 
 function pantryFrom(text: string): { items: PantryItem[]; error: string | null } {
 	try {
@@ -80,13 +80,16 @@ export async function saveAisleText(store: RecipeStore, author: Author, text: st
 	return categories;
 }
 
-export async function setAisle(store: RecipeStore, author: Author, ingredient: string, category: string): Promise<void> {
+// Puts the ingredient and its synonyms in the aisle. It runs inside the store update of the caller.
+export async function putInAisle(tx: DataEdit, ingredient: string, category: string): Promise<void> {
 	const name = ingredient.trim();
 	if (!name) throw new InputError('Name the ingredient');
 	const aisle = category.trim();
 	if (!aisle || /[\n\[\]]/v.test(aisle)) throw new InputError('Pick an aisle');
-	await store.update(author, async (tx) => {
-		const updated = assignAisle(parseAisle(await tx.read(AISLE_FILE)), name, aisle);
-		await tx.write(AISLE_FILE, serializeAisle(updated), `Put ${name} in ${aisle}`);
-	});
+	const updated = assignAisle(parseAisle(await tx.read(AISLE_FILE)), name, aisle);
+	await tx.write(AISLE_FILE, serializeAisle(updated), `Put ${name} in ${aisle}`);
+}
+
+export async function setAisle(store: RecipeStore, author: Author, ingredient: string, category: string): Promise<void> {
+	await store.update(author, (tx) => putInAisle(tx, ingredient, category));
 }

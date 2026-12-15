@@ -17,7 +17,7 @@
 	import ShoppingItem from '#lib/components/ShoppingItem.svelte';
 	import { quantityText } from '#lib/cooklang/quantity.ts';
 	import type { ListEntry, ShoppingItem as ShoppingItemData } from '#lib/cooklang/shopping-view.ts';
-	import { api, recipeUrl } from '#lib/ui/api.ts';
+	import { recipeUrl } from '#lib/ui/api.ts';
 	import { refresh, refreshSync } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
 	import { weekTitle } from '#lib/cooklang/calendar.ts';
@@ -177,14 +177,12 @@
 	}
 
 	async function moveTo(aisle: string) {
-		const name = moving?.name;
-		if (!name) return;
+		if (!moving) return;
+		const { key, name } = moving;
 		// No toast on failure: MoveToAisleDialog shows the error.
-		await client.run(async () => {
-			await api('/api/pantry', { json: { action: 'set-aisle', ingredient: name, aisle } });
-			toast.success(`Moved ${name} to ${aisle}`);
-			await refresh();
-		});
+		await client.send({ action: 'move-to-aisle', key, aisle });
+		toast.success(`Moved ${name} to ${aisle}`);
+		void refreshSync();
 	}
 </script>
 

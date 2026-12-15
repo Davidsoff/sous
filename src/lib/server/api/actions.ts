@@ -6,7 +6,18 @@ import type { RecipeStore } from '../store';
 import { addToPlan, checkDate, moveInPlan, removeFromPlan, setDinnerServings } from '../services/plan';
 import { setPantrySubtraction } from '../services/household';
 import { deletePantryItem, saveAisleText, savePantryItem, setAisle } from '../services/pantry';
-import { addLooseItems, addRecipes, check, clear, removeChecked, removeEntry, removeLooseItem, setQuantity, uncheck } from '../shopping';
+import {
+	addLooseItems,
+	addRecipes,
+	check,
+	clear,
+	moveToAisle,
+	removeChecked,
+	removeEntry,
+	removeLooseItem,
+	setQuantity,
+	uncheck
+} from '../shopping';
 import { MAX_SERVINGS } from '../../cooklang/dinner';
 import { PANTRY_SUBTRACTION_MODES } from '../../cooklang/household';
 import { mealLabelProblem } from '../../cooklang/menu';
@@ -43,7 +54,17 @@ function itemKey(body: Body): string {
 	return text(body, 'key', { max: 1000 });
 }
 
-const SHOPPING_ACTIONS = ['add-recipes', 'add-items', 'update', 'remove', 'remove-items', 'check', 'clear', 'remove-checked'] as const;
+const SHOPPING_ACTIONS = [
+	'add-recipes',
+	'add-items',
+	'update',
+	'remove',
+	'remove-items',
+	'check',
+	'move-to-aisle',
+	'clear',
+	'remove-checked'
+] as const;
 
 export async function shoppingAction(store: RecipeStore, author: Author, body: Body): Promise<ShoppingView> {
 	switch (oneOf(body, 'action', SHOPPING_ACTIONS)) {
@@ -75,6 +96,9 @@ export async function shoppingAction(store: RecipeStore, author: Author, body: B
 		case 'check': {
 			const key = itemKey(body);
 			return hasFlag(body, 'checked') ? check(store, author, key) : uncheck(store, author, key);
+		}
+		case 'move-to-aisle': {
+			return moveToAisle(store, author, itemKey(body), text(body, 'aisle', { max: 100 }));
 		}
 		case 'clear': {
 			return clear(store, author);

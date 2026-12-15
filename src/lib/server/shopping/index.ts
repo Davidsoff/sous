@@ -16,6 +16,7 @@ import type { Quantity } from '../../cooklang/types';
 import type { Author } from '../git';
 import { AISLE_FILE, baseName, cleanPath, PANTRY_FILE, SHOPPING_CHECKED, SHOPPING_LIST } from '../paths';
 import { readHouseholdSettings } from '../services/household';
+import { putInAisle } from '../services/pantry';
 import { itemAt } from '../services/item-at';
 import { StoreError, type DataEdit, type RecipeStore } from '../store';
 import { buildShoppingList } from './build';
@@ -260,4 +261,12 @@ export async function removeChecked(store: RecipeStore, author: Author): Promise
 		},
 		'now'
 	);
+}
+
+// Puts the shopping item in the aisle under its name, so a common name takes its synonyms along.
+export async function moveToAisle(store: RecipeStore, author: Author, key: string, aisle: string): Promise<ShoppingView> {
+	return change(store, author, async (tx) => {
+		const { name } = await itemByKey(store, tx, key);
+		await putInAisle(tx, name, aisle);
+	});
 }

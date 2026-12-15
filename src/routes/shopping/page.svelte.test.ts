@@ -59,6 +59,18 @@ const rowNames = (group: string) => {
 		);
 };
 
+async function moveMilk(user: ReturnType<typeof userEvent.setup>) {
+	await user.click(screen.getByRole('button', { name: 'Actions for Milk' }));
+	await user.click(await screen.findByRole('menuitem', { name: 'Move to aisle…' }));
+	const dialog = await screen.findByRole('dialog', { name: 'Move Milk to an aisle' });
+	const aisle = within(dialog).getByRole<HTMLInputElement>('combobox', { name: 'Aisle' });
+	expect(aisle.value).toBe('Dairy');
+	await user.clear(aisle);
+	await user.type(aisle, 'Fridge');
+	await user.click(within(dialog).getByRole('button', { name: 'Move item' }));
+	return dialog;
+}
+
 describe('shopping list page', () => {
 	it('groups items by aisle with checked ones last, and lists recipes and menus', () => {
 		show();
@@ -350,31 +362,36 @@ describe('shopping list page', () => {
 		expect(listed.getAllByRole('textbox', { name: /^Servings for/v })).toHaveLength(1);
 	});
 
-	it('moves an item to another aisle', async () => {
+	it('moves an item to another aisle through the shopping list and shows it there at once', async () => {
 		const user = userEvent.setup();
-		const fetch = vi.fn(async () => Response.json({ pantry: { items: [], error: null }, aisles: { categories: [], text: '' } }));
-		vi.stubGlobal('fetch', fetch);
+		const moved = shoppingView();
+		moved.aisles = [moved.aisles[0], { name: 'Fridge', items: moved.aisles[1].items }];
+		const fetch = stubFetch(moved);
 		show();
-		await user.click(screen.getByRole('button', { name: 'Actions for Milk' }));
-		await user.click(await screen.findByRole('menuitem', { name: 'Move to aisle…' }));
-		const dialog = await screen.findByRole('dialog', { name: 'Move Milk to an aisle' });
-		const aisle = within(dialog).getByRole<HTMLInputElement>('combobox', { name: 'Aisle' });
-		expect(aisle.value).toBe('Dairy');
-		await user.clear(aisle);
-		await user.type(aisle, 'Fridge');
-		await user.click(within(dialog).getByRole('button', { name: 'Move item' }));
-		await waitFor(() => {
-			expect(fetch).toHaveBeenCalled();
-		});
-		const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-		expect(url).toBe('/api/pantry');
-		expect(JSON.parse(init.body as string)).toEqual({ action: 'set-aisle', ingredient: 'Milk', aisle: 'Fridge' });
+		await moveMilk(user);
 		expect(await screen.findByText('Moved Milk to Fridge')).toBeTruthy();
-		expect(kit.refresh).toHaveBeenCalled();
-		expect(kit.refreshSync).not.toHaveBeenCalled();
+		expect(sent(fetch)).toEqual({ url: '/api/shopping', method: 'POST', body: { action: 'move-to-aisle', key: 'milk', aisle: 'Fridge' } });
+		expect(fetch).toHaveBeenCalledTimes(1);
+		expect(rowNames('Fridge')).toEqual(['Milk']);
+		expect(screen.queryByRole('region', { name: 'Dairy' })).toBeNull();
+		expect(kit.refresh).not.toHaveBeenCalled();
+		expect(kit.refreshSync).toHaveBeenCalled();
 		await waitFor(() => {
 			expect(screen.queryByRole('dialog')).toBeNull();
 		});
+	});
+
+	it('shows a failed move in the move dialog and keeps the item where it was', async () => {
+		const user = userEvent.setup();
+		stubFetch({ status: 404, message: 'That item is no longer on the list' });
+		show();
+		const dialog = await moveMilk(user);
+		const alert = await within(dialog).findByRole('alert');
+		expect(alert.textContent).toBe('That item is no longer on the list');
+		expect(screen.getByRole('dialog', { name: 'Move Milk to an aisle' })).toBeTruthy();
+		expect(rowNames('Dairy')).toEqual(['Milk']);
+		expect(screen.queryByText('Moved Milk to Fridge')).toBeNull();
+		expect(kit.refresh).not.toHaveBeenCalled();
 	});
 
 	it('offers every aisle when moving an item from Other', async () => {
