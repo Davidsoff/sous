@@ -239,6 +239,7 @@ export class RecipeStore {
 		clearTimeout(this.commitTimer);
 		// A failed flush keeps its changes pending, so the timer tries again.
 		this.commitTimer = setTimeout(() => {
+			// eslint-disable-next-line @typescript-eslint/no-floating-promises -- flushOrRetry() catches every failure and schedules the next try
 			void this.flushOrRetry();
 		}, this.options.commitDelayMs);
 		this.commitTimer.unref();
@@ -261,6 +262,7 @@ export class RecipeStore {
 
 	private scheduleSync(): void {
 		clearTimeout(this.syncTimer);
+		// eslint-disable-next-line @typescript-eslint/no-floating-promises -- syncNow() records every failure in syncStatus().lastError
 		this.syncTimer = setTimeout(() => void this.syncNow(), this.options.syncDelayMs);
 		this.syncTimer.unref();
 	}
@@ -280,6 +282,7 @@ export class RecipeStore {
 			return;
 		}
 
+		// eslint-disable-next-line @typescript-eslint/no-floating-promises -- syncNow() records every failure in syncStatus().lastError
 		this.interval = setInterval(() => void this.syncNow(), this.options.syncIntervalMs);
 		this.interval.unref();
 	}

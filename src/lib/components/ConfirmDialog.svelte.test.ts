@@ -25,8 +25,9 @@ test('renders nothing until asked', () => {
 });
 
 test('asks the question and marks only the confirm button for agents', async () => {
+	const user = userEvent.setup();
 	const ask = show();
-	void ask(question);
+	const answer = ask(question);
 	const dialog = within(await screen.findByRole('alertdialog', { name: 'Delete Pancakes?' }));
 	expect(dialog.getByText('The recipe and its photo are removed.')).toBeTruthy();
 	const buttons = dialog.getAllByRole('button');
@@ -34,6 +35,8 @@ test('asks the question and marks only the confirm button for agents', async () 
 	expect(buttons.at(0)?.dataset).not.toHaveProperty('agentConfirm');
 	expect(buttons.at(1)?.dataset.agentConfirm).toBe('Deletes the recipe Pancakes');
 	expect(buttons.at(1)?.dataset.variant).toBe('destructive');
+	await user.keyboard('{Escape}');
+	expect(await answer).toBe(false);
 });
 
 test('resolves true when confirmed', async () => {
@@ -64,9 +67,11 @@ test('resolves false when cancelled or dismissed with Escape', async () => {
 });
 
 test('defaults the cancel button to Cancel and leaves out a missing description', async () => {
+	const user = userEvent.setup();
 	const ask = show();
-	void ask({ title: 'Clear the list?', confirmLabel: 'Clear everything', agentConfirm: 'Clears the list' });
+	const answer = ask({ title: 'Clear the list?', confirmLabel: 'Clear everything', agentConfirm: 'Clears the list' });
 	const element = await screen.findByRole('alertdialog', { name: 'Clear the list?' });
-	expect(within(element).getByRole('button', { name: 'Cancel' })).toBeTruthy();
 	expect(element.getAttribute('aria-describedby')).toBeNull();
+	await user.click(within(element).getByRole('button', { name: 'Cancel' }));
+	expect(await answer).toBe(false);
 });

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { inBackground } from '#lib/ui/background.ts';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/svelte/collapsible';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
@@ -189,8 +190,21 @@
 <PageHeader title="Shopping list" {description}>
 	{#snippet actions()}
 		{#if !isEmpty}
-			<Button disabled={checkedCount === 0} onclick={() => void removeChecked()}>Remove checked</Button>
-			<Button onclick={() => void clearList()}>Clear list</Button>
+			<Button
+				disabled={checkedCount === 0}
+				onclick={() => {
+					inBackground(removeChecked());
+				}}
+			>
+				Remove checked
+			</Button>
+			<Button
+				onclick={() => {
+					inBackground(clearList());
+				}}
+			>
+				Clear list
+			</Button>
 		{/if}
 	{/snippet}
 </PageHeader>
@@ -312,7 +326,12 @@
 										{/snippet}
 									</Button>
 								{/if}
-								<Button data-size="sm" onclick={() => void removeEntry(entry)}>
+								<Button
+									data-size="sm"
+									onclick={() => {
+										inBackground(removeEntry(entry));
+									}}
+								>
 									Remove <span class="visually-hidden">{entry.label}</span>
 								</Button>
 							</div>

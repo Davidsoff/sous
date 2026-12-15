@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { inBackground } from '#lib/ui/background.ts';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Switch, SwitchThumb } from '@ui-sdk/svelte/switch';
@@ -96,7 +97,12 @@
 					only adds a note to each shopping item.
 				</FieldDescription>
 			</div>
-			<Switch bind:checked={isSubtract} onCheckedChange={(isOn) => void setPantrySubtraction(isOn)}>
+			<Switch
+				bind:checked={isSubtract}
+				onCheckedChange={(isOn) => {
+					inBackground(setPantrySubtraction(isOn));
+				}}
+			>
 				<SwitchThumb />
 			</Switch>
 		</Field>

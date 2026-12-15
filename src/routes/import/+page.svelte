@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { inBackground } from '#lib/ui/background.ts';
 	import { onMount, untrack } from 'svelte';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldDescription, FieldError, FieldLabel } from '@ui-sdk/svelte/field';
@@ -60,7 +61,8 @@
 		}
 
 		isFromShare = true;
-		void importPage();
+		const started = importPage();
+		if (started) inBackground(started);
 	});
 
 	async function openDraft(draft: Draft, signal: AbortSignal) {

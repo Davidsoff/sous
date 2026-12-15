@@ -126,6 +126,11 @@ Before you call an action, read the request validation in `src/lib/server/api/ac
 - **ESLint decisions.**
   - The core `no-useless-escape` allows `\&`. A lone `&` in a `v`-flag character class needs the escape, because TypeScript reports error TS1508 for it.
   - `regexp/no-useless-escape` is on. It is off only for `src/lib/v-flag-regex.test.ts`, which tests that escape.
+  - `@typescript-eslint/no-floating-promises` has `ignoreVoid: false`, so `void task()` is an error. Use one of these:
+    - `await` the promise.
+    - In a component or a page, call `inBackground(task())` from `#lib/ui/background.ts`. If the task fails, it shows an error toast.
+    - Write `void task().catch(handler)` with a handler that reports the error.
+    - If the function catches all of its errors, write a disable comment that names where the errors go.
   - typescript-eslint cannot read named exports of `.svelte` files. For this reason, `createConfirmDialog` is in `confirm-dialog.svelte.ts` and the icon paths are in `icon-paths.ts`.
 - **Regex timing tests.** To test that a regex runs in linear time, call `expectLinear(run, size?, label?)` from `src/test/linear.ts`.
 - **Comments are rare.** Do not write JSDoc blocks on app code. Write a short `//` comment only where the code cannot say it. A comment has two lines or fewer.

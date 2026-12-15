@@ -165,7 +165,9 @@ export default defineConfig(
 			// TypeScript 6 reports TS1508 for a lone & in a v-flag class, so \& must stay valid.
 			'no-useless-escape': ['error', { allowRegexCharacters: ['&'] }],
 			// @typescript-eslint/no-deprecated reports the same uses with the TypeScript message.
-			'sonarjs/deprecation': 'off'
+			'sonarjs/deprecation': 'off',
+			// `void task` hid failures (CLAUDE.md: never swallow errors silently). Handle the error or give a reason.
+			'@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }]
 		}
 	},
 	{

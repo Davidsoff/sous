@@ -11,6 +11,8 @@ declare global {
 	namespace NodeJS {
 		interface Process {
 			on(event: 'sveltekit:shutdown', listener: (reason: string) => void): this;
+			emit(event: 'sveltekit:shutdown', reason: string): boolean;
+			listeners(event: 'sveltekit:shutdown'): ((reason: string) => void)[];
 		}
 	}
 }

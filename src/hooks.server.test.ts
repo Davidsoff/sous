@@ -5,7 +5,7 @@ import { StoreError } from '#lib/server/store.ts';
 const context = vi.hoisted(() => ({ appContext: vi.fn(), shutdown: vi.fn() }));
 vi.mock('#lib/server/context.ts', () => ({ appContext: context.appContext, shutdown: context.shutdown }));
 
-const { handle, handleError } = await import('./hooks.server');
+const { handle, handleError, init } = await import('./hooks.server');
 
 function setApp(env: Record<string, string>) {
 	const app = { config: loadConfig(env), proxies: undefined };
@@ -91,5 +91,28 @@ describe('handleError', () => {
 		expect(log).toHaveBeenCalledWith(bug);
 		log.mockRestore();
 		expect(handleError({ kind: 'not-found', error: new StoreError('x', 404) } as unknown as ErrorInput)).toBeUndefined();
+	});
+});
+
+describe('init', () => {
+	it('logs a shutdown that fails, so that the reason is in the server log', async () => {
+		setApp({});
+		const before = new Set(process.listeners('sveltekit:shutdown'));
+		await init();
+		const added = process.listeners('sveltekit:shutdown').filter((listener) => !before.has(listener));
+		expect(added).toHaveLength(1);
+		const failure = new Error('Sous could not commit Pasta.cook');
+		context.shutdown.mockRejectedValue(failure);
+		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+		try {
+			process.emit('sveltekit:shutdown', 'SIGTERM');
+			await vi.waitFor(() => {
+				expect(log).toHaveBeenCalledWith('Sous could not shut down cleanly:', failure);
+			});
+			expect(context.shutdown).toHaveBeenCalledTimes(1);
+		} finally {
+			log.mockRestore();
+			for (const listener of added) process.off('sveltekit:shutdown', listener);
+		}
 	});
 });
