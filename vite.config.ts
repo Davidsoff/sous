@@ -28,9 +28,19 @@ export default defineConfig({
 				branches: 94,
 				functions: 97,
 				lines: 97,
-				'src/lib/server/**/*.ts': { 100: true, perFile: true }
+				// The server library: each file needs full coverage.
+				'src/lib/server/**/*.ts': { 100: true, perFile: true },
+				// The route handlers: each file needs full coverage.
+				'src/routes/**/*.ts': { 100: true, perFile: true }
 			},
-			exclude: ['**/*.test.ts', 'src/**/test-*.ts', '**/fixtures/**', 'src/lib/**/types.ts', 'src/routes/**/$types.d.ts']
+			exclude: [
+				'**/*.test.ts',
+				'src/**/test-*.ts',
+				'**/fixtures/**',
+				'src/routes/**/fixtures.ts',
+				'src/lib/**/types.ts',
+				'src/routes/**/$types.d.ts'
+			]
 		},
 		projects: [
 			{
