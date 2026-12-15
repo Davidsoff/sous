@@ -83,7 +83,7 @@ The vitest coverage thresholds are 97% for statements, functions and lines, and 
   - `src/lib/cooklang` does not import `src/lib/server`, `src/lib/ui`, `src/lib/components`, Svelte or `@sveltejs/*`.
   - `src/lib/ui` and `src/lib/components` do not import `src/lib/server`, except in tests.
   - Only `src/lib/server`, `*.server.ts`, `+server.ts`, `hooks.server.ts`, `app.d.ts` and tests import `src/lib/server`.
-  - Outside `src/lib/server`, import `src/lib/cooklang/shopping-view.ts` only with `import type`.
+  - Outside `src/lib/server`, import `src/lib/cooklang/shopping-view.ts` only with type-only imports (`import type` or `import { type X }`).
   - No circular imports and no orphan modules. Entry points and tests are not orphans.
   - Production code does not import a devDependency. Svelte and `@sveltejs/kit` are the exceptions.
   - Every import resolves, and every package is in `package.json` once.
@@ -93,7 +93,7 @@ The vitest coverage thresholds are 97% for statements, functions and lines, and 
   - `regexp/no-useless-escape` is on. It is off only for `src/lib/v-flag-regex.test.ts`, which tests that escape.
   - `@typescript-eslint/no-floating-promises` has `ignoreVoid: false`, so `void task()` is an error. Use one of these:
     - `await` the promise.
-    - In a component or a page, call `inBackground(task())` from `#lib/ui/background.ts`. If the task fails, it shows an error toast.
+    - In a component or a page, call `inBackground(task(), failure)` from `#lib/ui/background.ts`. If the task fails, it shows an error toast with the `failure` title ("Couldn’t delete Pasta").
     - Write `void task().catch(handler)` with a handler that reports the error.
     - If the function catches all of its errors, write a disable comment that names where the errors go.
   - `no-restricted-syntax` lets `src/lib/cooklang/shopping-view.ts` export types only.
@@ -105,13 +105,11 @@ The vitest coverage thresholds are 97% for statements, functions and lines, and 
 
 ## Task docs
 
-Read a document in this list before you start the task that it names:
-
-- `docs/ui-building-blocks.md`: the Svelte and ui-sdk rules, the shared components, the theme tokens and the mutation pattern. Read it before you write or change a `.svelte` or `.svelte.ts` file.
-- `docs/page-tests.md`: the test setup, the mocks and the agent test skeleton. Read it before you write or change a `*.svelte.test.ts` file.
-- `docs/http-api.md`: the HTTP routes and their JSON bodies. Read it before you add, change or call a route.
-- `docs/writing-documentation.md`: the Simplified Technical English rules. Read it before you write or change a Markdown document, a bead description or a full-sentence code comment.
-- `CODING_STANDARDS.md`: the judgement-call rules for tests, names and comments. Read it before you write code, review a change or add a review rule.
+- Before you write or change a `.svelte` or `.svelte.ts` file: read `docs/ui-building-blocks.md` (the Svelte and ui-sdk rules, the shared components, the theme tokens and the mutation pattern).
+- Before you write or change a `*.svelte.test.ts` file: read `docs/page-tests.md` (the test setup, the mocks and the agent test skeleton).
+- Before you add, change or call a route: read `docs/http-api.md` (the HTTP routes and their JSON bodies).
+- Before you write or change a Markdown document, a bead description or a full-sentence code comment: read `docs/writing-documentation.md` (the Simplified Technical English rules).
+- Before you write code, review a change or add a review rule: read `CODING_STANDARDS.md` (the judgement-call rules for tests, names and comments).
 
 ## Git and beads
 
@@ -125,13 +123,9 @@ This section is the only source of git authority for agents in the code reposito
 
 - Under `/implement-spec`, make each implementer worktree with `scripts/worktree.sh <new branch> <integration branch>`. It starts from the current tip of the integration branch, installs `node_modules`, links `.tools` and prints the path. It does not claim the bead.
 - A cloud session also has a Stop hook from the cloud environment, outside the code repository. When the tree has changes, the hook asks the session to commit and push. The table above gives the branch.
-- Issues are beads (`bd`). The SessionStart hook (`scripts/session-start.sh`) prepares the beads database. Then it runs `bd prime`, which prints `.beads/PRIME.md`.
+- Issues are beads (`bd`). Agents write beads in this repository, not in a separate planning repository. The SessionStart hook (`scripts/session-start.sh`, its comments give the steps) gives each session a current beads database and prints `.beads/PRIME.md`.
 - Beads travel between clones only in `.beads/issues.jsonl`. `bd` exports this file after each change. Commit the export with the work.
-- At the start of each session, the hook does these steps:
-  1. It sets the permissions of `.beads` to 700.
-  2. It sets `git config beads.role maintainer` if the role is not set. Agents write beads in this repository, not in a separate planning repository.
-  3. In a fresh clone, `bd bootstrap` makes the database from `.beads/issues.jsonl`. Otherwise, `bd import` copies the rows that are newer than the local rows.
-- `sync.remote` in `.beads/config.yaml` names the code repository, but the code repository holds no Dolt data. `bd bootstrap` adds it as a Dolt remote, and the hook removes that remote. Keep the line: without it, `bd` warns on each write.
+- Keep the `sync.remote` line in `.beads/config.yaml`: without it, `bd` warns on each write. The code repository holds no Dolt data.
 - Do not run `bd dolt remote add`, `bd dolt push` or `bd dolt pull`, even when `bd` suggests it. A cloud session can push only to its own branch, so GitHub refuses a push to `refs/dolt/data` with HTTP 403 (sous-yzq).
 
 ## Agent skills
