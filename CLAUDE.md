@@ -119,6 +119,7 @@ Before you call an action, read the request validation in `src/lib/server/api/ac
   - `src/lib/cooklang` does not import `src/lib/server`, `src/lib/ui`, `src/lib/components`, Svelte or `@sveltejs/*`.
   - `src/lib/ui` and `src/lib/components` do not import `src/lib/server`, except in tests.
   - Only `src/lib/server`, `*.server.ts`, `+server.ts`, `hooks.server.ts`, `app.d.ts` and tests import `src/lib/server`.
+  - Outside `src/lib/server`, import `src/lib/cooklang/shopping-view.ts` only with `import type`.
   - No circular imports and no orphan modules. Entry points and tests are not orphans.
   - Production code does not import a devDependency. Svelte and `@sveltejs/kit` are the exceptions.
   - Every import resolves, and every package is in `package.json` once.
@@ -126,6 +127,7 @@ Before you call an action, read the request validation in `src/lib/server/api/ac
 - **ESLint decisions.**
   - The core `no-useless-escape` allows `\&`. A lone `&` in a `v`-flag character class needs the escape, because TypeScript reports error TS1508 for it.
   - `regexp/no-useless-escape` is on. It is off only for `src/lib/v-flag-regex.test.ts`, which tests that escape.
+  - `no-restricted-syntax` lets `src/lib/cooklang/shopping-view.ts` export types only.
   - typescript-eslint cannot read named exports of `.svelte` files. For this reason, `createConfirmDialog` is in `confirm-dialog.svelte.ts` and the icon paths are in `icon-paths.ts`.
 - **Regex timing tests.** To test that a regex runs in linear time, call `expectLinear(run, size?, label?)` from `src/test/linear.ts`.
 - **Comments are rare.** Do not write JSDoc blocks on app code. Write a short `//` comment only where the code cannot say it. A comment has two lines or fewer.

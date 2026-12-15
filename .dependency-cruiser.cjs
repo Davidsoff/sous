@@ -57,6 +57,14 @@ module.exports = {
 			to: { path: '^src/lib/server/' }
 		},
 		{
+			name: 'shopping-view-types-only',
+			comment:
+				'src/lib/cooklang/shopping-view.ts holds only the shopping view types. Outside src/lib/server, import it with `import type`.',
+			severity: 'error',
+			from: { pathNot: '^src/lib/server/' },
+			to: { path: String.raw`^src/lib/cooklang/shopping-view\.ts$`, dependencyTypesNot: ['type-only'] }
+		},
+		{
 			name: 'no-circular',
 			comment: 'This dependency is part of a cycle. Break the cycle.',
 			severity: 'error',

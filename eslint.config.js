@@ -185,6 +185,21 @@ export default defineConfig(
 		}
 	},
 	{
+		files: ['src/lib/cooklang/shopping-view.ts'],
+		rules: {
+			// The browser imports this file for its types only (lint:deps rule shopping-view-types-only).
+			'no-restricted-syntax': [
+				'error',
+				...[
+					"ExportNamedDeclaration[exportKind='value']",
+					"ExportAllDeclaration[exportKind='value']",
+					'ExportDefaultDeclaration',
+					'TSExportAssignment'
+				].map((selector) => ({ selector, message: 'shopping-view.ts holds only the shopping view types. Export types only.' }))
+			]
+		}
+	},
+	{
 		files: ['src/lib/server/import/safe-fetch.ts'],
 		rules: {
 			// The SSRF guard lists the private and reserved IP ranges that it blocks.
