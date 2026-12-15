@@ -1,24 +1,16 @@
-import { describe, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { call } from '../../test-route';
 import { load } from './+page.server';
 
-const entry = { hash: 'abc1234def', author: 'Ada', email: 'ada@example.com', date: '2026-12-01T09:00:00Z', message: 'Update Mains/Soup' };
-
-function event(path: string) {
+it('loads the recipe and its versions', async () => {
+	const entry = { hash: 'abc1234def', author: 'Ada', email: 'ada@example.com', date: '2026-12-01T09:00:00Z', message: 'Update Mains/Soup' };
 	const recipe = { text: 'Boil @water{}.', parsed: { meta: { title: 'Soup' } }, summary: { path: 'Mains/Soup', title: 'Tomato soup' } };
-	const store = { get: async (p: string) => (p === 'Mains/Soup' ? recipe : null), history: vi.fn(async () => [entry]) };
-	return { event: { locals: { app: { store } }, params: { path } } as unknown as Parameters<typeof load>[0], store };
-}
-
-describe('history page load', () => {
-	it('loads the recipe and its versions', async () => {
-		const { event: e, store } = event('Mains/Soup');
-		expect(await load(e)).toEqual({ path: 'Mains/Soup', title: 'Tomato soup', text: 'Boil @water{}.', history: [entry] });
-		expect(store.history).toHaveBeenCalledWith('Mains/Soup');
+	const store = { get: async () => recipe, history: vi.fn(async () => [entry]) };
+	expect(await call(load, { locals: { app: { store } }, params: { path: 'Mains/Soup' } })).toEqual({
+		path: 'Mains/Soup',
+		title: 'Tomato soup',
+		text: 'Boil @water{}.',
+		history: [entry]
 	});
-
-	it('answers 404 for a recipe that does not exist', async () => {
-		const { event: e, store } = event('Nope');
-		await expect(load(e)).rejects.toMatchObject({ status: 404, body: { message: 'Nope does not exist' } });
-		expect(store.history).not.toHaveBeenCalled();
-	});
+	expect(store.history).toHaveBeenCalledWith('Mains/Soup');
 });

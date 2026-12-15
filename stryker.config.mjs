@@ -23,7 +23,11 @@ export default {
 		'!src/lib/ui/kit.ts',
 		'!src/lib/server/test-helpers.ts',
 		'!src/lib/server/import/test-model.ts',
-		'!src/lib/server/services/test-store.ts'
+		'!src/lib/server/services/test-store.ts',
+		'src/routes/**/*.ts',
+		'!src/routes/**/*.test.ts',
+		'!src/routes/**/test-*.ts',
+		'!src/routes/**/fixtures.ts'
 	],
 	// The Python venv in .tools has links that the sandbox copy cannot follow.
 	ignorePatterns: ['/.tools', '/.beads', '/.claude'],
