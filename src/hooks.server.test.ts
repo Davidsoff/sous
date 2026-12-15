@@ -94,25 +94,33 @@ describe('handleError', () => {
 	});
 });
 
+// The global Process type has only the `on` overload for 'sveltekit:shutdown'.
+interface ShutdownEvents {
+	listeners(event: 'sveltekit:shutdown'): ((reason: string) => void)[];
+	emit(event: 'sveltekit:shutdown', reason: string): boolean;
+	off(event: 'sveltekit:shutdown', listener: (reason: string) => void): unknown;
+}
+
 describe('init', () => {
 	it('logs a shutdown that fails, so that the reason is in the server log', async () => {
 		setApp({});
-		const before = new Set(process.listeners('sveltekit:shutdown'));
+		const events = process as unknown as ShutdownEvents;
+		const before = new Set(events.listeners('sveltekit:shutdown'));
 		await init();
-		const added = process.listeners('sveltekit:shutdown').filter((listener) => !before.has(listener));
+		const added = events.listeners('sveltekit:shutdown').filter((listener) => !before.has(listener));
 		expect(added).toHaveLength(1);
 		const failure = new Error('Sous could not commit Pasta.cook');
 		context.shutdown.mockRejectedValue(failure);
 		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
 		try {
-			process.emit('sveltekit:shutdown', 'SIGTERM');
+			events.emit('sveltekit:shutdown', 'SIGTERM');
 			await vi.waitFor(() => {
 				expect(log).toHaveBeenCalledWith('Sous could not shut down cleanly:', failure);
 			});
 			expect(context.shutdown).toHaveBeenCalledTimes(1);
 		} finally {
 			log.mockRestore();
-			for (const listener of added) process.off('sveltekit:shutdown', listener);
+			for (const listener of added) events.off('sveltekit:shutdown', listener);
 		}
 	});
 });
