@@ -7,7 +7,7 @@ export function servingsFactor(base: number | null, target: number | null): numb
 	return from > 0 && to > 0 ? to / from : 1;
 }
 
-export function displayAmount(quantity: Quantity | null, factor: number, system: UnitSystem): string | null {
+function displayAmount(quantity: Quantity | null, factor: number, system: UnitSystem): string | null {
 	const scaled = scaleQuantity(quantity, factor);
 	return scaled && quantityText(convertQuantity(scaled, system));
 }

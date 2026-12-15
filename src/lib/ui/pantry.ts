@@ -89,12 +89,12 @@ export function pantryDetails(item: PantryItem): string[] {
 	return details;
 }
 
-export function isoDate(text: string | null): string | null {
+function isoDate(text: string | null): string | null {
 	const date = parsePantryDate(text);
 	return date ? toIsoDate(date) : null;
 }
 
-export function pantryDate(iso: string | null): string | null {
+function pantryDate(iso: string | null): string | null {
 	const date = parsePantryDate(iso);
 	return date ? formatPantryDate(date) : null;
 }

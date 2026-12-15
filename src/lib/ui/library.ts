@@ -6,7 +6,7 @@ export const SORT_OPTIONS: { value: SortOrder; label: string }[] = [
 	{ value: 'folder', label: 'Folder' }
 ];
 
-export function parseSort(value: string | null | undefined): SortOrder {
+function parseSort(value: string | null | undefined): SortOrder {
 	return SORT_OPTIONS.find((option) => option.value === value)?.value ?? 'title';
 }
 

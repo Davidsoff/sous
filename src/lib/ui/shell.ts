@@ -71,7 +71,7 @@ export function isChromeHidden(pathname: string): boolean {
 export const SYNC_POLL_BUSY_MS = 5000;
 export const SYNC_POLL_IDLE_MS = 60_000;
 
-export function syncPollDelay(sync: SyncState): number {
+function syncPollDelay(sync: SyncState): number {
 	return sync.syncing || sync.pendingChanges > 0 ? SYNC_POLL_BUSY_MS : SYNC_POLL_IDLE_MS;
 }
 
