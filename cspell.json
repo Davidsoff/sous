@@ -14,7 +14,7 @@
 		".stryker-tmp*",
 		".tools/",
 		".beads/",
-		".claude/skills/!(beads-loop)/**",
+		".claude/skills/**",
 		"package-lock.json",
 		"skills-lock.json",
 		"static/",

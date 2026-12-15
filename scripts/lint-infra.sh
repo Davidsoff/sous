@@ -42,8 +42,8 @@ unset BC_API_KEY PRISMA_API_URL
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-# Skip the skills that the skills CLI installs (skills-lock.json); beads-loop is ours.
-mapfile -t shell_files < <(git ls-files --cached --others --exclude-standard -- '*.sh' | grep -vP '^\.claude/skills/(?!beads-loop/)')
+# Skip the skills that the skills CLI installs (skills-lock.json).
+mapfile -t shell_files < <(git ls-files --cached --others --exclude-standard -- '*.sh' | grep -v '^\.claude/skills/')
 
 names=()
 results=()

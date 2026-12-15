@@ -39,4 +39,4 @@ Used by `/wayfinder`.
 
 ## Sync
 
-The beads database syncs through `refs/dolt/data` on the git remote. `.beads/issues.jsonl` is an export only. The coordinating session exports it with each commit: `bd export -o .beads/issues.jsonl`.
+See "Git and beads" in `CLAUDE.md`.

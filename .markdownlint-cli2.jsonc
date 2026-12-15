@@ -1,7 +1,7 @@
 // markdownlint-cli2 config. Run: markdownlint-cli2 (globs below; exits 1 on a finding).
 {
-	"globs": ["README.md", "CLAUDE.md", "AGENTS.md", "GLOSSARY.md", "docs/**/*.md", "deploy/**/*.md", ".claude/skills/beads-loop/**/*.md"],
-	"ignores": ["node_modules/**", ".beads/**", ".claude/skills/!(beads-loop)/**", "build/**", ".svelte-kit/**", ".tools/**"],
+	"globs": ["README.md", "CLAUDE.md", "AGENTS.md", "GLOSSARY.md", "docs/**/*.md", "deploy/**/*.md"],
+	"ignores": ["node_modules/**", ".beads/**", ".claude/skills/**", "build/**", ".svelte-kit/**", ".tools/**"],
 	"config": {
 		"default": true,
 		// Prettier keeps each paragraph and table row on one line (proseWrap: preserve), so lines are long by design.
