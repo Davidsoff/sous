@@ -25,7 +25,7 @@ Run `bd prime` again after a compaction or a clear. The SessionStart hook runs i
 | List beads                  | `bd list --status=open`, `bd list --parent <id>`, `bd search <text>`                              |
 | Create a bead               | `bd create --title "…" --description "…" --type task\|bug\|feature\|epic --priority 0-4 --silent` |
 | Create a child bead         | add `--parent <epic id>`                                                                          |
-| Give acceptance criteria    | add `--acceptance "…"`                                                                            |
+| Give acceptance criteria    | add `--acceptance "…"`; do not repeat them in `--description`                                     |
 | Claim, release              | `bd update <id> --claim`, `bd unclaim <id>`                                                       |
 | Change a field              | `bd update <id> --title/--description/--notes/--design "…"`                                       |
 | Add a blocker               | `bd dep add <issue> <blocker>`                                                                    |

@@ -15,10 +15,12 @@ Issues and specs for Sous are beads in the local beads database. Use the `bd` co
 
 ## When a skill says "publish to the issue tracker"
 
-1. Create the bead: `bd create --title "<title>" --description "<body>" --type task --priority 2 --silent`. The command prints the new id.
+1. Create the bead: `bd create --title "<title>" --description "<body>" --acceptance "<criteria>" --type task --priority 2 --silent`. The command prints the new id.
 2. For a ticket of a spec, add `--parent <epic id>`.
 3. Publish the blockers first. Then give each ticket its blockers with `--deps <id>,<id>`.
 4. Add the triage label: `bd label add <id> <label>`.
+
+Put the acceptance criteria only in `--acceptance`. Do not repeat them in `--description`, because `bd show` prints both fields. If the issue template of a skill has an "Acceptance criteria" section, move that section into `--acceptance` and remove it from the body.
 
 Write titles and descriptions in the STE style of `CLAUDE.md` ("Writing documentation").
 
