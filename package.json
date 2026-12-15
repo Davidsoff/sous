@@ -16,6 +16,7 @@
 		"test": "vitest run",
 		"test:mutation": "stryker run",
 		"test:mutation:files": "bash scripts/mutate-files.sh",
+		"report:redundancy": "stryker run stryker.redundancy.config.mjs && node scripts/redundancy-report.mjs reports/redundancy/mutation.json",
 		"tools:install": "bash scripts/install-tools.sh",
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
