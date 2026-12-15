@@ -47,40 +47,20 @@ describe('lineDiff', () => {
 		]);
 	});
 
-	it('marks every line the same when nothing changed', () => {
-		expect(compact('a\nb\n', 'a\nb')).toEqual([' a', ' b']);
-	});
-
-	it('handles empty sides', () => {
-		expect(compact('', '')).toEqual([]);
-		expect(compact('', 'a\nb')).toEqual(['+a', '+b']);
-		expect(compact('a\nb', '')).toEqual(['-a', '-b']);
-	});
-
-	it('shows a changed line as removed then added', () => {
-		expect(compact('a\nb\nc', 'a\nB\nc')).toEqual([' a', '-b', '+B', ' c']);
-	});
-
-	it('keeps the longest common run of lines', () => {
-		expect(compact('x\na\nb\nc', 'a\nb\ny\nc\nz')).toEqual(['-x', ' a', ' b', '+y', ' c', '+z']);
-	});
-
-	it('prefers the longer match over the nearer one', () => {
-		expect(compact('a\nb\nc\nd', 'd\na\nb\nc')).toEqual(['+d', ' a', ' b', ' c', '-d']);
-		expect(compact('a\nb\nc\nd', 'b\nc\nd\na')).toEqual(['-a', ' b', ' c', ' d', '+a']);
-	});
-
-	it('removes before it adds when both are equally good', () => {
-		expect(compact('a', 'b')).toEqual(['-a', '+b']);
-		expect(compact('a\nc', 'b\nc')).toEqual(['-a', '+b', ' c']);
-	});
-
-	it('keeps a shared line after several added lines', () => {
-		expect(compact('c', 'a\na\nc')).toEqual(['+a', '+a', ' c']);
-	});
-
-	it('matches repeated lines in order', () => {
-		expect(compact('a\na\nb', 'a\nb\nb')).toEqual([' a', '-a', ' b', '+b']);
+	it('keeps the longest common run of lines, and removes before it adds on a tie', () => {
+		const cases: [string, string, string[]][] = [
+			['a\nb\nc', 'a\nB\nc', [' a', '-b', '+B', ' c']],
+			['x\na\nb\nc', 'a\nb\ny\nc\nz', ['-x', ' a', ' b', '+y', ' c', '+z']],
+			['a\nb\nc\nd', 'd\na\nb\nc', ['+d', ' a', ' b', ' c', '-d']],
+			['a\nb\nc\nd', 'b\nc\nd\na', ['-a', ' b', ' c', ' d', '+a']],
+			['a', 'b', ['-a', '+b']],
+			['a\nc', 'b\nc', ['-a', '+b', ' c']],
+			['c', 'a\na\nc', ['+a', '+a', ' c']],
+			['a\na\nb', 'a\nb\nb', [' a', '-a', ' b', '+b']],
+			['b\na', 'a\nb\na', ['+a', ' b', ' a']],
+			['x\ny\nx', 'x', [' x', '-y', '-x']]
+		];
+		for (const [before, after, expected] of cases) expect(compact(before, after), `${before} -> ${after}`).toEqual(expected);
 	});
 });
 

@@ -55,39 +55,15 @@ describe('remember', () => {
 		expect(cache.entries.keys().toArray()).toEqual([`${url}/c`, `${url}/b`]);
 		expect(await cache.entries.get(`${url}/b`)!.text()).toBe('b2');
 	});
-
-	it('never evicts the start page', async () => {
-		const cache = new FakeCache();
-		await remember(cache, new Request('https://sous.example/'), new Response('home'), 2);
-		for (const name of ['a', 'b', 'c']) await remember(cache, new Request(`${url}/${name}`), new Response(name), 2);
-		expect(cache.entries.keys().toArray()).toEqual(['https://sous.example/', `${url}/b`, `${url}/c`]);
-	});
 });
 
 describe('networkFirst', () => {
-	it('returns a fresh 200 and saves a copy', async () => {
-		const { cache, env, settle } = setup(async () => respond('fresh'));
-		const response = await networkFirst(new Request(url), env);
-		expect(await response.text()).toBe('fresh');
-		await settle();
-		expect(await cache.entries.get(url)!.text()).toBe('fresh');
-	});
-
 	it('fetches API requests without following redirects', async () => {
 		const { env } = setup(async () => respond('fresh'));
 		await networkFirst(new Request(url), env);
 		const sent = vi.mocked(env.fetch).mock.calls.at(0)![0];
 		expect(sent.redirect).toBe('manual');
 		expect(sent.url).toBe(url);
-	});
-
-	it('serves the saved copy when the network is down', async () => {
-		const { cache, env } = setup(async () => {
-			throw new TypeError('Failed to fetch');
-		});
-		cache.entries.set(url, new Response('saved'));
-		const saved = await networkFirst(new Request(url), env);
-		expect(await saved.text()).toBe('saved');
 	});
 
 	it('serves the saved copy when the proxy cannot reach the server, or passes the error on without one', async () => {

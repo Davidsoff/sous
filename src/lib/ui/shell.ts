@@ -28,11 +28,8 @@ export function navCurrent(item: NavItem, pathname: string): 'page' | 'true' | u
 }
 
 export function initials(name: string): string {
-	const words: string[] = name.match(/\S+/gv) ?? [];
-	if (words.length === 0) return '?';
-	const first = words.at(0)?.charAt(0) ?? '';
-	const last = words.length > 1 ? (words.at(-1)?.charAt(0) ?? '') : '';
-	return (first + last).toUpperCase();
+	const [first, ...rest] = name.match(/\S+/gv) ?? [];
+	return first === undefined ? '?' : (first.charAt(0) + (rest.at(-1)?.charAt(0) ?? '')).toUpperCase();
 }
 
 export interface SyncState {

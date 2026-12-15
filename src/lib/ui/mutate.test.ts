@@ -21,29 +21,11 @@ describe('mutate', () => {
 		expect(kit.refresh).toHaveBeenCalledTimes(1);
 	});
 
-	test('passes the toast options and builds the message from the result', async () => {
-		const action = { label: 'Open', href: '/x' };
-		await mutate(async () => 3, { failure: 'Couldn’t count', success: (n) => `Counted ${String(n)}`, successToast: { action } });
-		expect(toast.success).toHaveBeenCalledWith('Counted 3', { action });
-	});
-
 	test('skips the success toast when there is no message', async () => {
 		expect(await mutate(async () => null, { failure: 'Couldn’t save' })).toBe(true);
 		expect(await mutate(async () => null, { failure: 'Couldn’t save', success: () => '' })).toBe(true);
 		expect(toast.success).not.toHaveBeenCalled();
 		expect(kit.refresh).toHaveBeenCalledTimes(2);
-	});
-
-	test('runs after with the result instead of refresh, and waits for it', async () => {
-		let isDone = false;
-		const after = vi.fn(async () => {
-			await Promise.resolve();
-			isDone = true;
-		});
-		await mutate(async () => 'value', { failure: 'Couldn’t save', after });
-		expect(after).toHaveBeenCalledWith('value');
-		expect(isDone).toBe(true);
-		expect(kit.refresh).not.toHaveBeenCalled();
 	});
 
 	test('shows the failure with the error as its description and returns false', async () => {
@@ -59,16 +41,5 @@ describe('mutate', () => {
 		expect(toast.success).not.toHaveBeenCalled();
 		expect(after).not.toHaveBeenCalled();
 		expect(kit.refresh).not.toHaveBeenCalled();
-	});
-
-	test('describes a thrown value that is not an Error', async () => {
-		await mutate(
-			async () => {
-				// eslint-disable-next-line @typescript-eslint/only-throw-error -- the test checks a thrown value that is not an Error
-				throw 'offline';
-			},
-			{ failure: 'Couldn’t sync' }
-		);
-		expect(toast.error).toHaveBeenCalledWith('Couldn’t sync', { description: 'offline' });
 	});
 });

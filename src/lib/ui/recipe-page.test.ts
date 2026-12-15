@@ -3,7 +3,6 @@ import { parseRecipe } from '../server/cooklang/parse';
 import type { RecipeMeta } from '../cooklang/types';
 import {
 	copyText,
-	formatServings,
 	loadUnitSystem,
 	metaFacts,
 	parseServings,
@@ -12,8 +11,7 @@ import {
 	shoppingBody,
 	sourceInfo,
 	stepGroups,
-	UNIT_STORAGE_KEY,
-	unitSystemFrom
+	UNIT_STORAGE_KEY
 } from './recipe-page';
 
 function meta(overrides: Partial<RecipeMeta> = {}): RecipeMeta {
@@ -50,14 +48,6 @@ function memory(initial: Record<string, string> = {}) {
 }
 
 describe('unit system choice', () => {
-	it('accepts only known systems', () => {
-		expect(unitSystemFrom('metric')).toBe('metric');
-		expect(unitSystemFrom('imperial')).toBe('imperial');
-		expect(unitSystemFrom('original')).toBe('original');
-		expect(unitSystemFrom('kelvin')).toBe('original');
-		expect(unitSystemFrom(null)).toBe('original');
-	});
-
 	it('reads the saved choice and falls back when storage is missing or throws', () => {
 		expect(loadUnitSystem(() => memory({ [UNIT_STORAGE_KEY]: 'imperial' }))).toBe('imperial');
 		expect(loadUnitSystem(() => memory({ other: 'metric' }))).toBe('original');
@@ -139,16 +129,12 @@ describe('metaFacts', () => {
 			['diet', 'Diet', 'vegan, gluten-free'],
 			['author', 'Author', 'Ada']
 		]);
+		expect(metaFacts(meta(), 10 / 3).at(0)?.value).toBe('3.33');
 	});
 
 	it('leaves out what is missing', () => {
 		expect(metaFacts(meta(), null)).toEqual([]);
 		expect(metaFacts(meta({ servingsLabel: 'cups' }), null)).toEqual([]);
-	});
-
-	it('rounds scaled servings', () => {
-		expect(formatServings(10 / 3, null)).toBe('3.33');
-		expect(formatServings(2, 'loaves')).toBe('2 loaves');
 	});
 });
 

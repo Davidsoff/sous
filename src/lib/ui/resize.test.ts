@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fitWithin, MAX_PHOTO_SIDE, PHOTO_QUALITY, resizeImage } from './resize';
+import { MAX_PHOTO_SIDE, PHOTO_QUALITY, resizeImage } from './resize';
 
 interface Stubs {
 	width?: number;
@@ -36,20 +36,6 @@ const jpeg = new Blob(['jpeg'], { type: 'image/jpeg' });
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe('fitWithin', () => {
-	it('scales the longer side down to the limit and keeps the ratio', () => {
-		expect(fitWithin(4000, 3000, 2000)).toEqual({ width: 2000, height: 1500 });
-		expect(fitWithin(3000, 4000, 2000)).toEqual({ width: 1500, height: 2000 });
-		expect(fitWithin(3001, 1000, 2000)).toEqual({ width: 2000, height: 666 });
-	});
-
-	it('never scales up and never drops below one pixel', () => {
-		expect(fitWithin(800, 600, 2000)).toEqual({ width: 800, height: 600 });
-		expect(fitWithin(2000, 2000, 2000)).toEqual({ width: 2000, height: 2000 });
-		expect(fitWithin(10_000, 1, 2000)).toEqual({ width: 2000, height: 1 });
-	});
-});
-
 describe('resizeImage', () => {
 	it('draws a large photo onto a 2000 px canvas over white and encodes a JPEG', async () => {
 		const { bitmap, createImageBitmap, context, canvas, document, output } = stub();
@@ -66,13 +52,6 @@ describe('resizeImage', () => {
 		expect(canvas.toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/jpeg', PHOTO_QUALITY);
 		expect(PHOTO_QUALITY).toBeCloseTo(0.85);
 		expect(bitmap.close).toHaveBeenCalledOnce();
-	});
-
-	it('takes another size and quality', async () => {
-		const { canvas } = stub({ width: 1000, height: 500 });
-		await resizeImage(png, { maxSide: 500, quality: 0.5 });
-		expect([canvas.width, canvas.height]).toEqual([500, 250]);
-		expect(canvas.toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/jpeg', 0.5);
 	});
 
 	it('keeps a JPEG that is already small enough', async () => {

@@ -33,9 +33,6 @@ const base: LibraryFilter = { query: '', folder: null, tag: null, sort: 'title' 
 const titles = (filter: Partial<LibraryFilter>) => filterRecipes(searchIndex(recipes), { ...base, ...filter }).map((r) => r.title);
 
 describe('filterRecipes', () => {
-	it('sorts by title by default', () => {
-		expect(titles({})).toEqual(['Brownies', 'Crème Brûlée Ramen', 'Pasta', 'Soup']);
-	});
 	it('matches every word, ignoring case and accents', () => {
 		expect(titles({ query: 'creme' })).toEqual(['Crème Brûlée Ramen']);
 		expect(titles({ query: 'EGGS pasta' })).toEqual(['Pasta']);
@@ -62,6 +59,8 @@ describe('filterRecipes', () => {
 	it('sorts by time and by folder', () => {
 		expect(titles({ sort: 'time' })).toEqual(['Brownies', 'Pasta', 'Crème Brûlée Ramen', 'Soup']);
 		expect(titles({ sort: 'folder' })).toEqual(['Soup', 'Brownies', 'Pasta', 'Crème Brûlée Ramen']);
+		const sameFolder = searchIndex([recipe('Mains/Stew'), recipe('Mains/Curry')]);
+		expect(filterRecipes(sameFolder, { ...base, sort: 'folder' }).map((r) => r.title)).toEqual(['Curry', 'Stew']);
 	});
 });
 

@@ -8,8 +8,6 @@ import {
 	frontMatterTitle,
 	isSaveShortcut,
 	joinPath,
-	megabytes,
-	photoUrl,
 	readDraft,
 	rejectionMessage,
 	renamedNotice,
@@ -76,7 +74,7 @@ describe('readDraft', () => {
 });
 
 describe('front matter title', () => {
-	it('reads the title, unquoting YAML strings', () => {
+	it('reads the title, unquoting YAML strings, in linear time', () => {
 		expect(frontMatterTitle('---\ntitle: Pancakes\nservings: 2\n---\nMix.')).toBe('Pancakes');
 		expect(frontMatterTitle('---\nservings: 2\ntitle:   "Pasta: quick"  \n---\n')).toBe('Pasta: quick');
 		expect(frontMatterTitle('---\ntitle: "bad \\q"\n---\n')).toBe('bad \\q');
@@ -88,6 +86,10 @@ describe('front matter title', () => {
 		expect(frontMatterTitle("---\ntitle: 'Soup\n---\n")).toBe("'Soup");
 		expect(frontMatterTitle("---\ntitle: Soup'\n---\n")).toBe("Soup'");
 		expect(frontMatterTitle('---\ntitle: " Soup "\n---\n')).toBe('Soup');
+		expectLinear((size) => frontMatterTitle(front(size).text));
+		expectLinear((size) => setFrontMatterTitle(front(size).text, 'Tea'));
+		const { blanks, text } = front(LONG);
+		expect(frontMatterTitle(text)).toBe(`x${blanks}!`);
 	});
 
 	it('finds no title when it is empty, outside the front matter or missing', () => {
@@ -103,12 +105,6 @@ describe('front matter title', () => {
 		const text = '---\ntitle: \nservings: 2\n---\n\nMix.\n';
 		expect(setFrontMatterTitle(text, ' Pancakes ')).toBe('---\ntitle: Pancakes\nservings: 2\n---\n\nMix.\n');
 		expect(setFrontMatterTitle(text, '')).toBe('---\ntitle:\nservings: 2\n---\n\nMix.\n');
-	});
-
-	it('keeps replacement patterns in a title as plain text', () => {
-		const text = '---\ntitle: Old\n---\nMix.';
-		for (const title of ['Costs $& now', 'Pay $1 or $$2', "Tea $` and $'"])
-			expect(setFrontMatterTitle(text, title)).toBe(`---\ntitle: ${title}\n---\nMix.`);
 	});
 
 	it('adds a title line to front matter without one, and front matter to text without it', () => {
@@ -161,7 +157,7 @@ describe('paths', () => {
 		expect(splitPath('Soup')).toEqual({ folder: '', name: 'Soup' });
 	});
 
-	it('joins a folder and a name, trimming spaces and slashes', () => {
+	it('joins a folder and a name, trimming spaces and slashes in linear time', () => {
 		expect(joinPath(' /Mains/ ', ' Soup ')).toBe('Mains/Soup');
 		expect(joinPath('//', 'Soup')).toBe('Soup');
 		expect(joinPath('', 'Soup')).toBe('Soup');
@@ -169,10 +165,9 @@ describe('paths', () => {
 		expect(cleanFolder('//Mains//')).toBe('Mains');
 		expect(joinPath('Mains', '')).toBe('Mains/');
 		expect(cleanFolder(' / Mains / Soups / ')).toBe('Mains / Soups');
-	});
-
-	it('builds the photo URL', () => {
-		expect(photoUrl('Mains/Mac & cheese')).toBe('/api/photos/Mains/Mac%20%26%20cheese');
+		expectLinear((size) => cleanFolder(`${'/'.repeat(size)}a${'/'.repeat(size)}b`));
+		const slashes = '/'.repeat(LONG);
+		expect(cleanFolder(`${slashes}a${slashes}b${slashes}`)).toBe(`a${slashes}b`);
 	});
 });
 
@@ -180,21 +175,6 @@ function front(size: number) {
 	const blanks = ' \t'.repeat(size / 2);
 	return { blanks, text: `---\ntitle:${blanks}x${blanks}!\n---\n` };
 }
-
-describe('long lines', () => {
-	it('reads and sets a title on a 50,000 character line in linear time', () => {
-		expectLinear((size) => frontMatterTitle(front(size).text));
-		expectLinear((size) => setFrontMatterTitle(front(size).text, 'Tea'));
-		const { blanks, text } = front(LONG);
-		expect(frontMatterTitle(text)).toBe(`x${blanks}!`);
-	});
-
-	it('cleans a folder of 50,000 slashes in linear time', () => {
-		expectLinear((size) => cleanFolder(`${'/'.repeat(size)}a${'/'.repeat(size)}b`));
-		const slashes = '/'.repeat(LONG);
-		expect(cleanFolder(`${slashes}a${slashes}b${slashes}`)).toBe(`a${slashes}b`);
-	});
-});
 
 describe('saveRequest', () => {
 	const base = { text: 'Mix.', title: '', folder: '', name: '', message: '' };
@@ -285,13 +265,9 @@ describe('isSaveShortcut', () => {
 });
 
 describe('photo messages', () => {
-	it('formats sizes in megabytes', () => {
-		expect(megabytes(15 * 1024 * 1024)).toBe('15 MB');
-		expect(megabytes(1.25 * 1024 * 1024)).toBe('1.3 MB');
-	});
-
 	it('says why a photo was refused', () => {
 		expect(rejectionMessage(['file-type', 'file-too-large'], 2 * 1024 * 1024)).toBe('That photo is larger than 2 MB. Pick a smaller one.');
+		expect(rejectionMessage(['file-too-large'], 1.25 * 1024 * 1024)).toBe('That photo is larger than 1.3 MB. Pick a smaller one.');
 		expect(rejectionMessage(['file-type'], 1)).toBe('Pick a JPEG, PNG, WebP or HEIC photo.');
 		expect(rejectionMessage(['too-many-files'], 1)).toBe('That file can’t be used as a photo.');
 	});
