@@ -110,7 +110,7 @@ Before you call an action, read the request validation in `src/lib/server/api/ac
   - Style with `data-slot`/state attributes and the `--ui-*` tokens in `src/app.css`.
   - Start global CSS with `@import "@ui-sdk/core/layer.css";`.
 - **Testing:**
-  - Give every module tests.
+  - Test each module through its interface. "Tests" in `CODING_STANDARDS.md` says what a module is.
   - Give every interface a component test (`*.svelte.test.ts`, @testing-library/svelte, jsdom) and an agent test (`createAgent` from `@ui-sdk/svelte/agent`). In the agent test, `snapshot()` has a label for every non-offPage entry, and `act()` drives the main task.
   - Mock `fetch` and `#lib/ui/kit.ts` (navigation) rather than the network.
   - Mutation testing is mandatory. New logic in `src/lib/**/*.ts` must keep the Stryker score at or above 80%.
@@ -119,6 +119,7 @@ Before you call an action, read the request validation in `src/lib/server/api/ac
   - `src/lib/cooklang` does not import `src/lib/server`, `src/lib/ui`, `src/lib/components`, Svelte or `@sveltejs/*`.
   - `src/lib/ui` and `src/lib/components` do not import `src/lib/server`, except in tests.
   - Only `src/lib/server`, `*.server.ts`, `+server.ts`, `hooks.server.ts`, `app.d.ts` and tests import `src/lib/server`.
+  - Outside `src/lib/server`, import `src/lib/cooklang/shopping-view.ts` only with `import type`.
   - No circular imports and no orphan modules. Entry points and tests are not orphans.
   - Production code does not import a devDependency. Svelte and `@sveltejs/kit` are the exceptions.
   - Every import resolves, and every package is in `package.json` once.
@@ -131,6 +132,7 @@ Before you call an action, read the request validation in `src/lib/server/api/ac
     - In a component or a page, call `inBackground(task())` from `#lib/ui/background.ts`. If the task fails, it shows an error toast.
     - Write `void task().catch(handler)` with a handler that reports the error.
     - If the function catches all of its errors, write a disable comment that names where the errors go.
+  - `no-restricted-syntax` lets `src/lib/cooklang/shopping-view.ts` export types only.
   - typescript-eslint cannot read named exports of `.svelte` files. For this reason, `createConfirmDialog` is in `confirm-dialog.svelte.ts` and the icon paths are in `icon-paths.ts`.
 - **Regex timing tests.** To test that a regex runs in linear time, call `expectLinear(run, size?, label?)` from `src/test/linear.ts`.
 - **Comments are rare.** Do not write JSDoc blocks on app code. Write a short `//` comment only where the code cannot say it. A comment has two lines or fewer.
@@ -138,6 +140,7 @@ Before you call an action, read the request validation in `src/lib/server/api/ac
 - **Documentation style:** Follow "Writing documentation" below. It applies to every document that you write or change.
 - **Privacy:** Never send user data (names, emails, recipes) to outside services. The only exception is the LLM provider that the operator configured for imports.
 - **Git:** Follow "Git and beads" below.
+- **Review rules:** `CODING_STANDARDS.md` holds the judgement-call rules that a reviewer checks. Read it when you review a change or add a review rule.
 
 ## Git and beads
 
@@ -150,9 +153,13 @@ This section is the only source of git authority for agents in the code reposito
 | Any other subagent                                                                             | It does not change git state. The coordinating session commits its work.                                                                                                                         |
 
 - A cloud session also has a Stop hook from the cloud environment, outside the code repository. When the tree has changes, the hook asks the session to commit and push. The table above gives the branch.
-- Issues are beads (`bd`). The SessionStart hook runs `bd prime`, which prints `.beads/PRIME.md`.
-- Beads travel between clones only in `.beads/issues.jsonl`. `bd` exports this file after each change, and a fresh clone imports it. Commit the export with the work.
-- `sync.remote` in `.beads/config.yaml` names the code repository, but no clone adds it as a Dolt remote, and the code repository holds no Dolt data. Keep the line: without it, `bd` warns on each write.
+- Issues are beads (`bd`). The SessionStart hook (`scripts/session-start.sh`) prepares the beads database. Then it runs `bd prime`, which prints `.beads/PRIME.md`.
+- Beads travel between clones only in `.beads/issues.jsonl`. `bd` exports this file after each change. Commit the export with the work.
+- At the start of each session, the hook does these steps:
+  1. It sets the permissions of `.beads` to 700.
+  2. It sets `git config beads.role maintainer` if the role is not set. Agents write beads in this repository, not in a separate planning repository.
+  3. In a fresh clone, `bd bootstrap` makes the database from `.beads/issues.jsonl`. Otherwise, `bd import` copies the rows that are newer than the local rows.
+- `sync.remote` in `.beads/config.yaml` names the code repository, but the code repository holds no Dolt data. `bd bootstrap` adds it as a Dolt remote, and the hook removes that remote. Keep the line: without it, `bd` warns on each write.
 - Do not run `bd dolt remote add`, `bd dolt push` or `bd dolt pull`, even when `bd` suggests it. A cloud session can push only to its own branch, so GitHub refuses a push to `refs/dolt/data` with HTTP 403 (sous-yzq).
 
 ## Writing documentation
