@@ -79,7 +79,7 @@ The `image` job builds the `Dockerfile` and starts the container with `AUTH_MODE
 
 To run the checks on your computer:
 
-1. Install Python 3.11 or later and Go 1.21 or later.
+1. Install Python 3.11 or later.
 2. Run `npm run tools:install`. It installs the pinned tools into `.tools/`.
 3. Run `npm run lint:infra`. The script uses no network.
 

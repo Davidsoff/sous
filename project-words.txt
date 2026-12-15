@@ -37,7 +37,6 @@ mattpocock
 selfclosing
 serviceworker
 GOBIN
-GOTOOLCHAIN
 hrefs
 llms
 networkidle
