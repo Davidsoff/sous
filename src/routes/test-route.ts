@@ -18,7 +18,7 @@ export async function jsonOf(handler: (event: never) => Response | Promise<Respo
 }
 
 // The status and the message of the error that the handler throws.
-export async function refusal(result: Promise<unknown>): Promise<[number, string]> {
+export async function refusal(result: unknown): Promise<[number, string]> {
 	try {
 		await result;
 	} catch (error) {
