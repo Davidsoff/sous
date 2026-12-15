@@ -18,6 +18,7 @@
 	import { Textarea } from '@ui-sdk/svelte/textarea';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { api, errorMessage } from '#lib/ui/api.ts';
+	import { inBackground } from '#lib/ui/background.ts';
 	import {
 		bookmarklet,
 		importErrorTitle,
@@ -60,7 +61,7 @@
 		}
 
 		isFromShare = true;
-		void importPage();
+		inBackground(importPage(), 'Couldn’t import the shared recipe');
 	});
 
 	async function openDraft(draft: Draft, signal: AbortSignal) {

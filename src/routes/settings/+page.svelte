@@ -7,6 +7,7 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import UnitsField from '#lib/components/UnitsField.svelte';
 	import { api } from '#lib/ui/api.ts';
+	import { inBackground } from '#lib/ui/background.ts';
 	import { absoluteTime, relativeTime } from '#lib/ui/history.ts';
 	import { refresh } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
@@ -96,7 +97,12 @@
 					only adds a note to each shopping item.
 				</FieldDescription>
 			</div>
-			<Switch bind:checked={isSubtract} onCheckedChange={(isOn) => void setPantrySubtraction(isOn)}>
+			<Switch
+				bind:checked={isSubtract}
+				onCheckedChange={(isOn) => {
+					inBackground(setPantrySubtraction(isOn), 'Couldn’t change pantry subtraction');
+				}}
+			>
 				<SwitchThumb />
 			</Switch>
 		</Field>

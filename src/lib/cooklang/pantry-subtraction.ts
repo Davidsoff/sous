@@ -10,7 +10,7 @@ export interface SubtractionModeAndDate {
 }
 
 // A loose amount comes from a loose item. Sous never reduces it, so a shopping item with one stays on the list.
-export interface RequiredAmount {
+interface RequiredAmount {
 	quantity: Quantity | null;
 	isLoose: boolean;
 }

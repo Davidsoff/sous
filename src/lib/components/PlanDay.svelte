@@ -9,6 +9,7 @@
 	import RecipeImage from './RecipeImage.svelte';
 	import type { PlanDay, PlanEntry } from '../server/services/plan';
 	import { api, recipeUrl } from '../ui/api';
+	import { inBackground } from '../ui/background';
 	import { cookUrl } from '../ui/links';
 	import { mutate } from '../ui/mutate';
 	import { entryAmount, entryServings, mealHeading, removeBody, shortDate, type PlanRecipe } from '../ui/plan';
@@ -98,13 +99,24 @@
 									</MenuItem>
 								{/if}
 								<MenuItem
-									onSelect={() =>
-										void mover.open({ payload: { ref: { date: day.date, meal: m, entry: e }, title: entry.title, label: meal.label } })}
+									onSelect={() => {
+										inBackground(
+											mover.open({ payload: { ref: { date: day.date, meal: m, entry: e }, title: entry.title, label: meal.label } }),
+											`Couldn’t move ${entry.title}`
+										);
+									}}
 								>
 									Move to another day…
 								</MenuItem>
 								<MenuSeparator />
-								<MenuItem destructive onSelect={() => void remove(entry, m, e)}>Remove</MenuItem>
+								<MenuItem
+									destructive
+									onSelect={() => {
+										inBackground(remove(entry, m, e), `Couldn’t remove ${entry.title}`);
+									}}
+								>
+									Remove
+								</MenuItem>
 							</MenuContent>
 						</Menu>
 					</li>

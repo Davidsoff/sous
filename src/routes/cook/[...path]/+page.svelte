@@ -11,6 +11,7 @@
 	import StepText from '#lib/components/StepText.svelte';
 	import TimerTray from '#lib/components/TimerTray.svelte';
 	import type { UnitSystem } from '#lib/cooklang/types.ts';
+	import { inBackground } from '#lib/ui/background.ts';
 	import {
 		askNotificationPermission,
 		browserAlarmEnv,
@@ -80,7 +81,7 @@
 	function startTimer(piece: TimerPiece) {
 		if (!isAskedPermission) {
 			isAskedPermission = true;
-			void askNotificationPermission(browserAlarmEnv());
+			inBackground(askNotificationPermission(browserAlarmEnv()), 'Couldn’t ask for permission to show timer notifications');
 		}
 		const label = timerName(piece.name, piece.label, current + 1);
 		timers.start(label, piece.seconds ?? 0);

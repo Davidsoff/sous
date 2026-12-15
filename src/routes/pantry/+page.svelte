@@ -14,6 +14,7 @@
 	import type { PantryItem } from '#lib/cooklang/pantry.ts';
 	import { quantityText } from '#lib/cooklang/quantity.ts';
 	import { api } from '#lib/ui/api.ts';
+	import { inBackground } from '#lib/ui/background.ts';
 	import { refresh } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
 	import { actionLabel, groupPantry, itemId, pantryBadges, pantryDetails, sectionNames, type PantryItemBody } from '#lib/ui/pantry.ts';
@@ -66,7 +67,7 @@
 
 	function run(action: string, item: PantryItem) {
 		if (action === 'edit') openEditor(item);
-		else if (action === 'delete') void remove(item);
+		else if (action === 'delete') inBackground(remove(item), `Couldn’t remove ${item.name}`);
 	}
 </script>
 

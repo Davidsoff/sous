@@ -72,12 +72,23 @@ describe('shopping actions', () => {
 		await shoppingAction(store, alice, { action: 'remove', index: 3 });
 		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Mains/Pasta{3}\nmilk\n');
 		await shoppingAction(store, alice, { action: 'add-items', items: ['eggs'] });
-		await shoppingAction(store, alice, { action: 'remove-items', names: ['Eggs'] });
+		await shoppingAction(store, alice, { action: 'remove-loose-item', key: 'eggs' });
 		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Mains/Pasta{3}\nmilk\n');
-		await shoppingAction(store, alice, { action: 'check', names: ['milk'], checked: true });
-		await shoppingAction(store, alice, { action: 'remove-checked' });
+		const moved = await shoppingAction(store, alice, { action: 'move-to-aisle', key: 'milk', aisle: 'dairy' });
+		expect(moved.aisles.find((aisle) => aisle.name === 'dairy')?.items.map((item) => item.name)).toEqual(['milk']);
+		expect(await store.readData('config/aisle.conf')).toBe('[dairy]\nmilk\n');
+		const milk = async (checked: boolean) => {
+			const view = await shoppingAction(store, alice, { action: 'check', key: 'milk', checked });
+			return view.aisles.flatMap((aisle) => aisle.items).find((item) => item.name === 'milk')?.checked;
+		};
+		expect(await milk(true)).toBe(true);
+		expect(await milk(false)).toBe(false);
+		await milk(true);
+		const view = await shoppingAction(store, alice, { action: 'remove-checked' });
+		expect(view.entries.map((entry) => entry.label)).toEqual(['Soup', 'Pasta']);
 		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Mains/Pasta{3}\n');
-		await shoppingAction(store, alice, { action: 'clear' });
+		const cleared = await shoppingAction(store, alice, { action: 'clear' });
+		expect(cleared.entries).toEqual([]);
 		expect(await store.readData('.shopping-list')).toBe('');
 	});
 
@@ -95,10 +106,16 @@ describe('shopping actions', () => {
 			'Each recipe must be a JSON object'
 		);
 		await expect(shoppingAction(store, alice, { action: 'remove', index: -1 })).rejects.toThrow('"index"');
-		await expect(shoppingAction(store, alice, { action: 'remove-items', names: 'milk' })).rejects.toThrow('"names" must be a list of text');
-		await expect(
-			shoppingAction(store, alice, { action: 'remove-items', names: Array.from({ length: 501 }, () => 'milk') })
-		).rejects.toThrow('"names" has more than 500');
+		await expect(shoppingAction(store, alice, { action: 'remove-loose-item', names: ['milk'] })).rejects.toThrow('"key" must be text');
+		await expect(shoppingAction(store, alice, { action: 'check', key: ' ', checked: true })).rejects.toThrow('"key" is empty');
+		await expect(shoppingAction(store, alice, { action: 'move-to-aisle', aisle: 'dairy' })).rejects.toThrow('"key" must be text');
+		await expect(shoppingAction(store, alice, { action: 'check', key: 'x'.repeat(1001) })).rejects.toThrow(
+			'"key" is longer than 1000 characters'
+		);
+		await expect(shoppingAction(store, alice, { action: 'check', key: 'milk', checked: true })).rejects.toMatchObject({
+			message: 'That item is no longer on the list',
+			status: 404
+		});
 	});
 });
 
@@ -360,6 +377,11 @@ describe('field limits', () => {
 			'aisle ingredient',
 			(s) => pantryAction(s, alice, { action: 'set-aisle', ingredient: tooLong(200), aisle: 'y' }),
 			'"ingredient" is longer than 200'
+		],
+		[
+			'shopping aisle name',
+			(s) => shoppingAction(s, alice, { action: 'move-to-aisle', key: 'x', aisle: tooLong(100) }),
+			'"aisle" is longer than 100'
 		],
 		[
 			'aisle name',

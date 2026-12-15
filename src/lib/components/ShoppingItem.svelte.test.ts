@@ -1,29 +1,29 @@
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { ShoppingRow } from '../cooklang/shopping-list';
+import type * as View from '../cooklang/shopping-view';
 import ShoppingItem from './ShoppingItem.svelte';
 
-function row(extra: Partial<ShoppingRow> = {}): ShoppingRow {
+function shoppingItem(extra: Partial<View.ShoppingItem> = {}): View.ShoppingItem {
 	return {
 		key: 'potatoes',
 		name: 'Potatoes',
 		quantities: [{ value: { kind: 'number', value: 2 }, unit: 'kg', scalable: true }],
 		optionalQuantities: [],
 		sources: ['Stew'],
+		loose: false,
 		optionalOnly: false,
 		checked: false,
 		pantry: '500 g',
-		names: ['potatoes'],
 		...extra
 	};
 }
 
-function setup(extra: Partial<ShoppingRow> = {}, isRemovable = true) {
+function setup(extra: Partial<View.ShoppingItem> = {}, isRemovable = true) {
 	const onCheckedChange = vi.fn();
 	const onMove = vi.fn();
 	const onRemove = vi.fn();
-	const view = render(ShoppingItem, { row: row(extra), onCheckedChange, onMove, onRemove: isRemovable ? onRemove : undefined });
+	const view = render(ShoppingItem, { item: shoppingItem(extra), onCheckedChange, onMove, onRemove: isRemovable ? onRemove : undefined });
 	return { ...view, onCheckedChange, onMove, onRemove };
 }
 
@@ -75,16 +75,16 @@ describe('ShoppingItem', () => {
 
 	it('offers Remove from list only for items typed by hand', async () => {
 		const user = userEvent.setup();
-		const { onRemove, onMove } = setup({ sources: ['Stew', 'Added by hand'] });
+		const { onRemove, onMove } = setup({ loose: true });
 		await user.click(screen.getByRole('button', { name: 'Actions for Potatoes' }));
 		await user.click(await screen.findByRole('menuitem', { name: 'Remove from list' }));
 		expect(onRemove).toHaveBeenCalledWith(expect.objectContaining({ name: 'Potatoes' }));
 		expect(onMove).not.toHaveBeenCalled();
 	});
 
-	it('leaves Remove from list out for recipe ingredients', async () => {
+	it('leaves Remove from list out for recipe ingredients, also of a recipe titled "Added by hand"', async () => {
 		const user = userEvent.setup();
-		setup();
+		setup({ sources: ['Added by hand'] });
 		await user.click(screen.getByRole('button', { name: 'Actions for Potatoes' }));
 		await screen.findByRole('menuitem', { name: 'Move to aisle…' });
 		expect(screen.queryByRole('menuitem', { name: 'Remove from list' })).toBeNull();
@@ -92,7 +92,7 @@ describe('ShoppingItem', () => {
 
 	it('does not offer removal without a handler', async () => {
 		const user = userEvent.setup();
-		setup({ sources: ['Added by hand'] }, false);
+		setup({ loose: true }, false);
 		await user.click(screen.getByRole('button', { name: 'Actions for Potatoes' }));
 		await screen.findByRole('menuitem', { name: 'Move to aisle…' });
 		expect(screen.queryByRole('menuitem', { name: 'Remove from list' })).toBeNull();

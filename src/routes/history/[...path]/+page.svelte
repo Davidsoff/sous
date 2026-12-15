@@ -9,6 +9,7 @@
 	import RecipeDiff from '#lib/components/RecipeDiff.svelte';
 	import type { ParsedRecipe } from '#lib/cooklang/types.ts';
 	import { api, errorMessage, recipeUrl } from '#lib/ui/api.ts';
+	import { inBackground } from '#lib/ui/background.ts';
 	import { lineDiff } from '#lib/ui/diff.ts';
 	import { absoluteTime, relativeTime, restoreMessage, shortHash } from '#lib/ui/history.ts';
 	import { navigate } from '#lib/ui/kit.ts';
@@ -94,7 +95,13 @@
 	/>
 {:else}
 	<div class="layout">
-		<Listbox aria-label="Versions" value={selected} onValueChange={(value: string | null) => void choose(value)}>
+		<Listbox
+			aria-label="Versions"
+			value={selected}
+			onValueChange={(value: string | null) => {
+				inBackground(choose(value), 'Couldn’t load this version');
+			}}
+		>
 			{#each data.history as item, index (item.hash)}
 				<ListboxItem value={item.hash}>
 					<span class="message">{item.message || 'No message'}</span>
@@ -122,7 +129,15 @@
 					{#if isCurrent}
 						<p class="hint">This is the current version.</p>
 					{:else}
-						<Button data-variant="solid" onclick={() => void restore()} disabled={isRestoring}>Restore this version</Button>
+						<Button
+							data-variant="solid"
+							onclick={() => {
+								inBackground(restore(), `Couldn’t restore ${data.title}`);
+							}}
+							disabled={isRestoring}
+						>
+							Restore this version
+						</Button>
 					{/if}
 				</header>
 

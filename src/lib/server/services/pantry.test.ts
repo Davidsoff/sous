@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { RecipeStore } from '../store';
 import { alice, git } from '../test-helpers';
 import { deletePantryItem, readAisles, readPantry, saveAisleText, savePantryItem, setAisle } from './pantry';
-import { holdFirstRead, seededStore } from './test-store';
+import { holdRead, seededStore } from './test-store';
 
 let cleanup: (() => Promise<void>) | null = null;
 afterEach(async () => {
@@ -102,7 +102,7 @@ describe('pantry service', () => {
 
 	it('keeps both of two pantry changes made at the same time', async () => {
 		const store = await setup({ 'config/pantry.conf': '[dry]\nrice = "1%kg"\n' });
-		const { reached, release } = holdFirstRead(store, 'config/pantry.conf');
+		const { reached, release } = holdRead(store, 'config/pantry.conf');
 		const first = savePantryItem(store, alice, item('flour', 'dry'), null);
 		await reached;
 		const second = deletePantryItem(store, alice, { name: 'rice', section: 'dry' });
@@ -134,7 +134,7 @@ describe('aisle service', () => {
 
 	it('keeps both of two aisle assignments made at the same time', async () => {
 		const store = await setup({ 'config/aisle.conf': '[produce]\napples\n' });
-		const { reached, release } = holdFirstRead(store, 'config/aisle.conf');
+		const { reached, release } = holdRead(store, 'config/aisle.conf');
 		const first = setAisle(store, alice, 'pears', 'produce');
 		await reached;
 		const second = setAisle(store, alice, 'milk', 'dairy');

@@ -1,5 +1,8 @@
 import { defined } from './defined';
 
+// The aisle of a shopping item that the aisle list does not name.
+export const OTHER_AISLE = 'Other';
+
 export interface AisleCategory {
 	name: string;
 	// The common name first, then its synonyms.

@@ -1,34 +1,34 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ShoppingGroup, ShoppingRow } from '../cooklang/shopping-list';
+import type { AisleGroup, ShoppingItem } from '../cooklang/shopping-view';
 import type { Quantity } from '../cooklang/types';
 import {
 	aisleOf,
 	aisleOptions,
 	arrangeGroups,
-	countRows,
-	isChecked,
+	countItems,
+	isShownChecked,
 	listServings,
 	menuHint,
 	menuWeek,
 	quantitiesText,
-	rowNotes,
+	itemNotes,
 	splitItems,
 	startAutoRefresh
 } from './shopping';
 
 const q = (value: number, unit: string | null = null): Quantity => ({ value: { kind: 'number', value }, unit, scalable: true });
 
-function row(name: string, extra: Partial<ShoppingRow> = {}): ShoppingRow {
+function shoppingItem(name: string, extra: Partial<ShoppingItem> = {}): ShoppingItem {
 	return {
 		key: name.toLowerCase(),
 		name,
 		quantities: [],
 		optionalQuantities: [],
 		sources: [],
+		loose: false,
 		optionalOnly: false,
 		checked: false,
 		pantry: null,
-		names: [name.toLowerCase()],
 		...extra
 	};
 }
@@ -45,14 +45,14 @@ describe('splitItems', () => {
 });
 
 describe('arrangeGroups', () => {
-	const groups: ShoppingGroup[] = [
-		{ name: 'Produce', rows: [row('Apples', { checked: true }), row('Basil'), row('Carrots')] },
-		{ name: 'Dairy', rows: [row('Milk', { checked: true })] }
+	const groups: AisleGroup[] = [
+		{ name: 'Produce', items: [shoppingItem('Apples', { checked: true }), shoppingItem('Basil'), shoppingItem('Carrots')] },
+		{ name: 'Dairy', items: [shoppingItem('Milk', { checked: true })] }
 	];
 
-	it('sinks checked rows to the end of their group, keeping order', () => {
+	it('sinks checked shopping items to the end of their group, keeping order', () => {
 		const result = arrangeGroups(groups, new Map(), false);
-		expect(result.map((g) => [g.name, g.rows.map((r) => `${r.name}${r.checked ? '+' : ''}`)])).toEqual([
+		expect(result.map((g) => [g.name, g.items.map((r) => `${r.name}${r.checked ? '+' : ''}`)])).toEqual([
 			['Produce', ['Basil', 'Carrots', 'Apples+']],
 			['Dairy', ['Milk+']]
 		]);
@@ -67,25 +67,25 @@ describe('arrangeGroups', () => {
 			]),
 			false
 		);
-		expect(result.at(0)?.rows.map((r) => `${r.name}${r.checked ? '+' : ''}`)).toEqual(['Apples', 'Carrots', 'Basil+']);
-		expect(groups.at(0)?.rows.at(1)?.checked).toBe(false);
+		expect(result.at(0)?.items.map((r) => `${r.name}${r.checked ? '+' : ''}`)).toEqual(['Apples', 'Carrots', 'Basil+']);
+		expect(groups.at(0)?.items.at(1)?.checked).toBe(false);
 	});
 
-	it('hides checked rows and groups left empty', () => {
+	it('hides checked shopping items and groups left empty', () => {
 		const result = arrangeGroups(groups, new Map(), true);
-		expect(result).toEqual([{ name: 'Produce', rows: [row('Basil'), row('Carrots')] }]);
+		expect(result).toEqual([{ name: 'Produce', items: [shoppingItem('Basil'), shoppingItem('Carrots')] }]);
 	});
 });
 
-describe('countRows and isChecked', () => {
-	it('counts every row and the checked ones, with overrides', () => {
-		const groups: ShoppingGroup[] = [
-			{ name: 'A', rows: [row('One', { checked: true }), row('Two')] },
-			{ name: 'B', rows: [row('Three')] }
+describe('countItems and isShownChecked', () => {
+	it('counts every shopping item and the checked ones, with overrides', () => {
+		const groups: AisleGroup[] = [
+			{ name: 'A', items: [shoppingItem('One', { checked: true }), shoppingItem('Two')] },
+			{ name: 'B', items: [shoppingItem('Three')] }
 		];
-		expect(countRows(groups, new Map())).toEqual({ total: 3, checked: 1 });
+		expect(countItems(groups, new Map())).toEqual({ total: 3, checked: 1 });
 		expect(
-			countRows(
+			countItems(
 				groups,
 				new Map([
 					['one', false],
@@ -94,13 +94,13 @@ describe('countRows and isChecked', () => {
 				])
 			)
 		).toEqual({ total: 3, checked: 2 });
-		expect(countRows([], new Map())).toEqual({ total: 0, checked: 0 });
-		expect(isChecked(row('One', { checked: true }), new Map())).toBe(true);
-		expect(isChecked(row('One', { checked: true }), new Map([['one', false]]))).toBe(false);
+		expect(countItems([], new Map())).toEqual({ total: 0, checked: 0 });
+		expect(isShownChecked(shoppingItem('One', { checked: true }), new Map())).toBe(true);
+		expect(isShownChecked(shoppingItem('One', { checked: true }), new Map([['one', false]]))).toBe(false);
 	});
 });
 
-describe('quantitiesText and rowNotes', () => {
+describe('quantitiesText and itemNotes', () => {
 	it('joins amounts with a plus', () => {
 		expect(quantitiesText([q(2, 'kg'), q(3)])).toBe('2 kg + 3');
 		expect(quantitiesText([])).toBe('');
@@ -108,23 +108,24 @@ describe('quantitiesText and rowNotes', () => {
 	});
 
 	it('lists amounts, optional amounts, recipes and pantry stock', () => {
-		const flour = row('Flour', {
+		const flour = shoppingItem('Flour', {
 			quantities: [q(500, 'g')],
 			optionalQuantities: [q(1, 'tbsp')],
 			sources: ['Bread', 'Pizza'],
 			pantry: '1 kg'
 		});
-		expect(rowNotes(flour)).toEqual(['500 g', '1 tbsp optional', 'For Bread, Pizza', 'In pantry: 1 kg']);
+		expect(itemNotes(flour)).toEqual(['500 g', '1 tbsp optional', 'For Bread, Pizza', 'In pantry: 1 kg']);
 	});
 
-	it('says an item was added by hand instead of listing it as a recipe', () => {
-		expect(rowNotes(row('Milk', { sources: ['Added by hand'] }))).toEqual(['Added by hand']);
-		expect(rowNotes(row('Carrots', { sources: ['Soup', 'Added by hand'] }))).toEqual(['For Soup', 'Added by hand']);
+	it('says a loose item was added by hand, and lists a recipe titled "Added by hand" as a recipe', () => {
+		expect(itemNotes(shoppingItem('Milk', { loose: true }))).toEqual(['Added by hand']);
+		expect(itemNotes(shoppingItem('Carrots', { sources: ['Soup'], loose: true }))).toEqual(['For Soup', 'Added by hand']);
+		expect(itemNotes(shoppingItem('Rice', { sources: ['Added by hand'] }))).toEqual(['For Added by hand']);
 	});
 
 	it('marks an item only some recipes may want as optional', () => {
-		expect(rowNotes(row('Chives', { optionalOnly: true }))).toEqual(['Optional']);
-		expect(rowNotes(row('Salt'))).toEqual([]);
+		expect(itemNotes(shoppingItem('Chives', { optionalOnly: true }))).toEqual(['Optional']);
+		expect(itemNotes(shoppingItem('Salt'))).toEqual([]);
 	});
 });
 
@@ -170,10 +171,10 @@ describe('listServings', () => {
 });
 
 describe('aisleOptions and aisleOf', () => {
-	const groups: ShoppingGroup[] = [
-		{ name: 'Produce', rows: [row('Apples')] },
-		{ name: 'Bakery', rows: [row('Bread')] },
-		{ name: 'Other', rows: [row('Glue')] }
+	const groups: AisleGroup[] = [
+		{ name: 'Produce', items: [shoppingItem('Apples')] },
+		{ name: 'Bakery', items: [shoppingItem('Bread')] },
+		{ name: 'Other', items: [shoppingItem('Glue')] }
 	];
 
 	it('offers configured aisles, then other groups, without duplicates or Other', () => {
@@ -183,7 +184,7 @@ describe('aisleOptions and aisleOf', () => {
 	it("finds an item's aisle, or null in Other or when missing", () => {
 		expect(aisleOf(groups, 'bread')).toBe('Bakery');
 		expect(aisleOf(groups, 'glue')).toBeNull();
-		expect(aisleOf([{ name: 'Produce', rows: [row('Apples'), row('Pears')] }], 'pears')).toBe('Produce');
+		expect(aisleOf([{ name: 'Produce', items: [shoppingItem('Apples'), shoppingItem('Pears')] }], 'pears')).toBe('Produce');
 		expect(aisleOf(groups, 'nothing')).toBeNull();
 	});
 });

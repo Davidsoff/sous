@@ -6,6 +6,7 @@
 	import { servingsLabel } from '../cooklang/dinner';
 	import type { PlanDay } from '../server/services/plan';
 	import { api } from '../ui/api';
+	import { inBackground } from '../ui/background';
 	import { mutate } from '../ui/mutate';
 	import { dinnerServingsBody, dinnerText } from '../ui/plan';
 
@@ -29,8 +30,8 @@
 
 	function commit(next: number | null) {
 		if (next === day.dinner.servings) return;
-		if (next !== null) void save(next);
-		else if (day.dinner.changed) void save(null);
+		if (next !== null) inBackground(save(next), `Couldn’t change dinner on ${day.name}`);
+		else if (day.dinner.changed) inBackground(save(null), `Couldn’t change dinner on ${day.name}`);
 	}
 </script>
 

@@ -1,17 +1,16 @@
-import type { ShoppingRow } from '#lib/cooklang/shopping-list.ts';
-import type { ShoppingView } from '#lib/server/services/shopping.ts';
+import type { ShoppingItem, ShoppingView } from '#lib/cooklang/shopping-view.ts';
 
-function row(name: string, extra: Partial<ShoppingRow> = {}): ShoppingRow {
+function shoppingItem(name: string, extra: Partial<ShoppingItem> = {}): ShoppingItem {
 	return {
 		key: name.toLowerCase(),
 		name,
 		quantities: [],
 		optionalQuantities: [],
 		sources: [],
+		loose: false,
 		optionalOnly: false,
 		checked: false,
 		pantry: null,
-		names: [name.toLowerCase()],
 		...extra
 	};
 }
@@ -37,19 +36,19 @@ export function shoppingView(extra: Partial<ShoppingView> = {}): ShoppingView {
 				found: true
 			}
 		],
-		groups: [
+		aisles: [
 			{
 				name: 'Produce',
-				rows: [
-					row('Carrots', { checked: true, sources: ['Beef stew'], names: ['carrots', 'carrot'] }),
-					row('Potatoes', {
+				items: [
+					shoppingItem('Carrots', { checked: true, sources: ['Beef stew'] }),
+					shoppingItem('Potatoes', {
 						quantities: [{ value: { kind: 'number', value: 2 }, unit: 'kg', scalable: true }],
 						sources: ['Beef stew'],
 						pantry: '500 g'
 					})
 				]
 			},
-			{ name: 'Dairy', rows: [row('Milk', { sources: ['Added by hand'] })] }
+			{ name: 'Dairy', items: [shoppingItem('Milk', { loose: true })] }
 		],
 		atHome: [],
 		missing: [],
@@ -69,8 +68,18 @@ export function pageData(view: ShoppingView = shoppingView()) {
 	};
 }
 
+// Potatoes for the stew, and more potatoes that the user typed.
+export function partlyLooseView(): ShoppingView {
+	const view = shoppingView();
+	view.aisles[0].items[1] = { ...view.aisles[0].items[1], loose: true };
+	return view;
+}
+
 export function atHomeView(): ShoppingView {
 	return shoppingView({
-		atHome: [row('Rice', { sources: ['Risotto'], pantry: '1 kg' }), row('Salt', { sources: ['Beef stew', 'Risotto'], pantry: 'in stock' })]
+		atHome: [
+			shoppingItem('Rice', { sources: ['Risotto'], pantry: '1 kg' }),
+			shoppingItem('Salt', { sources: ['Beef stew', 'Risotto'], pantry: 'in stock' })
+		]
 	});
 }

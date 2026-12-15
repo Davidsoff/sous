@@ -5,7 +5,7 @@ import { StoreError } from '#lib/server/store.ts';
 const context = vi.hoisted(() => ({ appContext: vi.fn(), shutdown: vi.fn() }));
 vi.mock('#lib/server/context.ts', () => ({ appContext: context.appContext, shutdown: context.shutdown }));
 
-const { handle, handleError } = await import('./hooks.server');
+const { handle, handleError, init } = await import('./hooks.server');
 
 function setApp(env: Record<string, string>) {
 	const app = { config: loadConfig(env), proxies: undefined };
@@ -91,5 +91,36 @@ describe('handleError', () => {
 		expect(log).toHaveBeenCalledWith(bug);
 		log.mockRestore();
 		expect(handleError({ kind: 'not-found', error: new StoreError('x', 404) } as unknown as ErrorInput)).toBeUndefined();
+	});
+});
+
+// The global Process type has only the `on` overload for 'sveltekit:shutdown'.
+interface ShutdownEvents {
+	listeners(event: 'sveltekit:shutdown'): ((reason: string) => void)[];
+	emit(event: 'sveltekit:shutdown', reason: string): boolean;
+	off(event: 'sveltekit:shutdown', listener: (reason: string) => void): unknown;
+}
+
+describe('init', () => {
+	it('logs a shutdown that fails, so that the reason is in the server log', async () => {
+		setApp({});
+		const events = process as unknown as ShutdownEvents;
+		const before = new Set(events.listeners('sveltekit:shutdown'));
+		await init();
+		const added = events.listeners('sveltekit:shutdown').filter((listener) => !before.has(listener));
+		expect(added).toHaveLength(1);
+		const failure = new Error('Sous could not commit Pasta.cook');
+		context.shutdown.mockRejectedValue(failure);
+		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+		try {
+			events.emit('sveltekit:shutdown', 'SIGTERM');
+			await vi.waitFor(() => {
+				expect(log).toHaveBeenCalledWith('Sous could not shut down cleanly:', failure);
+			});
+			expect(context.shutdown).toHaveBeenCalledTimes(1);
+		} finally {
+			log.mockRestore();
+			for (const listener of added) events.off('sveltekit:shutdown', listener);
+		}
 	});
 });

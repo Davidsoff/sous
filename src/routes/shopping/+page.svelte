@@ -15,10 +15,10 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import ServingsInput from '#lib/components/ServingsInput.svelte';
 	import ShoppingItem from '#lib/components/ShoppingItem.svelte';
-	import type { ShoppingRow } from '#lib/cooklang/shopping-list.ts';
 	import { quantityText } from '#lib/cooklang/quantity.ts';
-	import type { ListEntry, ShoppingView } from '#lib/server/services/shopping.ts';
-	import { api, recipeUrl } from '#lib/ui/api.ts';
+	import type * as View from '#lib/cooklang/shopping-view.ts';
+	import { recipeUrl } from '#lib/ui/api.ts';
+	import { inBackground } from '#lib/ui/background.ts';
 	import { refresh, refreshSync } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
 	import { weekTitle } from '#lib/cooklang/calendar.ts';
@@ -27,13 +27,15 @@
 		aisleOf,
 		aisleOptions,
 		arrangeGroups,
-		countRows,
+		countItems,
+		isShownChecked,
 		listServings,
 		menuHint,
 		menuWeek,
 		splitItems,
 		startAutoRefresh
 	} from '#lib/ui/shopping.ts';
+	import { ShoppingClient, type ShoppingChange } from '#lib/ui/shopping-client.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -44,20 +46,27 @@
 	const serverView = $derived(data.view);
 	let view = $derived(serverView);
 	const overrides = new SvelteMap<string, boolean>();
-	let saving = 0;
-	let latest = 0;
+	const client = new ShoppingClient({
+		onView: (result) => {
+			view = result;
+		}
+	});
 	let isHideChecked = $state(false);
 	let extraItems = $state('');
-	let moving = $state<ShoppingRow | null>(null);
+	let moving = $state<View.ShoppingItem | null>(null);
 	let isMoveOpen = $state(false);
 	const ask = createConfirmDialog();
 
-	const groups = $derived(arrangeGroups(view.groups, overrides, isHideChecked));
-	const atHomeGroup = $derived({ name: AT_HOME, rows: view.atHome });
-	const atHome = $derived(arrangeGroups([atHomeGroup], overrides, isHideChecked).at(0)?.rows ?? []);
+	const groups = $derived(arrangeGroups(view.aisles, overrides, isHideChecked));
+	const atHomeGroup = $derived({ name: AT_HOME, items: view.atHome });
+	const atHome = $derived(arrangeGroups([atHomeGroup], overrides, isHideChecked).at(0)?.items ?? []);
 	// "Already at home" is not to buy, but Remove checked still counts it.
-	const counts = $derived(countRows(view.groups, overrides));
-	const checkedCount = $derived(counts.checked + countRows([atHomeGroup], overrides).checked);
+	const counts = $derived(countItems(view.aisles, overrides));
+	const checkedCount = $derived(counts.checked + countItems([atHomeGroup], overrides).checked);
+	// Remove checked takes only loose items. Checked recipe ingredients stay.
+	const checkedLooseCount = $derived(
+		[...view.aisles.flatMap((group) => group.items), ...view.atHome].filter((item) => item.loose && isShownChecked(item, overrides)).length
+	);
 	const doneText = $derived.by(() => {
 		if (counts.total > 0) return 'Everything is checked off.';
 		return view.atHome.length > 0 ? 'The pantry covers the whole list.' : 'Nothing to buy yet.';
@@ -68,43 +77,23 @@
 
 	onMount(() => {
 		return startAutoRefresh({
-			refresh,
-			busy: () => saving > 0 || overrides.size > 0,
+			refresh: () => client.run(refresh),
+			busy: () => client.busy,
 			onError: (error) => {
 				console.warn('Could not refresh the shopping list', error);
 			}
 		});
 	});
 
-	async function didSend(body: Record<string, unknown>, failure: string, success?: string): Promise<boolean> {
-		const isAlone = saving === 0;
-		const id = ++latest;
-		saving++;
-		try {
-			return await mutate(() => api<ShoppingView>('/api/shopping', { json: body }), {
-				failure,
-				success,
-				after: (result) => {
-					// The server builds each view outside the lock, so a send that overlapped another can return an old list.
-					if (!isAlone || id !== latest || saving > 1) return refresh();
-					view = result;
-					return refreshSync();
-				}
-			});
-		} finally {
-			saving--;
-		}
+	function didSend(change: ShoppingChange, failure: string, success?: string): Promise<boolean> {
+		return mutate(() => client.send(change), { failure, success, after: refreshSync });
 	}
 
-	async function check(row: ShoppingRow, checked: boolean) {
-		overrides.set(row.key, checked);
-		// Unchecking sends every synonym, since another client may have checked it under one.
-		const isSent = await didSend(
-			{ action: 'check', names: checked ? [row.name] : row.names, checked },
-			`Couldn’t ${checked ? 'check off' : 'uncheck'} ${row.name}`
-		);
-		if (overrides.get(row.key) === checked) overrides.delete(row.key);
-		if (!isSent) await refresh();
+	async function check(item: View.ShoppingItem, checked: boolean) {
+		overrides.set(item.key, checked);
+		const isSent = await didSend({ action: 'check', key: item.key, checked }, `Couldn’t ${checked ? 'check off' : 'uncheck'} ${item.name}`);
+		if (overrides.get(item.key) === checked) overrides.delete(item.key);
+		if (!isSent) await client.run(refresh);
 	}
 
 	async function addItems(event: SubmitEvent) {
@@ -114,7 +103,7 @@
 		if (await didSend({ action: 'add-items', items }, 'Couldn’t add the items')) extraItems = '';
 	}
 
-	async function setServings(entry: ListEntry, servings: number | null) {
+	async function setServings(entry: View.ListEntry, servings: number | null) {
 		if (servings === null || servings <= 0 || servings === listServings(entry.quantity, data.servings[entry.path ?? ''] ?? null)) return;
 		await didSend(
 			{ action: 'update', index: entry.index, quantity: servingsQuantity(servings) },
@@ -133,16 +122,21 @@
 	}
 
 	async function removeChecked() {
+		const noun = checkedLooseCount === 1 ? 'item' : 'items';
+		const removes =
+			checkedLooseCount === 0
+				? 'No checked item was added by hand.'
+				: `This removes ${String(checkedLooseCount)} checked ${noun} that you added by hand.`;
 		const isYes = await ask({
-			title: 'Remove the checked items?',
-			description: `This removes ${String(checkedCount)} checked ${checkedCount === 1 ? 'item' : 'items'} from the list.`,
+			title: 'Remove the checked items you added by hand?',
+			description: `${removes} Checked ingredients of recipes and week menus stay on the list.`,
 			confirmLabel: 'Remove checked items',
-			agentConfirm: 'Removes every checked item from the shopping list'
+			agentConfirm: 'Removes the checked items added by hand from the shopping list. Checked recipe and week menu ingredients stay.'
 		});
 		if (isYes) await didSend({ action: 'remove-checked' }, 'Couldn’t remove the checked items');
 	}
 
-	async function removeEntry(entry: ListEntry) {
+	async function removeEntry(entry: View.ListEntry) {
 		const isYes = await ask({
 			title: `Remove ${entry.label} from the list?`,
 			description: 'Its ingredients leave the shopping list too.',
@@ -152,46 +146,65 @@
 		if (isYes) await didSend({ action: 'remove', index: entry.index }, `Couldn’t remove ${entry.label} from the list`);
 	}
 
-	async function removeItem(row: ShoppingRow) {
-		const isYes = await ask({
-			title: `Remove ${row.name} from the list?`,
-			confirmLabel: 'Remove item',
-			agentConfirm: `Removes ${row.name} from the shopping list`
-		});
+	// A shopping item that a recipe also needs keeps the recipe part, so the texts say what goes.
+	async function removeItem(item: View.ShoppingItem) {
+		const recipes = item.sources.join(', ');
+		const isPartly = recipes !== '';
+		const isYes = await ask(
+			isPartly
+				? {
+						title: `Remove the ${item.name} you added by hand?`,
+						description: `The amount for ${recipes} stays on the list.`,
+						confirmLabel: 'Remove item',
+						agentConfirm: `Removes the ${item.name} added by hand from the shopping list. The amount for ${recipes} stays.`
+					}
+				: {
+						title: `Remove ${item.name} from the list?`,
+						confirmLabel: 'Remove item',
+						agentConfirm: `Removes ${item.name} from the shopping list`
+					}
+		);
 		if (!isYes) return;
 		await didSend(
-			{ action: 'remove-items', names: row.names },
-			`Couldn’t remove ${row.name} from the list`,
-			`Removed ${row.name} from the list`
+			{ action: 'remove-loose-item', key: item.key },
+			`Couldn’t remove ${item.name} from the list`,
+			isPartly ? `Removed the ${item.name} you added by hand` : `Removed ${item.name} from the list`
 		);
 	}
 
-	function startMove(row: ShoppingRow) {
-		moving = row;
+	function startMove(item: View.ShoppingItem) {
+		moving = item;
 		isMoveOpen = true;
 	}
 
 	async function moveTo(aisle: string) {
-		const name = moving?.name;
-		if (!name) return;
-		latest++;
-		saving++;
+		if (!moving) return;
+		const { key, name } = moving;
 		// No toast on failure: MoveToAisleDialog shows the error.
-		try {
-			await api('/api/pantry', { json: { action: 'set-aisle', ingredient: name, aisle } });
-		} finally {
-			saving--;
-		}
+		await client.send({ action: 'move-to-aisle', key, aisle });
 		toast.success(`Moved ${name} to ${aisle}`);
-		await refresh();
+		await refreshSync();
 	}
 </script>
 
 <PageHeader title="Shopping list" {description}>
 	{#snippet actions()}
 		{#if !isEmpty}
-			<Button disabled={checkedCount === 0} onclick={() => void removeChecked()}>Remove checked</Button>
-			<Button onclick={() => void clearList()}>Clear list</Button>
+			<Button
+				disabled={checkedCount === 0}
+				onclick={() => {
+					inBackground(removeChecked(), 'Couldn’t remove the checked items');
+				}}
+			>
+				Remove checked
+			</Button>
+			<Button
+				onclick={() => {
+					inBackground(clearList(), 'Couldn’t clear the list');
+				}}
+			>
+				Clear list
+			</Button>
 		{/if}
 	{/snippet}
 </PageHeader>
@@ -246,8 +259,8 @@
 				<section class="group" aria-labelledby={`aisle-${String(index)}`}>
 					<h2 id={`aisle-${String(index)}`}>{group.name}</h2>
 					<ul>
-						{#each group.rows as row (row.key)}
-							<ShoppingItem {row} onCheckedChange={check} onMove={startMove} onRemove={removeItem} />
+						{#each group.items as item (item.key)}
+							<ShoppingItem {item} onCheckedChange={check} onMove={startMove} onRemove={removeItem} />
 						{/each}
 					</ul>
 				</section>
@@ -266,8 +279,8 @@
 						</h2>
 						<CollapsiblePanel>
 							<ul>
-								{#each atHome as row (row.key)}
-									<ShoppingItem {row} onCheckedChange={check} onMove={startMove} onRemove={removeItem} />
+								{#each atHome as item (item.key)}
+									<ShoppingItem {item} onCheckedChange={check} onMove={startMove} onRemove={removeItem} />
 								{/each}
 							</ul>
 						</CollapsiblePanel>
@@ -313,7 +326,12 @@
 										{/snippet}
 									</Button>
 								{/if}
-								<Button data-size="sm" onclick={() => void removeEntry(entry)}>
+								<Button
+									data-size="sm"
+									onclick={() => {
+										inBackground(removeEntry(entry), `Couldn’t remove ${entry.label} from the list`);
+									}}
+								>
 									Remove <span class="visually-hidden">{entry.label}</span>
 								</Button>
 							</div>
@@ -328,8 +346,8 @@
 <MoveToAisleDialog
 	bind:open={isMoveOpen}
 	item={moving?.name ?? ''}
-	current={moving ? aisleOf(view.groups, moving.key) : null}
-	aisles={aisleOptions(data.aisles, view.groups)}
+	current={moving ? aisleOf(view.aisles, moving.key) : null}
+	aisles={aisleOptions(data.aisles, view.aisles)}
 	onMove={moveTo}
 />
 

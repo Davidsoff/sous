@@ -1,5 +1,5 @@
 import { readAisles } from '#lib/server/services/pantry.ts';
-import { shoppingView } from '#lib/server/services/shopping.ts';
+import { shoppingView } from '#lib/server/shopping/index.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {

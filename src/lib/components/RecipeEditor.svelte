@@ -7,6 +7,7 @@
 	import { toast } from '@ui-sdk/svelte/toast';
 	import type { ParsedRecipe, RecipeSummary } from '../cooklang/types';
 	import { api, ApiError, errorMessage, recipeUrl } from '../ui/api';
+	import { inBackground } from '../ui/background';
 	import { navigate } from '../ui/kit';
 	import {
 		cleanFolder,
@@ -130,13 +131,13 @@
 
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
-		void save();
+		inBackground(save(), 'Couldn’t save the recipe');
 	}
 
 	function keydown(event: KeyboardEvent) {
 		if (!isSaveShortcut(event)) return;
 		event.preventDefault();
-		void save();
+		inBackground(save(), 'Couldn’t save the recipe');
 	}
 
 	function beforeUnload(event: BeforeUnloadEvent) {
@@ -146,22 +147,24 @@
 		event.returnValue = '';
 	}
 
+	async function leave(to: URL) {
+		const isConfirmed = await confirmLeave({
+			title: 'Leave without saving?',
+			description: 'Your changes to this recipe haven’t been saved and will be lost.',
+			confirmLabel: 'Discard changes',
+			cancelLabel: 'Keep editing',
+			agentConfirm: 'Leaves the editor and throws away the unsaved changes'
+		});
+		if (!isConfirmed) return;
+		isLeaving = true;
+		await navigate(to);
+	}
+
 	beforeNavigate((navigation) => {
 		if (!isDirty || isLeaving || navigation.type === 'leave' || !navigation.to) return;
 		const to = navigation.to.url;
 		navigation.cancel();
-		void (async () => {
-			const isConfirmed = await confirmLeave({
-				title: 'Leave without saving?',
-				description: 'Your changes to this recipe haven’t been saved and will be lost.',
-				confirmLabel: 'Discard changes',
-				cancelLabel: 'Keep editing',
-				agentConfirm: 'Leaves the editor and throws away the unsaved changes'
-			});
-			if (!isConfirmed) return;
-			isLeaving = true;
-			await navigate(to);
-		})();
+		inBackground(leave(to), 'Couldn’t leave the editor');
 	});
 </script>
 

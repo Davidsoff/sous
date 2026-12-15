@@ -13,6 +13,7 @@
 	import UnitsField from '#lib/components/UnitsField.svelte';
 	import type { UnitSystem } from '#lib/cooklang/types.ts';
 	import { api, errorMessage, recipeUrl } from '#lib/ui/api.ts';
+	import { inBackground } from '#lib/ui/background.ts';
 	import { navigate } from '#lib/ui/kit.ts';
 	import { cookUrl } from '#lib/ui/links.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
@@ -81,11 +82,11 @@
 	function run(action: string) {
 		switch (action) {
 			case 'share': {
-				void share();
+				inBackground(share(), 'Couldn’t share the recipe');
 				break;
 			}
 			case 'copy': {
-				void copyCooklang();
+				inBackground(copyCooklang(), 'Couldn’t copy the recipe');
 				break;
 			}
 			case 'print': {
@@ -93,7 +94,7 @@
 				break;
 			}
 			case 'delete': {
-				void remove();
+				inBackground(remove(), `Couldn’t delete ${title}`);
 				break;
 			}
 			// No default

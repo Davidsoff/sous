@@ -121,7 +121,7 @@ export default defineConfig(
 				}
 			],
 			// These names mirror DOM and ui-sdk properties (input.checked, navigator.onLine, Dialog open).
-			// ask, confirm* and mutate (documented in CLAUDE.md) resolve to a boolean.
+			// ask, confirm* and mutate (documented in docs/ui-building-blocks.md) resolve to a boolean.
 			'unicorn/consistent-boolean-name': [
 				'error',
 				{
@@ -165,7 +165,9 @@ export default defineConfig(
 			// TypeScript 6 reports TS1508 for a lone & in a v-flag class, so \& must stay valid.
 			'no-useless-escape': ['error', { allowRegexCharacters: ['&'] }],
 			// @typescript-eslint/no-deprecated reports the same uses with the TypeScript message.
-			'sonarjs/deprecation': 'off'
+			'sonarjs/deprecation': 'off',
+			// `void task` hid failures (CLAUDE.md: never swallow errors silently). Handle the error or give a reason.
+			'@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }]
 		}
 	},
 	{
@@ -182,6 +184,21 @@ export default defineConfig(
 		rules: {
 			// This test proves that \& is valid in a v-flag class, which regexp/no-useless-escape cannot allow.
 			'regexp/no-useless-escape': 'off'
+		}
+	},
+	{
+		files: ['src/lib/cooklang/shopping-view.ts'],
+		rules: {
+			// The browser imports this file for its types only (lint:deps rule shopping-view-types-only).
+			'no-restricted-syntax': [
+				'error',
+				...[
+					"ExportNamedDeclaration[exportKind='value']",
+					"ExportAllDeclaration[exportKind='value']",
+					'ExportDefaultDeclaration',
+					'TSExportAssignment'
+				].map((selector) => ({ selector, message: 'shopping-view.ts holds only the shopping view types. Export types only.' }))
+			]
 		}
 	},
 	{
