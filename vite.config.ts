@@ -2,6 +2,7 @@ import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { svelteTesting } from '@testing-library/svelte/vite';
 import { defineConfig } from 'vitest/config';
+import { ignoreSvelteCompilerBranches } from './tooling/svelte-coverage.ts';
 
 export default defineConfig({
 	plugins: [
@@ -20,6 +21,7 @@ export default defineConfig({
 		env: { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
 		coverage: {
 			provider: 'v8',
+			ignoreNode: ignoreSvelteCompilerBranches,
 			include: ['src/lib/**/*.{ts,svelte}', 'src/routes/**/*.{ts,svelte}', 'tooling/**/*.ts'],
 			thresholds: { statements: 97, branches: 94, functions: 97, lines: 97 },
 			exclude: ['**/*.test.ts', 'src/**/test-*.ts', '**/fixtures/**', 'src/lib/**/types.ts', 'src/routes/**/$types.d.ts']

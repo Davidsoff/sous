@@ -1,0 +1,130 @@
+import { compile } from 'svelte/compiler';
+import { moduleRunnerTransform, parseAst } from 'vite';
+import { describe, expect, it } from 'vitest';
+import { ignoreSvelteCompilerBranches } from './svelte-coverage';
+
+type Node = { type: string; start: number; end: number } & Record<string, unknown>;
+
+function isNode(value: unknown): value is Node {
+	return typeof value === 'object' && value !== null && typeof (value as Node).type === 'string';
+}
+
+function children(node: Node): Node[] {
+	return Object.values(node).flatMap((value) => {
+		if (Array.isArray(value)) return value.filter((item) => isNode(item));
+		return isNode(value) ? [value] : [];
+	});
+}
+
+function joinChain(node: unknown, chain: WeakSet<Node>) {
+	if (!isNode(node) || node.type !== 'LogicalExpression') return;
+	chain.add(node);
+	joinChain(node.left, chain);
+	joinChain(node.right, chain);
+}
+
+const BRANCHES = new Set(['ConditionalExpression', 'IfStatement', 'SwitchStatement', 'AssignmentPattern']);
+
+// The branches that coverage reports for the module, in the pre-order of the walker in ast-v8-to-istanbul:
+// the hook sees each function and statement before the nodes inside it, and a chain of logical expressions is one branch.
+async function reportedBranches(code: string, filename: string): Promise<string[]> {
+	const transformed = await moduleRunnerTransform(code, null, filename, code);
+	const output = transformed?.code ?? '';
+	const branches: string[] = [];
+	const chain = new WeakSet<Node>();
+	const report = (node: Node) => {
+		if (ignoreSvelteCompilerBranches(node as never, 'branch') !== true) branches.push(output.slice(node.start, node.end));
+	};
+	const visit = (node: Node): void => {
+		if (node.type.includes('Function')) ignoreSvelteCompilerBranches(node as never, 'function');
+		if (node.type === 'VariableDeclarator' && isNode(node.init)) ignoreSvelteCompilerBranches(node.init as never, 'statement');
+		if (node.type === 'LogicalExpression' && !chain.has(node)) {
+			joinChain(node, chain);
+			report(node);
+		}
+		if (BRANCHES.has(node.type)) report(node);
+		if (node.type.endsWith('Statement') && node.type !== 'BlockStatement') ignoreSvelteCompilerBranches(node as never, 'statement');
+		for (const child of children(node)) visit(child);
+	};
+	// eslint-disable-next-line @typescript-eslint/no-deprecated -- the coverage provider parses with parseAstAsync, so the test parses the same way.
+	visit(parseAst(output) as unknown as Node);
+	return branches;
+}
+
+function component(source: string) {
+	return compile(source, { filename: 'Fixture.svelte', dev: true, runes: true }).js.code;
+}
+
+describe('ignoreSvelteCompilerBranches', () => {
+	it.each([
+		{
+			place: 'a text interpolation, next to a branch of the script block',
+			source: "<script>let { a } = $props(); const shown = a ?? '';</script><p>{a} text {shown}</p>",
+			kept: ["$$props.a ?? ''"]
+		},
+		{
+			place: 'a text interpolation around branches that a person wrote',
+			source:
+				"<script>let { a } = $props();</script><p>{a ?? 'none'} text</p><p>{a ?? null} text</p><p>{a || ''} text</p><p>{a ? 'x' : 'y'} text</p>",
+			kept: ["$$props.a ?? 'none'", "$$props.a ?? ''", "$$props.a || ''", "$$props.a ? 'x' : 'y'"]
+		},
+		{
+			place: 'attribute, class, style and value interpolations',
+			source:
+				'<script>let { a } = $props();</script><p class="x {a}" style="color: {a}" title="{a} {a.length > 1}"></p><input value="{a} q" />',
+			kept: []
+		},
+		{
+			place: 'a page title with text',
+			source: "<script>let { a } = $props();</script><svelte:head><title>{a} · {a ? 'x' : 'y'}</title></svelte:head>",
+			kept: ["$$props.a ? 'x' : 'y'"]
+		},
+		{
+			place: 'a page title without text',
+			source: '<script>let { a } = $props();</script><svelte:head><title>{a}</title></svelte:head>',
+			kept: []
+		},
+		{
+			place: 'a component prop with text, next to a static prop and a spread',
+			source:
+				'<script>import Child from \'./Child.svelte\'; let { a } = $props();</script><Child label="{a} z" static="s" />{#if a}<Child {...a} />{/if}',
+			kept: ['if ($$props.a) $$render(consequent);']
+		},
+		{
+			place: 'a snippet parameter',
+			source: "{#snippet row(item)}<i>{item}</i>{/snippet}{@render row('x')}",
+			kept: []
+		}
+	])('hides the compiler fallback of $place', async ({ source, kept }) => {
+		expect(await reportedBranches(component(source), 'Fixture.svelte')).toEqual(kept);
+	});
+
+	it.each([
+		{
+			place: 'the markup of a component',
+			code: component(
+				"<script>let { items, a, b } = $props();</script>{#each items as item (`${item.id ?? ''}`)}<i>{item.id ?? ''}</i>{/each}{#if a}<p>{a ? b : 'none'} text</p>{/if}<p>{`${a || ''} ${a ?? 'none'}`}</p>"
+			),
+			kept: [
+				"item.id ?? ''",
+				"__vite_ssr_import_2__.get(item).id ?? ''",
+				"$$props.a ? $$props.b : 'none'",
+				'if ($$props.a) $$render(consequent);',
+				"$$props.a || ''",
+				"$$props.a ?? 'none'"
+			]
+		},
+		{
+			place: 'a TypeScript module',
+			code: [
+				"import * as format from './format';",
+				"import { noop } from './noop';",
+				"export const label = (a, done = noop) => { const [, second] = a; document.title = `${a ?? ''} · Sous`; widget.set_text(`${a ?? ''} y`); return format.join(`${a ?? ''} x`); };",
+				"export const props = { get title() { return `${props.a ?? ''}`; } };"
+			].join('\n'),
+			kept: ['done = __vite_ssr_import_1__.noop', "a ?? ''", "a ?? ''", "a ?? ''", "props.a ?? ''"]
+		}
+	])('keeps the branches that a person wrote in $place', async ({ code, kept }) => {
+		expect(await reportedBranches(code, 'fixture.ts')).toEqual(kept);
+	});
+});
