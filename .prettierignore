@@ -4,7 +4,8 @@ reports/
 .svelte-kit/
 .stryker-tmp*
 .tools/
-.beads/
+.beads/*
+!.beads/PRIME.md
 # Skills installed with the skills CLI (skills-lock.json)
 .claude/skills/*
 package-lock.json

@@ -136,17 +136,18 @@ Before you call an action, read the request validation in `src/lib/server/api/ac
 
 ## Git and beads
 
-This section is the only source of git authority for agents in this repository. The code repository is github.com/Davidsoff/sous (branch `main`).
+This section is the only source of git authority for agents in the code repository (github.com/Davidsoff/sous, branch `main`).
 
-| Agent                                                                | Git authority                                                                                                        |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| The coordinating session (the session that the user talks to)        | It commits finished work on its branch and pushes that branch. In a cloud session, the Stop hook also asks for this. |
-| A subagent in its own worktree (for example under `/implement-spec`) | It commits only on the branch of its worktree. It does not push.                                                     |
-| Any other subagent                                                   | It does not change git state. The coordinating session commits its work.                                             |
+| Agent                                                                                          | Git authority                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The coordinating session (the session that the user talks to)                                  | It commits finished work on its working branch and pushes that branch. The working branch is the branch in the session instructions, or the integration branch that the session made for a spec. |
+| A subagent with a git task from its skill (an implementer or a merger under `/implement-spec`) | It does only that task: it commits on the branch of its own worktree, or it merges into the integration branch. It does not push.                                                                |
+| Any other subagent                                                                             | It does not change git state. The coordinating session commits its work.                                                                                                                         |
 
-- Push only to the branch that the session got. Open a pull request only when the user asks for one.
-- Issues are beads (`bd`). The SessionStart hook runs `bd prime`, which gives the commands. `.beads/PRIME.md` holds that text.
-- Beads travel between clones only in `.beads/issues.jsonl`, which `bd` exports after each change. The repository has no Dolt remote. Commit the export with the work. Do not run `bd dolt push` or `bd dolt pull`.
+- A cloud session also has a Stop hook from the cloud environment, outside the code repository. When the tree has changes, the hook asks the session to commit and push. The table above gives the branch.
+- Issues are beads (`bd`). The SessionStart hook runs `bd prime`, which prints `.beads/PRIME.md`.
+- Beads travel between clones only in `.beads/issues.jsonl`. `bd` exports this file after each change, and a fresh clone imports it. Commit the export with the work.
+- `sync.remote` in `.beads/config.yaml` names the code repository, but no clone adds it as a Dolt remote, and the code repository holds no Dolt data. Do not run `bd dolt remote add`, `bd dolt push` or `bd dolt pull`, even when `bd` suggests it.
 
 ## Writing documentation
 

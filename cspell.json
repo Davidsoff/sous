@@ -13,7 +13,7 @@
 		".svelte-kit/",
 		".stryker-tmp*",
 		".tools/",
-		".beads/",
+		".beads/!(PRIME.md)",
 		".claude/skills/**",
 		"package-lock.json",
 		"skills-lock.json",
