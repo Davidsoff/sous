@@ -10,6 +10,9 @@ export default {
 		'src/lib/**/*.ts',
 		'tooling/**/*.ts',
 		'!tooling/**/*.test.ts',
+		// Vitest loads these in a child run (tooling/per-test-coverage.test.ts), where the mutants are not active.
+		'!tooling/per-test-coverage.ts',
+		'!tooling/per-test-coverage.setup.ts',
 		'!src/lib/**/*.test.ts',
 		'!src/lib/**/*.d.ts',
 		'!src/lib/**/types.ts',
