@@ -13,6 +13,7 @@ npx vitest run --project client  # only component and agent tests
 npx vitest run src/lib/ui        # one folder
 npm run build                    # adapter-node build into build/
 npx stryker run                  # mutation testing; break threshold 80%, CI fails below it
+npm run test:mutation:files -- <file>...  # Stryker on the named files only; reports/stryker-incremental.json stays the same
 npm run verify                   # every check below, then the tests with coverage, then the build
 npm run tools:install            # install the pinned Python and Go lint tools into .tools/
 ```

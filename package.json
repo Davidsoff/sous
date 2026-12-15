@@ -15,6 +15,7 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"test": "vitest run",
 		"test:mutation": "stryker run",
+		"test:mutation:files": "bash scripts/mutate-files.sh",
 		"tools:install": "bash scripts/install-tools.sh",
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
