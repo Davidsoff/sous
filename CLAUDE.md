@@ -74,7 +74,7 @@ npx vitest run src/lib/ui        # one folder
 npm run build                    # adapter-node build into build/
 npx stryker run                  # mutation testing; break threshold 80%, CI fails below it
 npm run verify                   # every check below, then the tests with coverage, then the build
-npm run tools:install            # install the pinned Python and Go lint tools into .tools/
+npm run tools:install            # install the pinned Python and binary lint tools into .tools/
 ```
 
 Run `npm run verify` before handoff. It stops at the first failing step. To run one check, use its script:
@@ -96,7 +96,7 @@ Run `npm run verify` before handoff. It stops at the first failing step. To run 
 | `npm run lint:licenses`     | the licenses of the dependencies                                                                                                |
 | `npm run lint:infra`        | hadolint, checkov, kubeconform, kube-linter, actionlint, zizmor, yamllint, shellcheck and shfmt (needs `npm run tools:install`) |
 
-`npm run tools:install` installs the Python and Go lint tools into `.tools/`. It needs Python 3.11 or later, Go 1.21 or later, and network access. Lefthook runs a pre-commit hook (`lefthook.yml`) on the staged files. `npm run prepare` installs the hook. Run `npm run verify` as well.
+`npm run tools:install` installs the Python lint tools and the prebuilt binary lint tools into `.tools/`. It checks each download against a pinned SHA-256. It needs Python 3.11 or later, Linux or macOS on amd64 or arm64, and network access to PyPI and github.com. Lefthook runs a pre-commit hook (`lefthook.yml`) on the staged files. `npm run prepare` installs the hook. Run `npm run verify` as well.
 
 The vitest coverage thresholds are 97% for statements, functions and lines, and 94% for branches. `vitest run --coverage` fails below them. CI runs the `lint`, `image`, `test` and `mutation` jobs (`.github/workflows/ci.yml`). The workflow sets `LEFTHOOK=0`.
 
