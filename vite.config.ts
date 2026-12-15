@@ -23,7 +23,13 @@ export default defineConfig({
 			provider: 'v8',
 			ignoreNode: ignoreSvelteCompilerBranches,
 			include: ['src/lib/**/*.{ts,svelte}', 'src/routes/**/*.{ts,svelte}', 'tooling/**/*.ts'],
-			thresholds: { statements: 97, branches: 94, functions: 97, lines: 97 },
+			thresholds: {
+				statements: 97,
+				branches: 94,
+				functions: 97,
+				lines: 97,
+				'src/lib/server/**/*.ts': { 100: true, perFile: true }
+			},
 			exclude: ['**/*.test.ts', 'src/**/test-*.ts', '**/fixtures/**', 'src/lib/**/types.ts', 'src/routes/**/$types.d.ts']
 		},
 		projects: [

@@ -4,6 +4,7 @@ import { firstNumber, parseQuantity, scaleQuantity } from '../../cooklang/quanti
 import type { ShoppingEntry, ShoppingReference } from '../../cooklang/shopping';
 import type { ParsedRecipe, Quantity } from '../../cooklang/types';
 import { amountInBase, unitKey } from '../../cooklang/units';
+import { baseName } from '../paths';
 
 export interface ShoppingLoader {
 	recipe(path: string): Promise<ParsedRecipe | null>;
@@ -66,7 +67,7 @@ function menuScale(
 }
 
 function recipeTitle(path: string, recipe: ParsedRecipe): string {
-	return recipe.meta.title ?? path.split('/').pop() ?? path;
+	return recipe.meta.title ?? baseName(path);
 }
 
 export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoader): Promise<CollectResult> {
@@ -130,7 +131,7 @@ export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoa
 		} else {
 			await expandPath(ref.path, ref.quantity, ref.optional, [], null);
 		}
-		const source = ref.path.split('/').pop() ?? ref.path;
+		const source = baseName(ref.path);
 		for (const selection of ref.selections) {
 			result.needs.push({ name: selection.name, quantity: selection.quantity, optional: true, loose: false, source });
 		}

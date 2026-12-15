@@ -15,8 +15,6 @@ export default {
 		'!src/lib/**/types.ts',
 		// Rune files need the Svelte compiler, which rejects instrumented $state/$derived calls.
 		'!src/lib/**/*.svelte.ts',
-		'!src/lib/server/cooklang/wasm.ts',
-		'!src/lib/server/context.ts',
 		'!src/lib/ui/kit.ts',
 		'!src/lib/server/test-helpers.ts',
 		'!src/lib/server/import/test-model.ts',

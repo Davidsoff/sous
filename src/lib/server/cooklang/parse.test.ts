@@ -131,9 +131,12 @@ describe('parseRecipe', () => {
 		});
 	});
 
-	it('gives no seconds to a timer with a text amount', () => {
-		const [timer] = parseRecipe('Wait ~{1 x%min}.').timers;
-		expect(timer).toMatchObject({ quantity: { value: { kind: 'text', value: '1 x' }, unit: 'min' }, seconds: null });
+	it.each([
+		['a text amount', 'Wait ~{1 x%min}.', { value: { kind: 'text', value: '1 x' }, unit: 'min' }],
+		['no unit', 'Wait ~{5}.', { value: { kind: 'number', value: 5 }, unit: null }]
+	])('gives no seconds to a timer with %s', (_, text, quantity) => {
+		const [timer] = parseRecipe(text).timers;
+		expect(timer).toMatchObject({ quantity, seconds: null });
 	});
 
 	it('keeps inline quantities such as oven temperatures', () => {
@@ -179,9 +182,10 @@ describe('parseRecipe metadata variants', () => {
 		});
 	});
 
-	it('keeps servings text that the parser does not read, and a cook time on its own', () => {
+	it('keeps servings text that the parser does not read, a cook time on its own and an empty time', () => {
 		expect(parseRecipe('---\nservings: a few\n---\nx').meta).toMatchObject({ servings: null, servingsLabel: 'a few' });
 		expect(parseRecipe('---\ncook time: 20 min\n---\nx').meta.time).toEqual({ total: 20, prep: null, cook: 20 });
+		expect(parseRecipe('---\ntime: {}\n---\nx').meta.time).toEqual({ total: null, prep: null, cook: null });
 	});
 
 	it('keeps commas inside list items', () => {

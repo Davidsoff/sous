@@ -20,5 +20,9 @@ export function messageFor(error: unknown): string {
 				.findLast((line) => line !== '') ?? error.message;
 		return `Git could not finish: ${detail}`;
 	}
+	return errorMessage(error);
+}
+
+export function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }

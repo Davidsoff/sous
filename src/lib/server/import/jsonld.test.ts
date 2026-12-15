@@ -169,6 +169,10 @@ describe('findRecipe', () => {
 			image: null,
 			sourceUrl: 'https://x/'
 		});
+		expect(findRecipe(page({ '@type': 'Recipe', author: ['', {}], image: [' ', null] }), 'https://x/')).toMatchObject({
+			author: null,
+			image: null
+		});
 		expect(findRecipe(page({ '@type': 'Article' }), 'https://x/')).toBeNull();
 		expect(findRecipe('<html></html>', 'https://x/')).toBeNull();
 	});

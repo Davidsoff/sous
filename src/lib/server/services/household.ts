@@ -5,12 +5,13 @@ import {
 	type HouseholdSettings,
 	type PantrySubtraction
 } from '../../cooklang/household';
+import { errorMessage } from '../errors';
 import type { Author } from '../git';
 import { HOUSEHOLD_SETTINGS_FILE } from '../paths';
 import { StoreError, type RecipeStore } from '../store';
 
 function firstLine(error: unknown): string {
-	return (error instanceof Error ? error.message : String(error)).split('\n', 1)[0];
+	return errorMessage(error).split('\n', 1)[0];
 }
 
 interface HouseholdSettingsView {

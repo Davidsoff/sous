@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ShoppingItem, ShoppingView } from '../../cooklang/shopping-view';
 import { holdRead, seededStore } from '../services/test-store';
 import type { RecipeStore } from '../store';
@@ -504,6 +504,23 @@ describe('amounts', () => {
 		const view = await viewOf({ '.shopping-list': `./${path}{${amount}}\n` });
 		expect(view.warnings).toEqual([warning]);
 		expect(amounts(view, 'tomatoes')).toEqual([grams(400)]);
+	});
+
+	// The parser drops a yield with a unit, so the test adds the yield after the parse.
+	it.each([
+		['one yield', '1%kg', [grams(200)], []],
+		['the yield in the same unit from a list', ['2%jars', '1%kg'], [grams(200)], []],
+		['a yield of zero', '0%kg', [grams(400)], ['No yield in g to scale a recipe by']]
+	])('scales a recipe by %s', async (_, recipeYield, tomatoes, warnings) => {
+		const store = await bare({ ...kitchen, '.shopping-list': './sauces/Tomato Sauce{500%g}\n' });
+		const parsed = store.parsed.bind(store);
+		vi.spyOn(store, 'parsed').mockImplementation(async (path) => {
+			const recipe = await parsed(path);
+			return recipe && { ...recipe, meta: { ...recipe.meta, custom: { yield: recipeYield } } };
+		});
+		const view = await shoppingView(store, TODAY);
+		expect(amounts(view, 'tomatoes')).toEqual(tomatoes);
+		expect(view.warnings).toEqual(warnings);
 	});
 
 	it('reports missing recipes and recipes that refer back to themselves', async () => {

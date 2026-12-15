@@ -60,7 +60,8 @@ export function buildShoppingList(
 	}
 
 	const sorted = [...aisles]
-		.toSorted(([a, ga], [b, gb]) => ga.index - gb.index || a.localeCompare(b))
+		// Each aisle has its own index, so the order needs no tie-break.
+		.toSorted(([, a], [, b]) => a.index - b.index)
 		.map(([name, group]) => {
 			return {
 				name,
