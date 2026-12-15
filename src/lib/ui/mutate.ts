@@ -1,5 +1,5 @@
 import { toast } from '@ui-sdk/svelte/toast';
-import { errorMessage } from './api';
+import { showFailure } from './background';
 import { refresh } from './kit';
 
 type SuccessToast = NonNullable<Parameters<typeof toast.success>[1]>;
@@ -16,7 +16,7 @@ export async function mutate<T>(request: () => Promise<T>, options: MutateOption
 	try {
 		result = await request();
 	} catch (error) {
-		toast.error(options.failure, { description: errorMessage(error) });
+		showFailure(options.failure, error);
 		return false;
 	}
 	const success = typeof options.success === 'function' ? options.success(result) : options.success;

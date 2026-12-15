@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { inBackground } from '#lib/ui/background.ts';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/svelte/menu';
@@ -14,6 +13,7 @@
 	import UnitsField from '#lib/components/UnitsField.svelte';
 	import type { UnitSystem } from '#lib/cooklang/types.ts';
 	import { api, errorMessage, recipeUrl } from '#lib/ui/api.ts';
+	import { inBackground } from '#lib/ui/background.ts';
 	import { navigate } from '#lib/ui/kit.ts';
 	import { cookUrl } from '#lib/ui/links.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
@@ -82,11 +82,11 @@
 	function run(action: string) {
 		switch (action) {
 			case 'share': {
-				inBackground(share());
+				inBackground(share(), 'Couldn’t share the recipe');
 				break;
 			}
 			case 'copy': {
-				inBackground(copyCooklang());
+				inBackground(copyCooklang(), 'Couldn’t copy the recipe');
 				break;
 			}
 			case 'print': {
@@ -94,7 +94,7 @@
 				break;
 			}
 			case 'delete': {
-				inBackground(remove());
+				inBackground(remove(), `Couldn’t delete ${title}`);
 				break;
 			}
 			// No default

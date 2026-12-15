@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { inBackground } from '../ui/background';
 	import { untrack } from 'svelte';
 	import { beforeNavigate } from '$app/navigation';
 	import { Button } from '@ui-sdk/svelte/button';
@@ -8,6 +7,7 @@
 	import { toast } from '@ui-sdk/svelte/toast';
 	import type { ParsedRecipe, RecipeSummary } from '../cooklang/types';
 	import { api, ApiError, errorMessage, recipeUrl } from '../ui/api';
+	import { inBackground } from '../ui/background';
 	import { navigate } from '../ui/kit';
 	import {
 		cleanFolder,
@@ -131,13 +131,13 @@
 
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
-		inBackground(save());
+		inBackground(save(), 'Couldn’t save the recipe');
 	}
 
 	function keydown(event: KeyboardEvent) {
 		if (!isSaveShortcut(event)) return;
 		event.preventDefault();
-		inBackground(save());
+		inBackground(save(), 'Couldn’t save the recipe');
 	}
 
 	function beforeUnload(event: BeforeUnloadEvent) {
@@ -164,7 +164,7 @@
 		if (!isDirty || isLeaving || navigation.type === 'leave' || !navigation.to) return;
 		const to = navigation.to.url;
 		navigation.cancel();
-		inBackground(leave(to));
+		inBackground(leave(to), 'Couldn’t leave the editor');
 	});
 </script>
 

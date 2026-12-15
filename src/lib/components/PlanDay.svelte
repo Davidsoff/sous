@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { inBackground } from '../ui/background';
 	import type { DialogController } from '@ui-sdk/svelte/dialog';
 	import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/svelte/menu';
 	import AddMealDialog from './AddMealDialog.svelte';
@@ -10,6 +9,7 @@
 	import RecipeImage from './RecipeImage.svelte';
 	import type { PlanDay, PlanEntry } from '../server/services/plan';
 	import { api, recipeUrl } from '../ui/api';
+	import { inBackground } from '../ui/background';
 	import { cookUrl } from '../ui/links';
 	import { mutate } from '../ui/mutate';
 	import { entryAmount, entryServings, mealHeading, removeBody, shortDate, type PlanRecipe } from '../ui/plan';
@@ -101,7 +101,8 @@
 								<MenuItem
 									onSelect={() => {
 										inBackground(
-											mover.open({ payload: { ref: { date: day.date, meal: m, entry: e }, title: entry.title, label: meal.label } })
+											mover.open({ payload: { ref: { date: day.date, meal: m, entry: e }, title: entry.title, label: meal.label } }),
+											`Couldn’t move ${entry.title}`
 										);
 									}}
 								>
@@ -111,7 +112,7 @@
 								<MenuItem
 									destructive
 									onSelect={() => {
-										inBackground(remove(entry, m, e));
+										inBackground(remove(entry, m, e), `Couldn’t remove ${entry.title}`);
 									}}
 								>
 									Remove

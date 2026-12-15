@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { inBackground } from '../ui/background';
 	import { tick, untrack } from 'svelte';
 	import { Field, FieldError, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/svelte/tabs';
@@ -7,6 +6,7 @@
 	import { Toolbar, ToolbarButton, ToolbarSeparator } from '@ui-sdk/svelte/toolbar';
 	import type { ParsedRecipe } from '../cooklang/types';
 	import { api, errorMessage } from '../ui/api';
+	import { inBackground } from '../ui/background';
 	import { insertSnippet, type SnippetKind } from '../ui/editor';
 	import { PREVIEW_DELAY } from '../ui/recipe-editor';
 	import RecipeBody from './RecipeBody.svelte';
@@ -48,11 +48,11 @@
 		const source = text;
 		if (isFirst) {
 			isFirst = false;
-			if (!untrack(() => preview)) inBackground(updatePreview(source));
+			if (!untrack(() => preview)) inBackground(updatePreview(source), 'Couldn’t update the preview');
 			return;
 		}
 		const timer = setTimeout(() => {
-			inBackground(updatePreview(source));
+			inBackground(updatePreview(source), 'Couldn’t update the preview');
 		}, PREVIEW_DELAY);
 		return () => {
 			clearTimeout(timer);

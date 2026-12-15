@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { inBackground } from '#lib/ui/background.ts';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/svelte/collapsible';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
@@ -19,6 +18,7 @@
 	import { quantityText } from '#lib/cooklang/quantity.ts';
 	import type * as View from '#lib/cooklang/shopping-view.ts';
 	import { recipeUrl } from '#lib/ui/api.ts';
+	import { inBackground } from '#lib/ui/background.ts';
 	import { refresh, refreshSync } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
 	import { weekTitle } from '#lib/cooklang/calendar.ts';
@@ -193,14 +193,14 @@
 			<Button
 				disabled={checkedCount === 0}
 				onclick={() => {
-					inBackground(removeChecked());
+					inBackground(removeChecked(), 'Couldn’t remove the checked items');
 				}}
 			>
 				Remove checked
 			</Button>
 			<Button
 				onclick={() => {
-					inBackground(clearList());
+					inBackground(clearList(), 'Couldn’t clear the list');
 				}}
 			>
 				Clear list
@@ -329,7 +329,7 @@
 								<Button
 									data-size="sm"
 									onclick={() => {
-										inBackground(removeEntry(entry));
+										inBackground(removeEntry(entry), `Couldn’t remove ${entry.label} from the list`);
 									}}
 								>
 									Remove <span class="visually-hidden">{entry.label}</span>

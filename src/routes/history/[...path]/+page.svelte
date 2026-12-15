@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { inBackground } from '#lib/ui/background.ts';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Listbox, ListboxItem } from '@ui-sdk/svelte/listbox';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
@@ -10,6 +9,7 @@
 	import RecipeDiff from '#lib/components/RecipeDiff.svelte';
 	import type { ParsedRecipe } from '#lib/cooklang/types.ts';
 	import { api, errorMessage, recipeUrl } from '#lib/ui/api.ts';
+	import { inBackground } from '#lib/ui/background.ts';
 	import { lineDiff } from '#lib/ui/diff.ts';
 	import { absoluteTime, relativeTime, restoreMessage, shortHash } from '#lib/ui/history.ts';
 	import { navigate } from '#lib/ui/kit.ts';
@@ -99,7 +99,7 @@
 			aria-label="Versions"
 			value={selected}
 			onValueChange={(value: string | null) => {
-				inBackground(choose(value));
+				inBackground(choose(value), 'Couldn’t load this version');
 			}}
 		>
 			{#each data.history as item, index (item.hash)}
@@ -132,7 +132,7 @@
 						<Button
 							data-variant="solid"
 							onclick={() => {
-								inBackground(restore());
+								inBackground(restore(), `Couldn’t restore ${data.title}`);
 							}}
 							disabled={isRestoring}
 						>

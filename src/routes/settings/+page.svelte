@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { inBackground } from '#lib/ui/background.ts';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Switch, SwitchThumb } from '@ui-sdk/svelte/switch';
@@ -8,6 +7,7 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import UnitsField from '#lib/components/UnitsField.svelte';
 	import { api } from '#lib/ui/api.ts';
+	import { inBackground } from '#lib/ui/background.ts';
 	import { absoluteTime, relativeTime } from '#lib/ui/history.ts';
 	import { refresh } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
@@ -100,7 +100,7 @@
 			<Switch
 				bind:checked={isSubtract}
 				onCheckedChange={(isOn) => {
-					inBackground(setPantrySubtraction(isOn));
+					inBackground(setPantrySubtraction(isOn), 'Couldn’t change pantry subtraction');
 				}}
 			>
 				<SwitchThumb />
