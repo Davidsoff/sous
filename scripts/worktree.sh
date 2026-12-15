@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Makes a worktree for an implementer: a new branch from the current tip of the base branch, node_modules and .tools.
-# Usage: scripts/worktree.sh <new branch> <base branch>. It prints the path of the worktree.
-# The worktree goes in $WT_ROOT/<new branch>. The default WT_ROOT is the folder "wt" next to the main checkout.
+# Usage: scripts/worktree.sh <new branch> <base branch>. Makes $WT_ROOT/<new branch> (default WT_ROOT: "wt" next to
+# the main checkout) from the tip of the base branch, with node_modules and .tools, and prints its path.
 set -euo pipefail
 
 if (($# != 2)); then
@@ -40,6 +39,8 @@ trap cleanup ERR
 
 if [[ -e "$main/.tools" ]]; then
 	ln -s "$main/.tools" "$dir/.tools"
+else
+	echo "worktree: $main/.tools is missing. The tests work, but lint:infra and lint:editorconfig do not. Run npm run tools:install in $main." >&2
 fi
 (cd "$dir" && npm ci --prefer-offline --no-audit --no-fund >&2)
 

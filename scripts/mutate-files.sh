@@ -8,9 +8,20 @@ if (($# == 0)); then
 	exit 2
 fi
 
+# --mutate replaces the mutate list of stryker.config.mjs, so refuse each file that the list leaves out.
 mutate="$(
-	IFS=,
-	printf '%s' "$*"
+	node --input-type=module - "$@" <<'JS'
+import { matchesGlob, relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+const { default: config } = await import(pathToFileURL(resolve('stryker.config.mjs')).href);
+const files = process.argv.slice(2).map((file) => relative(process.cwd(), resolve(file)));
+const isMutated = (file) =>
+	config.mutate.reduce((isIn, glob) => (glob.startsWith('!') ? isIn && !matchesGlob(file, glob.slice(1)) : isIn || matchesGlob(file, glob)), false);
+const refused = files.filter((file) => !isMutated(file));
+for (const file of refused) console.error(`mutate-files: ${file} is not in the mutate list of stryker.config.mjs. Stryker does not mutate it.`);
+if (refused.length > 0) process.exit(2);
+console.log(files.join(','));
+JS
 )"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
