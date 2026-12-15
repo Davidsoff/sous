@@ -20,7 +20,7 @@ Issues and specs for Sous are beads in the local beads database. Use the `bd` co
 3. Publish the blockers first. Then give each ticket its blockers with `--deps <id>,<id>`.
 4. Add the triage label: `bd label add <id> <label>`.
 
-Write titles and descriptions in the STE style of `CLAUDE.md` ("Writing documentation").
+Write titles and descriptions in the STE style of `docs/writing-documentation.md`.
 
 ## When a skill says "fetch the relevant ticket"
 

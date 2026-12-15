@@ -121,7 +121,7 @@ export default defineConfig(
 				}
 			],
 			// These names mirror DOM and ui-sdk properties (input.checked, navigator.onLine, Dialog open).
-			// ask, confirm* and mutate (documented in CLAUDE.md) resolve to a boolean.
+			// ask, confirm* and mutate (documented in docs/ui-building-blocks.md) resolve to a boolean.
 			'unicorn/consistent-boolean-name': [
 				'error',
 				{
