@@ -122,6 +122,7 @@ This section is the only source of git authority for agents in the code reposito
 | A subagent with a git task from its skill (an implementer or a merger under `/implement-spec`) | It does only that task: it commits on the branch of its own worktree, or it merges into the integration branch. It does not push.                                                                |
 | Any other subagent                                                                             | It does not change git state. The coordinating session commits its work.                                                                                                                         |
 
+- Under `/implement-spec`, make each implementer worktree with `scripts/worktree.sh <new branch> <integration branch>`. It starts from the current tip of the integration branch, installs `node_modules`, links `.tools` and prints the path. It does not claim the bead.
 - A cloud session also has a Stop hook from the cloud environment, outside the code repository. When the tree has changes, the hook asks the session to commit and push. The table above gives the branch.
 - Issues are beads (`bd`). The SessionStart hook (`scripts/session-start.sh`) prepares the beads database. Then it runs `bd prime`, which prints `.beads/PRIME.md`.
 - Beads travel between clones only in `.beads/issues.jsonl`. `bd` exports this file after each change. Commit the export with the work.
