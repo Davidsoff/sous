@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { inBackground } from '../ui/background';
 	import { tick, untrack } from 'svelte';
 	import { Field, FieldError, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/svelte/tabs';
@@ -47,10 +48,12 @@
 		const source = text;
 		if (isFirst) {
 			isFirst = false;
-			if (!untrack(() => preview)) void updatePreview(source);
+			if (!untrack(() => preview)) inBackground(updatePreview(source));
 			return;
 		}
-		const timer = setTimeout(() => void updatePreview(source), PREVIEW_DELAY);
+		const timer = setTimeout(() => {
+			inBackground(updatePreview(source));
+		}, PREVIEW_DELAY);
 		return () => {
 			clearTimeout(timer);
 		};

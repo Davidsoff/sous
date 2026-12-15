@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { inBackground } from '#lib/ui/background.ts';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/svelte/menu';
@@ -81,11 +82,11 @@
 	function run(action: string) {
 		switch (action) {
 			case 'share': {
-				void share();
+				inBackground(share());
 				break;
 			}
 			case 'copy': {
-				void copyCooklang();
+				inBackground(copyCooklang());
 				break;
 			}
 			case 'print': {
@@ -93,7 +94,7 @@
 				break;
 			}
 			case 'delete': {
-				void remove();
+				inBackground(remove());
 				break;
 			}
 			// No default

@@ -192,9 +192,11 @@ export function keepScreenOn(env: WakeLockEnvironment): () => void {
 		}
 	};
 	const onVisibility = () => {
+		// eslint-disable-next-line @typescript-eslint/no-floating-promises -- acquire() catches a refused lock; the next visibility change tries again
 		if (document?.visibilityState === 'visible') void acquire();
 	};
 
+	// eslint-disable-next-line @typescript-eslint/no-floating-promises -- acquire() catches a refused lock; the next visibility change tries again
 	void acquire();
 	document?.addEventListener('visibilitychange', onVisibility);
 	return () => {

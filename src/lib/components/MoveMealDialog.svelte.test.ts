@@ -23,7 +23,7 @@ test('keeps a custom meal label and shows why a move failed', async () => {
 	const user = userEvent.setup();
 	const controller = createDialogController<MovePayload>();
 	render(MoveMealDialog, { controller, labels: ['Lunch', 'Dinner'] });
-	void controller.open({ payload: { ref: { date: '2026-12-03', meal: 2, entry: 1 }, title: 'Leftovers', label: 'Picnic' } });
+	const closed = controller.open({ payload: { ref: { date: '2026-12-03', meal: 2, entry: 1 }, title: 'Leftovers', label: 'Picnic' } });
 
 	const dialog = await screen.findByRole('dialog', { name: 'Move Leftovers' });
 	expect(within(dialog).getByText('Planned on Thursday 3 Dec.')).toBeTruthy();
@@ -44,13 +44,15 @@ test('keeps a custom meal label and shows why a move failed', async () => {
 	});
 	expect(kit.refresh).not.toHaveBeenCalled();
 	expect(screen.getByRole('dialog', { name: 'Move Leftovers' })).toBeTruthy();
+	await user.keyboard('{Escape}');
+	expect(await closed).toMatchObject({ reason: 'escape-key' });
 });
 
 test('refuses a meal name the menu file cannot keep, before it calls the server', async () => {
 	const user = userEvent.setup();
 	const controller = createDialogController<MovePayload>();
 	render(MoveMealDialog, { controller, labels: ['Lunch', 'Dinner'] });
-	void controller.open({ payload: { ref: { date: '2026-12-03', meal: 0, entry: 0 }, title: 'Leftovers', label: '-- late' } });
+	const closed = controller.open({ payload: { ref: { date: '2026-12-03', meal: 0, entry: 0 }, title: 'Leftovers', label: '-- late' } });
 
 	const dialog = await screen.findByRole('dialog', { name: 'Move Leftovers' });
 	await user.click(within(dialog).getByRole('button', { name: 'Move meal' }));
@@ -58,4 +60,6 @@ test('refuses a meal name the menu file cannot keep, before it calls the server'
 		expect(within(dialog).getByRole('alert').textContent).toBe('The meal name cannot start with = or -.');
 	});
 	expect(fetch).not.toHaveBeenCalled();
+	await user.keyboard('{Escape}');
+	expect(await closed).toMatchObject({ reason: 'escape-key' });
 });

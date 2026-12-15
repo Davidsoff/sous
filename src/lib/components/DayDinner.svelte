@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { inBackground } from '../ui/background';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Popover, PopoverClose, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@ui-sdk/svelte/popover';
@@ -29,8 +30,8 @@
 
 	function commit(next: number | null) {
 		if (next === day.dinner.servings) return;
-		if (next !== null) void save(next);
-		else if (day.dinner.changed) void save(null);
+		if (next !== null) inBackground(save(next));
+		else if (day.dinner.changed) inBackground(save(null));
 	}
 </script>
 
