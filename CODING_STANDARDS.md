@@ -9,7 +9,7 @@ This file holds the review rules of Sous. Each rule is a judgement call that no 
 - A rule in this file wins over the smell baseline of the code-review skill.
 - Tools check the other conventions in `CLAUDE.md` (ESLint, dependency-cruiser, knip, the coverage thresholds and Stryker). Leave those findings to the tools.
 
-To add a rule, put it in the section for its topic. Give it a heading that says the rule as a command. Write the rule, the findings to report, the limits and the reason. Write in the STE style of `CLAUDE.md` ("Writing documentation"). If a tool can check the rule, add the check instead of a rule.
+To add a rule, put it in the section for its topic. Give it a heading that says the rule as a command. Write the rule, the findings to report, the limits and the reason. Write in the STE style of `docs/writing-documentation.md`. If a tool can check the rule, add the check instead of a rule.
 
 ## Tests
 
@@ -43,3 +43,15 @@ Report a new or renamed name that uses an avoid word of the glossary for its con
 Keep a name that an outside format or API sets. Examples are the fields of the Cooklang parser, the props of ui-sdk components and the field names of the HTTP API. A rename of an HTTP API field breaks the clients.
 
 The reason: one term for one concept lets a reader or an agent find all the code for the concept with one search.
+
+## Comments
+
+### Write a comment only where the code cannot say it
+
+Do not write JSDoc blocks on app code. Write a short `//` comment only where the code cannot say it. A comment has two lines or fewer.
+
+Report a new JSDoc block on app code, a comment that repeats what the code says, and a comment of more than two lines.
+
+A comment that gives a reason, a limit or a link to an outside source is correct. The reason of an ESLint disable comment is a different rule, and ESLint checks it.
+
+The reason: the code is the source of truth for what it does. A comment that repeats the code goes out of date when the code changes.

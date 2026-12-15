@@ -22,7 +22,7 @@ Issues and specs for Sous are beads in the local beads database. Use the `bd` co
 
 Put the acceptance criteria only in `--acceptance`. Do not repeat them in `--description`, because `bd show` prints both fields. If the issue template of a skill has an "Acceptance criteria" section, move that section into `--acceptance` and remove it from the body.
 
-Write titles and descriptions in the STE style of `CLAUDE.md` ("Writing documentation").
+Write titles and descriptions in the STE style of `docs/writing-documentation.md`.
 
 ## When a skill says "fetch the relevant ticket"
 
