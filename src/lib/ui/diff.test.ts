@@ -58,7 +58,8 @@ describe('lineDiff', () => {
 			['c', 'a\na\nc', ['+a', '+a', ' c']],
 			['a\na\nb', 'a\nb\nb', [' a', '-a', ' b', '+b']],
 			['b\na', 'a\nb\na', ['+a', ' b', ' a']],
-			['x\ny\nx', 'x', [' x', '-y', '-x']]
+			['x\ny\nx', 'x', [' x', '-y', '-x']],
+			['a\nb\na', 'c\na', ['-a', '-b', '+c', ' a']]
 		];
 		for (const [before, after, expected] of cases) expect(compact(before, after), `${before} -> ${after}`).toEqual(expected);
 	});
