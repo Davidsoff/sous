@@ -20,10 +20,12 @@ const isMutated = (file) =>
 const refused = files.filter((file) => !isMutated(file));
 for (const file of refused) console.error(`mutate-files: ${file} is not in the mutate list of stryker.config.mjs. Stryker does not mutate it.`);
 if (refused.length > 0) process.exit(2);
-console.log(files.join(','));
+// Stryker reads each file as a glob and turns a backslash into a slash, so put each glob character in a class: [...path] -> [[]...path[]].
+console.log(files.map((file) => file.replaceAll(/[*?\(\)\[\]\{\}]/gv, '[$&]')).join(','));
 JS
 )"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-npx stryker run --mutate "$mutate" --force --incrementalFile "$work/stryker-incremental.json"
+# Not npx: npx passes the arguments through a shell, which expands the bracket globs.
+node_modules/.bin/stryker run --mutate "$mutate" --force --incrementalFile "$work/stryker-incremental.json"
