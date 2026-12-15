@@ -7,7 +7,7 @@
 		// Developers and package.json scripts run these with node.
 		"scripts/*.mjs"
 	],
-	"project": ["src/**/*.{ts,svelte}", "scripts/**/*.mjs", "*.{js,cjs,mjs,ts}"],
+	"project": ["src/**/*.{ts,svelte}", "tooling/**/*.ts", "scripts/**/*.mjs", "*.{js,cjs,mjs,ts}"],
 	// The scripts load Playwright from the project or from the global npm root. It is not a project dependency.
 	"ignoreDependencies": ["playwright"],
 	"vite": true,

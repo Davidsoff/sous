@@ -3,6 +3,6 @@
 	"compilerOptions": {
 		"strict": true
 	},
-	"include": ["src", "vite.config.ts", "vitest.stryker.config.ts"],
+	"include": ["src", "tooling", "vite.config.ts", "vitest.stryker.config.ts"],
 	"exclude": ["src/service-worker"]
 }
