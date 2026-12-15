@@ -21,7 +21,7 @@ async function settle(promise: Promise<unknown>): Promise<void> {
 	}
 }
 
-export class Mutex {
+class Mutex {
 	private last: Promise<unknown> = Promise.resolve();
 
 	run<T>(function_: () => Promise<T>): Promise<T> {

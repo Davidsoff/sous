@@ -6,30 +6,31 @@ const page = (data: unknown, head = '') =>
 	`<html><head>${head}<script type="application/ld+json">${JSON.stringify(data)}</script></head></html>`;
 
 describe('isoMinutes', () => {
-	it.each([
-		['PT20M', 20],
-		['PT1H30M', 90],
-		['P0DT1H0M', 60],
-		['P1D', 1440],
-		['PT90S', 2],
-		['PT1.5H', 90],
-		['pt5m', 5],
-		[' PT5M ', 5],
-		['P10D', 14_400],
-		['P1.25D', 1800],
-		['PT10H', 600],
-		['PT1.25H', 75],
-		['PT2.25M', 2],
-		['PT90.25S', 2],
-		['XPT5M', null],
-		['PT5Mxyz', null],
-		['PT0M', null],
-		['PT', null],
-		['P', null],
-		['20 minutes', null],
-		[20, null]
-	])('reads %j', (value, minutes) => {
-		expect(isoMinutes(value)).toBe(minutes);
+	it('reads ISO 8601 durations as minutes', () => {
+		const cases: [unknown, number | null][] = [
+			['PT20M', 20],
+			['PT1H30M', 90],
+			['P0DT1H0M', 60],
+			['P1D', 1440],
+			['PT90S', 2],
+			['PT1.5H', 90],
+			['pt5m', 5],
+			[' PT5M ', 5],
+			['P10D', 14_400],
+			['P1.25D', 1800],
+			['PT10H', 600],
+			['PT1.25H', 75],
+			['PT2.25M', 2],
+			['PT90.25S', 2],
+			['XPT5M', null],
+			['PT5Mxyz', null],
+			['PT0M', null],
+			['PT', null],
+			['P', null],
+			['20 minutes', null],
+			[20, null]
+		];
+		for (const [value, minutes] of cases) expect(isoMinutes(value), String(value)).toBe(minutes);
 	});
 });
 

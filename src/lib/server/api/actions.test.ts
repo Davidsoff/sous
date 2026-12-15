@@ -5,15 +5,14 @@ import { alice, git } from '../test-helpers';
 import { parseMenu } from '../../cooklang/menu';
 import { createRecipe, freePath, pantryAction, planAction, settingsAction, shoppingAction, updateRecipe } from './actions';
 
-let cleanup: (() => Promise<void>) | null = null;
+const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
-	await cleanup?.();
-	cleanup = null;
+	for (const cleanup of cleanups.splice(0)) await cleanup();
 });
 
 async function setup(files: Record<string, string> = {}): Promise<RecipeStore> {
 	const seeded = await seededStore({ 'Soup.cook': 'Boil @water.\n', 'Mains/Pasta.cook': 'Cook @pasta.\n', ...files });
-	cleanup = seeded.cleanup;
+	cleanups.push(seeded.cleanup);
 	return seeded.store;
 }
 
@@ -169,14 +168,6 @@ describe('plan actions', () => {
 });
 
 describe('plan input checks', () => {
-	it('keeps every accepted meal name through save and reload', async () => {
-		const store = await setup();
-		const names = ['A'.repeat(60), 'B'.repeat(61), 'C'.repeat(100), 'Pre-dinner snack', '  Brunch  '];
-		for (const label of names) await addMeal(store, { label });
-		const week = parseMenu(await store.readData('Plans/2026-W49.menu'));
-		expect(week.days.at(0)?.meals.map((meal) => meal.label)).toEqual(names.map((name) => name.trim()));
-	});
-
 	it('refuses a meal name that the menu file cannot keep, before it writes', async () => {
 		const store = await setup();
 		const cases: [string, string][] = [
@@ -202,7 +193,7 @@ describe('plan input checks', () => {
 		expect(await store.readData('Plans/2026-W49.menu')).toBe('');
 	});
 
-	it('refuses impossible dates and weeks with status 400, before it writes', async () => {
+	it('keeps every accepted meal name, and refuses impossible dates and weeks with status 400 before it writes', async () => {
 		const store = await setup();
 		const call = (body: Record<string, unknown>) => planAction(store, alice, 'Plans', body);
 		for (const date of ['2026-02-31', '2027-02-29', '2026-00-10', '2026-13-01', '2026-99-99', '2026-12-4']) {
@@ -227,6 +218,13 @@ describe('plan input checks', () => {
 		await call({ action: 'set-dinner-servings', week: '2026-W53', servings: 2 });
 		expect(await store.readData('Plans/2028-W09.menu')).toContain('== Tuesday (2028-02-29) ==');
 		expect(await store.readData('Plans/2026-W53.menu')).toContain('dinner servings: 2');
+		{
+			const store = await setup();
+			const names = ['A'.repeat(60), 'B'.repeat(61), 'C'.repeat(100), 'Pre-dinner snack', '  Brunch  '];
+			for (const label of names) await addMeal(store, { label });
+			const week = parseMenu(await store.readData('Plans/2026-W49.menu'));
+			expect(week.days.at(0)?.meals.map((meal) => meal.label)).toEqual(names.map((name) => name.trim()));
+		}
 	});
 });
 
@@ -260,23 +258,22 @@ describe('pantry actions', () => {
 });
 
 describe('settings actions', () => {
-	it('sets pantry subtraction and commits it as the user', async () => {
+	it('sets pantry subtraction as the user, and rejects a bad mode or action without writing', async () => {
 		const store = await setup();
 		await settingsAction(store, alice, { action: 'set-pantry-subtraction', mode: 'subtract' });
 		expect(await store.readData('config/sous.toml')).toBe('pantry_subtraction = "subtract"\n');
 		expect(git(store.root, 'log', '-1', '--format=%an|%s').trim()).toBe('Alice|Turn on pantry subtraction');
-	});
-
-	it('rejects a bad mode or action without writing', async () => {
-		const store = await setup();
-		for (const mode of ['hide', '', null, true, undefined]) {
-			await expect(settingsAction(store, alice, { action: 'set-pantry-subtraction', mode })).rejects.toMatchObject({
-				status: 400,
-				message: '"mode" must be one of: show, subtract'
-			});
+		{
+			const store = await setup();
+			for (const mode of ['hide', '', null, true, undefined]) {
+				await expect(settingsAction(store, alice, { action: 'set-pantry-subtraction', mode })).rejects.toMatchObject({
+					status: 400,
+					message: '"mode" must be one of: show, subtract'
+				});
+			}
+			await expect(settingsAction(store, alice, { action: 'set-theme', mode: 'show' })).rejects.toMatchObject({ status: 400 });
+			expect(store.dataExists('config/sous.toml')).toBe(false);
 		}
-		await expect(settingsAction(store, alice, { action: 'set-theme', mode: 'show' })).rejects.toMatchObject({ status: 400 });
-		expect(store.dataExists('config/sous.toml')).toBe(false);
 	});
 });
 
@@ -390,9 +387,9 @@ describe('field limits', () => {
 		]
 	];
 
-	it.each(cases)('limits the %s', async (_name, run, message) => {
+	it('limits the length of every text field', async () => {
 		const store = await setup();
-		await expect(run(store)).rejects.toThrow(message);
+		for (const [name, run, message] of cases) await expect(run(store), name).rejects.toThrow(message);
 	});
 });
 

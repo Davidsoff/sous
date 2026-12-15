@@ -16,17 +16,9 @@ async function setup(files: Record<string, string> = {}): Promise<RecipeStore> {
 }
 
 describe('household settings service', () => {
-	it('reads show when the file is missing', async () => {
-		const store = await setup();
-		expect(await readHouseholdSettings(store)).toEqual({ settings: { pantrySubtraction: 'show' }, error: null });
-	});
-
-	it('reads the mode from config/sous.toml', async () => {
-		const store = await setup({ 'config/sous.toml': 'pantry_subtraction = "subtract"\n' });
-		expect(await readHouseholdSettings(store)).toEqual({ settings: { pantrySubtraction: 'subtract' }, error: null });
-	});
-
-	it('gives show and says why when the file cannot be read', async () => {
+	it('reads the mode, and gives show and says why when the file cannot be read', async () => {
+		const subtract = await setup({ 'config/sous.toml': 'pantry_subtraction = "subtract"\n' });
+		expect(await readHouseholdSettings(subtract)).toEqual({ settings: { pantrySubtraction: 'subtract' }, error: null });
 		const store = await setup({ 'config/sous.toml': 'pantry_subtraction = "hide"\n' });
 		expect(await readHouseholdSettings(store)).toEqual({
 			settings: { pantrySubtraction: 'show' },
@@ -39,8 +31,9 @@ describe('household settings service', () => {
 		expect(error).not.toContain('\n');
 	});
 
-	it('writes the mode and commits it as the user at once', async () => {
+	it('reads show when the file is missing, and writes the mode and commits it as the user at once', async () => {
 		const store = await setup();
+		expect(await readHouseholdSettings(store)).toEqual({ settings: { pantrySubtraction: 'show' }, error: null });
 		await setPantrySubtraction(store, alice, 'subtract');
 		expect(await store.readData('config/sous.toml')).toBe('pantry_subtraction = "subtract"\n');
 		expect(git(store.root, 'log', '-1', '--format=%an <%ae>|%s').trim()).toBe('Alice <alice@test>|Turn on pantry subtraction');
@@ -51,7 +44,7 @@ describe('household settings service', () => {
 		expect(settings).toEqual({ pantrySubtraction: 'show' });
 	});
 
-	it('replaces a bad mode but never overwrites a file that is not TOML', async () => {
+	it('replaces a bad mode, never overwrites a file that is not TOML and passes a failed read on', async () => {
 		const store = await setup({ 'config/sous.toml': 'theme = "dark"\npantry_subtraction = "hide"\n' });
 		await setPantrySubtraction(store, alice, 'subtract');
 		expect(await store.readData('config/sous.toml')).toBe('theme = "dark"\npantry_subtraction = "subtract"\n');
@@ -61,13 +54,11 @@ describe('household settings service', () => {
 		await expect(write).rejects.toMatchObject({ status: 409 });
 		await expect(write).rejects.toThrow(/^config\/sous\.toml is not valid TOML: .+\. Fix the file in git first\.$/v);
 		expect(await broken.readData('config/sous.toml')).toBe('theme = \n');
-	});
 
-	it('reports a failed read as the read error, not as a TOML problem', async () => {
-		const store = await setup({ 'config/sous.toml': 'pantry_subtraction = "show"\n' });
+		const failing = await setup({ 'config/sous.toml': 'pantry_subtraction = "show"\n' });
 		const failure = new Error('EIO: i/o error, read');
-		vi.spyOn(store, 'readData').mockRejectedValueOnce(failure);
-		await expect(setPantrySubtraction(store, alice, 'subtract')).rejects.toBe(failure);
-		expect(await store.readData('config/sous.toml')).toBe('pantry_subtraction = "show"\n');
+		vi.spyOn(failing, 'readData').mockRejectedValueOnce(failure);
+		await expect(setPantrySubtraction(failing, alice, 'subtract')).rejects.toBe(failure);
+		expect(await failing.readData('config/sous.toml')).toBe('pantry_subtraction = "show"\n');
 	});
 });

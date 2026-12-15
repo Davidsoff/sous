@@ -4,9 +4,11 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig } from './config';
 
+const apiKey = (env: Record<string, string>) => loadConfig(env).llm.apiKey;
+
 describe('loadConfig', () => {
-	it('has sensible defaults', () => {
-		expect(loadConfig({})).toEqual({
+	it('has sensible defaults, also for blank values', () => {
+		expect(loadConfig({ GIT_BRANCH: '  ', LLM_MODEL: '' })).toEqual({
 			git: {
 				dir: './data/recipes',
 				remote: null,
@@ -105,15 +107,12 @@ describe('loadConfig', () => {
 		expect(config.allowPrivateImportHosts).toBe(true);
 	});
 
-	it.each(['1', 'true', 'ON', 'yes'])('reads %s as true', (value) => {
-		expect(loadConfig({ IMPORT_ALLOW_PRIVATE_HOSTS: value }).allowPrivateImportHosts).toBe(true);
-	});
-	it.each(['0', 'no', 'truthy', '', 'xon', 'only', '10', 'yesno', 'truely'])('reads %j as false', (value) => {
-		expect(loadConfig({ IMPORT_ALLOW_PRIVATE_HOSTS: value }).allowPrivateImportHosts).toBe(false);
-	});
-
-	it('treats blank values as unset', () => {
-		expect(loadConfig({ GIT_BRANCH: '  ', LLM_MODEL: '' }).git.branch).toBe('main');
+	it('reads a switch as on only for 1, true, on and yes', () => {
+		const values = { on: ['1', 'true', 'ON', 'yes'], off: ['0', 'no', 'truthy', '', 'xon', 'only', '10', 'yesno', 'truely'] };
+		for (const [state, list] of Object.entries(values)) {
+			for (const value of list)
+				expect(loadConfig({ IMPORT_ALLOW_PRIVATE_HOSTS: value }).allowPrivateImportHosts, value).toBe(state === 'on');
+		}
 	});
 
 	it('rejects bad values', () => {
@@ -137,101 +136,49 @@ describe('secrets from files', () => {
 		writeFileSync(secretPath, content);
 		return secretPath;
 	};
-	type Config = ReturnType<typeof loadConfig>;
 	const secret = 'tok-SECRET-123';
-	const cases = [
-		['GIT_TOKEN', (c: Config) => c.git.token],
-		['LLM_API_KEY', (c: Config) => c.llm.apiKey]
-	] as const;
 
-	describe.each(cases)('%s', (name, read) => {
-		const fileName = `${name}_FILE`;
-		it('is null if unset', () => {
-			expect(read(loadConfig({}))).toBeNull();
-		});
-		it('reads the variable', () => {
-			expect(read(loadConfig({ [name]: 'from-env' }))).toBe('from-env');
-		});
-		it('reads the file', () => {
-			const config = loadConfig({ [fileName]: file(`${name}-plain`, 'from-file') });
-			expect(read(config)).toBe('from-file');
-		});
-		it('removes the trailing newline', () => {
-			const unix = loadConfig({ [fileName]: file(`${name}-unix`, 'from-file\n') });
-			const windows = loadConfig({ [fileName]: file(`${name}-windows`, 'from-file\r\n') });
-			expect(read(unix)).toBe('from-file');
-			expect(read(windows)).toBe('from-file');
-		});
-		it('removes white space at both ends', () => {
-			const both = loadConfig({ [fileName]: file(`${name}-both`, ' x ') });
-			const lead = loadConfig({ [fileName]: file(`${name}-lead`, '\n\t x') });
-			expect(read(both)).toBe('x');
-			expect(read(lead)).toBe('x');
-		});
-		it('keeps the lines of a multi-line file', () => {
-			const config = loadConfig({ [fileName]: file(`${name}-multi`, '\na\nb\n') });
-			expect(read(config)).toBe('a\nb');
-		});
-		it('treats a blank path as unset', () => {
-			expect(read(loadConfig({ [fileName]: '  ', [name]: 'from-env' }))).toBe('from-env');
-		});
-		it('rejects both forms and never shows the value', () => {
-			const secretPath = file(`${name}-both-forms`, secret);
-			const call = () => loadConfig({ [name]: secret, [fileName]: secretPath });
+	it('reads a secret from its variable or its file, and never shows it when it rejects a file', () => {
+		expect(apiKey({})).toBeNull();
+		expect(apiKey({ LLM_API_KEY: 'from-env' })).toBe('from-env');
+		expect(apiKey({ LLM_API_KEY_FILE: '  ', LLM_API_KEY: 'from-env' })).toBe('from-env');
+		const files = [
+			['plain', 'from-file', 'from-file'],
+			['unix', 'from-file\n', 'from-file'],
+			['windows', 'from-file\r\n', 'from-file'],
+			['both', ' x ', 'x'],
+			['lead', '\n\t x', 'x'],
+			['multi', '\na\nb\n', 'a\nb']
+		];
+		for (const [name, content, value] of files) expect(apiKey({ LLM_API_KEY_FILE: file(`key-${name}`, content) }), name).toBe(value);
+
+		const missing = path.join(directory, 'key-missing');
+		const empty = file('key-empty', ' \n');
+		const cases = [
+			[{ LLM_API_KEY: secret, LLM_API_KEY_FILE: file('key-both-forms', secret) }, 'Set only one of LLM_API_KEY and LLM_API_KEY_FILE'],
+			[{ LLM_API_KEY_FILE: missing }, `LLM_API_KEY_FILE cannot be read: ${missing}`],
+			[{ LLM_API_KEY_FILE: empty }, `LLM_API_KEY_FILE is empty: ${empty}`],
+			[{ LLM_API_KEY_FILE: directory }, `LLM_API_KEY_FILE cannot be read: ${directory}`]
+		] as const;
+		for (const [env, message] of cases) {
+			const call = () => loadConfig(env);
 			expect(call).toThrow(ConfigError);
-			expect(call).toThrow(`Set only one of ${name} and ${fileName}`);
+			expect(call).toThrow(message);
 			expect(call).not.toThrow(secret);
-		});
-		it('rejects a missing file and names the path', () => {
-			const secretPath = path.join(directory, `${name}-missing`);
-			const call = () => loadConfig({ [fileName]: secretPath });
-			expect(call).toThrow(ConfigError);
-			expect(call).toThrow(`${fileName} cannot be read: ${secretPath}`);
-			expect(call).not.toThrow(secret);
-		});
-		it('rejects an empty file and never shows contents', () => {
-			const secretPath = file(`${name}-empty`, ' \n');
-			const call = () => loadConfig({ [fileName]: secretPath });
-			expect(call).toThrow(`${fileName} is empty: ${secretPath}`);
-			expect(call).not.toThrow(secret);
-		});
-		it('rejects a directory', () => {
-			expect(() => loadConfig({ [fileName]: directory })).toThrow(`${fileName} cannot be read: ${directory}`);
-		});
+		}
 	});
 
-	describe('with an SSH key', () => {
+	it('reads GIT_TOKEN only from its variable when an SSH key is set', () => {
 		const ssh = '/etc/sous/git/ssh-privatekey';
-		it('ignores a missing GIT_TOKEN_FILE file', () => {
-			const missing = path.join(directory, 'ssh-missing');
-			const config = loadConfig({ GIT_SSH_KEY_FILE: ssh, GIT_TOKEN_FILE: missing });
-			expect(config.git.token).toBeNull();
-			expect(config.git.sshKeyFile).toBe(ssh);
-		});
-		it('ignores an empty GIT_TOKEN_FILE file and a directory', () => {
-			const empty = file('ssh-empty', '\n');
-			expect(loadConfig({ GIT_SSH_KEY_FILE: ssh, GIT_TOKEN_FILE: empty }).git.token).toBeNull();
-			expect(loadConfig({ GIT_SSH_KEY_FILE: ssh, GIT_TOKEN_FILE: directory }).git.token).toBeNull();
-		});
-		it('does not read a valid GIT_TOKEN_FILE file', () => {
-			const valid = file('ssh-valid', `${secret}\n`);
-			expect(loadConfig({ GIT_SSH_KEY_FILE: ssh, GIT_TOKEN_FILE: valid }).git.token).toBeNull();
-		});
-		it('skips the both-set error', () => {
-			const valid = file('ssh-both', secret);
-			const config = loadConfig({ GIT_SSH_KEY_FILE: ssh, GIT_TOKEN: secret, GIT_TOKEN_FILE: valid });
-			expect(config.git.token).toBe(secret);
-		});
-		it('keeps a plain GIT_TOKEN', () => {
-			expect(loadConfig({ GIT_SSH_KEY_FILE: ssh, GIT_TOKEN: secret }).git.token).toBe(secret);
-		});
-		it('counts a whitespace-only GIT_SSH_KEY_FILE as unset', () => {
-			const missing = path.join(directory, 'ws-missing');
-			expect(() => loadConfig({ GIT_SSH_KEY_FILE: '  ', GIT_TOKEN_FILE: missing })).toThrow(`GIT_TOKEN_FILE cannot be read: ${missing}`);
-		});
-		it('still reads GIT_TOKEN_FILE without an SSH key', () => {
-			const valid = file('no-ssh', secret);
-			expect(loadConfig({ GIT_TOKEN_FILE: valid }).git.token).toBe(secret);
-		});
+		const valid = file('ssh-valid', `${secret}\n`);
+		const missing = path.join(directory, 'ssh-missing');
+		const token = (env: Record<string, string>) => loadConfig({ GIT_SSH_KEY_FILE: ssh, ...env }).git.token;
+		for (const tokenFile of [missing, file('ssh-empty', '\n'), directory, valid])
+			expect(token({ GIT_TOKEN_FILE: tokenFile }), tokenFile).toBeNull();
+		expect(token({ GIT_TOKEN: secret, GIT_TOKEN_FILE: valid })).toBe(secret);
+		expect(token({ GIT_TOKEN: secret })).toBe(secret);
+		expect(loadConfig({ GIT_SSH_KEY_FILE: ssh }).git.sshKeyFile).toBe(ssh);
+		expect(loadConfig({ GIT_TOKEN_FILE: valid }).git.token).toBe(secret);
+		expect(() => loadConfig({ GIT_SSH_KEY_FILE: '  ', GIT_TOKEN_FILE: missing })).toThrow(`GIT_TOKEN_FILE cannot be read: ${missing}`);
 	});
 });

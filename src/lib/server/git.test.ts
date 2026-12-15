@@ -22,6 +22,12 @@ afterEach(() => {
 	root.cleanup();
 });
 
+// A test that checks several cases starts each case in a new folder.
+function nextCase(): void {
+	root.cleanup();
+	root = temporaryDirectory();
+}
+
 // Git revision syntax, not a template placeholder.
 const TREE = '^{tree}';
 
@@ -85,7 +91,7 @@ describe('environment helpers', () => {
 });
 
 describe('GitRepo without a remote', () => {
-	it('initialises, commits and logs', async () => {
+	it('initialises, commits and logs, also in a new folder or an existing repository', async () => {
 		const directory = nodePath.join(root.dir, 'local');
 		const repository = repositoryAt(directory, null);
 		await repository.init();
@@ -103,9 +109,29 @@ describe('GitRepo without a remote', () => {
 		expect(git(directory, 'log', '-1', '--format=%cn <%ce>').trim()).toBe('Sous <sous@test>');
 		expect(await repository.sync()).toEqual({ pushed: false });
 		expect(git(directory, 'status', '--porcelain')).toBe('');
+		{
+			nextCase();
+			const directory = nodePath.join(root.dir, 'local');
+			const remote = remoteWithRecipes(root.dir, { 'Pasta.cook': 'x\n' });
+			mkdirSync(directory);
+			writeFileSync(nodePath.join(directory, 'Mine.cook'), 'mine\n');
+			await repositoryAt(directory, remote).init();
+			expect(readFileSync(nodePath.join(directory, 'Mine.cook'), 'utf8')).toBe('mine\n');
+			expect(git(directory, 'remote', 'get-url', 'origin').trim()).toBe(remote);
+			expect(git(directory, 'branch', '--show-current').trim()).toBe('main');
+		}
+		{
+			nextCase();
+			const directory = nodePath.join(root.dir, 'local');
+			await repositoryAt(directory, null).init();
+			await repositoryAt(directory, '/somewhere.git').init();
+			expect(git(directory, 'remote', 'get-url', 'origin').trim()).toBe('/somewhere.git');
+			await repositoryAt(directory, '/elsewhere.git').init();
+			expect(git(directory, 'remote', 'get-url', 'origin').trim()).toBe('/elsewhere.git');
+		}
 	});
 
-	it('commits everything when no paths are given and skips unknown paths', async () => {
+	it('commits everything when no paths are given, skips unknown paths and commits paths literally', async () => {
 		const directory = nodePath.join(root.dir, 'local');
 		const repository = repositoryAt(directory, null);
 		await repository.init();
@@ -117,9 +143,19 @@ describe('GitRepo without a remote', () => {
 		expect(entries.map((e) => e.message)).toEqual(['All']);
 		rmSync(nodePath.join(directory, 'a.cook'));
 		expect(await repository.commit('Delete', alice, ['a.cook', 'ghost.cook'])).not.toBeNull();
+		{
+			nextCase();
+			const directory = nodePath.join(root.dir, 'local');
+			const repository = repositoryAt(directory, null);
+			await repository.init();
+			writeFileSync(nodePath.join(directory, '*.cook'), 'Star');
+			writeFileSync(nodePath.join(directory, 'b.cook'), 'B');
+			expect(await repository.commit('Star', alice, ['*.cook'])).not.toBeNull();
+			expect(git(directory, 'ls-files').trim()).toBe('*.cook');
+		}
 	});
 
-	it('shows old versions, following renames', async () => {
+	it('shows old versions, following renames, and refuses a hash git does not know', async () => {
 		const directory = nodePath.join(root.dir, 'local');
 		const repository = repositoryAt(directory, null);
 		await repository.init();
@@ -135,16 +171,23 @@ describe('GitRepo without a remote', () => {
 		const entries = await repository.log('new.cook');
 		expect(entries.map((e) => e.message)).toEqual(['v2', 'v1']);
 		await expect(repository.show('HEAD~1', 'new.cook')).rejects.toThrow('That is not a version hash');
-	});
-
-	it('commits paths literally, not as patterns', async () => {
-		const directory = nodePath.join(root.dir, 'local');
-		const repository = repositoryAt(directory, null);
-		await repository.init();
-		writeFileSync(nodePath.join(directory, '*.cook'), 'Star');
-		writeFileSync(nodePath.join(directory, 'b.cook'), 'B');
-		expect(await repository.commit('Star', alice, ['*.cook'])).not.toBeNull();
-		expect(git(directory, 'ls-files').trim()).toBe('*.cook');
+		{
+			nextCase();
+			const directory = nodePath.join(root.dir, 'local');
+			const repository = repositoryAt(directory, null);
+			await repository.init();
+			writeFileSync(nodePath.join(directory, 'a.cook'), 'A');
+			const first = (await repository.commit('A', alice))!;
+			writeFileSync(nodePath.join(directory, 'b.cook'), 'B');
+			const second = (await repository.commit('B', alice))!;
+			const tree = git(directory, 'rev-parse', `${second}${TREE}`).trim();
+			const missing = { name: 'InputError', message: 'This version of the recipe does not exist', status: 400 };
+			await expect(repository.show('0'.repeat(40), 'a.cook')).rejects.toMatchObject(missing);
+			await expect(repository.show('deadbeef', 'a.cook')).rejects.toMatchObject(missing);
+			await expect(repository.show(first, 'b.cook')).rejects.toMatchObject(missing);
+			await expect(repository.show(tree, 'a.cook')).rejects.toMatchObject(missing);
+			expect(await repository.show(second.slice(0, 7), 'b.cook')).toBe('B');
+		}
 	});
 
 	it('shows a file at a commit that did not change it', async () => {
@@ -173,24 +216,7 @@ describe('GitRepo without a remote', () => {
 		}
 	});
 
-	it('refuses with status 400 a hash git does not know, or a version without the recipe', async () => {
-		const directory = nodePath.join(root.dir, 'local');
-		const repository = repositoryAt(directory, null);
-		await repository.init();
-		writeFileSync(nodePath.join(directory, 'a.cook'), 'A');
-		const first = (await repository.commit('A', alice))!;
-		writeFileSync(nodePath.join(directory, 'b.cook'), 'B');
-		const second = (await repository.commit('B', alice))!;
-		const tree = git(directory, 'rev-parse', `${second}${TREE}`).trim();
-		const missing = { name: 'InputError', message: 'This version of the recipe does not exist', status: 400 };
-		await expect(repository.show('0'.repeat(40), 'a.cook')).rejects.toMatchObject(missing);
-		await expect(repository.show('deadbeef', 'a.cook')).rejects.toMatchObject(missing);
-		await expect(repository.show(first, 'b.cook')).rejects.toMatchObject(missing);
-		await expect(repository.show(tree, 'a.cook')).rejects.toMatchObject(missing);
-		expect(await repository.show(second.slice(0, 7), 'b.cook')).toBe('B');
-	});
-
-	it('reports git failures', async () => {
+	it('reports git failures, and does not call too much output a timeout', async () => {
 		const repository = repositoryAt(nodePath.join(root.dir, 'local'), null);
 		await repository.init();
 		const error = await failure(repository.run(['frobnicate']));
@@ -200,13 +226,13 @@ describe('GitRepo without a remote', () => {
 			message: "git frobnicate failed: git: 'frobnicate' is not a git command. See 'git --help'.",
 			args: ['frobnicate']
 		});
-	});
-
-	it('does not call too much output a timeout', async () => {
-		const repository = repositoryAt(nodePath.join(root.dir, 'local'), null);
-		await repository.init();
-		const error = await failure(repository.run(['-c', 'alias.big=!head -c 70000000 /dev/zero', 'big'], {}, 60_000));
-		expect(error).toMatchObject({ name: 'GitError', message: expect.stringMatching(/^git -c failed: .*maxBuffer/v) as string });
+		{
+			nextCase();
+			const repository = repositoryAt(nodePath.join(root.dir, 'local'), null);
+			await repository.init();
+			const error = await failure(repository.run(['-c', 'alias.big=!head -c 70000000 /dev/zero', 'big'], {}, 60_000));
+			expect(error).toMatchObject({ name: 'GitError', message: expect.stringMatching(/^git -c failed: .*maxBuffer/v) as string });
+		}
 	});
 
 	it('reports failures without output, and does not hide them in the log', async () => {
@@ -217,30 +243,10 @@ describe('GitRepo without a remote', () => {
 		});
 		await expect(repository.log(null)).rejects.toBeInstanceOf(GitError);
 	});
-
-	it('keeps files in a folder that has no repository yet', async () => {
-		const directory = nodePath.join(root.dir, 'local');
-		const remote = remoteWithRecipes(root.dir, { 'Pasta.cook': 'x\n' });
-		mkdirSync(directory);
-		writeFileSync(nodePath.join(directory, 'Mine.cook'), 'mine\n');
-		await repositoryAt(directory, remote).init();
-		expect(readFileSync(nodePath.join(directory, 'Mine.cook'), 'utf8')).toBe('mine\n');
-		expect(git(directory, 'remote', 'get-url', 'origin').trim()).toBe(remote);
-		expect(git(directory, 'branch', '--show-current').trim()).toBe('main');
-	});
-
-	it('adds a remote to an existing repository', async () => {
-		const directory = nodePath.join(root.dir, 'local');
-		await repositoryAt(directory, null).init();
-		await repositoryAt(directory, '/somewhere.git').init();
-		expect(git(directory, 'remote', 'get-url', 'origin').trim()).toBe('/somewhere.git');
-		await repositoryAt(directory, '/elsewhere.git').init();
-		expect(git(directory, 'remote', 'get-url', 'origin').trim()).toBe('/elsewhere.git');
-	});
 });
 
 describe('GitRepo with a remote', () => {
-	it('clones, pushes and pulls', async () => {
+	it('clones, pushes and pulls, and does not push when it only pulls', async () => {
 		const remote = remoteWithRecipes(root.dir, { 'Pasta.cook': 'Cook @pasta.\n' });
 		const a = repositoryAt(nodePath.join(root.dir, 'a'), remote);
 		const b = repositoryAt(nodePath.join(root.dir, 'b'), remote);
@@ -255,6 +261,20 @@ describe('GitRepo with a remote', () => {
 		expect(await b.sync()).toEqual({ pushed: false });
 		expect(existsSync(nodePath.join(b.dir, 'Soup.cook'))).toBe(true);
 		expect(await b.sync()).toEqual({ pushed: false });
+		{
+			nextCase();
+			const remote = remoteWithRecipes(root.dir, { 'Pasta.cook': 'x\n' });
+			const a = repositoryAt(nodePath.join(root.dir, 'a'), remote);
+			const b = repositoryAt(nodePath.join(root.dir, 'b'), remote);
+			await a.init();
+			await b.init();
+			git(b.dir, 'config', 'remote.origin.pushurl', nodePath.join(root.dir, 'read-only.git'));
+			writeFileSync(nodePath.join(a.dir, 'Soup.cook'), 'Boil @water.\n');
+			await a.commit('Add soup', alice);
+			await a.sync();
+			expect(await b.sync()).toEqual({ pushed: false });
+			expect(existsSync(nodePath.join(b.dir, 'Soup.cook'))).toBe(true);
+		}
 	});
 
 	it('rebases local work on top of remote changes, local lines winning', async () => {
@@ -291,20 +311,6 @@ describe('GitRepo with a remote', () => {
 		await repository.init();
 		expect(await repository.sync()).toEqual({ pushed: false });
 		expect(readFileSync(nodePath.join(directory, 'Pasta.cook'), 'utf8')).toBe('x\n');
-	});
-
-	it('does not push when it only pulls', async () => {
-		const remote = remoteWithRecipes(root.dir, { 'Pasta.cook': 'x\n' });
-		const a = repositoryAt(nodePath.join(root.dir, 'a'), remote);
-		const b = repositoryAt(nodePath.join(root.dir, 'b'), remote);
-		await a.init();
-		await b.init();
-		git(b.dir, 'config', 'remote.origin.pushurl', nodePath.join(root.dir, 'read-only.git'));
-		writeFileSync(nodePath.join(a.dir, 'Soup.cook'), 'Boil @water.\n');
-		await a.commit('Add soup', alice);
-		await a.sync();
-		expect(await b.sync()).toEqual({ pushed: false });
-		expect(existsSync(nodePath.join(b.dir, 'Soup.cook'))).toBe(true);
 	});
 
 	it('stops when the clone fails for another reason than a missing branch', async () => {
@@ -346,7 +352,7 @@ describe('GitRepo time limits', () => {
 		expect(env).toBe('1000\n60\n');
 	});
 
-	it('stops a clone that takes too long', async () => {
+	it('stops a clone, a fetch and a push that take too long', async () => {
 		const started = Date.now();
 		await expect(slowRepository(nodePath.join(root.dir, 'a')).init()).rejects.toMatchObject({
 			name: 'GitError',
@@ -354,31 +360,31 @@ describe('GitRepo time limits', () => {
 			args: expect.arrayContaining(['clone']) as string[]
 		});
 		expect(Date.now() - started).toBeLessThan(5000);
-	});
-
-	it('stops a fetch that takes too long', async () => {
-		const directory = nodePath.join(root.dir, 'a');
-		mkdirSync(directory);
-		writeFileSync(nodePath.join(directory, 'Mine.cook'), 'mine\n');
-		const repository = slowRepository(directory);
-		await repository.init();
-		await expect(repository.sync()).rejects.toMatchObject({
-			message: 'git fetch took longer than 0.5 s',
-			args: expect.arrayContaining(['fetch']) as string[]
-		});
-	});
-
-	it('stops a push that takes too long', async () => {
-		const remote = remoteWithRecipes(root.dir, { 'Pasta.cook': 'x\n' });
-		const directory = nodePath.join(root.dir, 'a');
-		await repositoryAt(directory, remote).init();
-		const repository = slowRepository(directory, `ssh://git@example.invalid${remote}`, '*receive-pack*');
-		await repository.init();
-		writeFileSync(nodePath.join(directory, 'Soup.cook'), 'Boil @water.\n');
-		await repository.commit('Add soup', alice);
-		await expect(repository.sync()).rejects.toMatchObject({
-			message: 'git push took longer than 0.5 s',
-			args: expect.arrayContaining(['push']) as string[]
-		});
+		{
+			nextCase();
+			const directory = nodePath.join(root.dir, 'a');
+			mkdirSync(directory);
+			writeFileSync(nodePath.join(directory, 'Mine.cook'), 'mine\n');
+			const repository = slowRepository(directory);
+			await repository.init();
+			await expect(repository.sync()).rejects.toMatchObject({
+				message: 'git fetch took longer than 0.5 s',
+				args: expect.arrayContaining(['fetch']) as string[]
+			});
+		}
+		{
+			nextCase();
+			const remote = remoteWithRecipes(root.dir, { 'Pasta.cook': 'x\n' });
+			const directory = nodePath.join(root.dir, 'a');
+			await repositoryAt(directory, remote).init();
+			const repository = slowRepository(directory, `ssh://git@example.invalid${remote}`, '*receive-pack*');
+			await repository.init();
+			writeFileSync(nodePath.join(directory, 'Soup.cook'), 'Boil @water.\n');
+			await repository.commit('Add soup', alice);
+			await expect(repository.sync()).rejects.toMatchObject({
+				message: 'git push took longer than 0.5 s',
+				args: expect.arrayContaining(['push']) as string[]
+			});
+		}
 	});
 });
