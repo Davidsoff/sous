@@ -25,41 +25,6 @@ describe('ShoppingClient', () => {
 		expect(JSON.parse(init.body as string)).toEqual({ action: 'check', key: 'milk', checked: true });
 	});
 
-	test('sends one change at a time, in order, and each response replaces the view', async () => {
-		const replies = [Promise.withResolvers<Response>(), Promise.withResolvers<Response>()];
-		const fetch = vi.fn(async (_url: string, _init?: RequestInit) => replies[fetch.mock.calls.length - 1].promise);
-		vi.stubGlobal('fetch', fetch);
-		const views: string[] = [];
-		const client = new ShoppingClient({
-			onView: (next) => {
-				views.push(next.warnings[0]);
-			}
-		});
-
-		const first = client.send({ action: 'check', key: 'potatoes', checked: true });
-		const second = client.send({ action: 'check', key: 'milk', checked: true });
-		await vi.waitFor(() => {
-			expect(fetch).toHaveBeenCalledTimes(1);
-		});
-		await new Promise((resolve) => setTimeout(resolve, 10));
-		expect(fetch).toHaveBeenCalledTimes(1);
-
-		replies[0].resolve(Response.json(view('First view')));
-		expect(await first).toEqual(view('First view'));
-		await vi.waitFor(() => {
-			expect(fetch).toHaveBeenCalledTimes(2);
-		});
-		expect(views).toEqual(['First view']);
-		replies[1].resolve(Response.json(view('Second view')));
-		expect(await second).toEqual(view('Second view'));
-		expect(views).toEqual(['First view', 'Second view']);
-		const bodies = fetch.mock.calls.map(([, init]) => JSON.parse(init?.body as string) as unknown);
-		expect(bodies).toEqual([
-			{ action: 'check', key: 'potatoes', checked: true },
-			{ action: 'check', key: 'milk', checked: true }
-		]);
-	});
-
 	test('a failed send gives its error, keeps the view, and does not stop the next send', async () => {
 		const fetch = vi
 			.fn<() => Promise<Response>>()

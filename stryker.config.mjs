@@ -10,6 +10,9 @@ export default {
 		'src/lib/**/*.ts',
 		'tooling/**/*.ts',
 		'!tooling/**/*.test.ts',
+		// Vitest loads these in a child run (tooling/per-test-coverage.test.ts), where the mutants are not active.
+		'!tooling/per-test-coverage.ts',
+		'!tooling/per-test-coverage.setup.ts',
 		'!src/lib/**/*.test.ts',
 		'!src/lib/**/*.d.ts',
 		'!src/lib/**/types.ts',
@@ -20,7 +23,11 @@ export default {
 		'!src/lib/ui/kit.ts',
 		'!src/lib/server/test-helpers.ts',
 		'!src/lib/server/import/test-model.ts',
-		'!src/lib/server/services/test-store.ts'
+		'!src/lib/server/services/test-store.ts',
+		'src/routes/**/*.ts',
+		'!src/routes/**/*.test.ts',
+		'!src/routes/**/test-*.ts',
+		'!src/routes/**/fixtures.ts'
 	],
 	// The Python venv in .tools has links that the sandbox copy cannot follow.
 	ignorePatterns: ['/.tools', '/.beads', '/.claude'],

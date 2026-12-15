@@ -156,11 +156,11 @@ export function isSaveShortcut(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'm
 	return (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 's';
 }
 
-export function photoUrl(path: string): string {
+function photoUrl(path: string): string {
 	return recipeUrl(path, '/api/photos');
 }
 
-export function megabytes(bytes: number): string {
+function megabytes(bytes: number): string {
 	const value = bytes / 1024 / 1024;
 	return `${Number.isSafeInteger(value) ? String(value) : value.toFixed(1)} MB`;
 }

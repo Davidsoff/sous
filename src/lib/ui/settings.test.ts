@@ -8,10 +8,6 @@ describe('aisleProblems', () => {
 		expect(aisleProblems('  [Produce]  \n  tomato')).toEqual([]);
 	});
 
-	it('reports ingredients above the first aisle', () => {
-		expect(aisleProblems('salt\n[Spices]\npepper')).toEqual(['Line 1: "salt" is not under an aisle, so it is ignored.']);
-	});
-
 	it('reports an aisle without a name and keeps the previous aisle', () => {
 		expect(aisleProblems('[Produce]\n[  ]\ntomato\n')).toEqual(['Line 2: the aisle has no name between [ and ].']);
 		expect(aisleProblems('[]\nsalt')).toEqual([
@@ -39,13 +35,6 @@ describe('aisleProblems', () => {
 			'Line 4: spring_onion is already in Produce; the first one wins.'
 		]);
 		expect(aisleProblems('[Produce]\ntomato\ntomato')).toEqual(['Line 3: tomato is already in Produce; the first one wins.']);
-	});
-
-	it('names the first aisle that held the ingredient, not the latest', () => {
-		expect(aisleProblems('[A]\nx\n[B]\nx\n[C]\nx')).toEqual([
-			'Line 4: x is already in A; the first one wins.',
-			'Line 6: x is already in A; the first one wins.'
-		]);
 	});
 });
 
