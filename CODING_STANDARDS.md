@@ -1,0 +1,45 @@
+# Coding standards
+
+This file holds the review rules of Sous. Each rule is a judgement call that no linter, type check or test can make. The code-review skill reads this file and checks the diff against each rule.
+
+## How to use this file
+
+- Apply every rule to the lines that the change adds or changes.
+- Cite a finding by the section and the heading of its rule, for example "Tests: Test each module through its interface".
+- A rule in this file wins over the smell baseline of the code-review skill.
+- Tools check the other conventions in `CLAUDE.md` (ESLint, dependency-cruiser, knip, the coverage thresholds and Stryker). Leave those findings to the tools.
+
+To add a rule, put it in the section for its topic. Give it a heading that says the rule as a command. Write the rule, the findings to report, the limits and the reason. Write in the STE style of `CLAUDE.md` ("Writing documentation"). If a tool can check the rule, add the check instead of a rule.
+
+## Tests
+
+### Test each module through its interface
+
+A module is one of these:
+
+- A folder with an `index.ts` file, for example `src/lib/server/shopping/`. `index.ts` is the interface of the module.
+- Any other source file in `src/`. Its exports are its interface.
+
+Test each module through its interface. The tests of a folder module also cover the files inside the folder. For example, `shopping/index.test.ts` covers `items.ts`, `needs.ts` and `build.ts`, so these files need no test file of their own.
+
+Report a change that adds or changes the behaviour of a module when no test checks that behaviour through the interface. A file inside a folder module without a test file of its own is correct.
+
+The reason: tests at the interface stay true when the module changes inside. The coverage thresholds and the Stryker score still apply to the files inside the folder, so the tests at the interface must reach them.
+
+## Names
+
+### Use the glossary terms in names
+
+`GLOSSARY.md` gives one term for each domain concept, and the words to avoid for it. When a name in code stands for a domain concept, use the glossary term. This applies to the names of variables, functions, types, files and tests. These examples come from the shopping list:
+
+| Concept       | Use                                | Avoid                |
+| ------------- | ---------------------------------- | -------------------- |
+| Shopping item | `ShoppingItem`, `shoppingItems`    | `row`, `need`        |
+| Aisle         | `aisle`, `moveToAisle`             | `category`           |
+| Loose item    | `addLooseItems`, `removeLooseItem` | `freeItem`, `manual` |
+
+Report a new or renamed name that uses an avoid word of the glossary for its concept. An avoid word is correct when it does not stand for that concept, for example `row` for a row of an HTML table.
+
+Keep a name that an outside format or API sets. Examples are the fields of the Cooklang parser, the props of ui-sdk components and the field names of the HTTP API. A rename of an HTTP API field breaks the clients.
+
+The reason: one term for one concept lets a reader or an agent find all the code for the concept with one search.

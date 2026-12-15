@@ -1,6 +1,15 @@
 // markdownlint-cli2 config. Run: markdownlint-cli2 (globs below; exits 1 on a finding).
 {
-	"globs": ["README.md", "CLAUDE.md", "AGENTS.md", "GLOSSARY.md", "docs/**/*.md", "deploy/**/*.md", ".beads/PRIME.md"],
+	"globs": [
+		"README.md",
+		"CLAUDE.md",
+		"AGENTS.md",
+		"GLOSSARY.md",
+		"CODING_STANDARDS.md",
+		"docs/**/*.md",
+		"deploy/**/*.md",
+		".beads/PRIME.md"
+	],
 	"ignores": ["node_modules/**", ".beads/!(PRIME.md)", ".claude/skills/**", "build/**", ".svelte-kit/**", ".tools/**"],
 	"config": {
 		"default": true,
