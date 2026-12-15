@@ -110,7 +110,7 @@ Before you call an action, read the request validation in `src/lib/server/api/ac
   - Style with `data-slot`/state attributes and the `--ui-*` tokens in `src/app.css`.
   - Start global CSS with `@import "@ui-sdk/core/layer.css";`.
 - **Testing:**
-  - Give every module tests.
+  - Test each module through its interface. "Tests" in `CODING_STANDARDS.md` says what a module is.
   - Give every interface a component test (`*.svelte.test.ts`, @testing-library/svelte, jsdom) and an agent test (`createAgent` from `@ui-sdk/svelte/agent`). In the agent test, `snapshot()` has a label for every non-offPage entry, and `act()` drives the main task.
   - Mock `fetch` and `#lib/ui/kit.ts` (navigation) rather than the network.
   - Mutation testing is mandatory. New logic in `src/lib/**/*.ts` must keep the Stryker score at or above 80%.
@@ -133,6 +133,7 @@ Before you call an action, read the request validation in `src/lib/server/api/ac
 - **Documentation style:** Follow "Writing documentation" below. It applies to every document that you write or change.
 - **Privacy:** Never send user data (names, emails, recipes) to outside services. The only exception is the LLM provider that the operator configured for imports.
 - **Git:** Follow "Git and beads" below.
+- **Review rules:** `CODING_STANDARDS.md` holds the judgement-call rules that a reviewer checks. Read it when you review a change or add a review rule.
 
 ## Git and beads
 
