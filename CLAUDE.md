@@ -118,9 +118,13 @@ This section is the only source of git authority for agents in the code reposito
 | Any other subagent                                                                             | It does not change git state. The coordinating session commits its work.                                                                                                                         |
 
 - A cloud session also has a Stop hook from the cloud environment, outside the code repository. When the tree has changes, the hook asks the session to commit and push. The table above gives the branch.
-- Issues are beads (`bd`). The SessionStart hook runs `bd prime`, which prints `.beads/PRIME.md`.
-- Beads travel between clones only in `.beads/issues.jsonl`. `bd` exports this file after each change, and a fresh clone imports it. Commit the export with the work.
-- `sync.remote` in `.beads/config.yaml` names the code repository, but no clone adds it as a Dolt remote, and the code repository holds no Dolt data. Keep the line: without it, `bd` warns on each write.
+- Issues are beads (`bd`). The SessionStart hook (`scripts/session-start.sh`) prepares the beads database. Then it runs `bd prime`, which prints `.beads/PRIME.md`.
+- Beads travel between clones only in `.beads/issues.jsonl`. `bd` exports this file after each change. Commit the export with the work.
+- At the start of each session, the hook does these steps:
+  1. It sets the permissions of `.beads` to 700.
+  2. It sets `git config beads.role maintainer` if the role is not set. Agents write beads in this repository, not in a separate planning repository.
+  3. In a fresh clone, `bd bootstrap` makes the database from `.beads/issues.jsonl`. Otherwise, `bd import` copies the rows that are newer than the local rows.
+- `sync.remote` in `.beads/config.yaml` names the code repository, but the code repository holds no Dolt data. `bd bootstrap` adds it as a Dolt remote, and the hook removes that remote. Keep the line: without it, `bd` warns on each write.
 - Do not run `bd dolt remote add`, `bd dolt push` or `bd dolt pull`, even when `bd` suggests it. A cloud session can push only to its own branch, so GitHub refuses a push to `refs/dolt/data` with HTTP 403 (sous-yzq).
 
 ## Agent skills
