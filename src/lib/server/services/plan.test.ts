@@ -17,7 +17,7 @@ import {
 	weekFile
 } from './plan';
 import { addRecipes } from '../shopping';
-import { holdFirstRead, seededStore } from './test-store';
+import { holdRead, seededStore } from './test-store';
 
 // The folder order of readdir() depends on the file system; one test fixes it.
 vi.mock('node:fs/promises', async (original) => {
@@ -482,7 +482,7 @@ describe('moving meals', () => {
 
 	it('keeps unrelated meals when two moves happen at the same time', async () => {
 		const store = await setup({ 'Plans/2026-W49.menu': '== Monday (2026-11-30) ==\n@Rice{}\n\n== Friday (2026-12-04) ==\n@Beans{}\n' });
-		const { reached, release } = holdFirstRead(store, 'Plans/2026-W49.menu');
+		const { reached, release } = holdRead(store, 'Plans/2026-W49.menu');
 		const first = moveInPlan(store, alice, 'Plans', { date: '2026-11-30', meal: 0, entry: 0 }, { date: '2026-12-01', label: null });
 		await reached;
 		const second = moveInPlan(store, alice, 'Plans', { date: '2026-12-04', meal: 0, entry: 0 }, { date: '2026-12-05', label: null });

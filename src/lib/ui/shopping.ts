@@ -1,7 +1,7 @@
-import { normalizeName } from '../cooklang/aisle';
+import { normalizeName, OTHER_AISLE } from '../cooklang/aisle';
 import { isServingsUnit } from '../cooklang/dinner';
 import { firstNumber, quantityText } from '../cooklang/quantity';
-import { OTHER, type AisleGroup, type ShoppingItem } from '../cooklang/shopping-view';
+import type { AisleGroup, ShoppingItem } from '../cooklang/shopping-view';
 import type { Quantity } from '../cooklang/types';
 import { isPlanWeek } from './plan';
 
@@ -13,14 +13,15 @@ export function splitItems(text: string): string[] {
 		.filter(Boolean);
 }
 
-export function isChecked(row: ShoppingItem, overrides: ReadonlyMap<string, boolean>): boolean {
-	return overrides.get(row.key) ?? row.checked;
+// A check-off that waits for the server shows at once, before the view from the server has it.
+export function isShownChecked(item: ShoppingItem, overrides: ReadonlyMap<string, boolean>): boolean {
+	return overrides.get(item.key) ?? item.checked;
 }
 
 export function arrangeGroups(groups: AisleGroup[], overrides: ReadonlyMap<string, boolean>, shouldHideChecked: boolean): AisleGroup[] {
 	const arranged: AisleGroup[] = [];
 	for (const group of groups) {
-		const items = group.items.map((item) => ({ ...item, checked: isChecked(item, overrides) }));
+		const items = group.items.map((item) => ({ ...item, checked: isShownChecked(item, overrides) }));
 		const open = items.filter((item) => !item.checked);
 		const done = shouldHideChecked ? [] : items.filter((item) => item.checked);
 		if (open.length + done.length > 0) arranged.push({ name: group.name, items: [...open, ...done] });
@@ -28,13 +29,13 @@ export function arrangeGroups(groups: AisleGroup[], overrides: ReadonlyMap<strin
 	return arranged;
 }
 
-export function countRows(groups: AisleGroup[], overrides: ReadonlyMap<string, boolean>): { total: number; checked: number } {
+export function countItems(groups: AisleGroup[], overrides: ReadonlyMap<string, boolean>): { total: number; checked: number } {
 	let total = 0;
 	let checked = 0;
 	for (const group of groups) {
 		for (const item of group.items) {
 			total++;
-			if (isChecked(item, overrides)) checked++;
+			if (isShownChecked(item, overrides)) checked++;
 		}
 	}
 	return { total, checked };
@@ -47,16 +48,16 @@ export function quantitiesText(quantities: Quantity[]): string {
 		.join(' + ');
 }
 
-export function rowNotes(row: ShoppingItem): string[] {
+export function itemNotes(item: ShoppingItem): string[] {
 	const notes: string[] = [];
-	const amount = quantitiesText(row.quantities);
-	const optional = quantitiesText(row.optionalQuantities);
+	const amount = quantitiesText(item.quantities);
+	const optional = quantitiesText(item.optionalQuantities);
 	if (amount) notes.push(amount);
 	if (optional) notes.push(`${optional} optional`);
-	else if (row.optionalOnly) notes.push('Optional');
-	if (row.sources.length > 0) notes.push(`For ${row.sources.join(', ')}`);
-	if (row.loose) notes.push('Added by hand');
-	if (row.pantry) notes.push(`In pantry: ${row.pantry}`);
+	else if (item.optionalOnly) notes.push('Optional');
+	if (item.sources.length > 0) notes.push(`For ${item.sources.join(', ')}`);
+	if (item.loose) notes.push('Added by hand');
+	if (item.pantry) notes.push(`In pantry: ${item.pantry}`);
 	return notes;
 }
 
@@ -86,7 +87,7 @@ export function aisleOptions(categories: string[], groups: AisleGroup[]): string
 	const options: string[] = [];
 	const add = (name: string) => {
 		const key = normalizeName(name);
-		if (!key || name === OTHER || seen.has(key)) return;
+		if (!key || name === OTHER_AISLE || seen.has(key)) return;
 		seen.add(key);
 		options.push(name.trim());
 	};
@@ -97,7 +98,7 @@ export function aisleOptions(categories: string[], groups: AisleGroup[]): string
 
 export function aisleOf(groups: AisleGroup[], key: string): string | null {
 	const group = groups.find((g) => g.items.some((item) => item.key === key));
-	return group && group.name !== OTHER ? group.name : null;
+	return group && group.name !== OTHER_AISLE ? group.name : null;
 }
 
 export interface AutoRefreshOptions {

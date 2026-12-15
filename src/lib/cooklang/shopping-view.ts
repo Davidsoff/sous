@@ -1,8 +1,5 @@
 import type { Quantity } from './types';
 
-// The aisle of a shopping item that the aisle list does not name.
-export const OTHER = 'Other';
-
 export interface ListEntry {
 	index: number;
 	kind: 'recipe' | 'menu' | 'item';

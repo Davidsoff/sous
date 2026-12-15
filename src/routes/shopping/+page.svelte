@@ -16,7 +16,7 @@
 	import ServingsInput from '#lib/components/ServingsInput.svelte';
 	import ShoppingItem from '#lib/components/ShoppingItem.svelte';
 	import { quantityText } from '#lib/cooklang/quantity.ts';
-	import type { ListEntry, ShoppingItem as ShoppingItemData } from '#lib/cooklang/shopping-view.ts';
+	import type * as View from '#lib/cooklang/shopping-view.ts';
 	import { recipeUrl } from '#lib/ui/api.ts';
 	import { refresh, refreshSync } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
@@ -26,8 +26,8 @@
 		aisleOf,
 		aisleOptions,
 		arrangeGroups,
-		countRows,
-		isChecked,
+		countItems,
+		isShownChecked,
 		listServings,
 		menuHint,
 		menuWeek,
@@ -52,7 +52,7 @@
 	});
 	let isHideChecked = $state(false);
 	let extraItems = $state('');
-	let moving = $state<ShoppingItemData | null>(null);
+	let moving = $state<View.ShoppingItem | null>(null);
 	let isMoveOpen = $state(false);
 	const ask = createConfirmDialog();
 
@@ -60,11 +60,11 @@
 	const atHomeGroup = $derived({ name: AT_HOME, items: view.atHome });
 	const atHome = $derived(arrangeGroups([atHomeGroup], overrides, isHideChecked).at(0)?.items ?? []);
 	// "Already at home" is not to buy, but Remove checked still counts it.
-	const counts = $derived(countRows(view.aisles, overrides));
-	const checkedCount = $derived(counts.checked + countRows([atHomeGroup], overrides).checked);
+	const counts = $derived(countItems(view.aisles, overrides));
+	const checkedCount = $derived(counts.checked + countItems([atHomeGroup], overrides).checked);
 	// Remove checked takes only loose items. Checked recipe ingredients stay.
 	const checkedLooseCount = $derived(
-		[...view.aisles.flatMap((group) => group.items), ...view.atHome].filter((row) => row.loose && isChecked(row, overrides)).length
+		[...view.aisles.flatMap((group) => group.items), ...view.atHome].filter((item) => item.loose && isShownChecked(item, overrides)).length
 	);
 	const doneText = $derived.by(() => {
 		if (counts.total > 0) return 'Everything is checked off.';
@@ -88,10 +88,10 @@
 		return mutate(() => client.send(change), { failure, success, after: refreshSync });
 	}
 
-	async function check(row: ShoppingItemData, checked: boolean) {
-		overrides.set(row.key, checked);
-		const isSent = await didSend({ action: 'check', key: row.key, checked }, `Couldn’t ${checked ? 'check off' : 'uncheck'} ${row.name}`);
-		if (overrides.get(row.key) === checked) overrides.delete(row.key);
+	async function check(item: View.ShoppingItem, checked: boolean) {
+		overrides.set(item.key, checked);
+		const isSent = await didSend({ action: 'check', key: item.key, checked }, `Couldn’t ${checked ? 'check off' : 'uncheck'} ${item.name}`);
+		if (overrides.get(item.key) === checked) overrides.delete(item.key);
 		if (!isSent) await client.run(refresh);
 	}
 
@@ -102,7 +102,7 @@
 		if (await didSend({ action: 'add-items', items }, 'Couldn’t add the items')) extraItems = '';
 	}
 
-	async function setServings(entry: ListEntry, servings: number | null) {
+	async function setServings(entry: View.ListEntry, servings: number | null) {
 		if (servings === null || servings <= 0 || servings === listServings(entry.quantity, data.servings[entry.path ?? ''] ?? null)) return;
 		await didSend(
 			{ action: 'update', index: entry.index, quantity: servingsQuantity(servings) },
@@ -135,7 +135,7 @@
 		if (isYes) await didSend({ action: 'remove-checked' }, 'Couldn’t remove the checked items');
 	}
 
-	async function removeEntry(entry: ListEntry) {
+	async function removeEntry(entry: View.ListEntry) {
 		const isYes = await ask({
 			title: `Remove ${entry.label} from the list?`,
 			description: 'Its ingredients leave the shopping list too.',
@@ -146,33 +146,33 @@
 	}
 
 	// A shopping item that a recipe also needs keeps the recipe part, so the texts say what goes.
-	async function removeItem(row: ShoppingItemData) {
-		const recipes = row.sources.join(', ');
+	async function removeItem(item: View.ShoppingItem) {
+		const recipes = item.sources.join(', ');
 		const isPartly = recipes !== '';
 		const isYes = await ask(
 			isPartly
 				? {
-						title: `Remove the ${row.name} you added by hand?`,
+						title: `Remove the ${item.name} you added by hand?`,
 						description: `The amount for ${recipes} stays on the list.`,
 						confirmLabel: 'Remove item',
-						agentConfirm: `Removes the ${row.name} added by hand from the shopping list. The amount for ${recipes} stays.`
+						agentConfirm: `Removes the ${item.name} added by hand from the shopping list. The amount for ${recipes} stays.`
 					}
 				: {
-						title: `Remove ${row.name} from the list?`,
+						title: `Remove ${item.name} from the list?`,
 						confirmLabel: 'Remove item',
-						agentConfirm: `Removes ${row.name} from the shopping list`
+						agentConfirm: `Removes ${item.name} from the shopping list`
 					}
 		);
 		if (!isYes) return;
 		await didSend(
-			{ action: 'remove-items', key: row.key },
-			`Couldn’t remove ${row.name} from the list`,
-			isPartly ? `Removed the ${row.name} you added by hand` : `Removed ${row.name} from the list`
+			{ action: 'remove-loose-item', key: item.key },
+			`Couldn’t remove ${item.name} from the list`,
+			isPartly ? `Removed the ${item.name} you added by hand` : `Removed ${item.name} from the list`
 		);
 	}
 
-	function startMove(row: ShoppingItemData) {
-		moving = row;
+	function startMove(item: View.ShoppingItem) {
+		moving = item;
 		isMoveOpen = true;
 	}
 
@@ -182,7 +182,7 @@
 		// No toast on failure: MoveToAisleDialog shows the error.
 		await client.send({ action: 'move-to-aisle', key, aisle });
 		toast.success(`Moved ${name} to ${aisle}`);
-		void refreshSync();
+		await refreshSync();
 	}
 </script>
 
@@ -245,8 +245,8 @@
 				<section class="group" aria-labelledby={`aisle-${String(index)}`}>
 					<h2 id={`aisle-${String(index)}`}>{group.name}</h2>
 					<ul>
-						{#each group.items as row (row.key)}
-							<ShoppingItem {row} onCheckedChange={check} onMove={startMove} onRemove={removeItem} />
+						{#each group.items as item (item.key)}
+							<ShoppingItem {item} onCheckedChange={check} onMove={startMove} onRemove={removeItem} />
 						{/each}
 					</ul>
 				</section>
@@ -265,8 +265,8 @@
 						</h2>
 						<CollapsiblePanel>
 							<ul>
-								{#each atHome as row (row.key)}
-									<ShoppingItem {row} onCheckedChange={check} onMove={startMove} onRemove={removeItem} />
+								{#each atHome as item (item.key)}
+									<ShoppingItem {item} onCheckedChange={check} onMove={startMove} onRemove={removeItem} />
 								{/each}
 							</ul>
 						</CollapsiblePanel>

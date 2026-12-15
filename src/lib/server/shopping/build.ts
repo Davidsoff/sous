@@ -1,9 +1,16 @@
-import type { AisleIndex } from '../../cooklang/aisle';
+import { OTHER_AISLE, type AisleIndex, type AisleMatch } from '../../cooklang/aisle';
 import { findPantryItem, type PantryItem } from '../../cooklang/pantry';
 import { subtractPantry, type SubtractionModeAndDate } from '../../cooklang/pantry-subtraction';
-import { OTHER, type AisleGroup, type ShoppingItem } from '../../cooklang/shopping-view';
+import type { AisleGroup, ShoppingItem } from '../../cooklang/shopping-view';
 import { isChecked, mergeNeeds, type MergedItem } from './items';
 import type { Need } from './needs';
+
+// A shopping item that the aisle list does not name goes last, in the Other aisle.
+const UNLISTED: Pick<AisleMatch, 'category' | 'categoryIndex' | 'itemIndex'> = {
+	category: OTHER_AISLE,
+	categoryIndex: Number.MAX_SAFE_INTEGER,
+	itemIndex: 0
+};
 
 interface ShoppingList {
 	aisles: AisleGroup[];
@@ -46,11 +53,10 @@ export function buildShoppingList(
 ): ShoppingList {
 	const aisles = new Map<string, { index: number; items: { itemIndex: number; item: ShoppingItem; isAtHome: boolean }[] }>();
 	for (const merged of mergeNeeds(needs, aisle)) {
-		const { match } = merged;
-		const category = match ? match.category : OTHER;
-		const group = aisles.get(category) ?? { index: match ? match.categoryIndex : Number.MAX_SAFE_INTEGER, items: [] };
-		group.items.push({ itemIndex: match ? match.itemIndex : 0, ...toItem(merged, pantry, checked, subtraction) });
-		aisles.set(category, group);
+		const { category: aisleName, categoryIndex, itemIndex } = merged.match ?? UNLISTED;
+		const group = aisles.get(aisleName) ?? { index: categoryIndex, items: [] };
+		group.items.push({ itemIndex, ...toItem(merged, pantry, checked, subtraction) });
+		aisles.set(aisleName, group);
 	}
 
 	const sorted = [...aisles]

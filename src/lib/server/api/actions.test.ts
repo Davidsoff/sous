@@ -72,7 +72,7 @@ describe('shopping actions', () => {
 		await shoppingAction(store, alice, { action: 'remove', index: 3 });
 		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Mains/Pasta{3}\nmilk\n');
 		await shoppingAction(store, alice, { action: 'add-items', items: ['eggs'] });
-		await shoppingAction(store, alice, { action: 'remove-items', key: 'eggs' });
+		await shoppingAction(store, alice, { action: 'remove-loose-item', key: 'eggs' });
 		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Mains/Pasta{3}\nmilk\n');
 		const moved = await shoppingAction(store, alice, { action: 'move-to-aisle', key: 'milk', aisle: 'dairy' });
 		expect(moved.aisles.find((aisle) => aisle.name === 'dairy')?.items.map((item) => item.name)).toEqual(['milk']);
@@ -106,7 +106,7 @@ describe('shopping actions', () => {
 			'Each recipe must be a JSON object'
 		);
 		await expect(shoppingAction(store, alice, { action: 'remove', index: -1 })).rejects.toThrow('"index"');
-		await expect(shoppingAction(store, alice, { action: 'remove-items', names: ['milk'] })).rejects.toThrow('"key" must be text');
+		await expect(shoppingAction(store, alice, { action: 'remove-loose-item', names: ['milk'] })).rejects.toThrow('"key" must be text');
 		await expect(shoppingAction(store, alice, { action: 'check', key: ' ', checked: true })).rejects.toThrow('"key" is empty');
 		await expect(shoppingAction(store, alice, { action: 'move-to-aisle', aisle: 'dairy' })).rejects.toThrow('"key" must be text');
 		await expect(shoppingAction(store, alice, { action: 'check', key: 'x'.repeat(1001) })).rejects.toThrow(

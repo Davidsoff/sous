@@ -13,10 +13,13 @@ function firstLine(error: unknown): string {
 	return (error instanceof Error ? error.message : String(error)).split('\n', 1)[0];
 }
 
-export async function readHouseholdSettings(
-	store: Pick<RecipeStore, 'readData'>
-): Promise<{ settings: HouseholdSettings; error: string | null }> {
-	const text = await store.readData(HOUSEHOLD_SETTINGS_FILE);
+interface HouseholdSettingsView {
+	settings: HouseholdSettings;
+	error: string | null;
+}
+
+// Reads the text of config/sous.toml. The shopping list reads the file in its own transaction.
+export function householdSettingsFrom(text: string): HouseholdSettingsView {
 	try {
 		return { settings: parseHouseholdSettings(text), error: null };
 	} catch (error) {
@@ -25,6 +28,10 @@ export async function readHouseholdSettings(
 			error: `${HOUSEHOLD_SETTINGS_FILE} cannot be read, so pantry subtraction is off: ${firstLine(error)}`
 		};
 	}
+}
+
+export async function readHouseholdSettings(store: RecipeStore): Promise<HouseholdSettingsView> {
+	return householdSettingsFrom(await store.readData(HOUSEHOLD_SETTINGS_FILE));
 }
 
 export async function setPantrySubtraction(store: RecipeStore, author: Author, mode: PantrySubtraction): Promise<void> {

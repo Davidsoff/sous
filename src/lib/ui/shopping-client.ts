@@ -1,7 +1,20 @@
 import type { ShoppingView } from '../cooklang/shopping-view';
 import { api } from './api';
 
-export type ShoppingChange = { action: string } & Record<string, unknown>;
+// An amount is a number or Cooklang text like "2%kg".
+type Amount = number | string | null;
+
+// The bodies of POST /api/shopping. src/lib/server/api/actions.ts checks them.
+export type ShoppingChange =
+	| { action: 'add-recipes'; recipes: { path: string; quantity?: Amount }[] }
+	| { action: 'add-items'; items: string[] }
+	| { action: 'update'; index: number; quantity: Amount }
+	| { action: 'remove'; index: number }
+	| { action: 'remove-loose-item'; key: string }
+	| { action: 'check'; key: string; checked: boolean }
+	| { action: 'move-to-aisle'; key: string; aisle: string }
+	| { action: 'clear' }
+	| { action: 'remove-checked' };
 
 export interface ShoppingClientOptions {
 	onView: (view: ShoppingView) => void;

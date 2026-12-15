@@ -141,7 +141,7 @@ const removals = [
 		dialog: 'Remove Milk from the list?',
 		confirm: 'Remove item',
 		sentence: 'Removes Milk from the shopping list',
-		body: { action: 'remove-items', key: 'milk' }
+		body: { action: 'remove-loose-item', key: 'milk' }
 	},
 	{
 		view: partlyLooseView(),
@@ -149,7 +149,7 @@ const removals = [
 		dialog: 'Remove the Potatoes you added by hand?',
 		confirm: 'Remove item',
 		sentence: 'Removes the Potatoes added by hand from the shopping list. The amount for Beef stew stays.',
-		body: { action: 'remove-items', key: 'potatoes' }
+		body: { action: 'remove-loose-item', key: 'potatoes' }
 	}
 ];
 

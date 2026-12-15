@@ -69,7 +69,7 @@ describe('ShoppingClient', () => {
 		const onView = vi.fn();
 		const client = new ShoppingClient({ onView });
 
-		const failed = client.send({ action: 'remove-items', key: 'milk' });
+		const failed = client.send({ action: 'remove-loose-item', key: 'milk' });
 		const next = client.send({ action: 'add-items', items: ['eggs'] });
 
 		await expect(failed).rejects.toThrow('That item is no longer on the list');

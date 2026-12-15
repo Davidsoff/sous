@@ -14,8 +14,8 @@ import {
 import type { ListEntry, ShoppingView } from '../../cooklang/shopping-view';
 import type { Quantity } from '../../cooklang/types';
 import type { Author } from '../git';
-import { AISLE_FILE, baseName, cleanPath, PANTRY_FILE, SHOPPING_CHECKED, SHOPPING_LIST } from '../paths';
-import { readHouseholdSettings } from '../services/household';
+import { AISLE_FILE, baseName, cleanPath, HOUSEHOLD_SETTINGS_FILE, PANTRY_FILE, SHOPPING_CHECKED, SHOPPING_LIST } from '../paths';
+import { householdSettingsFrom } from '../services/household';
 import { putInAisle } from '../services/pantry';
 import { itemAt } from '../services/item-at';
 import { StoreError, type DataEdit, type RecipeStore } from '../store';
@@ -55,6 +55,16 @@ async function readList(files: Files): Promise<ShoppingEntry[]> {
 	return parseShoppingList(await files.read(SHOPPING_LIST));
 }
 
+function notOnList(): StoreError {
+	return new StoreError('That item is no longer on the list', 404);
+}
+
+function entryAt(entries: ShoppingEntry[], index: number): ShoppingEntry {
+	const entry = itemAt(entries, index);
+	if (!entry) throw notOnList();
+	return entry;
+}
+
 async function writeList(tx: DataEdit, entries: ShoppingEntry[], message: string): Promise<void> {
 	await tx.write(SHOPPING_LIST, serializeShoppingList(entries), message);
 }
@@ -85,12 +95,13 @@ async function listEntries(store: RecipeStore, files: Files, entries: ShoppingEn
 
 async function buildView(store: RecipeStore, files: Files, today: Date): Promise<ShoppingView> {
 	const entries = await readList(files);
-	const [checkedText, aisleText, pantryText, household] = await Promise.all([
+	const [checkedText, aisleText, pantryText, householdText] = await Promise.all([
 		files.read(SHOPPING_CHECKED),
 		files.read(AISLE_FILE),
 		files.read(PANTRY_FILE),
-		readHouseholdSettings({ readData: (file) => files.read(file) })
+		files.read(HOUSEHOLD_SETTINGS_FILE)
 	]);
+	const household = householdSettingsFrom(householdText);
 	const { needs, missing, warnings } = await collectNeeds(entries, loader(store, files));
 	let pantry: ReturnType<typeof parsePantry> = [];
 	try {
@@ -167,9 +178,7 @@ export async function addLooseItems(store: RecipeStore, author: Author, lines: s
 export async function setQuantity(store: RecipeStore, author: Author, index: number, quantity: Quantity | null): Promise<ShoppingView> {
 	return change(store, author, async (tx) => {
 		const entries = await readList(tx);
-		const entry = itemAt(entries, index);
-		if (!entry) throw new StoreError('That item is no longer on the list', 404);
-		entries[index] = { ...entry, quantity };
+		entries[index] = { ...entryAt(entries, index), quantity };
 		await writeList(tx, entries, 'Update shopping list');
 	});
 }
@@ -177,8 +186,7 @@ export async function setQuantity(store: RecipeStore, author: Author, index: num
 export async function removeEntry(store: RecipeStore, author: Author, index: number): Promise<ShoppingView> {
 	return change(store, author, async (tx) => {
 		const entries = await readList(tx);
-		const entry = itemAt(entries, index);
-		if (!entry) throw new StoreError('That item is no longer on the list', 404);
+		const entry = entryAt(entries, index);
 		entries.splice(index, 1);
 		const name = entry.kind === 'item' ? entry.name : entryLabel(entry.path);
 		await writeList(tx, entries, `Remove ${name} from the shopping list`);
@@ -191,21 +199,23 @@ async function mergedItems(store: RecipeStore, files: Files, entries: ShoppingEn
 }
 
 // Finds the shopping item in the list as the transaction sees it.
-async function itemByKey(store: RecipeStore, tx: DataEdit, key: string): Promise<MergedItem> {
+async function itemByKey(store: RecipeStore, tx: DataEdit, key: string): Promise<{ item: MergedItem; entries: ShoppingEntry[] }> {
 	const aisle = indexAisle(parseAisle(await tx.read(AISLE_FILE)));
-	const items = await mergedItems(store, tx, await readList(tx), aisle);
+	const entries = await readList(tx);
+	const items = await mergedItems(store, tx, entries, aisle);
 	const item = items.find((each) => each.key === key);
-	if (!item) throw new StoreError('That item is no longer on the list', 404);
-	return item;
+	if (!item) throw notOnList();
+	return { item, entries };
 }
 
 // Removes only the loose items: the recipe part of the shopping item stays.
 export async function removeLooseItem(store: RecipeStore, author: Author, key: string): Promise<ShoppingView> {
 	return change(store, author, async (tx) => {
-		const { names } = await itemByKey(store, tx, key);
-		const entries = await readList(tx);
-		const removed = entries.filter((entry): entry is ShoppingFree => entry.kind === 'item' && names.includes(normalizeName(entry.name)));
-		if (removed.length === 0) throw new StoreError('That item is no longer on the list', 404);
+		const { item, entries } = await itemByKey(store, tx, key);
+		const removed = entries.filter(
+			(entry): entry is ShoppingFree => entry.kind === 'item' && item.names.includes(normalizeName(entry.name))
+		);
+		if (removed.length === 0) throw new StoreError(`Nothing added by hand is left for ${item.name}`, 409);
 		const gone = new Set<ShoppingEntry>(removed);
 		const kept = entries.filter((entry) => !gone.has(entry));
 		const label = [...new Set(removed.map((entry) => entry.name))].join(', ');
@@ -217,15 +227,15 @@ export async function removeLooseItem(store: RecipeStore, author: Author, key: s
 // so it also undoes a check-off that another user made under a synonym.
 export async function check(store: RecipeStore, author: Author, key: string): Promise<ShoppingView> {
 	return change(store, author, async (tx) => {
-		const { name } = await itemByKey(store, tx, key);
-		await tx.append(SHOPPING_CHECKED, checkLine(name, true), 'Check off shopping');
+		const { item } = await itemByKey(store, tx, key);
+		await tx.append(SHOPPING_CHECKED, checkLine(item.name, true), 'Check off shopping');
 	});
 }
 
 export async function uncheck(store: RecipeStore, author: Author, key: string): Promise<ShoppingView> {
 	return change(store, author, async (tx) => {
-		const { names } = await itemByKey(store, tx, key);
-		await tx.append(SHOPPING_CHECKED, names.map((name) => checkLine(name, false)).join(''), 'Uncheck shopping');
+		const { item } = await itemByKey(store, tx, key);
+		await tx.append(SHOPPING_CHECKED, item.names.map((name) => checkLine(name, false)).join(''), 'Uncheck shopping');
 	});
 }
 
@@ -266,7 +276,7 @@ export async function removeChecked(store: RecipeStore, author: Author): Promise
 // Puts the shopping item in the aisle under its name, so a common name takes its synonyms along.
 export async function moveToAisle(store: RecipeStore, author: Author, key: string, aisle: string): Promise<ShoppingView> {
 	return change(store, author, async (tx) => {
-		const { name } = await itemByKey(store, tx, key);
-		await putInAisle(tx, name, aisle);
+		const { item } = await itemByKey(store, tx, key);
+		await putInAisle(tx, item.name, aisle);
 	});
 }

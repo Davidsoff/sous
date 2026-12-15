@@ -1,10 +1,10 @@
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { ShoppingItem as ShoppingItemData } from '../cooklang/shopping-view';
+import type * as View from '../cooklang/shopping-view';
 import ShoppingItem from './ShoppingItem.svelte';
 
-function row(extra: Partial<ShoppingItemData> = {}): ShoppingItemData {
+function shoppingItem(extra: Partial<View.ShoppingItem> = {}): View.ShoppingItem {
 	return {
 		key: 'potatoes',
 		name: 'Potatoes',
@@ -19,11 +19,11 @@ function row(extra: Partial<ShoppingItemData> = {}): ShoppingItemData {
 	};
 }
 
-function setup(extra: Partial<ShoppingItemData> = {}, isRemovable = true) {
+function setup(extra: Partial<View.ShoppingItem> = {}, isRemovable = true) {
 	const onCheckedChange = vi.fn();
 	const onMove = vi.fn();
 	const onRemove = vi.fn();
-	const view = render(ShoppingItem, { row: row(extra), onCheckedChange, onMove, onRemove: isRemovable ? onRemove : undefined });
+	const view = render(ShoppingItem, { item: shoppingItem(extra), onCheckedChange, onMove, onRemove: isRemovable ? onRemove : undefined });
 	return { ...view, onCheckedChange, onMove, onRemove };
 }
 

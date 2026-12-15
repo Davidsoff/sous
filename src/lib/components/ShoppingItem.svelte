@@ -3,39 +3,39 @@
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/svelte/menu';
 	import type { ShoppingItem } from '../cooklang/shopping-view';
-	import { rowNotes } from '../ui/shopping';
+	import { itemNotes } from '../ui/shopping';
 	import Icon from './Icon.svelte';
 
 	interface Props {
-		row: ShoppingItem;
-		onCheckedChange: (row: ShoppingItem, checked: boolean) => void;
-		onMove: (row: ShoppingItem) => void;
-		onRemove?: (row: ShoppingItem) => void;
+		item: ShoppingItem;
+		onCheckedChange: (item: ShoppingItem, checked: boolean) => void;
+		onMove: (item: ShoppingItem) => void;
+		onRemove?: (item: ShoppingItem) => void;
 	}
 
-	let { row, onCheckedChange, onMove, onRemove }: Props = $props();
+	let { item, onCheckedChange, onMove, onRemove }: Props = $props();
 
-	const notes = $derived(rowNotes(row));
-	const isRemovable = $derived(onRemove !== undefined && row.loose);
+	const notes = $derived(itemNotes(item));
+	const isRemovable = $derived(onRemove !== undefined && item.loose);
 
 	function act(value: string) {
-		if (value === 'remove') onRemove?.(row);
-		else onMove(row);
+		if (value === 'remove') onRemove?.(item);
+		else onMove(item);
 	}
 </script>
 
-<li class="item" data-done={row.checked || undefined}>
+<li class="item" data-done={item.checked || undefined}>
 	<Field class="field">
 		<Checkbox
-			checked={row.checked}
+			checked={item.checked}
 			onCheckedChange={(next) => {
-				onCheckedChange(row, next === true);
+				onCheckedChange(item, next === true);
 			}}
 		>
 			<CheckboxIndicator />
 		</Checkbox>
 		<div class="text">
-			<FieldLabel class="name">{row.name}</FieldLabel>
+			<FieldLabel class="name">{item.name}</FieldLabel>
 			{#if notes.length > 0}
 				<FieldDescription class="notes">{notes.join(' · ')}</FieldDescription>
 			{/if}
@@ -43,7 +43,7 @@
 	</Field>
 	<div data-print-hide>
 		<Menu onAction={act}>
-			<MenuTrigger aria-label={`Actions for ${row.name}`} data-variant="ghost" data-size="sm">
+			<MenuTrigger aria-label={`Actions for ${item.name}`} data-variant="ghost" data-size="sm">
 				<Icon name="more" class="more-icon" />
 			</MenuTrigger>
 			<MenuContent align="end">

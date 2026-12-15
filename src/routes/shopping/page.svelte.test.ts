@@ -50,7 +50,7 @@ async function cancel(user: ReturnType<typeof userEvent.setup>) {
 
 const atHome = () => screen.getByRole('region', { name: 'Already at home' });
 
-const rowNames = (group: string) => {
+const itemNames = (group: string) => {
 	return within(screen.getByRole('region', { name: group }))
 		.getAllByRole('checkbox')
 		.map(
@@ -76,8 +76,8 @@ describe('shopping list page', () => {
 		show();
 		expect(screen.getByRole('heading', { level: 1, name: 'Shopping list' })).toBeTruthy();
 		expect(screen.getByText('2 of 3 left to buy')).toBeTruthy();
-		expect(rowNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
-		expect(rowNames('Dairy')).toEqual(['Milk']);
+		expect(itemNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
+		expect(itemNames('Dairy')).toEqual(['Milk']);
 		expect(screen.getByText('2 kg · For Beef stew · In pantry: 500 g')).toBeTruthy();
 
 		const listed = within(screen.getByRole('region', { name: 'On this list' }));
@@ -98,7 +98,7 @@ describe('shopping list page', () => {
 		const fetch = stubFetch(respond.promise);
 		show();
 		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
-		expect(rowNames('Produce')).toEqual(['Carrots+', 'Potatoes+']);
+		expect(itemNames('Produce')).toEqual(['Carrots+', 'Potatoes+']);
 		expect(screen.getByRole('button', { name: 'Remove checked' })).toBeTruthy();
 		expect(sent(fetch)).toEqual({ url: '/api/shopping', method: 'POST', body: { action: 'check', key: 'potatoes', checked: true } });
 
@@ -109,7 +109,7 @@ describe('shopping list page', () => {
 			expect(kit.refreshSync).toHaveBeenCalled();
 		});
 		expect(kit.refresh).not.toHaveBeenCalled();
-		expect(rowNames('Produce')).toEqual(['Carrots+', 'Potatoes+']);
+		expect(itemNames('Produce')).toEqual(['Carrots+', 'Potatoes+']);
 		expect(screen.getByText('1 of 3 left to buy')).toBeTruthy();
 	});
 
@@ -121,8 +121,8 @@ describe('shopping list page', () => {
 		show();
 		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
 		await user.click(screen.getByRole('checkbox', { name: 'Milk' }));
-		expect(rowNames('Produce')).toEqual(['Carrots+', 'Potatoes+']);
-		expect(rowNames('Dairy')).toEqual(['Milk+']);
+		expect(itemNames('Produce')).toEqual(['Carrots+', 'Potatoes+']);
+		expect(itemNames('Dairy')).toEqual(['Milk+']);
 		expect(fetch).toHaveBeenCalledTimes(1);
 
 		const afterFirst = shoppingView({ warnings: ['First view'] });
@@ -132,7 +132,7 @@ describe('shopping list page', () => {
 			expect(fetch).toHaveBeenCalledTimes(2);
 		});
 		expect(JSON.parse(fetch.mock.calls[1][1]?.body as string)).toEqual({ action: 'check', key: 'milk', checked: true });
-		expect(rowNames('Dairy')).toEqual(['Milk+']);
+		expect(itemNames('Dairy')).toEqual(['Milk+']);
 
 		const afterSecond = shoppingView({ warnings: ['Second view'] });
 		afterSecond.aisles[0].items[1].checked = true;
@@ -140,8 +140,8 @@ describe('shopping list page', () => {
 		second.resolve(Response.json(afterSecond));
 		expect(await screen.findByText('Second view')).toBeTruthy();
 		expect(screen.queryByText('First view')).toBeNull();
-		expect(rowNames('Produce')).toEqual(['Carrots+', 'Potatoes+']);
-		expect(rowNames('Dairy')).toEqual(['Milk+']);
+		expect(itemNames('Produce')).toEqual(['Carrots+', 'Potatoes+']);
+		expect(itemNames('Dairy')).toEqual(['Milk+']);
 		expect(screen.getByText('0 of 3 left to buy')).toBeTruthy();
 		expect(kit.refresh).not.toHaveBeenCalled();
 	});
@@ -173,7 +173,7 @@ describe('shopping list page', () => {
 		expect(await screen.findByText('Couldn’t uncheck Carrots')).toBeTruthy();
 		expect(screen.getByText('The repository is busy')).toBeTruthy();
 		await waitFor(() => {
-			expect(rowNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
+			expect(itemNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
 		});
 		await waitFor(() => {
 			expect(kit.refresh).toHaveBeenCalledOnce();
@@ -185,9 +185,9 @@ describe('shopping list page', () => {
 		const user = userEvent.setup();
 		show();
 		await user.click(screen.getByRole('switch', { name: 'Hide checked' }));
-		expect(rowNames('Produce')).toEqual(['Potatoes']);
+		expect(itemNames('Produce')).toEqual(['Potatoes']);
 		await user.click(screen.getByRole('switch', { name: 'Hide checked' }));
-		expect(rowNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
+		expect(itemNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
 	});
 
 	it('says when every item is checked off and hidden', async () => {
@@ -290,7 +290,7 @@ describe('shopping list page', () => {
 		});
 	});
 
-	it('removes an item typed by hand from its row menu only after confirming', async () => {
+	it('removes a loose item from its shopping item menu only after confirming', async () => {
 		const user = userEvent.setup();
 		const fetch = stubFetch();
 		show();
@@ -308,7 +308,7 @@ describe('shopping list page', () => {
 		await waitFor(() => {
 			expect(fetch).toHaveBeenCalledTimes(1);
 		});
-		expect(sent(fetch).body).toEqual({ action: 'remove-items', key: 'milk' });
+		expect(sent(fetch).body).toEqual({ action: 'remove-loose-item', key: 'milk' });
 		expect(await screen.findByText('Removed Milk from the list')).toBeTruthy();
 		expect(kit.refreshSync).toHaveBeenCalled();
 	});
@@ -327,7 +327,7 @@ describe('shopping list page', () => {
 		await waitFor(() => {
 			expect(fetch).toHaveBeenCalledTimes(1);
 		});
-		expect(sent(fetch).body).toEqual({ action: 'remove-items', key: 'potatoes' });
+		expect(sent(fetch).body).toEqual({ action: 'remove-loose-item', key: 'potatoes' });
 		expect(await screen.findByText('Removed the Potatoes you added by hand')).toBeTruthy();
 	});
 
@@ -372,7 +372,7 @@ describe('shopping list page', () => {
 		expect(await screen.findByText('Moved Milk to Fridge')).toBeTruthy();
 		expect(sent(fetch)).toEqual({ url: '/api/shopping', method: 'POST', body: { action: 'move-to-aisle', key: 'milk', aisle: 'Fridge' } });
 		expect(fetch).toHaveBeenCalledTimes(1);
-		expect(rowNames('Fridge')).toEqual(['Milk']);
+		expect(itemNames('Fridge')).toEqual(['Milk']);
 		expect(screen.queryByRole('region', { name: 'Dairy' })).toBeNull();
 		expect(kit.refresh).not.toHaveBeenCalled();
 		expect(kit.refreshSync).toHaveBeenCalled();
@@ -389,9 +389,22 @@ describe('shopping list page', () => {
 		const alert = await within(dialog).findByRole('alert');
 		expect(alert.textContent).toBe('That item is no longer on the list');
 		expect(screen.getByRole('dialog', { name: 'Move Milk to an aisle' })).toBeTruthy();
-		expect(rowNames('Dairy')).toEqual(['Milk']);
+		expect(itemNames('Dairy')).toEqual(['Milk']);
 		expect(screen.queryByText('Moved Milk to Fridge')).toBeNull();
 		expect(kit.refresh).not.toHaveBeenCalled();
+	});
+
+	it('does not drop a failed refresh of the sync status after a move', async () => {
+		const user = userEvent.setup();
+		const moved = shoppingView();
+		moved.aisles = [moved.aisles[0], { name: 'Fridge', items: moved.aisles[1].items }];
+		stubFetch(moved);
+		kit.refreshSync.mockRejectedValueOnce(new Error('The sync status did not load'));
+		show();
+		const dialog = await moveMilk(user);
+		const alert = await within(dialog).findByRole('alert');
+		expect(alert.textContent).toBe('The sync status did not load');
+		expect(itemNames('Fridge')).toEqual(['Milk']);
 	});
 
 	it('offers every aisle when moving an item from Other', async () => {
@@ -494,7 +507,7 @@ describe('shopping list page', () => {
 		await user.click(await screen.findByRole('button', { name: 'Clear everything' }));
 		expect(await screen.findByText('Couldn’t clear the list')).toBeTruthy();
 		expect(screen.getByText('The recipe repository is not ready')).toBeTruthy();
-		expect(rowNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
+		expect(itemNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
 		expect(kit.refresh).not.toHaveBeenCalled();
 		expect(kit.refreshSync).not.toHaveBeenCalled();
 	});
@@ -561,7 +574,7 @@ describe('shopping list page', () => {
 
 			await user.click(toggle);
 			expect(toggle.getAttribute('aria-expanded')).toBe('true');
-			expect(rowNames('Already at home')).toEqual(['Rice', 'Salt']);
+			expect(itemNames('Already at home')).toEqual(['Rice', 'Salt']);
 			expect(within(atHome()).getByText('For Risotto · In pantry: 1 kg')).toBeTruthy();
 			expect(within(atHome()).getByText('For Beef stew, Risotto · In pantry: in stock')).toBeTruthy();
 		});
@@ -575,13 +588,13 @@ describe('shopping list page', () => {
 			expect(screen.getByRole('button', { name: 'Remove checked' }).hasAttribute('disabled')).toBe(true);
 			await user.click(within(atHome()).getByRole('button', { name: 'Already at home' }));
 			await user.click(screen.getByRole('checkbox', { name: 'Salt' }));
-			expect(rowNames('Already at home')).toEqual(['Rice', 'Salt+']);
+			expect(itemNames('Already at home')).toEqual(['Rice', 'Salt+']);
 			expect(sent(fetch).body).toEqual({ action: 'check', key: 'salt', checked: true });
 			expect(screen.getByRole('button', { name: 'Remove checked' }).hasAttribute('disabled')).toBe(false);
 			expect(screen.getByText('3 of 3 left to buy')).toBeTruthy();
 
 			await user.click(screen.getByRole('switch', { name: 'Hide checked' }));
-			expect(rowNames('Already at home')).toEqual(['Rice']);
+			expect(itemNames('Already at home')).toEqual(['Rice']);
 			await user.click(screen.getByRole('button', { name: 'Remove checked' }));
 			const dialog = await screen.findByRole('alertdialog', { name: 'Remove the checked items you added by hand?' });
 			expect(

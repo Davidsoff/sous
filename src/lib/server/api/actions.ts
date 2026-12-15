@@ -59,7 +59,7 @@ const SHOPPING_ACTIONS = [
 	'add-items',
 	'update',
 	'remove',
-	'remove-items',
+	'remove-loose-item',
 	'check',
 	'move-to-aisle',
 	'clear',
@@ -90,7 +90,7 @@ export async function shoppingAction(store: RecipeStore, author: Author, body: B
 		case 'remove': {
 			return removeEntry(store, author, integer(body, 'index'));
 		}
-		case 'remove-items': {
+		case 'remove-loose-item': {
 			return removeLooseItem(store, author, itemKey(body));
 		}
 		case 'check': {

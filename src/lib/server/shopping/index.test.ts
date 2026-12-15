@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ShoppingItem, ShoppingView } from '../../cooklang/shopping-view';
-import { holdFirstRead, seededStore } from '../services/test-store';
+import { holdRead, seededStore } from '../services/test-store';
 import type { RecipeStore } from '../store';
 import { alice, git } from '../test-helpers';
 import {
@@ -70,7 +70,7 @@ describe('every change returns the view under the same lock', () => {
 	it('returns the list as it was after the change, without a later change of another user', async () => {
 		const store = await setup({ '.shopping-list': 'apples\n' });
 		// A check-off reads the list once to find the shopping item, so the second read is the first read of its view.
-		const { reached, release } = holdFirstRead(store, '.shopping-list', 1);
+		const { reached, release } = holdRead(store, '.shopping-list', 1);
 		const first = check(store, alice, 'apples');
 		await reached;
 		const second = uncheck(store, bob, 'apples');
@@ -106,7 +106,7 @@ describe('every change returns the view under the same lock', () => {
 
 	it('keeps both of two additions made at the same time', async () => {
 		const store = await setup({ '.shopping-list': '' });
-		const { reached, release } = holdFirstRead(store, '.shopping-list');
+		const { reached, release } = holdRead(store, '.shopping-list');
 		const first = addLooseItems(store, alice, ['apples']);
 		await reached;
 		const second = addLooseItems(store, bob, ['bananas']);
@@ -273,9 +273,18 @@ describe('list entries', () => {
 		expect(await store.readData('.shopping-list')).toBe('butter\n');
 	});
 
-	it('refuses to remove a shopping item that has no loose item or is no longer on the list', async () => {
+	it('refuses to remove the loose items of a shopping item that has none left', async () => {
 		const store = await setup({ '.shopping-list': './Pasta\nmilk\n' });
-		for (const key of ['zucchini', 'eggs', 'Milk', ' milk', '']) {
+		await expect(removeLooseItem(store, alice, 'zucchini')).rejects.toMatchObject({
+			message: 'Nothing added by hand is left for zucchini',
+			status: 409
+		});
+		expect(await store.readData('.shopping-list')).toBe('./Pasta\nmilk\n');
+	});
+
+	it('refuses to remove a shopping item that is no longer on the list', async () => {
+		const store = await setup({ '.shopping-list': './Pasta\nmilk\n' });
+		for (const key of ['eggs', 'Milk', ' milk', '']) {
 			await expect(removeLooseItem(store, alice, key)).rejects.toMatchObject({
 				message: 'That item is no longer on the list',
 				status: 404

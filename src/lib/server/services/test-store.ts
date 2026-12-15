@@ -28,8 +28,9 @@ export async function seededStore(files: Record<string, string>): Promise<{ stor
 	};
 }
 
-// A barrier: the first read of `file` after `skip` reads returns only after release(), so a second caller can try to read the old text.
-export function holdFirstRead(store: RecipeStore, file: string, skip = 0): { reached: Promise<void>; release: () => void } {
+// A barrier: the read of `file` after `skip` earlier reads of it waits for release().
+// Meanwhile a second caller can try to read the old text.
+export function holdRead(store: RecipeStore, file: string, skip = 0): { reached: Promise<void>; release: () => void } {
 	let release!: () => void;
 	let reach!: () => void;
 	const gate = new Promise<void>((resolve) => (release = resolve));
