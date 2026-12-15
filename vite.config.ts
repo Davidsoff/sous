@@ -29,9 +29,18 @@ export default defineConfig({
 				functions: 97,
 				lines: 97,
 				// Browser helpers, rune files included.
-				'src/lib/ui/**/*.ts': { perFile: true, statements: 100, branches: 100, functions: 100, lines: 100 }
+				'src/lib/ui/**/*.ts': { perFile: true, statements: 100, branches: 100, functions: 100, lines: 100 },
+				// The route handlers: each file needs full coverage.
+				'src/routes/**/*.ts': { 100: true, perFile: true }
 			},
-			exclude: ['**/*.test.ts', 'src/**/test-*.ts', '**/fixtures/**', 'src/lib/**/types.ts', 'src/routes/**/$types.d.ts']
+			exclude: [
+				'**/*.test.ts',
+				'src/**/test-*.ts',
+				'**/fixtures/**',
+				'src/routes/**/fixtures.ts',
+				'src/lib/**/types.ts',
+				'src/routes/**/$types.d.ts'
+			]
 		},
 		projects: [
 			{

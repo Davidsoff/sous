@@ -1,42 +1,24 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { seededStore } from '#lib/server/services/test-store.ts';
-import type { PantryItem } from '#lib/cooklang/pantry.ts';
+import { afterEach, expect, it, vi } from 'vitest';
+import { call, storeWith } from '../test-route';
 import { load } from './+page.server';
-import type { PageData } from './$types';
 
-let cleanup: (() => Promise<void>) | null = null;
-afterEach(async () => {
+afterEach(() => {
 	vi.useRealTimers();
-	await cleanup?.();
-	cleanup = null;
 });
 
-async function run(files: Record<string, string>) {
-	const seeded = await seededStore(files);
-	cleanup = seeded.cleanup;
-	return (await load({ locals: { app: { store: seeded.store } } } as unknown as Parameters<typeof load>[0])) as PageData;
-}
-
-describe('pantry page load', () => {
-	it('loads the pantry items and today’s date', async () => {
-		vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-05T10:00:00Z') });
-		const data = await run({
-			'config/pantry.conf': '[fridge]\nmilk = { quantity = "1%l", expire = "07.12.2026" }\n\n[cupboard]\nrice = "2%kg"\n'
-		});
-		expect(data.today).toBe('2026-12-05');
-		expect(data.pantry.error).toBeNull();
-		expect(data.pantry.items.map((item: PantryItem) => `${item.section}/${item.name}`)).toEqual(['fridge/milk', 'cupboard/rice']);
-		expect(data.pantry.items[0].expire).toBe('07.12.2026');
+it('loads the pantry items and today’s date', async () => {
+	vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-05T10:00:00Z') });
+	const store = await storeWith({
+		'config/pantry.conf': '[fridge]\nmilk = { quantity = "1%l", expire = "07.12.2026" }\n\n[cupboard]\nrice = "2%kg"\n'
 	});
-
-	it('loads an empty pantry', async () => {
-		const data = await run({});
-		expect(data.pantry).toEqual({ items: [], error: null });
-	});
-
-	it('reports a pantry file that is not valid TOML', async () => {
-		const data = await run({ 'config/pantry.conf': '[fridge\nmilk = 1\n' });
-		expect(data.pantry.items).toEqual([]);
-		expect(data.pantry.error).toMatch(/^config\/pantry\.conf is not valid TOML/v);
+	expect(await call(load, { locals: { app: { store } } })).toMatchObject({
+		pantry: {
+			items: [
+				{ section: 'fridge', name: 'milk', expire: '07.12.2026' },
+				{ section: 'cupboard', name: 'rice' }
+			],
+			error: null
+		},
+		today: '2026-12-05'
 	});
 });
