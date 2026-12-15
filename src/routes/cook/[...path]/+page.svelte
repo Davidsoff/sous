@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { inBackground } from '#lib/ui/background.ts';
 	import { onMount } from 'svelte';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Checkbox, CheckboxIndicator, type CheckedState } from '@ui-sdk/svelte/checkbox';
@@ -80,7 +81,7 @@
 	function startTimer(piece: TimerPiece) {
 		if (!isAskedPermission) {
 			isAskedPermission = true;
-			void askNotificationPermission(browserAlarmEnv());
+			inBackground(askNotificationPermission(browserAlarmEnv()));
 		}
 		const label = timerName(piece.name, piece.label, current + 1);
 		timers.start(label, piece.seconds ?? 0);

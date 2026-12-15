@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { inBackground } from '#lib/ui/background.ts';
 	import { onMount } from 'svelte';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldLabel } from '@ui-sdk/svelte/field';
@@ -66,7 +67,7 @@
 
 	function run(action: string, item: PantryItem) {
 		if (action === 'edit') openEditor(item);
-		else if (action === 'delete') void remove(item);
+		else if (action === 'delete') inBackground(remove(item));
 	}
 </script>
 

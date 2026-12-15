@@ -126,6 +126,7 @@ export function startAutoRefresh(options: AutoRefreshOptions): () => void {
 	};
 	const tick = () => {
 		if (isRunning || document_.visibilityState !== 'visible' || options.busy()) return;
+		// eslint-disable-next-line @typescript-eslint/no-floating-promises -- run() passes every refresh failure to options.onError
 		void run();
 	};
 	const timer = setInterval(tick, options.interval ?? 30_000);

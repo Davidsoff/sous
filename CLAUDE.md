@@ -91,6 +91,11 @@ The vitest coverage thresholds are 97% for statements, functions and lines, and 
 - **ESLint decisions.**
   - The core `no-useless-escape` allows `\&`. A lone `&` in a `v`-flag character class needs the escape, because TypeScript reports error TS1508 for it.
   - `regexp/no-useless-escape` is on. It is off only for `src/lib/v-flag-regex.test.ts`, which tests that escape.
+  - `@typescript-eslint/no-floating-promises` has `ignoreVoid: false`, so `void task()` is an error. Use one of these:
+    - `await` the promise.
+    - In a component or a page, call `inBackground(task())` from `#lib/ui/background.ts`. If the task fails, it shows an error toast.
+    - Write `void task().catch(handler)` with a handler that reports the error.
+    - If the function catches all of its errors, write a disable comment that names where the errors go.
   - `no-restricted-syntax` lets `src/lib/cooklang/shopping-view.ts` export types only.
   - typescript-eslint cannot read named exports of `.svelte` files. For this reason, `createConfirmDialog` is in `confirm-dialog.svelte.ts` and the icon paths are in `icon-paths.ts`.
 - **Regex timing tests.** To test that a regex runs in linear time, call `expectLinear(run, size?, label?)` from `src/test/linear.ts`.
@@ -118,6 +123,7 @@ This section is the only source of git authority for agents in the code reposito
 | A subagent with a git task from its skill (an implementer or a merger under `/implement-spec`) | It does only that task: it commits on the branch of its own worktree, or it merges into the integration branch. It does not push.                                                                |
 | Any other subagent                                                                             | It does not change git state. The coordinating session commits its work.                                                                                                                         |
 
+- Under `/implement-spec`, make each implementer worktree with `scripts/worktree.sh <new branch> <integration branch>`. It starts from the current tip of the integration branch, installs `node_modules`, links `.tools` and prints the path. It does not claim the bead.
 - A cloud session also has a Stop hook from the cloud environment, outside the code repository. When the tree has changes, the hook asks the session to commit and push. The table above gives the branch.
 - Issues are beads (`bd`). The SessionStart hook (`scripts/session-start.sh`) prepares the beads database. Then it runs `bd prime`, which prints `.beads/PRIME.md`.
 - Beads travel between clones only in `.beads/issues.jsonl`. `bd` exports this file after each change. Commit the export with the work.

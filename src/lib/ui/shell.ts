@@ -128,6 +128,7 @@ export function watchSync(env: SyncWatchEnvironment, initial: SyncState, onChang
 		if (isStopped || loading) return;
 		clear();
 		loading = true;
+		// eslint-disable-next-line @typescript-eslint/no-floating-promises -- poll() catches a failed check and logs a failed schedule
 		void poll();
 	}
 

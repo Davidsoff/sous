@@ -5,7 +5,11 @@ import { messageFor, statusFor } from '#lib/server/errors.ts';
 
 export const init: ServerInit = async () => {
 	await appContext();
-	process.on('sveltekit:shutdown', () => void shutdown());
+	process.on('sveltekit:shutdown', () => {
+		void shutdown().catch((error: unknown) => {
+			console.error('Sous could not shut down cleanly:', error);
+		});
+	});
 };
 
 export const handle: Handle = async ({ event, resolve }) => {

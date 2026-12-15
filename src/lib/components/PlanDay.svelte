@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { inBackground } from '../ui/background';
 	import type { DialogController } from '@ui-sdk/svelte/dialog';
 	import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/svelte/menu';
 	import AddMealDialog from './AddMealDialog.svelte';
@@ -98,13 +99,23 @@
 									</MenuItem>
 								{/if}
 								<MenuItem
-									onSelect={() =>
-										void mover.open({ payload: { ref: { date: day.date, meal: m, entry: e }, title: entry.title, label: meal.label } })}
+									onSelect={() => {
+										inBackground(
+											mover.open({ payload: { ref: { date: day.date, meal: m, entry: e }, title: entry.title, label: meal.label } })
+										);
+									}}
 								>
 									Move to another day…
 								</MenuItem>
 								<MenuSeparator />
-								<MenuItem destructive onSelect={() => void remove(entry, m, e)}>Remove</MenuItem>
+								<MenuItem
+									destructive
+									onSelect={() => {
+										inBackground(remove(entry, m, e));
+									}}
+								>
+									Remove
+								</MenuItem>
 							</MenuContent>
 						</Menu>
 					</li>

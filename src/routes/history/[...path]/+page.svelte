@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { inBackground } from '#lib/ui/background.ts';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Listbox, ListboxItem } from '@ui-sdk/svelte/listbox';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
@@ -94,7 +95,13 @@
 	/>
 {:else}
 	<div class="layout">
-		<Listbox aria-label="Versions" value={selected} onValueChange={(value: string | null) => void choose(value)}>
+		<Listbox
+			aria-label="Versions"
+			value={selected}
+			onValueChange={(value: string | null) => {
+				inBackground(choose(value));
+			}}
+		>
 			{#each data.history as item, index (item.hash)}
 				<ListboxItem value={item.hash}>
 					<span class="message">{item.message || 'No message'}</span>
@@ -122,7 +129,15 @@
 					{#if isCurrent}
 						<p class="hint">This is the current version.</p>
 					{:else}
-						<Button data-variant="solid" onclick={() => void restore()} disabled={isRestoring}>Restore this version</Button>
+						<Button
+							data-variant="solid"
+							onclick={() => {
+								inBackground(restore());
+							}}
+							disabled={isRestoring}
+						>
+							Restore this version
+						</Button>
 					{/if}
 				</header>
 
