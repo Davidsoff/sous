@@ -34,7 +34,8 @@ test('an empty report has no tests to keep and no redundant tests', () => {
 	expect(analyse({ stryker: { schemaVersion: '2', thresholds: { high: 90, low: 80 }, files: {} } })).toEqual({
 		keep: [],
 		redundant: [],
-		text: 'Redundancy report: 0 tests, 0 to keep, 0 redundant. Redundant tests with no fact: 0.\n'
+		unmeasured: [],
+		text: 'Redundancy report: 0 tests, 0 to keep, 0 redundant, 0 with no measured code in its module. Redundant tests with no fact: 0.\n'
 	});
 });
 
@@ -165,12 +166,13 @@ test('the files of one route folder are one module, without the route folders in
 	const coverage = {
 		tests: [
 			coversEach(`${recipe}page.svelte.test.ts > shows the recipe`, [`${recipe}+page.svelte`, `${recipe}PlanDialog.svelte`]),
-			coversEach('src/routes/page.svelte.test.ts > shows the library', [`${recipe}PlanDialog.svelte`])
+			coversEach('src/routes/page.svelte.test.ts > shows the library', [`${recipe}PlanDialog.svelte`]),
+			coversEach('src/routes/layout.svelte.test.ts > shows the menu', ['src/routes/+layout.svelte'])
 		]
 	};
 	expect(analyse({ coverage }).text).toBe(
 		[
-			'Redundancy report: 2 tests, 1 to keep, 1 redundant. Redundant tests with no fact: 1.',
+			'Redundancy report: 3 tests, 2 to keep, 1 redundant, 0 with no measured code in its module. Redundant tests with no fact: 1.',
 			'',
 			'src/routes/page.svelte.test.ts > shows the library',
 			'  It kills no mutant and covers no measured code in its module src/routes/*. Check what it tests before you delete it.',
@@ -217,7 +219,7 @@ test('the text names each redundant test, its module, the number of its facts by
 	};
 	expect(analyse({ stryker, coverage }).text).toBe(
 		[
-			'Redundancy report: 5 tests, 2 to keep, 3 redundant. Redundant tests with no fact: 1.',
+			'Redundancy report: 5 tests, 2 to keep, 3 redundant, 0 with no measured code in its module. Redundant tests with no fact: 1.',
 			'',
 			'src/lib/sum.test.ts > adds one',
 			'  Kept tests of its module src/lib/sum.* have all its facts (kills: 1): src/lib/sum.test.ts > adds',
@@ -257,5 +259,28 @@ test('the facts of a test in both reports add up', () => {
 	expect(analyse({ stryker, coverage })).toMatchObject({
 		keep: [addsAgain],
 		redundant: [{ file: 'src/lib/sum.test.ts', name: 'adds', coveredBy: [addsAgain] }]
+	});
+});
+
+test('a test whose module has no measured code is neither kept nor redundant, because no report can give it a fact', () => {
+	// src/manifest.test.ts checks static files. No report names a source file of its module src/manifest.*.
+	const stryker = strykerReport(
+		{ 'src/lib/sum.test.ts': ['adds', 'adds again'], 'src/manifest.test.ts': ['names the app'] },
+		{ 'src/lib/sum.ts': [['src/lib/sum.test.ts > adds', 'src/lib/sum.test.ts > adds again']] }
+	);
+	const coverage = { tests: [covers('src/manifest.test.ts > names the app', 'src/lib/sum.ts', { statements: [0] })] };
+	expect(analyse({ stryker, coverage })).toEqual({
+		keep: [{ file: 'src/lib/sum.test.ts', name: 'adds' }],
+		redundant: [{ file: 'src/lib/sum.test.ts', name: 'adds again', coveredBy: [{ file: 'src/lib/sum.test.ts', name: 'adds' }] }],
+		unmeasured: [{ file: 'src/manifest.test.ts', name: 'names the app' }],
+		text: [
+			'Redundancy report: 3 tests, 1 to keep, 1 redundant, 1 with no measured code in its module. Redundant tests with no fact: 0.',
+			'',
+			'src/lib/sum.test.ts > adds again',
+			'  Kept tests of its module src/lib/sum.* have all its facts (kills: 1): src/lib/sum.test.ts > adds',
+			'src/manifest.test.ts > names the app',
+			'  Its module src/manifest.* has no measured code (no mutant and no covered code), so no report can check it. Keep it.',
+			''
+		].join('\n')
 	});
 });

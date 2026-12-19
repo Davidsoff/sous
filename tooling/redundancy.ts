@@ -13,6 +13,8 @@ interface RedundantTest extends TestName {
 export interface RedundancyReport {
 	keep: TestName[];
 	redundant: RedundantTest[];
+	// The tests of a module with no mutant and no covered code, for example a test of a static file. No report can check them.
+	unmeasured: TestName[];
 	text: string;
 }
 
@@ -165,11 +167,12 @@ interface Analysis {
 	tests: TestFacts[];
 	keep: TestFacts[];
 	redundant: TestFacts[];
+	unmeasured: TestFacts[];
 	coveredBy: (test: TestFacts) => TestFacts[];
 	moduleOf: ModuleOf;
 }
 
-function format({ tests, keep, redundant, coveredBy, moduleOf }: Analysis) {
+function format({ tests, keep, redundant, unmeasured, coveredBy, moduleOf }: Analysis) {
 	const noFact = redundant.filter((test) => test.facts.size === 0).length;
 	const count = (items: unknown[]) => String(items.length);
 	const reasons = redundant.flatMap((test) => {
@@ -182,12 +185,24 @@ function format({ tests, keep, redundant, coveredBy, moduleOf }: Analysis) {
 						.join('; ')}`;
 		return [label(test), reason];
 	});
+	const unchecked = unmeasured.flatMap((test) => {
+		return [
+			label(test),
+			`  Its module ${moduleOf(test.file)} has no measured code (no mutant and no covered code), so no report can check it. Keep it.`
+		];
+	});
 	return [
-		`Redundancy report: ${count(tests)} tests, ${count(keep)} to keep, ${count(redundant)} redundant. Redundant tests with no fact: ${String(noFact)}.`,
-		...(redundant.length > 0 ? [''] : []),
+		`Redundancy report: ${count(tests)} tests, ${count(keep)} to keep, ${count(redundant)} redundant, ${count(unmeasured)} with no measured code in its module. Redundant tests with no fact: ${String(noFact)}.`,
+		...(reasons.length + unchecked.length > 0 ? [''] : []),
 		...reasons,
+		...unchecked,
 		''
 	].join('\n');
+}
+
+// Every source file that a report names: a file with a mutant or with code that a test covers.
+function sourcesOf({ stryker, coverage }: ReportSources) {
+	return [...Object.keys(stryker?.files ?? {}), ...(coverage?.tests ?? []).flatMap(({ covered }) => Object.keys(covered))];
 }
 
 // Every source and test file that a report names.
@@ -204,7 +219,10 @@ export function analyse(sources: ReportSources): RedundancyReport {
 	const moduleOf = modules(filesOf(sources));
 	if (sources.stryker !== undefined) strykerFacts(byKey, sources.stryker, moduleOf);
 	if (sources.coverage !== undefined) coverageFacts(byKey, sources.coverage, moduleOf);
-	const tests = byKey.values().toArray();
+	const all = byKey.values().toArray();
+	const measured = new Set(sourcesOf(sources).map((file) => moduleOf(file)));
+	const tests = all.filter((test) => measured.has(moduleOf(test.file)));
+	const unmeasured = all.filter((test) => !measured.has(moduleOf(test.file))).toSorted(byFileAndName);
 	const kept = cover(tests, new Set(tests.filter((test) => isAgentTest(test))));
 	const keep = tests.filter((test) => kept.has(test)).toSorted(byFileAndName);
 	const redundant = tests.filter((test) => !kept.has(test)).toSorted(byFileAndName);
@@ -212,6 +230,7 @@ export function analyse(sources: ReportSources): RedundancyReport {
 	return {
 		keep: keep.map((test) => name(test)),
 		redundant: redundant.map((test) => ({ ...name(test), coveredBy: coveredByKept(test).map((other) => name(other)) })),
-		text: format({ tests, keep, redundant, coveredBy: coveredByKept, moduleOf })
+		unmeasured: unmeasured.map((test) => name(test)),
+		text: format({ tests: all, keep, redundant, unmeasured, coveredBy: coveredByKept, moduleOf })
 	};
 }
