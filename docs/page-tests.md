@@ -10,7 +10,8 @@ This file tells you how to write the component tests and the agent tests of a pa
 
 Do not add stubs in test files. Ask for a change to the setup file instead.
 
-- Give each page and each component an agent test. Put `page.agent.svelte.test.ts` (one `createAgent` per file) next to the `+page.svelte` of the route, and `Thing.agent.svelte.test.ts` next to a component.
+- Give each page and each component an agent test. Put `page.agent.svelte.test.ts` (one `createAgent` per file) next to the `+page.svelte` of the route, and `Thing.agent.svelte.test.ts` next to a component. A layout gets `layout.agent.svelte.test.ts`.
+- A component that shows no control and no text, for example `Icon`, gets no agent test. The agent snapshot of it is always empty. Give it a component test.
 - Add a wiring test (`page.svelte.test.ts`) or a component test (`Thing.svelte.test.ts`) only where it covers code that the agent test does not. An example is an error state that the agent cannot reach. Put the checks of the same state in one test.
 - Render a page with all its props, or the type check fails. Use `render(Page, { data, params, form: undefined } as unknown as PageProps)` with `PageProps` from `./$types` (see `src/routes/recipes/[...path]/page.svelte.test.ts`).
 - Mock navigation and the network, never the server. Mock `#lib/ui/kit.ts` (the mock also covers relative imports of it), and mock `fetch` with `vi.stubGlobal`.
