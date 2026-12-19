@@ -29,7 +29,7 @@
 		<ComboboxContent>
 			<ComboboxEmpty>
 				{#snippet children(state)}
-					{#if state.empty}New {noun} “{state.query}”{/if}
+					New {noun} “{state.query}”
 				{/snippet}
 			</ComboboxEmpty>
 			<ComboboxList>

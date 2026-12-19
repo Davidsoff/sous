@@ -5,6 +5,7 @@ import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { generateText, type LanguageModel } from 'ai';
 import { ConfigError, type LlmConfig } from '../config';
 import { parseRecipe, parserErrors } from '../cooklang/parse';
+import { errorMessage } from '../errors';
 import { ImportError } from './errors';
 
 // Providers with a default address; any other OpenAI-compatible server works with `LLM_BASE_URL`.
@@ -120,7 +121,7 @@ export async function askForCooklang(
 		try {
 			result = await generateText({ model, instructions: INSTRUCTIONS, messages, maxOutputTokens, abortSignal });
 		} catch (error) {
-			throw new ImportError(`The AI model could not be reached: ${error instanceof Error ? error.message : String(error)}`, 502, {
+			throw new ImportError(`The AI model could not be reached: ${errorMessage(error)}`, 502, {
 				cause: error
 			});
 		}

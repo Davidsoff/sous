@@ -3,7 +3,7 @@ import { appendFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } fro
 import nodePath from 'node:path';
 import type { ParsedRecipe, RecipeSummary } from '../cooklang/types';
 import { parseRecipe } from './cooklang/parse';
-import { messageFor } from './errors';
+import { errorMessage, messageFor } from './errors';
 import { GitRepository, type Author, type LogEntry } from './git';
 import { baseName, folderOf, IMAGE_EXTENSIONS, recipeFile, recipePath, SHOPPING_CHECKED, type ImageExtension } from './paths';
 import { encodePath, summarize } from './summary';
@@ -21,7 +21,7 @@ async function settle(promise: Promise<unknown>): Promise<void> {
 	}
 }
 
-export class Mutex {
+class Mutex {
 	private last: Promise<unknown> = Promise.resolve();
 
 	run<T>(function_: () => Promise<T>): Promise<T> {
@@ -510,7 +510,7 @@ export class RecipeStore {
 			this.status.lastSync = now.toISOString();
 			this.status.lastError = null;
 		} catch (error) {
-			this.status.lastError = error instanceof Error ? error.message : String(error);
+			this.status.lastError = errorMessage(error);
 		} finally {
 			this.status.syncing = false;
 		}

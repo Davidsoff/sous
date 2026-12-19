@@ -28,9 +28,7 @@
 	let revision = $state<Revision | null>(null);
 	let loadError = $state<string | null>(null);
 	let isRestoring = $state(false);
-	const entry = $derived(data.history.find((item) => item.hash === selected) ?? null);
-	const changes = $derived(revision ? lineDiff(revision.text, data.text) : []);
-	const isCurrent = $derived(revision !== null && revision.text === data.text);
+	const entry = $derived(data.history.find((item) => item.hash === selected));
 	const confirmRestore = createConfirmDialog();
 
 	async function choose(hash: string | null) {
@@ -50,9 +48,7 @@
 		else loadError = message;
 	}
 
-	async function restore() {
-		if (!revision) return;
-		const { hash, text } = revision;
+	async function restore({ hash, text }: Revision) {
 		const isYes = await confirmRestore({
 			title: `Restore ${data.title} to this version?`,
 			description: 'The recipe’s text is replaced with this version and saved as a new change. The current text stays in the history.',
@@ -121,18 +117,19 @@
 			{:else if !revision || !entry}
 				<p class="hint">Loading version…</p>
 			{:else}
+				{@const version = revision}
 				<header class="version-header">
 					<div>
 						<h2>{entry.message || 'No message'}</h2>
 						<p class="hint">Version {shortHash(entry.hash)} by {entry.author}, {absoluteTime(entry.date)}</p>
 					</div>
-					{#if isCurrent}
+					{#if version.text === data.text}
 						<p class="hint">This is the current version.</p>
 					{:else}
 						<Button
 							data-variant="solid"
 							onclick={() => {
-								inBackground(restore(), `Couldn’t restore ${data.title}`);
+								inBackground(restore(version), `Couldn’t restore ${data.title}`);
 							}}
 							disabled={isRestoring}
 						>
@@ -142,10 +139,10 @@
 				</header>
 
 				<h3>Changes since this version</h3>
-				<RecipeDiff lines={changes} label="Changes since version {shortHash(entry.hash)}" />
+				<RecipeDiff lines={lineDiff(version.text, data.text)} label="Changes since version {shortHash(entry.hash)}" />
 
 				<h3>This version</h3>
-				<RecipeBody recipe={revision.parsed} />
+				<RecipeBody recipe={version.parsed} />
 			{/if}
 		</section>
 	</div>

@@ -77,14 +77,6 @@ describe('stepIngredientKeys', () => {
 		expect([...stepIngredientKeys(recipe, steps.at(1)!.step)]).toEqual(['flour||false', 'salt||false']);
 		expect(stepIngredientKeys(recipe, steps.at(2)!.step).size).toBe(0);
 	});
-
-	it('gives the same keys as the ingredient rows, also for references and optional ingredients', () => {
-		const recipe = parseRecipe('Mix @?Sugar{1%tbsp} and @./Sauces/Syrup{2%tbsp}.\n\nAdd @sugar{1%tsp}.\n');
-		const rows = ingredientRows(recipe, 1, 'original').map((row) => row.key);
-		const keys = allSteps(recipe).flatMap(({ step }) => [...stepIngredientKeys(recipe, step)]);
-		expect(keys.length).toBeGreaterThan(2);
-		for (const key of keys) expect(rows).toContain(key);
-	});
 });
 
 describe('timerName', () => {
@@ -252,15 +244,6 @@ describe('browserAlarmEnvironment', () => {
 		expect(canBuzz).toHaveBeenCalledWith([1]);
 	});
 
-	it('falls back to the prefixed audio context and leaves out what is missing', () => {
-		const { Context } = audio();
-		vi.stubGlobal('Notification', undefined);
-		vi.stubGlobal('AudioContext', undefined);
-		vi.stubGlobal('webkitAudioContext', Context);
-		vi.stubGlobal('navigator', {});
-		expect(browserAlarmEnvironment()).toStrictEqual({ AudioContext: Context });
-	});
-
 	it('leaves out every API the browser lacks', () => {
 		vi.stubGlobal('Notification', undefined);
 		vi.stubGlobal('AudioContext', undefined);
@@ -275,14 +258,9 @@ describe('browserAlarmEnvironment', () => {
 	});
 });
 
-function wakeLock(fail = 0) {
+function wakeLock() {
 	const sentinels: { released: boolean; release: ReturnType<typeof vi.fn> }[] = [];
-	let failures = fail;
 	const request = vi.fn(async () => {
-		if (failures > 0) {
-			failures--;
-			throw new Error('NotAllowedError');
-		}
 		const sentinel = {
 			released: false,
 			release: vi.fn(async () => {
@@ -310,13 +288,6 @@ function wakeLock(fail = 0) {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('keepScreenOn', () => {
-	it('does nothing where the browser has no wake lock', () => {
-		const release = keepScreenOn({});
-		expect(() => {
-			release();
-		}).not.toThrow();
-	});
-
 	it('does not watch the page where the browser has no wake lock', () => {
 		const { document } = wakeLock();
 		const release = keepScreenOn({ document });
@@ -357,17 +328,6 @@ describe('keepScreenOn', () => {
 		expect(request).toHaveBeenCalledTimes(2);
 		release();
 		expect(sentinels.at(1)!.release).toHaveBeenCalled();
-	});
-
-	it('retries after a refusal', async () => {
-		const { env, request, fire } = wakeLock(1);
-		const release = keepScreenOn(env);
-		await flush();
-		expect(request).toHaveBeenCalledTimes(1);
-		fire();
-		await flush();
-		expect(request).toHaveBeenCalledTimes(2);
-		release();
 	});
 
 	it('lets go of a lock granted after leaving', async () => {

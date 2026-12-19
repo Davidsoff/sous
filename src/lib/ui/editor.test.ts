@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { insertSnippet, NEW_RECIPE } from './editor';
+import { insertSnippet } from './editor';
 
 function apply(text: string, selection: string | null, kind: Parameters<typeof insertSnippet>[3]) {
 	const start = text.indexOf(selection ?? '|');
@@ -35,9 +35,5 @@ describe('insertSnippet', () => {
 		expect(apply('Step one.\n\n|\n\nStep two.', null, 'note').text).toBe('Step one.\n\n> Note\n\nStep two.');
 		const titled = apply('Intro\nDough', 'Dough', 'section');
 		expect(titled).toMatchObject({ text: 'Intro\n\n== Dough ==', selected: '== Dough ==' });
-	});
-
-	it('has a starter recipe', () => {
-		expect(NEW_RECIPE).toContain('@flour{250%g}');
 	});
 });

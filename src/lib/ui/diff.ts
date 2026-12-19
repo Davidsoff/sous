@@ -1,3 +1,5 @@
+import { defined } from '../cooklang/defined';
+
 type DiffKind = 'same' | 'added' | 'removed';
 
 export interface DiffLine {
@@ -19,7 +21,7 @@ export function lineDiff(before: string, after: string): DiffLine[] {
 	const b = splitLines(after);
 	const width = b.length + 1;
 	const lengths = new Uint32Array((a.length + 1) * width);
-	const length = (index: number, index_: number) => lengths.at(index * width + index_) ?? 0;
+	const length = (index: number, index_: number) => defined(lengths.at(index * width + index_));
 	for (let index = a.length - 1; index >= 0; index--) {
 		for (let index_ = b.length - 1; index_ >= 0; index_--) {
 			lengths[index * width + index_] =
@@ -29,9 +31,10 @@ export function lineDiff(before: string, after: string): DiffLine[] {
 	const result: DiffLine[] = [];
 	let index = 0;
 	let index_ = 0;
-	while (index < a.length && index_ < b.length) {
-		const left = a.at(index) ?? '';
-		const right = b.at(index_) ?? '';
+	for (;;) {
+		const left = a.at(index);
+		const right = b.at(index_);
+		if (left === undefined || right === undefined) break;
 		if (left === right) {
 			result.push({ kind: 'same', text: left, before: index + 1, after: index_ + 1 });
 			index++;

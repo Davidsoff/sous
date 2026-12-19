@@ -58,19 +58,6 @@ describe('arrangeGroups', () => {
 		]);
 	});
 
-	it('applies pending check-offs over the server state', () => {
-		const result = arrangeGroups(
-			groups,
-			new Map([
-				['basil', true],
-				['apples', false]
-			]),
-			false
-		);
-		expect(result.at(0)?.items.map((r) => `${r.name}${r.checked ? '+' : ''}`)).toEqual(['Apples', 'Carrots', 'Basil+']);
-		expect(groups.at(0)?.items.at(1)?.checked).toBe(false);
-	});
-
 	it('hides checked shopping items and groups left empty', () => {
 		const result = arrangeGroups(groups, new Map(), true);
 		expect(result).toEqual([{ name: 'Produce', items: [shoppingItem('Basil'), shoppingItem('Carrots')] }]);

@@ -1,5 +1,6 @@
 import { assignAisle, normalizeName, parseAisle, serializeAisle, type AisleCategory } from '../../cooklang/aisle';
 import { parsePantry, serializePantry, type PantryItem } from '../../cooklang/pantry';
+import { errorMessage } from '../errors';
 import type { Author } from '../git';
 import { InputError } from '../input';
 import { AISLE_FILE, PANTRY_FILE } from '../paths';
@@ -11,7 +12,7 @@ function pantryFrom(text: string): { items: PantryItem[]; error: string | null }
 	} catch (error) {
 		return {
 			items: [],
-			error: `${PANTRY_FILE} is not valid TOML: ${error instanceof Error ? error.message.split('\n', 1)[0] : String(error)}`
+			error: `${PANTRY_FILE} is not valid TOML: ${errorMessage(error).split('\n', 1)[0]}`
 		};
 	}
 }

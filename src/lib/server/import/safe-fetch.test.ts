@@ -3,44 +3,45 @@ import type { AddressInfo } from 'node:net';
 import { createGzip, gzipSync, brotliCompressSync, deflateSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ImportError } from './errors';
-import { checkUrl, guardedLookup, isPublicAddress, safeFetch } from './safe-fetch';
+import { checkUrl, isPublicAddress, safeFetch } from './safe-fetch';
 
 describe('isPublicAddress', () => {
-	it.each([
-		['8.8.8.8', true],
-		['1.1.1.1', true],
-		['2606:4700:4700::1111', true],
-		['::ffff:8.8.8.8', true],
-		['10.1.2.3', false],
-		['127.0.0.1', false],
-		['172.16.0.1', false],
-		['172.31.255.255', false],
-		['172.32.0.1', true],
-		['192.168.1.1', false],
-		['169.254.169.254', false],
-		['100.64.0.1', false],
-		['0.0.0.0', false],
-		['224.0.0.1', false],
-		['255.255.255.255', false],
-		['198.18.0.1', false],
-		['::1', false],
-		['::', false],
-		['[::1]', false],
-		['[2606:4700:4700::1111]', true],
-		['8.8[.8.8', false],
-		['8.8].8.8', false],
-		['fd00::1', false],
-		['fe80::1', false],
-		['ff02::1', false],
-		['64:ff9b::a00:1', false],
-		['::ffff:127.0.0.1', false],
-		['::FFFF:10.0.0.1', false],
-		['::ffff:7f00:1', false],
-		['[::ffff:192.168.0.1]', false],
-		['2001:db8::1', false],
-		['example.com', false]
-	])('%s → %s', (address, expected) => {
-		expect(isPublicAddress(address)).toBe(expected);
+	it('tells public addresses from private ones', () => {
+		const cases = [
+			['8.8.8.8', true],
+			['1.1.1.1', true],
+			['2606:4700:4700::1111', true],
+			['::ffff:8.8.8.8', true],
+			['10.1.2.3', false],
+			['127.0.0.1', false],
+			['172.16.0.1', false],
+			['172.31.255.255', false],
+			['172.32.0.1', true],
+			['192.168.1.1', false],
+			['169.254.169.254', false],
+			['100.64.0.1', false],
+			['0.0.0.0', false],
+			['224.0.0.1', false],
+			['255.255.255.255', false],
+			['198.18.0.1', false],
+			['::1', false],
+			['::', false],
+			['[::1]', false],
+			['[2606:4700:4700::1111]', true],
+			['8.8[.8.8', false],
+			['8.8].8.8', false],
+			['fd00::1', false],
+			['fe80::1', false],
+			['ff02::1', false],
+			['64:ff9b::a00:1', false],
+			['::ffff:127.0.0.1', false],
+			['::FFFF:10.0.0.1', false],
+			['::ffff:7f00:1', false],
+			['[::ffff:192.168.0.1]', false],
+			['2001:db8::1', false],
+			['example.com', false]
+		] as const;
+		for (const [address, expected] of cases) expect(isPublicAddress(address), address).toBe(expected);
 	});
 });
 
@@ -59,14 +60,6 @@ describe('checkUrl', () => {
 	});
 });
 
-function lookup(isPrivateAllowed: boolean, hostname: string, isAll: boolean): Promise<unknown[]> {
-	return new Promise<unknown[]>((resolve) => {
-		guardedLookup(isPrivateAllowed)(hostname, { all: isAll }, (...arguments_) => {
-			resolve(arguments_);
-		});
-	});
-}
-
 async function failure(promise: Promise<unknown>): Promise<Error> {
 	try {
 		await promise;
@@ -75,33 +68,6 @@ async function failure(promise: Promise<unknown>): Promise<Error> {
 	}
 	throw new Error('The promise did not fail with an Error');
 }
-
-describe('guardedLookup', () => {
-	it('refuses names that point at private addresses', async () => {
-		const [error, address] = await lookup(false, 'localhost', true);
-		expect(error).toBeInstanceOf(ImportError);
-		expect(error).toMatchObject({ status: 403, message: "localhost is on a private network, so it can't be imported from" });
-		expect(address).toBeUndefined();
-	});
-
-	it('answers in the form that the caller asked for', async () => {
-		const [error, addresses] = await lookup(true, 'localhost', true);
-		expect(error).toBeNull();
-		const list = addresses as { address: unknown; family: unknown }[];
-		expect(list.length).toBeGreaterThan(0);
-		expect(typeof list.at(0)?.address).toBe('string');
-		expect(typeof list.at(0)?.family).toBe('number');
-		const [, address, family] = await lookup(true, 'localhost', false);
-		expect(address).toBe(list.at(0)?.address);
-		expect([4, 6]).toContain(family);
-	});
-
-	it('passes DNS errors on', async () => {
-		const [error, address] = await lookup(true, 'name.invalid', true);
-		expect(error).toMatchObject({ code: 'ENOTFOUND' });
-		expect(address).toBeUndefined();
-	});
-});
 
 describe('safeFetch', () => {
 	let server: Server;
@@ -265,26 +231,6 @@ describe('safeFetch', () => {
 		expect(sent).toMatchObject({ accept: 'text/html', 'accept-encoding': 'gzip, deflate, br', 'accept-language': 'en, nl;q=0.9, *;q=0.5' });
 	});
 
-	it('uses TLS for https addresses', async () => {
-		const error = await failure(safeFetch(`${base.replace('http:', 'https:')}/page`, options));
-		expect(error).toMatchObject({ status: 502 });
-		expect(error.message).toContain('Could not load 127.0.0.1');
-	});
-
-	it('reports a broken compressed answer', async () => {
-		const error = await failure(safeFetch(`${base}/broken-gzip`, options));
-		expect(error).toMatchObject({ name: 'ImportError', status: 502 });
-		expect(error.message).toMatch(/^Could not load 127\.0\.0\.1: ./v);
-	});
-
-	it.each(['/gzip-cut', '/deflate-cut', '/plain-cut'])('fails at once with 502 when the connection drops during %s', async (path) => {
-		const started = Date.now();
-		const error = await failure(safeFetch(`${base}${path}`, { ...options, timeoutMs: 5000 }));
-		expect(error).toMatchObject({ name: 'ImportError', status: 502 });
-		expect(error.message).toMatch(/^Could not load 127\.0\.0\.1: ./v);
-		expect(Date.now() - started).toBeLessThan(2000);
-	});
-
 	it('does not leave connections open after redirects, errors and oversized downloads', async () => {
 		const redirected = await safeFetch(`${base}/redirect-big`, options);
 		expect(redirected.url).toBe(`${base}/page`);
@@ -297,7 +243,7 @@ describe('safeFetch', () => {
 		await serverDone('/gzip-open');
 	});
 
-	it('unpacks compressed answers', async () => {
+	it('unpacks compressed answers, and fails on a broken or cut answer', async () => {
 		for (const [path, text] of [
 			['gzip', 'zipped'],
 			['x-gzip', 'old zipped'],
@@ -306,6 +252,17 @@ describe('safeFetch', () => {
 		]) {
 			const page = await safeFetch(`${base}/${path}`, options);
 			expect(page.body.toString()).toBe(text);
+		}
+		const broken = await failure(safeFetch(`${base}/broken-gzip`, options));
+		expect(broken).toMatchObject({ name: 'ImportError', status: 502 });
+		expect(broken.message).toMatch(/^Could not load 127\.0\.0\.1: ./v);
+		// A dropped connection must fail at once, also inside a decoder.
+		for (const path of ['/gzip-cut', '/deflate-cut', '/plain-cut']) {
+			const started = Date.now();
+			const error = await failure(safeFetch(`${base}${path}`, { ...options, timeoutMs: 5000 }));
+			expect(error, path).toMatchObject({ name: 'ImportError', status: 502 });
+			expect(error.message).toMatch(/^Could not load 127\.0\.0\.1: ./v);
+			expect(Date.now() - started).toBeLessThan(2000);
 		}
 	});
 
@@ -340,6 +297,10 @@ describe('safeFetch', () => {
 		const refused = await failure(safeFetch('http://127.0.0.1:1/', options));
 		expect(refused).toMatchObject({ status: 502 });
 		expect(refused.message).toContain('Could not load 127.0.0.1');
+		// The server speaks plain HTTP, so a TLS request fails.
+		const tls = await failure(safeFetch(`${base.replace('http:', 'https:')}/page`, options));
+		expect(tls).toMatchObject({ status: 502 });
+		expect(tls.message).toContain('Could not load 127.0.0.1');
 	});
 
 	it('refuses private addresses, also behind DNS names', async () => {

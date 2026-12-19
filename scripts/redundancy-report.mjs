@@ -1,11 +1,16 @@
-// Prints the redundancy report from the Stryker JSON report of stryker.redundancy.config.mjs.
-// It also writes the report text next to the JSON report.
-// Usage: node scripts/redundancy-report.mjs [Stryker JSON report]. npm run report:redundancy runs Stryker first.
-import { readFileSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
+// Usage: node scripts/redundancy-report.mjs [--stryker <file>] [--coverage <file>]. Prints the report and writes it to reports/redundancy/report.txt.
+// With no option, it reads the files that npm run report:redundancy makes. With one option, the report has the facts of that file only.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
 import { analyse } from '../tooling/redundancy.ts';
 
-const strykerPath = process.argv[2] ?? 'reports/redundancy/mutation.json';
-const { text } = analyse({ stryker: JSON.parse(readFileSync(strykerPath, 'utf8')) });
-writeFileSync(path.join(path.dirname(strykerPath), 'report.txt'), text);
+const { values } = parseArgs({ options: { stryker: { type: 'string' }, coverage: { type: 'string' } } });
+const paths =
+	values.stryker === undefined && values.coverage === undefined
+		? { stryker: 'reports/redundancy/mutation.json', coverage: 'reports/redundancy/coverage/per-test.json' }
+		: values;
+const read = (/** @type {string | undefined} */ file) => (file === undefined ? undefined : JSON.parse(readFileSync(file, 'utf8')));
+const { text } = analyse({ stryker: read(paths.stryker), coverage: read(paths.coverage) });
+mkdirSync('reports/redundancy', { recursive: true });
+writeFileSync('reports/redundancy/report.txt', text);
 process.stdout.write(text);

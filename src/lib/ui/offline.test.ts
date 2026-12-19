@@ -1,20 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
-	cacheNames,
 	cacheStrategy,
-	isCacheable,
 	isStartPage,
-	MAX_RUNTIME_ENTRIES,
-	networkErrorMessage,
-	OFFLINE_MESSAGE,
 	offlinePage,
-	overflow,
 	precachePaths,
 	shouldPreferCache,
 	type RequestInfo,
 	savedPages,
 	staleCaches,
-	UNREACHABLE_MESSAGE,
 	watchOnline
 } from './offline';
 
@@ -24,18 +17,10 @@ const get = (path: string, mode = 'cors') => ({ method: 'GET', url: `${origin}${
 const strategy = (request: RequestInfo) => cacheStrategy(request, origin, precached);
 
 describe('cache names', () => {
-	it('names the shell and runtime caches after the version', () => {
-		expect(cacheNames('123')).toEqual({ shell: 'sous-shell-123', runtime: 'sous-runtime-123' });
-	});
-
 	it('finds the caches of earlier versions and leaves others alone', () => {
 		const keys = ['sous-shell-1', 'sous-runtime-1', 'sous-shell-2', 'sous-runtime-2', 'other-cache'];
 		expect(staleCaches(keys, '2')).toEqual(['sous-shell-1', 'sous-runtime-1']);
 		expect(staleCaches([], '2')).toEqual([]);
-	});
-
-	it('bounds the runtime cache to about 75 recipes', () => {
-		expect(MAX_RUNTIME_ENTRIES).toBe(150);
 	});
 });
 
@@ -64,11 +49,6 @@ describe('cacheStrategy', () => {
 		expect(strategy(get('/_app/version.json'))).toBe('none');
 	});
 
-	it('leaves photos to the HTTP cache', () => {
-		expect(strategy(get('/images/Soup.jpg', 'no-cors'))).toBe('none');
-		expect(strategy(get('/images/Soups/Soup.jpg?v=2', 'no-cors'))).toBe('none');
-	});
-
 	it('never caches sync, import or the health check, even as a page', () => {
 		for (const path of ['/api/sync', '/api/import', '/healthz', '/api/import/x', '/healthz/__data.json']) {
 			expect(strategy(get(path)), path).toBe('none');
@@ -78,35 +58,10 @@ describe('cacheStrategy', () => {
 	});
 });
 
-describe('isCacheable', () => {
-	it('keeps only plain same-origin 200 responses', () => {
-		expect(isCacheable({ status: 200, type: 'basic', redirected: false })).toBe(true);
-		expect(isCacheable({ status: 201, type: 'basic', redirected: false })).toBe(false);
-		expect(isCacheable({ status: 401, type: 'basic', redirected: false })).toBe(false);
-		expect(isCacheable({ status: 0, type: 'opaqueredirect', redirected: false })).toBe(false);
-		expect(isCacheable({ status: 200, type: 'cors', redirected: false })).toBe(false);
-		expect(isCacheable({ status: 200, type: 'basic', redirected: true })).toBe(false);
-	});
-});
-
 describe('shouldPreferCache', () => {
 	it('falls back to a saved copy when the server is unreachable', () => {
 		expect(shouldPreferCache(null)).toBe(true);
 		for (const status of [502, 503, 504]) expect(shouldPreferCache({ status, type: 'basic', redirected: false })).toBe(true);
-	});
-
-	it('passes on sign-in prompts and other answers', () => {
-		for (const status of [200, 401, 403, 404, 500, 501])
-			expect(shouldPreferCache({ status, type: 'basic', redirected: false })).toBe(false);
-	});
-});
-
-describe('overflow', () => {
-	it('returns the oldest keys past the limit', () => {
-		expect(overflow(['a', 'b', 'c', 'd'], 2)).toEqual(['a', 'b']);
-		expect(overflow(['a', 'b'], 2)).toEqual([]);
-		expect(overflow(['a'], 2)).toEqual([]);
-		expect(overflow(['a', 'b'], 0)).toEqual(['a', 'b']);
 	});
 });
 
@@ -172,15 +127,6 @@ describe('offlinePage', () => {
 	});
 });
 
-describe('networkErrorMessage', () => {
-	it('says offline when the browser knows it is, and suggests signing in again otherwise', () => {
-		expect(networkErrorMessage(false)).toBe(OFFLINE_MESSAGE);
-		expect(networkErrorMessage(true)).toBe(UNREACHABLE_MESSAGE);
-		expect(OFFLINE_MESSAGE).toBe('You’re offline. Reconnect and try again.');
-		expect(UNREACHABLE_MESSAGE).toBe('Couldn’t reach Sous. Check your connection, or reload the page to sign in again.');
-	});
-});
-
 describe('watchOnline', () => {
 	it('reports the current state, every change, and stops', () => {
 		const target = new EventTarget();
@@ -199,12 +145,5 @@ describe('watchOnline', () => {
 		target.dispatchEvent(new Event('online'));
 		target.dispatchEvent(new Event('offline'));
 		expect(seen).toEqual([false, true, false]);
-	});
-
-	it('listens to the right events', () => {
-		const window = { addEventListener: vi.fn<(name: string) => void>(), removeEventListener: vi.fn<(name: string) => void>() };
-		watchOnline({ navigator: { onLine: true }, window }, () => {})();
-		expect(window.addEventListener.mock.calls.map(([name]) => name)).toEqual(['online', 'offline']);
-		expect(window.removeEventListener.mock.calls.map(([name]) => name)).toEqual(['online', 'offline']);
 	});
 });

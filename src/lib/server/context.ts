@@ -15,7 +15,7 @@ export interface AppContext {
 	importer: ImportDependencies;
 }
 
-const cache: { context: Promise<AppContext> | null } = { context: null };
+const cache: { context?: Promise<AppContext> } = {};
 
 async function create(): Promise<AppContext> {
 	const config = loadConfig(process.env);
@@ -51,7 +51,7 @@ async function createOrForget(): Promise<AppContext> {
 	try {
 		return await create();
 	} catch (error) {
-		cache.context = null;
+		delete cache.context;
 		throw error;
 	}
 }

@@ -65,9 +65,12 @@
 		});
 	}
 
-	function run(action: string, item: PantryItem) {
+	// The values of the menu items below.
+	type PantryAction = 'edit' | 'delete';
+
+	function run(action: PantryAction, item: PantryItem) {
 		if (action === 'edit') openEditor(item);
-		else if (action === 'delete') inBackground(remove(item), `Couldn’t remove ${item.name}`);
+		else inBackground(remove(item), `Couldn’t remove ${item.name}`);
 	}
 </script>
 
@@ -144,7 +147,7 @@
 						</div>
 						<Menu
 							onAction={(action) => {
-								run(action, item);
+								run(action as PantryAction, item);
 							}}
 						>
 							<MenuTrigger aria-label={actionLabel(item, items)} data-variant="ghost" data-size="sm">

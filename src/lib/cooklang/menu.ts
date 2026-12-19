@@ -1,6 +1,6 @@
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { weekdayName } from './calendar';
-import { defined, NO_GROUPS } from './defined';
+import { defined, groupsOf } from './defined';
 import { parseQuantity, quantityToCooklang } from './quantity';
 import { trimEndWhile } from './text';
 import type { Quantity } from './types';
@@ -69,7 +69,7 @@ const COMPONENT = /@\??(?:(?<braced>[^\n#@\{\}~]+)\{(?<amount>[^\}]*)\}|(?<bare>
 export function parseComponents(text: string): MenuEntry[] {
 	const entries: MenuEntry[] = [];
 	for (const match of text.matchAll(COMPONENT)) {
-		const { braced, amount, bare } = match.groups ?? NO_GROUPS;
+		const { braced, amount, bare } = groupsOf(match);
 		const rawName = trimEndWhile(defined(braced ?? bare).trim(), /[!\),.:;?]/v);
 		if (!rawName) continue;
 		const quantity = parseQuantity(amount);
@@ -132,7 +132,7 @@ export function parseSectionHeader(line: string): { name: string | null; date: s
 	const header = line.trimStart();
 	const name = trimEndWhile(header.trimEnd(), /=/v).trimEnd().replace(/^=+/v, '').trimStart();
 	if (!header.startsWith('=') || LINE_BREAK.test(name)) return null;
-	const { date } = /\b(?<date>\d{4}-\d{2}-\d{2})\b/v.exec(name)?.groups ?? NO_GROUPS;
+	const { date } = groupsOf(/\b(?<date>\d{4}-\d{2}-\d{2})\b/v.exec(name));
 	return { name: withoutDate(name).trim() || null, date: date ?? null };
 }
 

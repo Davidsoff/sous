@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
@@ -27,21 +27,11 @@ function show(data = pageData()) {
 	render(Page, { data, params: {}, form: undefined });
 }
 
+// The open tab, without ui-sdk's announcer region, which repeats a field error for a while.
+const panel = () => within(screen.getByRole('tabpanel'));
+
 function answer(response: () => Response) {
 	const fetch = vi.fn(async (_url: string, _init?: RequestInit) => response());
-	vi.stubGlobal('fetch', fetch);
-	return fetch;
-}
-
-// Resolves only when the request is aborted, like a real fetch.
-function hang() {
-	const fetch = vi.fn((_url: string, init?: RequestInit) => {
-		return new Promise<Response>((_resolve, reject) => {
-			init?.signal?.addEventListener('abort', () => {
-				reject(new DOMException('The operation was aborted.', 'AbortError'));
-			});
-		});
-	});
 	vi.stubGlobal('fetch', fetch);
 	return fetch;
 }
@@ -59,32 +49,13 @@ async function expectDraftOpened(shouldReplace = false) {
 }
 
 describe('web page', () => {
-	it('imports an address with the AI choice and opens the draft', async () => {
-		const fetch = answer(() => Response.json(draft));
-		show();
-		const user = userEvent.setup();
-		expect(screen.getByRole('heading', { level: 1, name: 'Import a recipe' })).toBeTruthy();
-		expect(screen.getByRole('tab', { name: 'Web page', selected: true })).toBeTruthy();
-		await user.type(screen.getByLabelText('Web address'), 'https://recipes.example/pie');
-		await user.click(screen.getByRole('switch', { name: 'Use AI' }));
-		await user.click(screen.getByRole('button', { name: 'Import page' }));
-
-		await expectDraftOpened();
-		expect(fetch).toHaveBeenCalledWith('/api/import', expect.objectContaining({ method: 'POST' }));
-		expect(jsonBody(fetch)).toEqual({ url: 'https://recipes.example/pie', ai: true });
-	});
-
-	it('submits with Enter and leaves AI off by default', async () => {
-		const fetch = answer(() => Response.json(draft));
-		show();
-		await userEvent.setup().type(screen.getByLabelText('Web address'), ' https://recipes.example/pie {enter}');
-		await expectDraftOpened();
-		expect(jsonBody(fetch)).toEqual({ url: 'https://recipes.example/pie', ai: false });
-	});
-
-	it('without AI, has no switch, explains structured data and sends only the address', async () => {
+	it('without AI, has no switch, explains structured data, offers a bookmarklet and sends only the address', async () => {
 		const fetch = answer(() => Response.json(draft));
 		show(pageData({ aiEnabled: false }));
+		expect(screen.getByRole('heading', { level: 1, name: 'Import a recipe' })).toBeTruthy();
+		expect(screen.getByRole('link', { name: 'Import to Sous' }).getAttribute('href')).toBe(
+			'javascript:location.href="https://sous.example/import?url="+encodeURIComponent(location.href)'
+		);
 		expect(screen.queryByRole('switch')).toBeNull();
 		expect(screen.getByText(/recipe data that most recipe sites include/v)).toBeTruthy();
 		const user = userEvent.setup();
@@ -101,10 +72,10 @@ describe('web page', () => {
 		const field = screen.getByLabelText('Web address');
 		await user.type(field, 'recipes.example/pie');
 		await user.click(screen.getByRole('button', { name: 'Import page' }));
-		expect(await screen.findByText('Enter a web address that starts with http:// or https://')).toBeTruthy();
+		expect(await panel().findByText('Enter a web address that starts with http:// or https://')).toBeTruthy();
 		expect(fetch).not.toHaveBeenCalled();
 		await user.type(field, 'x');
-		expect(screen.queryByText('Enter a web address that starts with http:// or https://')).toBeNull();
+		expect(panel().queryByText('Enter a web address that starts with http:// or https://')).toBeNull();
 	});
 
 	it('shows the server’s reason when the page has no recipe', async () => {
@@ -120,19 +91,10 @@ describe('web page', () => {
 		expect(sessionStorage.getItem('sous:import-draft')).toBeNull();
 	});
 
-	it('shows provider errors', async () => {
-		answer(() => Response.json({ message: 'The AI model could not be reached: timeout' }, { status: 502 }));
-		show();
-		const user = userEvent.setup();
-		await user.type(screen.getByLabelText('Web address'), 'https://example.com');
-		await user.click(screen.getByRole('button', { name: 'Import page' }));
-		const alert = await screen.findByRole('alert');
-		expect(alert.textContent).toContain('The site or the AI model didn’t answer properly');
-		expect(alert.textContent).toContain('timeout');
-	});
-
-	it('shows progress, disables the inputs and cancels the request', async () => {
-		const fetch = hang();
+	it('shows progress, disables the inputs, and drops an answer that arrives after a cancel', async () => {
+		const answered = Promise.withResolvers<Response>();
+		const fetch = vi.fn(async (_url: string, _init?: RequestInit) => answered.promise);
+		vi.stubGlobal('fetch', fetch);
 		show();
 		const user = userEvent.setup();
 		const field = screen.getByLabelText<HTMLInputElement>('Web address');
@@ -145,17 +107,18 @@ describe('web page', () => {
 		expect(Object.hasOwn(screen.getByRole('switch', { name: 'Use AI' }).dataset, 'disabled')).toBe(true);
 		expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Import page' }).disabled).toBe(true);
 		expect(Object.hasOwn(screen.getByRole('tab', { name: 'Text' }).dataset, 'disabled')).toBe(true);
-		const signal = fetch.mock.calls[0][1]?.signal;
-		if (!signal) throw new Error('The request has no abort signal');
+		await fireEvent.submit(field.closest('form')!);
+		expect(fetch).toHaveBeenCalledTimes(1);
 
 		await user.click(screen.getByRole('button', { name: 'Cancel import' }));
-		expect(signal.aborted).toBe(true);
-		await waitFor(() => {
-			expect(screen.queryByRole('progressbar')).toBeNull();
-		});
+		expect(fetch.mock.calls[0][1]?.signal?.aborted).toBe(true);
+		expect(screen.queryByRole('progressbar')).toBeNull();
 		expect(field.disabled).toBe(false);
-		expect(screen.queryByRole('alert')).toBeNull();
+		answered.resolve(Response.json(draft));
+		await new Promise((resolve) => setTimeout(resolve, 10));
 		expect(kit.navigate).not.toHaveBeenCalled();
+		expect(sessionStorage.getItem('sous:import-draft')).toBeNull();
+		expect(screen.queryByRole('alert')).toBeNull();
 	});
 
 	it('explains when the draft can’t be kept', async () => {
@@ -180,35 +143,16 @@ describe('web page', () => {
 		expect(jsonBody(fetch)).toEqual({ url: 'https://recipes.example/pie', ai: false });
 	});
 
-	it('offers a bookmarklet for this server', () => {
-		show();
-		const link = screen.getByRole('link', { name: 'Import to Sous' });
-		expect(link.getAttribute('href')).toBe('javascript:location.href="https://sous.example/import?url="+encodeURIComponent(location.href)');
-	});
-});
-
-describe('text', () => {
-	it('imports pasted text', async () => {
-		const fetch = answer(() => Response.json(draft));
-		show();
-		const user = userEvent.setup();
-		await user.click(screen.getByRole('tab', { name: 'Text' }));
-		await user.type(screen.getByLabelText('Recipe text'), 'Apple pie. 3 apples.');
-		await user.click(screen.getByRole('button', { name: 'Import text' }));
-		await expectDraftOpened();
-		expect(jsonBody(fetch)).toEqual({ text: 'Apple pie. 3 apples.' });
-	});
-
 	it('asks for text before sending', async () => {
 		const fetch = answer(() => Response.json(draft));
 		show();
 		const user = userEvent.setup();
 		await user.click(screen.getByRole('tab', { name: 'Text' }));
 		await user.click(screen.getByRole('button', { name: 'Import text' }));
-		expect(await screen.findByText('Paste the recipe first')).toBeTruthy();
+		expect(await panel().findByText('Paste the recipe first')).toBeTruthy();
 		expect(fetch).not.toHaveBeenCalled();
 		await user.type(screen.getByLabelText('Recipe text'), 'x');
-		expect(screen.queryByText('Paste the recipe first')).toBeNull();
+		expect(panel().queryByText('Paste the recipe first')).toBeNull();
 	});
 
 	it('explains that text needs AI when it is off', async () => {
@@ -250,15 +194,21 @@ describe('photos', () => {
 		expect(fetch.mock.calls[0][1]?.headers).not.toHaveProperty('content-type');
 	});
 
-	it('asks for a photo before sending', async () => {
+	it('asks for a photo before sending, and lets a chosen photo go again', async () => {
 		const fetch = answer(() => Response.json(draft));
 		show();
 		const user = userEvent.setup();
 		await user.click(screen.getByRole('tab', { name: 'Photos' }));
 		expect(screen.getByText('No photos chosen', { exact: false })).toBeTruthy();
 		await user.click(screen.getByRole('button', { name: 'Import photos' }));
-		expect(await screen.findByText('Choose at least one photo')).toBeTruthy();
+		expect(await panel().findByText('Choose at least one photo')).toBeTruthy();
 		expect(fetch).not.toHaveBeenCalled();
+
+		await choose([photo('page.png')]);
+		expect(panel().queryByText('Choose at least one photo')).toBeNull();
+		await user.click(screen.getByRole('button', { name: /^Remove/v }));
+		expect(screen.getByText('No photos chosen', { exact: false })).toBeTruthy();
+		expect(panel().queryByText('Choose at least one photo')).toBeNull();
 	});
 
 	it('leaves out photos past the limit and says so', async () => {

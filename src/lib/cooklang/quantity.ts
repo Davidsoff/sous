@@ -1,4 +1,4 @@
-import { defined, NO_GROUPS } from './defined';
+import { defined, groupsOf } from './defined';
 import type { Quantity, QuantityValue, UnitSystem } from './types';
 import { bestUnit, convertTemperature, findUnit, fromBase, toBase, unitById, unitKey, unitLabel, type UnitDefinition } from './units';
 
@@ -61,7 +61,7 @@ export function parseAmount(text: string): number | null {
 		const den = Number(bottom);
 		return den === 0 ? null : Number(whole) + Number(top) / den;
 	}
-	const { top, bottom } = /^(?<top>\d+)\s*\/\s*(?<bottom>\d+)/v.exec(trimmed)?.groups ?? NO_GROUPS;
+	const { top, bottom } = groupsOf(/^(?<top>\d+)\s*\/\s*(?<bottom>\d+)/v.exec(trimmed));
 	if (bottom !== undefined) {
 		const den = Number(bottom);
 		return den === 0 ? null : Number(top) / den;
@@ -143,6 +143,8 @@ export function scaleQuantity(quantity: Quantity | null, factor: number): Quanti
 	return factor === 1 || !quantity?.scalable ? quantity : { ...quantity, value: mapValue(quantity.value, (n) => n * factor) };
 }
 
+export function firstNumber(value: Exclude<QuantityValue, { kind: 'text' }>): number;
+export function firstNumber(value: QuantityValue): number | null;
 export function firstNumber(value: QuantityValue): number | null {
 	if (value.kind === 'number') return value.value;
 	if (value.kind === 'range') return value.start;
@@ -162,7 +164,7 @@ export function convertQuantity(quantity: Quantity, system: UnitSystem): Quantit
 			value: mapValue(quantity.value, (n) => convertTemperature(n, from, to))
 		};
 	}
-	const lower = firstNumber(quantity.value) ?? 0;
+	const lower = firstNumber(quantity.value);
 	const to = bestUnit(toBase(lower, from), from.dimension, system);
 	return {
 		...quantity,

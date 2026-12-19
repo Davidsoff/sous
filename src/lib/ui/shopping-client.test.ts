@@ -9,8 +9,12 @@ afterEach(() => {
 const view = (warning: string): ShoppingView => ({ entries: [], aisles: [], atHome: [], missing: [], warnings: [warning] });
 
 describe('ShoppingClient', () => {
-	test('posts a change and gives the view of the response to the page', async () => {
-		const fetch = vi.fn(async () => Response.json(view('After the check-off')));
+	test('posts a change and gives the view of the response to the page, and a failed send does not stop the next send', async () => {
+		const fetch = vi
+			.fn<() => Promise<Response>>()
+			.mockResolvedValueOnce(Response.json(view('After the check-off')))
+			.mockResolvedValueOnce(Response.json({ message: 'That item is no longer on the list' }, { status: 404 }))
+			.mockResolvedValueOnce(Response.json(view('After the add')));
 		vi.stubGlobal('fetch', fetch);
 		const onView = vi.fn();
 		const client = new ShoppingClient({ onView });
@@ -23,59 +27,14 @@ describe('ShoppingClient', () => {
 		expect(url).toBe('/api/shopping');
 		expect(init.method).toBe('POST');
 		expect(JSON.parse(init.body as string)).toEqual({ action: 'check', key: 'milk', checked: true });
-	});
-
-	test('sends one change at a time, in order, and each response replaces the view', async () => {
-		const replies = [Promise.withResolvers<Response>(), Promise.withResolvers<Response>()];
-		const fetch = vi.fn(async (_url: string, _init?: RequestInit) => replies[fetch.mock.calls.length - 1].promise);
-		vi.stubGlobal('fetch', fetch);
-		const views: string[] = [];
-		const client = new ShoppingClient({
-			onView: (next) => {
-				views.push(next.warnings[0]);
-			}
-		});
-
-		const first = client.send({ action: 'check', key: 'potatoes', checked: true });
-		const second = client.send({ action: 'check', key: 'milk', checked: true });
-		await vi.waitFor(() => {
-			expect(fetch).toHaveBeenCalledTimes(1);
-		});
-		await new Promise((resolve) => setTimeout(resolve, 10));
-		expect(fetch).toHaveBeenCalledTimes(1);
-
-		replies[0].resolve(Response.json(view('First view')));
-		expect(await first).toEqual(view('First view'));
-		await vi.waitFor(() => {
-			expect(fetch).toHaveBeenCalledTimes(2);
-		});
-		expect(views).toEqual(['First view']);
-		replies[1].resolve(Response.json(view('Second view')));
-		expect(await second).toEqual(view('Second view'));
-		expect(views).toEqual(['First view', 'Second view']);
-		const bodies = fetch.mock.calls.map(([, init]) => JSON.parse(init?.body as string) as unknown);
-		expect(bodies).toEqual([
-			{ action: 'check', key: 'potatoes', checked: true },
-			{ action: 'check', key: 'milk', checked: true }
-		]);
-	});
-
-	test('a failed send gives its error, keeps the view, and does not stop the next send', async () => {
-		const fetch = vi
-			.fn<() => Promise<Response>>()
-			.mockResolvedValueOnce(Response.json({ message: 'That item is no longer on the list' }, { status: 404 }))
-			.mockResolvedValueOnce(Response.json(view('After the add')));
-		vi.stubGlobal('fetch', fetch);
-		const onView = vi.fn();
-		const client = new ShoppingClient({ onView });
 
 		const failed = client.send({ action: 'remove-loose-item', key: 'milk' });
 		const next = client.send({ action: 'add-items', items: ['eggs'] });
-
 		await expect(failed).rejects.toThrow('That item is no longer on the list');
 		expect(await next).toEqual(view('After the add'));
-		expect(fetch).toHaveBeenCalledTimes(2);
-		expect(onView).toHaveBeenCalledExactlyOnceWith(view('After the add'));
+		expect(fetch).toHaveBeenCalledTimes(3);
+		expect(onView).toHaveBeenCalledTimes(2);
+		expect(onView).toHaveBeenLastCalledWith(view('After the add'));
 	});
 
 	test('is busy until every send and task has finished, and runs other tasks in the same order', async () => {

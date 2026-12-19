@@ -1,4 +1,5 @@
-import { isoWeek, parseIsoDate, weekDates } from '../cooklang/calendar';
+import { addDays, isoWeek, parseIsoDate, weekStart } from '../cooklang/calendar';
+import { defined } from '../cooklang/defined';
 import { isServingsUnit, servingsAmount, servingsLabel } from '../cooklang/dinner';
 import { firstNumber, quantityText, quantityToCooklang } from '../cooklang/quantity';
 import type { Quantity, RecipeSummary } from '../cooklang/types';
@@ -28,7 +29,7 @@ export function planUrl(week: string): string {
 
 function parts(date: string): { day: string; month: string; year: string } {
 	const d = parseIsoDate(date);
-	return { day: String(d.getUTCDate()), month: MONTHS.at(d.getUTCMonth()) ?? '', year: String(d.getUTCFullYear()) };
+	return { day: String(d.getUTCDate()), month: defined(MONTHS.at(d.getUTCMonth())), year: String(d.getUTCFullYear()) };
 }
 
 export function shortDate(date: string): string {
@@ -37,9 +38,9 @@ export function shortDate(date: string): string {
 }
 
 export function weekRange(week: string): string {
-	const [monday = '', ...rest] = weekDates(week);
+	const monday = weekStart(week);
 	const first = parts(monday);
-	const last = parts(rest.at(-1) ?? monday);
+	const last = parts(addDays(monday, 6));
 	if (first.year !== last.year) return `${first.day} ${first.month} ${first.year} – ${last.day} ${last.month} ${last.year}`;
 	if (first.month !== last.month) return `${first.day} ${first.month} – ${last.day} ${last.month} ${last.year}`;
 	return `${first.day}–${last.day} ${last.month} ${last.year}`;
@@ -67,11 +68,16 @@ export function mealHeading(label: string | null): string {
 }
 
 export function recipeOptions(recipes: PlanRecipe[]): { value: string; label: string; keywords: string[] }[] {
-	const counts = new Map<string, number>();
-	for (const recipe of recipes) counts.set(recipe.title.toLowerCase(), (counts.get(recipe.title.toLowerCase()) ?? 0) + 1);
+	const titles = new Set<string>();
+	const sharedTitles = new Set<string>();
+	for (const recipe of recipes) {
+		const title = recipe.title.toLowerCase();
+		if (titles.has(title)) sharedTitles.add(title);
+		titles.add(title);
+	}
 	return recipes
 		.map((recipe) => {
-			const isShared = (counts.get(recipe.title.toLowerCase()) ?? 0) > 1;
+			const isShared = sharedTitles.has(recipe.title.toLowerCase());
 			const where = recipe.folder || 'top folder';
 			return {
 				value: recipe.path,

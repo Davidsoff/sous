@@ -128,6 +128,7 @@ function once(
 				signal
 			},
 			(response) => {
+				// v8 ignore next -- Node sets statusCode on every response to a client request.
 				const status = response.statusCode ?? 0;
 				if (status >= 300 && status < 400) {
 					response.resume();

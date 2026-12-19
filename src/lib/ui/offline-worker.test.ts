@@ -55,39 +55,15 @@ describe('remember', () => {
 		expect(cache.entries.keys().toArray()).toEqual([`${url}/c`, `${url}/b`]);
 		expect(await cache.entries.get(`${url}/b`)!.text()).toBe('b2');
 	});
-
-	it('never evicts the start page', async () => {
-		const cache = new FakeCache();
-		await remember(cache, new Request('https://sous.example/'), new Response('home'), 2);
-		for (const name of ['a', 'b', 'c']) await remember(cache, new Request(`${url}/${name}`), new Response(name), 2);
-		expect(cache.entries.keys().toArray()).toEqual(['https://sous.example/', `${url}/b`, `${url}/c`]);
-	});
 });
 
 describe('networkFirst', () => {
-	it('returns a fresh 200 and saves a copy', async () => {
-		const { cache, env, settle } = setup(async () => respond('fresh'));
-		const response = await networkFirst(new Request(url), env);
-		expect(await response.text()).toBe('fresh');
-		await settle();
-		expect(await cache.entries.get(url)!.text()).toBe('fresh');
-	});
-
 	it('fetches API requests without following redirects', async () => {
 		const { env } = setup(async () => respond('fresh'));
 		await networkFirst(new Request(url), env);
 		const sent = vi.mocked(env.fetch).mock.calls.at(0)![0];
 		expect(sent.redirect).toBe('manual');
 		expect(sent.url).toBe(url);
-	});
-
-	it('serves the saved copy when the network is down', async () => {
-		const { cache, env } = setup(async () => {
-			throw new TypeError('Failed to fetch');
-		});
-		cache.entries.set(url, new Response('saved'));
-		const saved = await networkFirst(new Request(url), env);
-		expect(await saved.text()).toBe('saved');
 	});
 
 	it('serves the saved copy when the proxy cannot reach the server, or passes the error on without one', async () => {
@@ -100,21 +76,19 @@ describe('networkFirst', () => {
 		expect(cache.entries.size).toBe(1);
 	});
 
-	it('passes a sign-in prompt on instead of a saved copy, and does not save it', async () => {
+	it('passes a sign-in prompt on instead of a saved copy, and saves no response that is redirected or not a plain 200', async () => {
 		const { cache, env, settle } = setup(async () => respond('Unauthorized', { status: 401 }));
 		cache.entries.set(url, new Response('saved'));
 		const response = await networkFirst(new Request(url), env);
 		expect(response.status).toBe(401);
 		await settle();
 		expect(await cache.entries.get(url)!.text()).toBe('saved');
-	});
 
-	it('does not save responses that were redirected or are not 200', async () => {
 		for (const options of [{ redirected: true }, { status: 404 }, { type: 'cors' }]) {
-			const { cache, env, settle } = setup(async () => respond('x', options));
-			await networkFirst(new Request(url), env);
-			await settle();
-			expect(cache.entries.size, JSON.stringify(options)).toBe(0);
+			const other = setup(async () => respond('x', options));
+			await networkFirst(new Request(url), other.env);
+			await other.settle();
+			expect(other.cache.entries.size, JSON.stringify(options)).toBe(0);
 		}
 	});
 

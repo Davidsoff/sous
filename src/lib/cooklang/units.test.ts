@@ -1,34 +1,44 @@
 import { describe, expect, it } from 'vitest';
 import { amountInBase, bestUnit, convertTemperature, findUnit, fromBase, toBase, toSeconds, unitById, unitKey, unitLabel } from './units';
 
-describe('findUnit', () => {
-	it.each([
-		['g', 'g'],
-		['Grams', 'g'],
-		[' kg ', 'kg'],
-		['L', 'l'],
-		['cups', 'cup'],
-		['c', 'cup'],
-		['t', 'tsp'],
-		['T', 'tbsp'],
-		['C', '°C'],
-		['el', 'tbsp'],
-		['tl', 'tsp'],
-		['fl oz', 'fl oz'],
-		['fl. oz.', 'fl oz'],
-		['fl. oz', 'fl oz'],
-		['fl.oz', 'fl oz'],
-		['minutes', 'min'],
-		['uur', 'h']
-	])('%s -> %s', (alias, id) => {
-		expect(findUnit(alias)?.id).toBe(id);
-	});
-
-	it('returns null for unknown or missing units', () => {
+describe('findUnit / unitKey', () => {
+	it('finds a unit by its id or an alias, else null, and gives a known unit the key of its dimension and others their text', () => {
+		for (const [alias, id] of [
+			['g', 'g'],
+			['Grams', 'g'],
+			[' kg ', 'kg'],
+			['L', 'l'],
+			['cups', 'cup'],
+			['c', 'cup'],
+			['t', 'tsp'],
+			['T', 'tbsp'],
+			['C', '°C'],
+			['el', 'tbsp'],
+			['tl', 'tsp'],
+			['fl oz', 'fl oz'],
+			['fl. oz.', 'fl oz'],
+			['fl. oz', 'fl oz'],
+			['fl.oz', 'fl oz'],
+			['minutes', 'min'],
+			['uur', 'h']
+		]) {
+			expect(findUnit(alias)?.id, alias).toBe(id);
+		}
 		expect(findUnit('clove')).toBeNull();
 		expect(findUnit(null)).toBeNull();
 		expect(findUnit(undefined)).toBeNull();
 		expect(findUnit('')).toBeNull();
+		// Names of object members are not units.
+		expect(findUnit('toString')).toBeNull();
+		expect(unitKey('constructor')).toBe('unit:constructor');
+		expect(unitKey('g')).toBe('dim:mass');
+		expect(unitKey(' KG ')).toBe('dim:mass');
+		expect(unitKey('cups')).toBe('dim:volume');
+		expect(unitKey('°C')).toBe('dim:temperature');
+		expect(unitKey(' Cloves ')).toBe('unit:cloves');
+		expect(unitKey('')).toBe('unit:');
+		expect(unitKey(null)).toBe('unit:');
+		expect(unitKey(undefined)).toBe('unit:');
 	});
 });
 
@@ -66,33 +76,35 @@ describe('convertTemperature', () => {
 });
 
 describe('bestUnit', () => {
-	it.each([
-		[999, 'mass', 'metric', 'g'],
-		[1000, 'mass', 'metric', 'kg'],
-		[453, 'mass', 'imperial', 'oz'],
-		[454, 'mass', 'imperial', 'lb'],
-		[453.59237, 'mass', 'imperial', 'lb'],
-		[999, 'volume', 'metric', 'ml'],
-		[1000, 'volume', 'metric', 'l'],
-		[14, 'volume', 'imperial', 'tsp'],
-		[15, 'volume', 'imperial', 'tbsp'],
-		[14.5, 'volume', 'imperial', 'tbsp'],
-		[58, 'volume', 'imperial', 'tbsp'],
-		[59, 'volume', 'imperial', 'cup'],
-		[1893, 'volume', 'imperial', 'cup'],
-		[1894, 'volume', 'imperial', 'quart'],
-		[30, 'time', 'metric', 's'],
-		[60, 'time', 'metric', 'min'],
-		[3600, 'time', 'metric', 'h'],
-		[86_400, 'time', 'metric', 'd'],
-		[0, 'temperature', 'metric', '°C'],
-		[0, 'temperature', 'imperial', '°F'],
-		[9, 'length', 'metric', 'mm'],
-		[10, 'length', 'metric', 'cm'],
-		[10, 'length', 'imperial', 'in'],
-		[-1500, 'mass', 'metric', 'kg']
-	] as const)('%s %s %s -> %s', (base, dimension, system, id) => {
-		expect(bestUnit(base, dimension, system).id).toBe(id);
+	it('picks the largest unit of the system that the amount reaches', () => {
+		for (const [base, dimension, system, id] of [
+			[999, 'mass', 'metric', 'g'],
+			[1000, 'mass', 'metric', 'kg'],
+			[453, 'mass', 'imperial', 'oz'],
+			[454, 'mass', 'imperial', 'lb'],
+			[453.59237, 'mass', 'imperial', 'lb'],
+			[999, 'volume', 'metric', 'ml'],
+			[1000, 'volume', 'metric', 'l'],
+			[14, 'volume', 'imperial', 'tsp'],
+			[15, 'volume', 'imperial', 'tbsp'],
+			[14.5, 'volume', 'imperial', 'tbsp'],
+			[58, 'volume', 'imperial', 'tbsp'],
+			[59, 'volume', 'imperial', 'cup'],
+			[1893, 'volume', 'imperial', 'cup'],
+			[1894, 'volume', 'imperial', 'quart'],
+			[30, 'time', 'metric', 's'],
+			[60, 'time', 'metric', 'min'],
+			[3600, 'time', 'metric', 'h'],
+			[86_400, 'time', 'metric', 'd'],
+			[0, 'temperature', 'metric', '°C'],
+			[0, 'temperature', 'imperial', '°F'],
+			[9, 'length', 'metric', 'mm'],
+			[10, 'length', 'metric', 'cm'],
+			[10, 'length', 'imperial', 'in'],
+			[-1500, 'mass', 'metric', 'kg']
+		] as const) {
+			expect(bestUnit(base, dimension, system).id, `${String(base)} ${dimension} ${system}`).toBe(id);
+		}
 	});
 });
 
@@ -105,22 +117,6 @@ describe('toSeconds', () => {
 	it('returns null for other units', () => {
 		expect(toSeconds(1, 'kg')).toBeNull();
 		expect(toSeconds(1, null)).toBeNull();
-	});
-});
-
-describe('unitKey', () => {
-	it('gives known units the key of their dimension', () => {
-		expect(unitKey('g')).toBe('dim:mass');
-		expect(unitKey(' KG ')).toBe('dim:mass');
-		expect(unitKey('cups')).toBe('dim:volume');
-		expect(unitKey('°C')).toBe('dim:temperature');
-	});
-
-	it('gives other units their trimmed lower-case text', () => {
-		expect(unitKey(' Cloves ')).toBe('unit:cloves');
-		expect(unitKey('')).toBe('unit:');
-		expect(unitKey(null)).toBe('unit:');
-		expect(unitKey(undefined)).toBe('unit:');
 	});
 });
 

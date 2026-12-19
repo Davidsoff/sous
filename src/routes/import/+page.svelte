@@ -30,8 +30,7 @@
 		photoForm,
 		storeDraft,
 		withSignal,
-		type Draft,
-		type ImportSource
+		type Draft
 	} from '#lib/ui/import.ts';
 	import { navigate } from '#lib/ui/kit.ts';
 	import { PHOTO_TYPES } from '#lib/ui/recipe-editor.ts';
@@ -40,7 +39,6 @@
 
 	let { data }: PageProps = $props();
 
-	let tab = $state<ImportSource>('web');
 	// Shared addresses are in the server-rendered input, before the import starts on mount.
 	let address = $state(untrack(() => data.sharedUrl ?? ''));
 	let isUseAi = $state(false);
@@ -156,7 +154,7 @@
 />
 
 <div class="import">
-	<Tabs bind:value={() => tab, (next: ImportSource | null) => (tab = next ?? 'web')}>
+	<Tabs defaultValue="web">
 		<TabsList aria-label="Import from">
 			<TabsTab value="web" disabled={busy}>Web page</TabsTab>
 			<TabsTab value="text" disabled={busy}>Text</TabsTab>

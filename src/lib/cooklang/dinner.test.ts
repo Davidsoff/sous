@@ -31,16 +31,6 @@ describe('dinner servings', () => {
 		expect(servingsCount(' ')).toBeNull();
 		expect(servingsCount('three')).toBeNull();
 		expect(servingsCount(null)).toBeNull();
-		expect(servingsCount(true)).toBeNull();
-	});
-
-	it('knows the servings unit in any case and spacing', () => {
-		expect(isServingsUnit('servings')).toBe(true);
-		expect(isServingsUnit(' Serving ')).toBe(true);
-		expect(isServingsUnit('portions')).toBe(false);
-		expect(isServingsUnit('')).toBe(false);
-		expect(isServingsUnit(null)).toBe(false);
-		expect(isServingsUnit(undefined)).toBe(false);
 	});
 
 	it('labels a number of servings', () => {
@@ -57,7 +47,7 @@ describe('dinner servings', () => {
 		expect(isDinner(null)).toBe(false);
 	});
 
-	it('reads the week default and the day overrides from the front matter', () => {
+	it('reads the week default and the day overrides from the front matter, and resolves a day to one of them', () => {
 		expect(dinnerServings({})).toEqual({ week: null, days: {} });
 		expect(
 			dinnerServings({ 'dinner servings': 3, 'dinner servings by day': { '2026-12-11': 6, '2026-12-09': '2', friday: 4, '2026-12-10': 0 } })
@@ -70,9 +60,6 @@ describe('dinner servings', () => {
 		expect(dinnerServings({ 'dinner servings by day': 'x' })).toEqual({ week: null, days: {} });
 		const parsed = parseMenu('---\ndinner servings: 3\ndinner servings by day:\n  2026-12-11: 6\n---\n');
 		expect(dinnerServings(parsed.meta)).toEqual({ week: 3, days: { '2026-12-11': 6 } });
-	});
-
-	it('resolves a day to its override, else the week default', () => {
 		const settings = { week: 3, days: { '2026-12-11': 6 } };
 		expect(resolveDinner(settings, '2026-12-11')).toBe(6);
 		expect(resolveDinner(settings, '2026-12-10')).toBe(3);
@@ -92,7 +79,13 @@ describe('dinner servings', () => {
 		);
 	});
 
-	it('sets the servings of a dinner recipe', () => {
+	it('sets the servings of a dinner recipe, and knows the servings unit in any case and spacing', () => {
+		expect(isServingsUnit('servings')).toBe(true);
+		expect(isServingsUnit(' Serving ')).toBe(true);
+		expect(isServingsUnit('portions')).toBe(false);
+		expect(isServingsUnit('')).toBe(false);
+		expect(isServingsUnit(null)).toBe(false);
+		expect(isServingsUnit(undefined)).toBe(false);
 		const pasta: MenuEntry = { kind: 'recipe', path: 'Pasta', quantity: servingsAmount(2) };
 		const twice: MenuEntry = {
 			kind: 'recipe',

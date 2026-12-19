@@ -84,15 +84,7 @@ describe('models', () => {
 });
 
 describe('extractCooklang', () => {
-	it('takes the code block when there is one', () => {
-		expect(extractCooklang('Here:\n```cooklang\nBoil @water.\n```\nEnjoy')).toBe('Boil @water.\n');
-		expect(extractCooklang('```\nBoil @water.\n```')).toBe('Boil @water.\n');
-		expect(extractCooklang('  Boil @water.  ')).toBe('Boil @water.\n');
-		expect(extractCooklang('  ')).toBe('');
-		expect(extractCooklang('```Cooklang soup.cook\nBoil @water.\n```')).toBe('Boil @water.\n');
-	});
-
-	it('finds the same code block as the old pattern', () => {
+	it('takes the code block like the old pattern, in linear time', () => {
 		const old = new RegExp(...OLD_FENCE);
 		const pieces = ['```', '`', '\n', 'a', ' '];
 		let state = 3;
@@ -106,10 +98,16 @@ describe('extractCooklang', () => {
 		}
 		expect(extractCooklang('```\n```')).toBe('');
 		expect(extractCooklang('a```b\nc```d```')).toBe('c\n');
-	});
-
-	it('reads 50,000 backticks in linear time', () => {
-		expectLinear((size) => extractCooklang('`'.repeat(size)));
+		{
+			expect(extractCooklang('Here:\n```cooklang\nBoil @water.\n```\nEnjoy')).toBe('Boil @water.\n');
+			expect(extractCooklang('```\nBoil @water.\n```')).toBe('Boil @water.\n');
+			expect(extractCooklang('  Boil @water.  ')).toBe('Boil @water.\n');
+			expect(extractCooklang('  ')).toBe('');
+			expect(extractCooklang('```Cooklang soup.cook\nBoil @water.\n```')).toBe('Boil @water.\n');
+		}
+		{
+			expectLinear((size) => extractCooklang('`'.repeat(size)));
+		}
 	});
 });
 
@@ -127,20 +125,7 @@ describe('problems', () => {
 });
 
 describe('askForCooklang', () => {
-	it('returns a good first answer', async () => {
-		const model = fakeModel(good);
-		expect(await askForCooklang(model, [{ type: 'text', text: 'soup recipe' }], 500)).toEqual({
-			text: '---\ntitle: Soup\n---\nBoil @water{1%l}.\n',
-			warnings: []
-		});
-		expect(model.doGenerateCalls).toHaveLength(1);
-		const call = model.doGenerateCalls.at(0);
-		expect(call?.maxOutputTokens).toBe(500);
-		expect(JSON.stringify(call?.prompt)).toContain('Cooklang');
-		expect(JSON.stringify(call?.prompt)).toContain('soup recipe');
-	});
-
-	it('asks again when the answer does not parse', async () => {
+	it('returns a good first answer, and asks again when the answer does not parse', async () => {
 		const model = fakeModel('Boil water.', good);
 		const result = await askForCooklang(model, [{ type: 'text', text: 'x' }], 500);
 		expect(result.warnings).toEqual([]);
@@ -149,6 +134,18 @@ describe('askForCooklang', () => {
 		const twice = fakeModel('---\ntitle: x\n---\n', good);
 		await askForCooklang(twice, [{ type: 'text', text: 'x' }], 500);
 		expect(JSON.stringify(twice.doGenerateCalls.at(1)?.prompt)).toContain('- No ingredients are marked with @.\\n- There are no steps.');
+		{
+			const model = fakeModel(good);
+			expect(await askForCooklang(model, [{ type: 'text', text: 'soup recipe' }], 500)).toEqual({
+				text: '---\ntitle: Soup\n---\nBoil @water{1%l}.\n',
+				warnings: []
+			});
+			expect(model.doGenerateCalls).toHaveLength(1);
+			const call = model.doGenerateCalls.at(0);
+			expect(call?.maxOutputTokens).toBe(500);
+			expect(JSON.stringify(call?.prompt)).toContain('Cooklang');
+			expect(JSON.stringify(call?.prompt)).toContain('soup recipe');
+		}
 	});
 
 	it('passes the abort signal, or a timeout, to the model', async () => {

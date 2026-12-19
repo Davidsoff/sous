@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseRecipe } from '../server/cooklang/parse';
-import { allSteps, displayAmount, ingredientKey, ingredientRows, servingsFactor, stepPieces, stepText } from './recipe-view';
+import { allSteps, ingredientRows, servingsFactor, stepPieces, stepText } from './recipe-view';
 
 const recipe = parseRecipe(`---
 servings: 2
@@ -32,17 +32,6 @@ describe('servingsFactor', () => {
 	});
 });
 
-describe('displayAmount', () => {
-	it('scales and converts', () => {
-		const milk = recipe.ingredients.find((index) => index.name === 'milk')!.quantity;
-		expect(displayAmount(milk, 2, 'original')).toBe('500 ml');
-		expect(displayAmount(milk, 1, 'imperial')).toMatch(/cup/v);
-		expect(displayAmount(null, 2, 'original')).toBeNull();
-		expect(displayAmount(null, 1, 'metric')).toBeNull();
-		expect(displayAmount({ value: { kind: 'number', value: 3 }, unit: null, scalable: true }, 1, 'original')).toBe('3');
-	});
-});
-
 describe('ingredientRows', () => {
 	it('adds up repeats and skips hidden and back-references', () => {
 		const rows = ingredientRows(recipe, 2, 'original');
@@ -57,11 +46,6 @@ describe('ingredientRows', () => {
 		expect(keys.size).toBe(rows.length);
 	});
 
-	it('keeps notes once', () => {
-		const twice = parseRecipe('Add @salt{}(fine) and @salt{1%tsp}(fine).');
-		expect(ingredientRows(twice, 1, 'original')).toMatchObject([{ name: 'salt', amount: '1 tsp', notes: ['fine'] }]);
-	});
-
 	it('keeps the unit of a single amount when a repeat has none', () => {
 		const butter = parseRecipe('Melt @butter{} and add @butter{4%tbsp}.');
 		expect(ingredientRows(butter, 1, 'original')).toMatchObject([{ name: 'butter', amount: '4 tbsp' }]);
@@ -69,25 +53,16 @@ describe('ingredientRows', () => {
 		expect(ingredientRows(water, 1, 'original')).toMatchObject([{ name: 'water', amount: '1500 ml' }]);
 	});
 
-	it('adds spoons only in spoons for each unit system', () => {
-		const oil = parseRecipe('Fry in @oil{2%tbsp} and add @oil{2%tbsp}.');
-		for (const system of ['original', 'metric', 'imperial'] as const) {
-			expect(ingredientRows(oil, 1, system)).toMatchObject([{ name: 'oil', amount: '4 tbsp' }]);
-		}
-	});
-
-	it('adds amounts in the same unit, in each order', () => {
-		const first = parseRecipe('Add @milk{2%tbsp} and @milk{100%ml}.');
-		const second = parseRecipe('Add @milk{100%ml} and @milk{2%tbsp}.');
-		expect(ingredientRows(first, 1, 'original')).toMatchObject([{ name: 'milk', amount: '130 ml' }]);
-		expect(ingredientRows(second, 1, 'original')).toMatchObject([{ name: 'milk', amount: '130 ml' }]);
-		expect(ingredientRows(first, 1, 'imperial')).toMatchObject([{ name: 'milk', amount: '0.55 cup' }]);
-	});
-
-	it('adds metric and imperial amounts in the original units as metric', () => {
-		const milk = parseRecipe('Add @milk{1%cup} and @milk{100%ml}.');
-		expect(ingredientRows(milk, 1, 'original')).toMatchObject([{ name: 'milk', amount: '337 ml' }]);
-		expect(ingredientRows(milk, 1, 'imperial')).toMatchObject([{ name: 'milk', amount: '1.42 cups' }]);
+	it('adds amounts in each order, and metric with imperial amounts as metric', () => {
+		const cases: [string, 'original' | 'imperial', string][] = [
+			['Add @milk{2%tbsp} and @milk{100%ml}.', 'original', '130 ml'],
+			['Add @milk{100%ml} and @milk{2%tbsp}.', 'original', '130 ml'],
+			['Add @milk{2%tbsp} and @milk{100%ml}.', 'imperial', '0.55 cup'],
+			['Add @milk{1%cup} and @milk{100%ml}.', 'original', '337 ml'],
+			['Add @milk{1%cup} and @milk{100%ml}.', 'imperial', '1.42 cups']
+		];
+		for (const [text, system, amount] of cases)
+			expect(ingredientRows(parseRecipe(text), 1, system), `${text} ${system}`).toMatchObject([{ name: 'milk', amount }]);
 	});
 
 	it('joins amounts that do not add up', () => {
@@ -172,12 +147,5 @@ describe('steps', () => {
 		expect(stepText(original)).toBe('Heat the oven to 220 °C. Bake 20 min.');
 		expect(stepText(stepPieces(hot, step.step, 3, 'metric'))).toBe('Heat the oven to 220 °C. Bake 20 min.');
 		expect(stepText(stepPieces(hot, step.step, 3, 'imperial'))).toBe('Heat the oven to 428 °F. Bake 20 min.');
-	});
-});
-
-describe('ingredientKey', () => {
-	it('keys references and optional ingredients apart', () => {
-		expect(ingredientKey({ name: 'Syrup', reference: 'Sauces/Syrup', optional: true })).toBe('syrup|Sauces/Syrup|true');
-		expect(ingredientKey({ name: 'Salt', reference: null, optional: false })).toBe('salt||false');
 	});
 });

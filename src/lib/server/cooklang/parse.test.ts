@@ -85,7 +85,7 @@ describe('parseRecipe', () => {
 		});
 	});
 
-	it('keeps sections, steps and notes in order', () => {
+	it('keeps sections, steps, notes and inline quantities such as oven temperatures in order', () => {
 		expect(parsed.sections.map((s) => s.name)).toEqual(['Batter', 'Cooking']);
 		const first = parsed.sections.at(0);
 		expect(first?.content.map((c) => c.type)).toEqual(['step', 'note']);
@@ -98,6 +98,20 @@ describe('parseRecipe', () => {
 		expect(step?.items.some((item) => item.type === 'cookware')).toBe(true);
 		expect(step?.items.some((item) => item.type === 'timer')).toBe(true);
 		expect(parsed.warnings).toEqual(expect.arrayContaining([expect.stringContaining('servings')]));
+		{
+			const hot = parseRecipe('Heat the #oven{} to 220 °C, or 2 cups.');
+			const content = hot.sections.at(0)?.content.at(0);
+			const step = content?.type === 'step' ? content.step : null;
+			expect(step?.items).toEqual([
+				{ type: 'text', value: 'Heat the ' },
+				{ type: 'cookware', index: 0 },
+				{ type: 'text', value: ' to ' },
+				{ type: 'quantity', quantity: { value: { kind: 'number', value: 220 }, unit: '°C', scalable: false } },
+				{ type: 'text', value: ', or ' },
+				{ type: 'quantity', quantity: { value: { kind: 'number', value: 2 }, unit: 'cups', scalable: false } },
+				{ type: 'text', value: '.' }
+			]);
+		}
 	});
 
 	it('handles a recipe without metadata', () => {
@@ -123,32 +137,17 @@ describe('parseRecipe', () => {
 		});
 	});
 
-	it('reads text amounts', () => {
+	it('reads text amounts and gives no seconds to a timer with a text amount or no unit', () => {
 		expect(parseRecipe('Add @salt{a pinch}.').ingredients.at(0)?.quantity).toEqual({
 			value: { kind: 'text', value: 'a pinch' },
 			unit: null,
 			scalable: false
 		});
-	});
-
-	it('gives no seconds to a timer with a text amount', () => {
-		const [timer] = parseRecipe('Wait ~{1 x%min}.').timers;
-		expect(timer).toMatchObject({ quantity: { value: { kind: 'text', value: '1 x' }, unit: 'min' }, seconds: null });
-	});
-
-	it('keeps inline quantities such as oven temperatures', () => {
-		const hot = parseRecipe('Heat the #oven{} to 220 °C, or 2 cups.');
-		const content = hot.sections.at(0)?.content.at(0);
-		const step = content?.type === 'step' ? content.step : null;
-		expect(step?.items).toEqual([
-			{ type: 'text', value: 'Heat the ' },
-			{ type: 'cookware', index: 0 },
-			{ type: 'text', value: ' to ' },
-			{ type: 'quantity', quantity: { value: { kind: 'number', value: 220 }, unit: '°C', scalable: false } },
-			{ type: 'text', value: ', or ' },
-			{ type: 'quantity', quantity: { value: { kind: 'number', value: 2 }, unit: 'cups', scalable: false } },
-			{ type: 'text', value: '.' }
-		]);
+		const cases = [
+			['Wait ~{1 x%min}.', { value: { kind: 'text', value: '1 x' }, unit: 'min' }],
+			['Wait ~{5}.', { value: { kind: 'number', value: 5 }, unit: null }]
+		] as const;
+		for (const [text, quantity] of cases) expect(parseRecipe(text).timers.at(0), text).toMatchObject({ quantity, seconds: null });
 	});
 
 	it('reads a single total time and numeric servings', () => {
@@ -179,9 +178,10 @@ describe('parseRecipe metadata variants', () => {
 		});
 	});
 
-	it('keeps servings text that the parser does not read, and a cook time on its own', () => {
+	it('keeps servings text that the parser does not read, a cook time on its own and an empty time', () => {
 		expect(parseRecipe('---\nservings: a few\n---\nx').meta).toMatchObject({ servings: null, servingsLabel: 'a few' });
 		expect(parseRecipe('---\ncook time: 20 min\n---\nx').meta.time).toEqual({ total: 20, prep: null, cook: 20 });
+		expect(parseRecipe('---\ntime: {}\n---\nx').meta.time).toEqual({ total: null, prep: null, cook: null });
 	});
 
 	it('keeps commas inside list items', () => {
@@ -197,30 +197,31 @@ describe('parseRecipe metadata variants', () => {
 });
 
 describe('parseServings', () => {
-	it.each([
-		[4, 4, null],
-		[0, null, null],
-		['6 portions', 6, 'portions'],
-		['2,5', 2.5, null],
-		['a few', null, 'a few'],
-		[null, null, null],
-		['', null, null],
-		[-2, null, null],
-		['12 people', 12, 'people'],
-		['2.25', 2.25, null],
-		['6portions', 6, 'portions'],
-		['0 people', null, 'people'],
-		['about 4', null, 'about 4'],
-		[{ a: 1 }, null, null],
-		['4 big\nportions', null, '4 big\nportions'],
-		['4\nportions', 4, 'portions'],
-		['4 \u{2028} big', 4, 'big'],
-		['4 big\rportions', null, '4 big\rportions'],
-		['4 big\u{2028}portions', null, '4 big\u{2028}portions'],
-		['4 big\u{2029}portions', null, '4 big\u{2029}portions'],
-		[true, null, 'true']
-	])('%s', (input, servings, label) => {
-		expect(parseServings(input)).toEqual({ servings, label });
+	it('reads a number and a label', () => {
+		const cases: [unknown, number | null, string | null][] = [
+			[4, 4, null],
+			[0, null, null],
+			['6 portions', 6, 'portions'],
+			['2,5', 2.5, null],
+			['a few', null, 'a few'],
+			[null, null, null],
+			['', null, null],
+			[-2, null, null],
+			['12 people', 12, 'people'],
+			['2.25', 2.25, null],
+			['6portions', 6, 'portions'],
+			['0 people', null, 'people'],
+			['about 4', null, 'about 4'],
+			[{ a: 1 }, null, null],
+			['4 big\nportions', null, '4 big\nportions'],
+			['4\nportions', 4, 'portions'],
+			['4 \u{2028} big', 4, 'big'],
+			['4 big\rportions', null, '4 big\rportions'],
+			['4 big\u{2028}portions', null, '4 big\u{2028}portions'],
+			['4 big\u{2029}portions', null, '4 big\u{2029}portions'],
+			[true, null, 'true']
+		];
+		for (const [input, servings, label] of cases) expect(parseServings(input), String(input)).toEqual({ servings, label });
 	});
 });
 
@@ -232,16 +233,11 @@ describe('referencePath', () => {
 	});
 });
 
-describe('cleanReport', () => {
-	it('strips markup and decodes entities', () => {
+describe('parser reports', () => {
+	it('strips markup, decodes entities and keeps only the warnings that name an error', () => {
 		expect(cleanReport("<span style='x'>Warning:</span> key &#39;a&#39; &amp; &lt;b&gt;")).toEqual(["Warning: key 'a' & <b>"]);
 		expect(cleanReport('  ')).toEqual([]);
 		expect(cleanReport('a <b <c> d < e')).toEqual(['a  d < e']);
-	});
-});
-
-describe('parserErrors', () => {
-	it('keeps only the warnings that name an error', () => {
 		const parsed = parseRecipe('x');
 		expect(parserErrors(parsed)).toEqual([]);
 		const warnings = ['Error: bad timer', 'Warning: Errors ahead', 'Some Error here', 'error: lower case'];
@@ -282,11 +278,9 @@ describe('linear scans', () => {
 		}
 	});
 
-	it.each([
-		['timers', (size: number) => hideTimersWithoutAmount('~{'.repeat(size / 2))],
-		['servings', (size: number) => parseServings(`${'1'.repeat(size)}\n`)],
-		['report tags', (size: number) => cleanReport('<'.repeat(size))]
-	])('reads 50,000 characters of %s in linear time', (_, run) => {
-		expectLinear(run);
+	it('reads 50,000 characters of timers, servings and report tags in linear time', () => {
+		expectLinear((size) => hideTimersWithoutAmount('~{'.repeat(size / 2)), undefined, 'timers');
+		expectLinear((size) => parseServings(`${'1'.repeat(size)}\n`), undefined, 'servings');
+		expectLinear((size) => cleanReport('<'.repeat(size)), undefined, 'report tags');
 	});
 });

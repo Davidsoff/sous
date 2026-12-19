@@ -40,16 +40,17 @@ describe('authenticate', () => {
 		});
 	});
 
-	it('reads the Authelia headers', () => {
+	it('reads the Authelia headers and turns the user into a git author', () => {
 		const result = authenticate(
 			headers({ 'Remote-User': ' alice ', 'Remote-Name': 'Alice A', 'Remote-Email': 'a@x', 'Remote-Groups': 'family, admins,' }),
 			'10.0.0.1',
 			forward
 		);
 		expect(result).toEqual({ ok: true, user: { id: 'alice', name: 'Alice A', email: 'a@x', groups: ['family', 'admins'] } });
+		expect(result.ok && authorOf(result.user)).toEqual({ name: 'Alice A', email: 'a@x' });
 	});
 
-	it('trims whitespace that the Headers class keeps', () => {
+	it('trims whitespace that the Headers class keeps, and fills in missing names and emails', () => {
 		const result = authenticate(
 			headers({ 'Remote-User': '\u{A0}dana\u{A0}', 'Remote-Name': '\u{A0}Dana D\u{A0}', 'Remote-Email': '\u{A0}d@x\u{A0}' }),
 			'',
@@ -60,24 +61,13 @@ describe('authenticate', () => {
 			ok: true,
 			user: { id: 'dana', name: 'dana', email: 'dana@users.noreply', groups: [] }
 		});
+		{
+			const result = authenticate(headers({ 'Remote-User': 'bob', 'Remote-Name': ' ', 'Remote-Email': '' }), '', forward);
+			expect(result).toEqual({ ok: true, user: { id: 'bob', name: 'bob', email: 'bob@users.noreply', groups: [] } });
+		}
 	});
 
-	it('fills in missing names and emails', () => {
-		const result = authenticate(headers({ 'Remote-User': 'bob', 'Remote-Name': ' ', 'Remote-Email': '' }), '', forward);
-		expect(result).toEqual({ ok: true, user: { id: 'bob', name: 'bob', email: 'bob@users.noreply', groups: [] } });
-	});
-
-	it('requires the user header', () => {
-		expect(authenticate(headers({}), '', forward)).toMatchObject({
-			ok: false,
-			status: 401,
-			message: expect.stringContaining('Authelia') as string
-		});
-		expect(authenticate(headers({ 'Remote-User': '  ' }), '', forward)).toMatchObject({ ok: false, status: 401 });
-		expect(authenticate(headers({ 'Remote-User': '\u{A0}' }), '', forward)).toMatchObject({ ok: false, status: 401 });
-	});
-
-	it('checks groups', () => {
+	it('requires the user header, also under a custom name, and checks groups', () => {
 		const config = loadConfig({ AUTH_ALLOWED_GROUPS: 'family,cooks' }).auth;
 		expect(authenticate(headers({ 'Remote-User': 'a', 'Remote-Groups': 'guests' }), '', config)).toEqual({
 			ok: false,
@@ -86,6 +76,19 @@ describe('authenticate', () => {
 		});
 		expect(authenticate(headers({ 'Remote-User': 'a' }), '', config)).toMatchObject({ ok: false, status: 403 });
 		expect(authenticate(headers({ 'Remote-User': 'a', 'Remote-Groups': 'guests,cooks' }), '', config)).toMatchObject({ ok: true });
+		{
+			expect(authenticate(headers({}), '', forward)).toMatchObject({
+				ok: false,
+				status: 401,
+				message: expect.stringContaining('Authelia') as string
+			});
+			expect(authenticate(headers({ 'Remote-User': '  ' }), '', forward)).toMatchObject({ ok: false, status: 401 });
+			expect(authenticate(headers({ 'Remote-User': '\u{A0}' }), '', forward)).toMatchObject({ ok: false, status: 401 });
+		}
+		{
+			const config = loadConfig({ AUTH_USER_HEADER: 'X-Forwarded-User' }).auth;
+			expect(authenticate(headers({ 'x-forwarded-user': 'carol' }), '', config)).toMatchObject({ ok: true, user: { id: 'carol' } });
+		}
 	});
 
 	it('only trusts headers from the proxy', () => {
@@ -98,17 +101,6 @@ describe('authenticate', () => {
 		});
 		expect(authenticate(h, '10.0.0.9', config)).toMatchObject({ ok: true });
 		expect(authenticate(h, '10.0.0.9', config, proxyList(['192.168.0.0/16']))).toMatchObject({ ok: false, status: 403 });
-	});
-
-	it('uses custom header names', () => {
-		const config = loadConfig({ AUTH_USER_HEADER: 'X-Forwarded-User' }).auth;
-		expect(authenticate(headers({ 'x-forwarded-user': 'carol' }), '', config)).toMatchObject({ ok: true, user: { id: 'carol' } });
-	});
-});
-
-describe('authorOf', () => {
-	it('turns a user into a git author', () => {
-		expect(authorOf({ id: 'a', name: 'Alice', email: 'a@x', groups: [] })).toEqual({ name: 'Alice', email: 'a@x' });
 	});
 });
 

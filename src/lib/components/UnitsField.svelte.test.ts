@@ -16,17 +16,9 @@ afterEach(() => {
 
 const radio = (name: string) => screen.getByRole('radio', { name });
 
-test('starts on original units and saves a new choice', async () => {
+test('loads the stored choice, shows the label and description, and saves a new choice without a message', async () => {
+	const error = vi.spyOn(toast, 'error');
 	const user = userEvent.setup();
-	render(UnitsField);
-	expect(screen.getByRole('radiogroup', { name: 'Units' })).toBeTruthy();
-	expect(radio('Original').getAttribute('aria-checked')).toBe('true');
-	await user.click(radio('Imperial'));
-	expect(localStorage.getItem(UNIT_STORAGE_KEY)).toBe('imperial');
-	expect(radio('Imperial').getAttribute('aria-checked')).toBe('true');
-});
-
-test('loads the stored choice and shows the label and description', async () => {
 	localStorage.setItem(UNIT_STORAGE_KEY, 'metric');
 	render(UnitsField, { label: 'Default units', description: 'Recipes open in these units on this browser.' });
 	expect(screen.getByRole('radiogroup', { name: 'Default units' })).toBeTruthy();
@@ -34,22 +26,21 @@ test('loads the stored choice and shows the label and description', async () => 
 	await waitFor(() => {
 		expect(radio('Metric').getAttribute('aria-checked')).toBe('true');
 	});
+	await user.click(radio('Imperial'));
+	expect(localStorage.getItem(UNIT_STORAGE_KEY)).toBe('imperial');
+	expect(radio('Imperial').getAttribute('aria-checked')).toBe('true');
+	expect(error).not.toHaveBeenCalled();
 });
 
-test('says when the browser will not keep the choice', async () => {
+test('starts on original units, and says when the browser will not keep the choice', async () => {
 	vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
 		throw new Error('blocked');
 	});
 	render(OverlayHost);
 	render(UnitsField);
+	expect(screen.getByRole('radiogroup', { name: 'Units' })).toBeTruthy();
+	expect(radio('Original').getAttribute('aria-checked')).toBe('true');
 	await userEvent.setup().click(radio('Metric'));
 	await screen.findByText('This browser won’t keep preferences, so the choice lasts until you reload.');
 	expect(radio('Metric').getAttribute('aria-checked')).toBe('true');
-});
-
-test('says nothing when the choice is saved', async () => {
-	const error = vi.spyOn(toast, 'error');
-	render(UnitsField);
-	await userEvent.setup().click(radio('Metric'));
-	expect(error).not.toHaveBeenCalled();
 });

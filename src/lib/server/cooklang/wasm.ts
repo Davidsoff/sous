@@ -25,7 +25,8 @@ function instantiate(): Parser {
 	const instance = new WebAssembly.Instance(module, imports);
 	glue.__wbg_set_wasm(instance.exports);
 	const { __wbindgen_start: start } = instance.exports;
-	if (typeof start === 'function') (start as () => void)();
+	// Stryker disable next-line all: the Cooklang build has no start function, so no test can run this line
+	/* v8 ignore if -- a later Cooklang build can add a start function */ if (typeof start === 'function') (start as () => void)();
 	return new bindings.Parser();
 }
 

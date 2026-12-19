@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { PantryItem } from '../cooklang/pantry';
@@ -28,7 +28,7 @@ const section = () => screen.getByRole<HTMLInputElement>('combobox', { name: 'Se
 const save = () => screen.getByRole('button', { name: 'Save item' });
 
 describe('PantryItemDialog', () => {
-	it('adds a new item with typed amounts and a new section', async () => {
+	it('adds a new item with typed amounts, dates and a new section', async () => {
 		const user = userEvent.setup();
 		const { onSave } = setup();
 		expect(await screen.findByRole('dialog', { name: 'Add to the pantry' })).toBeTruthy();
@@ -38,9 +38,13 @@ describe('PantryItemDialog', () => {
 		await user.type(section(), 'Shelf');
 		await user.type(field('Quantity'), '1 1/2 kg');
 		await user.type(field('Running low at'), '250 g');
+		await user.click(within(screen.getByRole('group', { name: 'Expires' })).getByRole('spinbutton', { name: 'month' }));
+		await user.keyboard('03012027');
+		await user.click(within(screen.getByRole('group', { name: 'Bought' })).getByRole('spinbutton', { name: 'month' }));
+		await user.keyboard('12142026');
 		await user.click(save());
 		expect(onSave).toHaveBeenCalledWith(
-			{ name: 'Oats', section: 'Shelf', quantity: '1.5%kg', low: '250%g', expire: null, bought: null },
+			{ name: 'Oats', section: 'Shelf', quantity: '1.5%kg', low: '250%g', expire: '01.03.2027', bought: '14.12.2026' },
 			null
 		);
 		await waitFor(() => {
@@ -48,48 +52,7 @@ describe('PantryItemDialog', () => {
 		});
 	});
 
-	it('picks a listed section', async () => {
-		const user = userEvent.setup();
-		const { onSave } = setup();
-		await user.type(field('Name'), 'Butter');
-		await user.click(section());
-		await user.click(await screen.findByRole('option', { name: 'fridge' }));
-		await user.click(save());
-		expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: 'Butter', section: 'fridge', quantity: null, low: null }), null);
-	});
-
-	it('fills in the item being edited and keeps what is unchanged', async () => {
-		const user = userEvent.setup();
-		const { onSave } = setup({ item: rice });
-		expect(await screen.findByRole('dialog', { name: 'Edit Rice' })).toBeTruthy();
-		expect(field('Name').value).toBe('Rice');
-		expect(section().value).toBe('cupboard');
-		expect(field('Quantity').value).toBe('2 kg');
-		expect(field('Running low at').value).toBe('500 g');
-		await user.click(save());
-		expect(onSave).toHaveBeenCalledWith(
-			{ name: 'Rice', section: 'cupboard', quantity: '2%kg', low: '500%g', expire: '05.01.2027', bought: '01.12.2026' },
-			{ name: 'Rice', section: 'cupboard' }
-		);
-	});
-
-	it('renames an item and moves it to another section', async () => {
-		const user = userEvent.setup();
-		const { onSave } = setup({ item: rice });
-		await user.clear(field('Name'));
-		await user.type(field('Name'), 'Basmati rice');
-		await user.clear(section());
-		await user.click(section());
-		await user.click(await screen.findByRole('option', { name: 'fridge' }));
-		await user.clear(field('Running low at'));
-		await user.click(save());
-		expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: 'Basmati rice', section: 'fridge', low: null }), {
-			name: 'Rice',
-			section: 'cupboard'
-		});
-	});
-
-	it('asks for a name and a section before saving', async () => {
+	it('asks for a name and a section before saving, and closes on Cancel without saving', async () => {
 		const user = userEvent.setup();
 		const { onSave } = setup();
 		await user.click(save());
@@ -98,24 +61,47 @@ describe('PantryItemDialog', () => {
 		await user.type(field('Name'), 'Oats');
 		await user.click(save());
 		expect(screen.getByRole('alert').textContent).toBe('Pick a section or type a new one.');
+		await user.click(screen.getByRole('button', { name: 'Cancel' }));
+		await waitFor(() => {
+			expect(screen.queryByRole('dialog')).toBeNull();
+		});
 		expect(onSave).not.toHaveBeenCalled();
 	});
 
-	it('shows a duplicate on the name field and keeps the dialog open', async () => {
+	it('fills in the item being edited, shows a duplicate on the name field, then renames it and moves it to a listed section', async () => {
 		const user = userEvent.setup();
-		setup({
+		const { onSave } = setup({
 			item: rice,
-			onSave: async () => {
-				throw new ApiError('Rice is already in fridge', 409);
-			}
+			onSave: vi.fn<Save>().mockRejectedValueOnce(new ApiError('Rice is already in fridge', 409)).mockResolvedValueOnce()
 		});
+		// The dialog scope leaves out the live region, which gets the same error text 100 ms later.
+		const dialog = within(await screen.findByRole('dialog', { name: 'Edit Rice' }));
+		expect(field('Name').value).toBe('Rice');
+		expect(section().value).toBe('cupboard');
+		expect(field('Quantity').value).toBe('2 kg');
+		expect(field('Running low at').value).toBe('500 g');
 		await user.click(save());
-		expect(await screen.findByText('Rice is already in fridge')).toBeTruthy();
+		expect(await dialog.findByText('Rice is already in fridge')).toBeTruthy();
 		expect(field('Name').getAttribute('aria-invalid')).toBe('true');
 		expect(screen.queryByRole('alert')).toBeNull();
-		expect(screen.getByRole('dialog', { name: 'Edit Rice' })).toBeTruthy();
 		await user.type(field('Name'), 'x');
-		expect(screen.queryByText('Rice is already in fridge')).toBeNull();
+		expect(dialog.queryByText('Rice is already in fridge')).toBeNull();
+		expect(field('Name').hasAttribute('aria-invalid')).toBe(false);
+
+		await user.clear(field('Name'));
+		await user.type(field('Name'), 'Basmati rice');
+		await user.clear(section());
+		await user.click(section());
+		await user.click(await screen.findByRole('option', { name: 'fridge' }));
+		await user.clear(field('Running low at'));
+		await user.click(save());
+		expect(onSave).toHaveBeenLastCalledWith(
+			{ name: 'Basmati rice', section: 'fridge', quantity: '2%kg', low: null, expire: '05.01.2027', bought: '01.12.2026' },
+			{ name: 'Rice', section: 'cupboard' }
+		);
+		await waitFor(() => {
+			expect(screen.queryByRole('dialog')).toBeNull();
+		});
 	});
 
 	it('shows other errors from the server in the form', async () => {
@@ -131,15 +117,5 @@ describe('PantryItemDialog', () => {
 		expect(alert.textContent).toBe('"expire" must be a date');
 		expect(screen.getByRole('dialog', { name: 'Edit Rice' })).toBeTruthy();
 		expect(save().hasAttribute('disabled')).toBe(false);
-	});
-
-	it('closes on Cancel without saving', async () => {
-		const user = userEvent.setup();
-		const { onSave } = setup();
-		await user.click(await screen.findByRole('button', { name: 'Cancel' }));
-		await waitFor(() => {
-			expect(screen.queryByRole('dialog')).toBeNull();
-		});
-		expect(onSave).not.toHaveBeenCalled();
 	});
 });

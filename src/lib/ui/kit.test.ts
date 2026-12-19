@@ -14,17 +14,13 @@ const { navigate, refresh, refreshSync } = await import('./kit');
 describe('kit', () => {
 	beforeEach(() => vi.clearAllMocks());
 
-	it('navigates with goto and passes the options through', async () => {
+	it('navigates with goto, passes the options through and returns what goto returns', async () => {
 		await navigate('/plan', { replace: true });
 		expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('/plan', { replace: true });
-		await navigate('/shopping');
-		expect(navigation.goto).toHaveBeenLastCalledWith('/shopping', undefined);
-	});
-
-	it('returns what goto returns', async () => {
 		const done = Promise.resolve();
 		navigation.goto.mockReturnValueOnce(done);
-		expect(navigate('/')).toBe(done);
+		expect(navigate('/shopping')).toBe(done);
+		expect(navigation.goto).toHaveBeenLastCalledWith('/shopping', undefined);
 	});
 
 	it('refreshes every load function', async () => {

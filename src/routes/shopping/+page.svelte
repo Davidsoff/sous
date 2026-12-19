@@ -103,8 +103,14 @@
 		if (await didSend({ action: 'add-items', items }, 'Couldn’t add the items')) extraItems = '';
 	}
 
+	function recipeServings(path: string | null): number | null {
+		/* v8 ignore next -- the server gives each listed recipe and menu a path */
+		const key = path ?? '';
+		return data.servings[key] ?? null;
+	}
+
 	async function setServings(entry: View.ListEntry, servings: number | null) {
-		if (servings === null || servings <= 0 || servings === listServings(entry.quantity, data.servings[entry.path ?? ''] ?? null)) return;
+		if (servings === null || servings <= 0 || servings === listServings(entry.quantity, recipeServings(entry.path))) return;
 		await didSend(
 			{ action: 'update', index: entry.index, quantity: servingsQuantity(servings) },
 			`Couldn’t change the servings of ${entry.label}`
@@ -177,9 +183,7 @@
 		isMoveOpen = true;
 	}
 
-	async function moveTo(aisle: string) {
-		if (!moving) return;
-		const { key, name } = moving;
+	async function moveTo({ key, name }: View.ShoppingItem, aisle: string) {
 		// No toast on failure: MoveToAisleDialog shows the error.
 		await client.send({ action: 'move-to-aisle', key, aisle });
 		toast.success(`Moved ${name} to ${aisle}`);
@@ -294,7 +298,7 @@
 				<h2 id="on-this-list">On this list</h2>
 				<ul>
 					{#each listed as entry (entry.index)}
-						{const servings = $derived(listServings(entry.quantity, data.servings[entry.path ?? ''] ?? null))}
+						{const servings = $derived(listServings(entry.quantity, recipeServings(entry.path)))}
 						{const week = $derived(entry.kind === 'menu' && entry.path ? menuWeek(entry.path) : null)}
 						<li class="entry">
 							<div class="entry-text">
@@ -343,13 +347,16 @@
 	</div>
 {/if}
 
-<MoveToAisleDialog
-	bind:open={isMoveOpen}
-	item={moving?.name ?? ''}
-	current={moving ? aisleOf(view.aisles, moving.key) : null}
-	aisles={aisleOptions(data.aisles, view.aisles)}
-	onMove={moveTo}
-/>
+{#if moving}
+	{@const item = moving}
+	<MoveToAisleDialog
+		bind:open={isMoveOpen}
+		item={item.name}
+		current={aisleOf(view.aisles, item.key)}
+		aisles={aisleOptions(data.aisles, view.aisles)}
+		onMove={(aisle: string) => moveTo(item, aisle)}
+	/>
+{/if}
 
 <ConfirmDialog {ask} />
 

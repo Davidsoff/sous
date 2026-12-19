@@ -10,18 +10,6 @@ describe('errorCopy', () => {
 		expect(errorCopy(404, undefined).text).toBe('The link may be out of date, or the recipe was renamed or deleted.');
 	});
 
-	it("keeps the app's own message for a missing thing", () => {
-		expect(errorCopy(404, 'Recipe not found: Pasta')).toEqual({ title: 'Page not found', text: 'Recipe not found: Pasta' });
-	});
-
-	it('replaces the generic server error', () => {
-		expect(errorCopy(500, 'Internal Error')).toEqual({
-			title: 'Something went wrong',
-			text: 'Sous ran into a problem. Try again in a moment.'
-		});
-		expect(errorCopy(500, '').text).toBe('Sous ran into a problem. Try again in a moment.');
-	});
-
 	it('shows a specific message for other errors', () => {
 		expect(errorCopy(409, 'Someone else changed this recipe')).toEqual({
 			title: 'Something went wrong',

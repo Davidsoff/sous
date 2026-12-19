@@ -5,8 +5,6 @@ import { DRAFT_KEY } from './recipe-editor';
 export const MAX_IMPORT_PHOTOS = 8;
 export const MAX_NOTE_LENGTH = 2000;
 
-export type ImportSource = 'web' | 'text' | 'photos';
-
 export interface Draft {
 	text: string;
 	title: string | null;
@@ -47,7 +45,7 @@ const PHOTO_EXTENSIONS = new Map([
 	['image/heic', 'heic']
 ]);
 
-export function photoName(file: Blob, index: number): string {
+function photoName(file: Blob, index: number): string {
 	const extension = PHOTO_EXTENSIONS.get(file.type) ?? 'jpg';
 	return `photo-${String(index + 1)}.${extension}`;
 }

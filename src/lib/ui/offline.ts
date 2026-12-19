@@ -125,8 +125,8 @@ ${list}${home}
 </html>`;
 }
 
-export const OFFLINE_MESSAGE = 'You’re offline. Reconnect and try again.';
-export const UNREACHABLE_MESSAGE = 'Couldn’t reach Sous. Check your connection, or reload the page to sign in again.';
+const OFFLINE_MESSAGE = 'You’re offline. Reconnect and try again.';
+const UNREACHABLE_MESSAGE = 'Couldn’t reach Sous. Check your connection, or reload the page to sign in again.';
 
 export function networkErrorMessage(online: boolean): string {
 	return online ? UNREACHABLE_MESSAGE : OFFLINE_MESSAGE;

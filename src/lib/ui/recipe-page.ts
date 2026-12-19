@@ -58,7 +58,7 @@ export interface MetaFact {
 	value: string;
 }
 
-export function formatServings(servings: number, label: string | null): string {
+function formatServings(servings: number, label: string | null): string {
 	const amount = String(Math.round(servings * 100) / 100);
 	return label ? `${amount} ${label}` : amount;
 }

@@ -180,7 +180,7 @@ function randomHtml(seed: number): string {
 }
 
 describe('linear html scans', () => {
-	it('give the same results as the regexes that they replace', () => {
+	it('give the same results as the regexes that they replace, also in the edge cases of comments and blocks, in linear time', () => {
 		for (let seed = 1; seed <= 3000; seed++) {
 			const html = randomHtml(seed);
 			expect(replaceTags(html, '|'), html).toBe(reference.replaceTags(html, '|'));
@@ -195,26 +195,25 @@ describe('linear html scans', () => {
 			});
 			expect(jsonLdBlocks(html), html).toEqual(blocks);
 		}
-	});
-
-	it('keeps the edge cases of comments and blocks', () => {
-		expect(pageText('a<!--->b-->c')).toBe('ac');
-		expect(pageText('a<!-->b-->c')).toBe('ac');
-		expect(pageText('a<script>b<style>c</style>d<script>e</SCRIPT >f')).toBe('a f');
-		expect(pageText('a<script>b<style>c</style>d')).toBe('a b d');
-		expect(pageText('a<li x<b>c')).toBe('a\nc');
-		expect(replaceTags('a<b<c>d<e', '')).toBe('ad<e');
-	});
-
-	it.each([
-		['tags', (size: number) => plainText('<'.repeat(size))],
-		['line break tags', (size: number) => pageText('<li '.repeat(size / 4))],
-		['hidden blocks', (size: number) => pageText('<script '.repeat(size / 8))],
-		['comments', (size: number) => pageText('<!--'.repeat(size / 4))],
-		['meta tags', (size: number) => metaContent('<meta '.repeat(size / 6), 'og:a')],
-		['JSON-LD scripts', (size: number) => jsonLdBlocks('<script type=application/ld+json>'.repeat(size / 33))],
-		['unclosed JSON-LD tags', (size: number) => jsonLdBlocks('<script '.repeat(size / 8))]
-	])('reads 50,000 characters of open %s in linear time', (_, run) => {
-		expectLinear(run);
+		{
+			expect(pageText('a<!--->b-->c')).toBe('ac');
+			expect(pageText('a<!-->b-->c')).toBe('ac');
+			expect(pageText('a<script>b<style>c</style>d<script>e</SCRIPT >f')).toBe('a f');
+			expect(pageText('a<script>b<style>c</style>d')).toBe('a b d');
+			expect(pageText('a<li x<b>c')).toBe('a\nc');
+			expect(replaceTags('a<b<c>d<e', '')).toBe('ad<e');
+		}
+		{
+			const runs: [string, (size: number) => unknown][] = [
+				['tags', (size) => plainText('<'.repeat(size))],
+				['line break tags', (size) => pageText('<li '.repeat(size / 4))],
+				['hidden blocks', (size) => pageText('<script '.repeat(size / 8))],
+				['comments', (size) => pageText('<!--'.repeat(size / 4))],
+				['meta tags', (size) => metaContent('<meta '.repeat(size / 6), 'og:a')],
+				['JSON-LD scripts', (size) => jsonLdBlocks('<script type=application/ld+json>'.repeat(size / 33))],
+				['unclosed JSON-LD tags', (size) => jsonLdBlocks('<script '.repeat(size / 8))]
+			];
+			for (const [label, run] of runs) expectLinear(run, undefined, label);
+		}
 	});
 });

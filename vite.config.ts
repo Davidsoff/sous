@@ -2,6 +2,8 @@ import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { svelteTesting } from '@testing-library/svelte/vite';
 import { defineConfig } from 'vitest/config';
+import { ignoreSvelteCompilerBranches } from './tooling/svelte-coverage.ts';
+import { svelteIfBlockMappings } from './tooling/svelte-source-map.ts';
 
 export default defineConfig({
 	plugins: [
@@ -11,7 +13,8 @@ export default defineConfig({
 				runes: ({ filename }) => (filename.split(/[\/\\]/v).includes('node_modules') ? undefined : true)
 			},
 			adapter: adapter({ precompress: true })
-		})
+		}),
+		process.env.VITEST ? svelteIfBlockMappings() : undefined
 	],
 	ssr: {
 		external: ['@cooklang/cooklang']
@@ -20,9 +23,24 @@ export default defineConfig({
 		env: { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
 		coverage: {
 			provider: 'v8',
-			include: ['src/lib/**/*.{ts,svelte}', 'src/routes/**/*.{ts,svelte}', 'tooling/**/*.ts'],
-			thresholds: { statements: 97, branches: 94, functions: 97, lines: 97 },
-			exclude: ['**/*.test.ts', 'src/**/test-*.ts', '**/fixtures/**', 'src/lib/**/types.ts', 'src/routes/**/$types.d.ts']
+			ignoreNode: ignoreSvelteCompilerBranches,
+			include: ['src/hooks.server.ts', 'src/lib/**/*.{ts,svelte}', 'src/routes/**/*.{ts,svelte}', 'tooling/**/*.ts'],
+			thresholds: {
+				// The total of all files.
+				100: true,
+				// Each TypeScript file needs full coverage. The glob also matches the rune files (.svelte.ts).
+				'**/*.ts': { 100: true, perFile: true },
+				// Each Svelte file needs full coverage. tooling/svelte-coverage.ts removes the branches that the Svelte compiler adds.
+				'**/*.svelte': { 100: true, perFile: true }
+			},
+			exclude: [
+				'**/*.test.ts',
+				'src/**/test-*.ts',
+				'**/fixtures/**',
+				'src/routes/**/fixtures.ts',
+				'src/lib/**/types.ts',
+				'src/routes/**/$types.d.ts'
+			]
 		},
 		projects: [
 			{

@@ -46,8 +46,25 @@ describe('parser fallbacks', () => {
 		expect(() => parseRecipe('Heat to 220 °C.')).toThrow('The recipe parser gave no inline quantity number 0.');
 	});
 
-	it('passes on other errors', () => {
-		failWhen = () => new TypeError('broken');
-		expect(() => parseRecipe('x')).toThrow('broken');
+	// The types of the parser allow these shapes, but the parser traps or fills them in today.
+	it('reads a zero denominator, missing modifiers and a timer without a quantity', () => {
+		change = (raw) => {
+			const fraction = { type: 'fraction' as const, value: { whole: 2, num: 1, den: 0, err: 0 } };
+			const quantity = { value: { type: 'number' as const, value: fraction }, unit: null, scalable: true };
+			const ingredients = raw.recipe.ingredients.map((ingredient) => ({ ...ingredient, quantity, modifiers: undefined }));
+			const timers = raw.recipe.timers.map((timer) => ({ ...timer, quantity: null }));
+			return { ...raw, recipe: { ...raw.recipe, ingredients, timers } };
+		};
+		const parsed = parseRecipe('Add @salt{1} and wait ~{5%min}.');
+		expect(parsed.ingredients).toMatchObject([{ name: 'salt', quantity: { value: { kind: 'number', value: 2 } }, optional: false }]);
+		expect(parsed.timers).toEqual([{ name: null, quantity: null, seconds: null }]);
+	});
+
+	it.each([
+		['passes on other errors', new TypeError('broken'), 'broken'],
+		['fails when the parser also fails on an empty file', new WebAssembly.RuntimeError('trap'), 'unreachable']
+	])('%s', (_, error, message) => {
+		failWhen = () => error;
+		expect(() => parseRecipe('x')).toThrow(message);
 	});
 });
