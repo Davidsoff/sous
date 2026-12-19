@@ -11,7 +11,6 @@ export function call<Result>(handler: (event: never) => Result, event: object): 
 	return handler(event as never);
 }
 
-// The JSON body of the response of the handler.
 export async function jsonOf(handler: (event: never) => Response | Promise<Response>, event: object): Promise<unknown> {
 	const response = await call(handler, event);
 	return response.json() as Promise<unknown>;
@@ -33,7 +32,7 @@ export function jsonRequest(body: object, method = 'POST'): Request {
 	return new Request('http://sous.test/api', { method, body: JSON.stringify(body) });
 }
 
-// The store is removed after the test.
+// Vitest removes the store when the test finishes.
 export async function storeWith(files: Record<string, string>): Promise<RecipeStore> {
 	const seeded = await seededStore(files);
 	onTestFinished(seeded.cleanup);

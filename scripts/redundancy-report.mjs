@@ -1,8 +1,5 @@
-// Prints the redundancy report and writes its text to reports/redundancy/report.txt.
-// The sources are the Stryker JSON report of stryker.redundancy.config.mjs and the per-test coverage file of vitest.per-test-coverage.config.ts.
-// Usage: node scripts/redundancy-report.mjs [--stryker <file>] [--coverage <file>].
-// With no option, it reads both default files. npm run report:redundancy makes them first.
-// With one option, the report has the facts of that file only.
+// Usage: node scripts/redundancy-report.mjs [--stryker <file>] [--coverage <file>]. Prints the report and writes it to reports/redundancy/report.txt.
+// With no option, it reads the files that npm run report:redundancy makes. With one option, the report has the facts of that file only.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { analyse } from '../tooling/redundancy.ts';
