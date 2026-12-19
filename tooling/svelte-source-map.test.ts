@@ -45,6 +45,7 @@ test('the plugin maps the {#if} blocks in the output of the Svelte compile plugi
 	const handler = async (code: string) => (code === 'component' ? compiled() : undefined);
 	const compilePlugin = { name: 'vite-plugin-svelte:compile', transform: { handler } };
 	const plugin = svelteIfBlockMappings();
+	expect(plugin.name).toBe('sous:svelte-if-block-mappings');
 	const configResolved = plugin.configResolved as (config: ResolvedConfig) => void;
 	configResolved({ plugins: [{ name: 'other' }, compilePlugin] } as unknown as ResolvedConfig);
 	const before = compiled();

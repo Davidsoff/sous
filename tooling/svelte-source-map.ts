@@ -8,8 +8,9 @@ export interface Compiled {
 	map: { mappings: string };
 }
 
+// A node of the AST, or another object in it, for example the regex of a literal. walk() visits both.
 function isNode(value: unknown): value is Node {
-	return typeof value === 'object' && value !== null && typeof (value as Node).type === 'string';
+	return typeof value === 'object' && value !== null;
 }
 
 function* walk(node: Node): Generator<Node> {
