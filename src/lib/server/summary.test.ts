@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseRecipe } from './cooklang/parse';
-import { summarize } from './summary';
+import { encodePath, summarize } from './summary';
 
 describe('summarize', () => {
 	it('falls back to the file name and remote images', () => {
@@ -27,5 +27,12 @@ describe('summarize', () => {
 		const parsed = parseRecipe('x');
 		expect(summarize('A', { ...parsed, warnings: ['Error: bad timer'] }, null).hasErrors).toBe(true);
 		expect(summarize('A', { ...parsed, warnings: ['Warning: Errors ahead'] }, null).hasErrors).toBe(false);
+	});
+});
+
+describe('encodePath', () => {
+	it('encodes each part of a path for URLs', () => {
+		expect(encodePath('Soups/Pea & Ham')).toBe('Soups/Pea%20%26%20Ham');
+		expect(encodePath('a?b/c#d')).toBe('a%3Fb/c%23d');
 	});
 });
