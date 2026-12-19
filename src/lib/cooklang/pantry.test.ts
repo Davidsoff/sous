@@ -120,18 +120,16 @@ const isDepletedAt = (quantity: string | null, low: string | null = null) =>
 	isDepleted(item({ quantity: parseQuantity(quantity), low: parseQuantity(low) }));
 
 describe('isDepleted', () => {
-	it('is depleted at or below the low mark', () => {
+	it('is depleted at or below the low mark, and compares unknown units by name', () => {
 		expect(isDepletedAt('200%ml', '250%ml')).toBe(true);
 		expect(isDepletedAt('250%ml', '250%ml')).toBe(true);
 		expect(isDepletedAt('1%l', '250%ml')).toBe(false);
-	});
-	it('is depleted at zero', () => {
-		expect(isDepletedAt('0%kg')).toBe(true);
-	});
-	it('compares unknown units by name', () => {
 		expect(isDepletedAt('2%cans', '2%Cans')).toBe(true);
 		expect(isDepletedAt('2%cans', '1%jar')).toBe(false);
 		expect(isDepletedAt('1%jar', '2%cans')).toBe(false);
+	});
+	it('is depleted at zero', () => {
+		expect(isDepletedAt('0%kg')).toBe(true);
 	});
 	it('is not depleted without enough information', () => {
 		expect(isDepletedAt('2%kg')).toBe(false);

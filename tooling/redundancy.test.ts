@@ -39,64 +39,84 @@ test('an empty report has no tests to keep and no redundant tests', () => {
 	});
 });
 
-test('the only test that kills a mutant is kept, and a redundant test names each kept test that kills one of its mutants', () => {
-	// The tests of one module can be in more than one test file.
-	const stryker = strykerReport(
-		{ 'src/lib/sum.test.ts': ['adds one', 'adds both'], 'src/lib/sum.large.test.ts': ['adds two'] },
-		{
-			'src/lib/sum.ts': [
-				['src/lib/sum.test.ts > adds one', 'src/lib/sum.test.ts > adds both'],
-				['src/lib/sum.large.test.ts > adds two', 'src/lib/sum.test.ts > adds both'],
-				['src/lib/sum.test.ts > adds one'],
-				['src/lib/sum.large.test.ts > adds two']
+test('the report keeps the fewest tests that have all the facts, and every agent test, also one with no fact', () => {
+	// The only test that kills a mutant is kept, and a redundant test names each kept test that kills one of its mutants.
+	{
+		// The tests of one module can be in more than one test file.
+		const stryker = strykerReport(
+			{ 'src/lib/sum.test.ts': ['adds one', 'adds both'], 'src/lib/sum.large.test.ts': ['adds two'] },
+			{
+				'src/lib/sum.ts': [
+					['src/lib/sum.test.ts > adds one', 'src/lib/sum.test.ts > adds both'],
+					['src/lib/sum.large.test.ts > adds two', 'src/lib/sum.test.ts > adds both'],
+					['src/lib/sum.test.ts > adds one'],
+					['src/lib/sum.large.test.ts > adds two']
+				]
+			}
+		);
+		const addsTwo = { file: 'src/lib/sum.large.test.ts', name: 'adds two' };
+		const addsOne = { file: 'src/lib/sum.test.ts', name: 'adds one' };
+		expect(analyse({ stryker })).toMatchObject({
+			keep: [addsTwo, addsOne],
+			redundant: [{ file: 'src/lib/sum.test.ts', name: 'adds both', coveredBy: [addsTwo, addsOne] }]
+		});
+	}
+	// Of two tests that kill the same mutants, the report keeps the first one and no test that kills fewer.
+	{
+		const stryker = strykerReport(
+			{ 'src/lib/sum.zero.test.ts': ['adds zero'], 'src/lib/sum.test.ts': ['adds', 'adds again'] },
+			{
+				'src/lib/sum.ts': [
+					['src/lib/sum.test.ts > adds', 'src/lib/sum.test.ts > adds again'],
+					['src/lib/sum.zero.test.ts > adds zero', 'src/lib/sum.test.ts > adds', 'src/lib/sum.test.ts > adds again']
+				]
+			}
+		);
+		const adds = { file: 'src/lib/sum.test.ts', name: 'adds' };
+		expect(analyse({ stryker })).toMatchObject({
+			keep: [adds],
+			redundant: [
+				{ file: 'src/lib/sum.test.ts', name: 'adds again', coveredBy: [adds] },
+				{ file: 'src/lib/sum.zero.test.ts', name: 'adds zero', coveredBy: [adds] }
 			]
-		}
-	);
-	const addsTwo = { file: 'src/lib/sum.large.test.ts', name: 'adds two' };
-	const addsOne = { file: 'src/lib/sum.test.ts', name: 'adds one' };
-	expect(analyse({ stryker })).toMatchObject({
-		keep: [addsTwo, addsOne],
-		redundant: [{ file: 'src/lib/sum.test.ts', name: 'adds both', coveredBy: [addsTwo, addsOne] }]
-	});
-});
-
-test('of two tests that kill the same mutants, the report keeps the first one and no test that kills fewer', () => {
-	const stryker = strykerReport(
-		{ 'src/lib/sum.zero.test.ts': ['adds zero'], 'src/lib/sum.test.ts': ['adds', 'adds again'] },
-		{
-			'src/lib/sum.ts': [
-				['src/lib/sum.test.ts > adds', 'src/lib/sum.test.ts > adds again'],
-				['src/lib/sum.zero.test.ts > adds zero', 'src/lib/sum.test.ts > adds', 'src/lib/sum.test.ts > adds again']
+		});
+	}
+	// An agent test is kept when other tests kill all its mutants.
+	{
+		// "adds" and "adds zero" kill all the mutants of the agent test. "adds zero" kills only mutants of the agent test.
+		const stryker = strykerReport(
+			{ 'src/lib/sum.test.ts': ['adds', 'adds zero'], 'src/lib/sum.agent.svelte.test.ts': ['adds'] },
+			{
+				'src/lib/sum.ts': [
+					['src/lib/sum.test.ts > adds', 'src/lib/sum.agent.svelte.test.ts > adds'],
+					['src/lib/sum.test.ts > adds'],
+					['src/lib/sum.test.ts > adds zero', 'src/lib/sum.agent.svelte.test.ts > adds']
+				]
+			}
+		);
+		const agent = { file: 'src/lib/sum.agent.svelte.test.ts', name: 'adds' };
+		expect(analyse({ stryker })).toMatchObject({
+			keep: [agent, { file: 'src/lib/sum.test.ts', name: 'adds' }],
+			redundant: [{ file: 'src/lib/sum.test.ts', name: 'adds zero', coveredBy: [agent] }]
+		});
+	}
+	// An agent test that adds no fact is kept, and its coverage counts for the other tests.
+	{
+		const source = 'src/lib/components/Card.svelte';
+		const coverage = {
+			tests: [
+				covers('src/lib/components/Card.svelte.test.ts > shows the title', source, { statements: [0, 1], branches: { '0': [0] } }),
+				covers('src/lib/components/Card.svelte.test.ts > renders', source, { statements: [0] }),
+				covers('src/lib/components/Card.agent.svelte.test.ts > labels the card', source, { statements: [0] })
 			]
-		}
-	);
-	const adds = { file: 'src/lib/sum.test.ts', name: 'adds' };
-	expect(analyse({ stryker })).toMatchObject({
-		keep: [adds],
-		redundant: [
-			{ file: 'src/lib/sum.test.ts', name: 'adds again', coveredBy: [adds] },
-			{ file: 'src/lib/sum.zero.test.ts', name: 'adds zero', coveredBy: [adds] }
-		]
-	});
-});
-
-test('an agent test is kept when other tests kill all its mutants', () => {
-	// "adds" and "adds zero" kill all the mutants of the agent test. "adds zero" kills only mutants of the agent test.
-	const stryker = strykerReport(
-		{ 'src/lib/sum.test.ts': ['adds', 'adds zero'], 'src/lib/sum.agent.svelte.test.ts': ['adds'] },
-		{
-			'src/lib/sum.ts': [
-				['src/lib/sum.test.ts > adds', 'src/lib/sum.agent.svelte.test.ts > adds'],
-				['src/lib/sum.test.ts > adds'],
-				['src/lib/sum.test.ts > adds zero', 'src/lib/sum.agent.svelte.test.ts > adds']
-			]
-		}
-	);
-	const agent = { file: 'src/lib/sum.agent.svelte.test.ts', name: 'adds' };
-	expect(analyse({ stryker })).toMatchObject({
-		keep: [agent, { file: 'src/lib/sum.test.ts', name: 'adds' }],
-		redundant: [{ file: 'src/lib/sum.test.ts', name: 'adds zero', coveredBy: [agent] }]
-	});
+		};
+		const agent = { file: 'src/lib/components/Card.agent.svelte.test.ts', name: 'labels the card' };
+		// Without a Stryker report, the report has only the coverage facts. This is the report for the client tests of one area.
+		expect(analyse({ coverage })).toMatchObject({
+			keep: [agent, { file: 'src/lib/components/Card.svelte.test.ts', name: 'shows the title' }],
+			redundant: [{ file: 'src/lib/components/Card.svelte.test.ts', name: 'renders', coveredBy: [agent] }]
+		});
+	}
 });
 
 test('analyse fails when a killer is not in the test files of the report', () => {
@@ -181,23 +201,20 @@ test('the files of one route folder are one module, without the route folders in
 	);
 });
 
-test('a client test that adds only the coverage of a Svelte branch is kept', () => {
-	const source = 'src/lib/components/Card.svelte';
-	const coverage = {
-		tests: [
-			covers('src/lib/components/Card.svelte.test.ts > shows the title', source, { statements: [0], branches: { '0': [0] } }),
-			covers('src/lib/components/Card.svelte.test.ts > shows no title', source, { statements: [0], branches: { '0': [1] } }),
-			covers('src/lib/components/Card.svelte.test.ts > shows the title again', source, { statements: [0], branches: { '0': [0] } })
-		]
-	};
-	const shows = { file: 'src/lib/components/Card.svelte.test.ts', name: 'shows the title' };
-	expect(analyse({ stryker: strykerReport({}), coverage })).toMatchObject({
-		keep: [{ file: 'src/lib/components/Card.svelte.test.ts', name: 'shows no title' }, shows],
-		redundant: [{ file: 'src/lib/components/Card.svelte.test.ts', name: 'shows the title again', coveredBy: [shows] }]
-	});
-});
-
-test('the text names each redundant test, its module, the number of its facts by kind, and the fewest kept tests that have them all', () => {
+test('the facts of a test in both reports add up, and the text names each redundant test, its module, its facts by kind and the fewest kept tests that have them all', () => {
+	// The facts of a test in both reports add up.
+	{
+		const stryker = strykerReport(
+			{ 'src/lib/sum.test.ts': ['adds', 'adds again'] },
+			{ 'src/lib/sum.ts': [['src/lib/sum.test.ts > adds', 'src/lib/sum.test.ts > adds again']] }
+		);
+		const coverage = { tests: [covers('src/lib/sum.test.ts > adds again', 'src/lib/sum.ts', { functions: [0] })] };
+		const addsAgain = { file: 'src/lib/sum.test.ts', name: 'adds again' };
+		expect(analyse({ stryker, coverage })).toMatchObject({
+			keep: [addsAgain],
+			redundant: [{ file: 'src/lib/sum.test.ts', name: 'adds', coveredBy: [addsAgain] }]
+		});
+	}
 	// The last mutant survives: no test kills it.
 	const stryker = strykerReport(
 		{ 'src/lib/sum.test.ts': ['adds', 'adds zero', 'adds one', 'reads the config'], 'src/lib/sum.with-zero.test.ts': ['adds'] },
@@ -232,51 +249,40 @@ test('the text names each redundant test, its module, the number of its facts by
 	);
 });
 
-test('an agent test that adds no fact is kept, and its coverage counts for the other tests', () => {
-	const source = 'src/lib/components/Card.svelte';
-	const coverage = {
-		tests: [
-			covers('src/lib/components/Card.svelte.test.ts > shows the title', source, { statements: [0, 1], branches: { '0': [0] } }),
-			covers('src/lib/components/Card.svelte.test.ts > renders', source, { statements: [0] }),
-			covers('src/lib/components/Card.agent.svelte.test.ts > labels the card', source, { statements: [0] })
-		]
-	};
-	const agent = { file: 'src/lib/components/Card.agent.svelte.test.ts', name: 'labels the card' };
-	// Without a Stryker report, the report has only the coverage facts. This is the report for the client tests of one area.
-	expect(analyse({ coverage })).toMatchObject({
-		keep: [agent, { file: 'src/lib/components/Card.svelte.test.ts', name: 'shows the title' }],
-		redundant: [{ file: 'src/lib/components/Card.svelte.test.ts', name: 'renders', coveredBy: [agent] }]
-	});
-});
-
-test('a server-render test is kept with no fact, because coverage measures only the client build of a Svelte file', () => {
-	const page = 'src/routes/import/+page.svelte';
-	const coverage = {
-		tests: [
-			covers('src/routes/import/page.svelte.test.ts > fills in a shared address', page, { statements: [0] }),
-			{ file: 'src/routes/import/page.ssr.test.ts', name: 'puts a shared address in the server-rendered field', covered: {} }
-		]
-	};
-	expect(analyse({ coverage })).toMatchObject({
-		keep: [
-			{ file: 'src/routes/import/page.ssr.test.ts', name: 'puts a shared address in the server-rendered field' },
-			{ file: 'src/routes/import/page.svelte.test.ts', name: 'fills in a shared address' }
-		],
-		redundant: []
-	});
-});
-
-test('the facts of a test in both reports add up', () => {
-	const stryker = strykerReport(
-		{ 'src/lib/sum.test.ts': ['adds', 'adds again'] },
-		{ 'src/lib/sum.ts': [['src/lib/sum.test.ts > adds', 'src/lib/sum.test.ts > adds again']] }
-	);
-	const coverage = { tests: [covers('src/lib/sum.test.ts > adds again', 'src/lib/sum.ts', { functions: [0] })] };
-	const addsAgain = { file: 'src/lib/sum.test.ts', name: 'adds again' };
-	expect(analyse({ stryker, coverage })).toMatchObject({
-		keep: [addsAgain],
-		redundant: [{ file: 'src/lib/sum.test.ts', name: 'adds', coveredBy: [addsAgain] }]
-	});
+test('a client test that adds only a Svelte branch is kept, and a server-render test is kept with no fact, because coverage measures only the client build', () => {
+	// A client test that adds only the coverage of a Svelte branch.
+	{
+		const source = 'src/lib/components/Card.svelte';
+		const coverage = {
+			tests: [
+				covers('src/lib/components/Card.svelte.test.ts > shows the title', source, { statements: [0], branches: { '0': [0] } }),
+				covers('src/lib/components/Card.svelte.test.ts > shows no title', source, { statements: [0], branches: { '0': [1] } }),
+				covers('src/lib/components/Card.svelte.test.ts > shows the title again', source, { statements: [0], branches: { '0': [0] } })
+			]
+		};
+		const shows = { file: 'src/lib/components/Card.svelte.test.ts', name: 'shows the title' };
+		expect(analyse({ stryker: strykerReport({}), coverage })).toMatchObject({
+			keep: [{ file: 'src/lib/components/Card.svelte.test.ts', name: 'shows no title' }, shows],
+			redundant: [{ file: 'src/lib/components/Card.svelte.test.ts', name: 'shows the title again', coveredBy: [shows] }]
+		});
+	}
+	// A server-render test.
+	{
+		const page = 'src/routes/import/+page.svelte';
+		const coverage = {
+			tests: [
+				covers('src/routes/import/page.svelte.test.ts > fills in a shared address', page, { statements: [0] }),
+				{ file: 'src/routes/import/page.ssr.test.ts', name: 'puts a shared address in the server-rendered field', covered: {} }
+			]
+		};
+		expect(analyse({ coverage })).toMatchObject({
+			keep: [
+				{ file: 'src/routes/import/page.ssr.test.ts', name: 'puts a shared address in the server-rendered field' },
+				{ file: 'src/routes/import/page.svelte.test.ts', name: 'fills in a shared address' }
+			],
+			redundant: []
+		});
+	}
 });
 
 test('a test whose module has no measured code is neither kept nor redundant, because no report can give it a fact', () => {

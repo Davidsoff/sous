@@ -32,19 +32,14 @@ const HINTS = ['v8', 'c8', 'istanbul', 'node:coverage'].flatMap((prefix) =>
 	['next', 'if', 'else', 'start', 'stop', 'file'].map((form) => `${prefix} ignore ${form}`)
 );
 
-test('lint fails on each coverage ignore hint with no reason', async () => {
+test('lint finds each coverage ignore hint in any comment, also in a Svelte component, and needs " -- " and text after it', async () => {
 	// The config of the repository must use this plugin module, or the mutants of Stryker do not reach ESLint.
 	expect(config.filter(({ plugins }) => plugins?.sous === plugin)).toHaveLength(1);
 	expect(await lintComments(HINTS.map((hint) => `/* ${hint} */`))).toEqual(
 		HINTS.map((hint) => ({ ruleId: RULE, comment: `/* ${hint} */`, message: message(hint) }))
 	);
-});
-
-test('lint passes on each coverage ignore hint with a reason', async () => {
 	expect(await lintComments(HINTS.map((hint) => `/* ${hint} -- the reason */`))).toEqual([]);
-});
 
-test('lint finds a hint in any comment and needs " -- " and text after the hint', async () => {
 	const failing = {
 		'// v8 ignore next': 'v8 ignore next',
 		'/** v8 ignore next */': 'v8 ignore next',
@@ -67,9 +62,7 @@ test('lint finds a hint in any comment and needs " -- " and text after the hint'
 	expect(await lintComments([...passing, ...Object.keys(failing)])).toEqual(
 		Object.entries(failing).map(([comment, hint]) => ({ ruleId: RULE, comment, message: message(hint) }))
 	);
-});
 
-test('lint fails on a hint with no reason in a Svelte component', async () => {
 	const code = '<script lang="ts">\n\t/* v8 ignore next */\n\tconst one = 1;\n</script>\n\n<p>{one}</p>\n';
 	expect(await lint(code, 'src/lib/components/Fixture.svelte')).toEqual([{ ruleId: RULE, line: 2, message: message('v8 ignore next') }]);
 });

@@ -76,21 +76,19 @@ describe('networkFirst', () => {
 		expect(cache.entries.size).toBe(1);
 	});
 
-	it('passes a sign-in prompt on instead of a saved copy, and does not save it', async () => {
+	it('passes a sign-in prompt on instead of a saved copy, and saves no response that is redirected or not a plain 200', async () => {
 		const { cache, env, settle } = setup(async () => respond('Unauthorized', { status: 401 }));
 		cache.entries.set(url, new Response('saved'));
 		const response = await networkFirst(new Request(url), env);
 		expect(response.status).toBe(401);
 		await settle();
 		expect(await cache.entries.get(url)!.text()).toBe('saved');
-	});
 
-	it('does not save responses that were redirected or are not 200', async () => {
 		for (const options of [{ redirected: true }, { status: 404 }, { type: 'cors' }]) {
-			const { cache, env, settle } = setup(async () => respond('x', options));
-			await networkFirst(new Request(url), env);
-			await settle();
-			expect(cache.entries.size, JSON.stringify(options)).toBe(0);
+			const other = setup(async () => respond('x', options));
+			await networkFirst(new Request(url), other.env);
+			await other.settle();
+			expect(other.cache.entries.size, JSON.stringify(options)).toBe(0);
 		}
 	});
 
