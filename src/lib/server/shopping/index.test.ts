@@ -453,7 +453,7 @@ describe('amounts', () => {
 		}
 	});
 
-	it('adds accepted optional ingredients and optional recipes', async () => {
+	it('adds accepted optional ingredients and optional recipes, and names loose items and selections after their source', async () => {
 		const view = await viewOf({ '.shopping-list': './Pasta\n  ? parmesan{50%g}\n  ? ./Salad{1}\n  ./Salad{1}\n' });
 		const optional = items(view).filter((each) => each.optionalQuantities.length > 0 || each.optionalOnly);
 		expect(optional.map((each) => [each.name, each.optionalQuantities, each.optionalOnly, each.sources])).toEqual([
@@ -461,6 +461,19 @@ describe('amounts', () => {
 			['lettuce', [count(1)], true, ['Salad']],
 			['parmesan', [grams(50)], true, ['Pasta']]
 		]);
+		{
+			const view = await viewOf({
+				'Plans/Next.menu': '== Monday ==\n@bread{1}\n@./Gone{}\n',
+				'Old.menu/Week.menu': '== Monday ==\n@jam{1}\n',
+				'.shopping-list': './Plans/Next.menu\n./Mains/Pasta\n  ? basil\n./Old.menu/Week.menu\n'
+			});
+			expect(items(view).map((each) => [each.name, each.sources])).toEqual([
+				['basil', ['Pasta']],
+				['bread', ['Plans/Next']],
+				['jam', ['Old.menu/Week']]
+			]);
+			expect(view.missing).toEqual(['Gone', 'Mains/Pasta']);
+		}
 	});
 
 	it('expands week menus with their default servings, and counts a recipe without servings as one serving', async () => {
@@ -515,21 +528,8 @@ describe('amounts', () => {
 		expect(amounts(view, 'spaghetti')).toEqual([grams(200)]);
 	});
 
-	// The parser keeps `yield` only as a number, so a recipe never has a yield with a unit.
-	it('warns and keeps the amounts for an amount in a unit other than servings', async () => {
-		const cases = [
-			['sauces/Tomato Sauce', '250%ml', 'No yield in ml to scale a recipe by'],
-			['Pasta', '2%cups', 'No yield in cups to scale Pasta by']
-		];
-		for (const [path, amount, warning] of cases) {
-			const view = await viewOf({ '.shopping-list': `./${path}{${amount}}\n` });
-			expect(view.warnings).toEqual([warning]);
-			expect(amounts(view, 'tomatoes')).toEqual([grams(400)]);
-		}
-	});
-
 	// The parser drops a yield with a unit, so the test adds the yield after the parse.
-	it('scales a recipe by its yield in the same unit, but not by a yield of zero', async () => {
+	it('scales a recipe by its yield in the same unit, and warns and keeps the amounts without such a yield', async () => {
 		const cases: [string | string[], unknown[], string[]][] = [
 			['1%kg', [grams(200)], []],
 			[['2%jars', '1%kg'], [grams(200)], []],
@@ -545,6 +545,17 @@ describe('amounts', () => {
 			const view = await shoppingView(store, TODAY);
 			expect(amounts(view, 'tomatoes'), String(recipeYield)).toEqual(tomatoes);
 			expect(view.warnings).toEqual(warnings);
+		}
+		{
+			const cases = [
+				['sauces/Tomato Sauce', '250%ml', 'No yield in ml to scale a recipe by'],
+				['Pasta', '2%cups', 'No yield in cups to scale Pasta by']
+			];
+			for (const [path, amount, warning] of cases) {
+				const view = await viewOf({ '.shopping-list': `./${path}{${amount}}\n` });
+				expect(view.warnings).toEqual([warning]);
+				expect(amounts(view, 'tomatoes')).toEqual([grams(400)]);
+			}
 		}
 	});
 
@@ -564,20 +575,6 @@ describe('amounts', () => {
 			expect(view.missing).toEqual(['Nope']);
 			expect(view.warnings).toEqual(['Skipped Loop: it refers back to itself']);
 		}
-	});
-
-	it('names loose items of a week menu after the week menu and selections after the recipe', async () => {
-		const view = await viewOf({
-			'Plans/Next.menu': '== Monday ==\n@bread{1}\n@./Gone{}\n',
-			'Old.menu/Week.menu': '== Monday ==\n@jam{1}\n',
-			'.shopping-list': './Plans/Next.menu\n./Mains/Pasta\n  ? basil\n./Old.menu/Week.menu\n'
-		});
-		expect(items(view).map((each) => [each.name, each.sources])).toEqual([
-			['basil', ['Pasta']],
-			['bread', ['Plans/Next']],
-			['jam', ['Old.menu/Week']]
-		]);
-		expect(view.missing).toEqual(['Gone', 'Mains/Pasta']);
 	});
 });
 

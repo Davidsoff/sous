@@ -49,7 +49,7 @@ describe('recipe actions', () => {
 		await expect(createRecipe(store, alice, { text: 'x'.repeat(500_001) })).rejects.toThrow('longer than 500000');
 	});
 
-	it('updates and renames recipes', async () => {
+	it('updates and renames recipes, with the given commit message', async () => {
 		const store = await setup();
 		expect(await pathOf(updateRecipe(store, alice, 'Soup', { text: 'Boil @water{1%l}.' }))).toBe('Soup');
 		expect(await pathOf(updateRecipe(store, alice, 'Soup', { text: 'x', path: 'Soups/Soup', message: 'Move' }))).toBe('Soups/Soup');
@@ -57,6 +57,13 @@ describe('recipe actions', () => {
 		await expect(updateRecipe(store, alice, 'Soups/Soup', { text: 'x'.repeat(500_001) })).rejects.toThrow(
 			'"text" is longer than 500000 characters'
 		);
+		{
+			const store = await setup();
+			await createRecipe(store, alice, { text: 'x', title: 'Bread', message: 'Import Bread' });
+			await updateRecipe(store, alice, 'Bread', { text: 'y', message: 'Tweak Bread' });
+			const history = await store.history('Bread');
+			expect(history.map((h) => h.message)).toEqual(['Tweak Bread', 'Import Bread']);
+		}
 	});
 });
 
@@ -394,14 +401,6 @@ describe('field limits', () => {
 });
 
 describe('action details', () => {
-	it('uses the given commit message', async () => {
-		const store = await setup();
-		await createRecipe(store, alice, { text: 'x', title: 'Bread', message: 'Import Bread' });
-		await updateRecipe(store, alice, 'Bread', { text: 'y', message: 'Tweak Bread' });
-		const history = await store.history('Bread');
-		expect(history.map((h) => h.message)).toEqual(['Tweak Bread', 'Import Bread']);
-	});
-
 	it('accepts up to 100 recipes at once', async () => {
 		const store = await setup();
 		await shoppingAction(store, alice, { action: 'add-recipes', recipes: Array.from({ length: 100 }, () => ({ path: 'Soup' })) });

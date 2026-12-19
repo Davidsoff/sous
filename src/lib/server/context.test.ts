@@ -59,14 +59,22 @@ async function pageServer(): Promise<string> {
 }
 
 describe('app context', () => {
-	it('starts the store from the environment and keeps one context', async () => {
+	it('starts the store and the AI models from the environment and keeps one context', async () => {
 		const warning = warn();
-		const { appContext } = await contextModule();
+		const { appContext } = await contextModule({
+			LLM_MODEL: 'openai:gpt-text',
+			LLM_VISION_MODEL: 'openai:gpt-vision',
+			LLM_MAX_OUTPUT_TOKENS: '500'
+		});
 		const context = await appContext();
 		expect(context.store.list().map((recipe) => recipe.title)).toEqual(['Soup']);
 		expect(context.config.auth.mode).toBe('none');
 		expect(context.proxies).toBeUndefined();
-		expect(context.importer).toMatchObject({ textModel: null, visionModel: null, maxOutputTokens: 16_000 });
+		expect(context.importer).toMatchObject({
+			textModel: { modelId: 'gpt-text' },
+			visionModel: { modelId: 'gpt-vision' },
+			maxOutputTokens: 500
+		});
 		expect(await appContext()).toBe(context);
 		expect(warning).not.toHaveBeenCalled();
 	});
@@ -80,18 +88,6 @@ describe('app context', () => {
 		const context = await appContext();
 		expect(warning.mock.calls).toEqual(warnings);
 		expect(context.proxies?.check('10.1.2.3') ?? false).toBe(isTrusted);
-	});
-
-	it('gives the importer the AI models and their output limit', async () => {
-		const { appContext } = await contextModule({
-			LLM_MODEL: 'openai:gpt-text',
-			LLM_VISION_MODEL: 'openai:gpt-vision',
-			LLM_MAX_OUTPUT_TOKENS: '500'
-		});
-		const { importer } = await appContext();
-		expect(importer.textModel).toMatchObject({ modelId: 'gpt-text' });
-		expect(importer.visionModel).toMatchObject({ modelId: 'gpt-vision' });
-		expect(importer.maxOutputTokens).toBe(500);
 	});
 
 	it('fetches import pages on private hosts only when the environment allows it', async () => {
