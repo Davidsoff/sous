@@ -77,7 +77,7 @@ afterEach(() => {
 });
 
 describe('recipe page', () => {
-	it('shows the recipe scaled to the servings in the link, keeps a chosen servings on a refresh, and starts again on another recipe', async () => {
+	it('shows the recipe scaled to the servings in the link, keeps a chosen servings on a refresh, and starts again on another recipe, which can have no servings', async () => {
 		const user = userEvent.setup();
 		const { rerender } = show(pageData(text, 3));
 		expect(screen.getByRole('heading', { level: 1, name: 'Pancakes' })).toBeTruthy();
@@ -110,6 +110,9 @@ describe('recipe page', () => {
 		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings' }).disabled).toBe(true);
 		expect(screen.getByText('This recipe doesn’t say how many it serves, so it can’t be scaled.')).toBeTruthy();
 		expect(screen.getByRole('link', { name: 'Cook' }).getAttribute('href')).toBe('/cook/Breakfast/Pancakes');
+		await user.click(screen.getByRole('button', { name: 'Add to plan' }));
+		const dialog = await screen.findByRole('dialog', { name: 'Plan Pancakes' });
+		expect(within(dialog).queryByRole('textbox', { name: 'Servings to plan' })).toBeNull();
 	});
 	it('plans the recipe for a day and meal', async () => {
 		const user = userEvent.setup();
@@ -148,12 +151,11 @@ describe('recipe page', () => {
 		});
 	});
 
-	it('asks for no servings when the recipe has none, and checks a custom meal name like the planner does', async () => {
+	it('checks a custom meal name like the planner does', async () => {
 		const user = userEvent.setup();
-		show(pageData('---\ntitle: Pancakes\n---\nWhisk @flour{200%g}.'));
+		show();
 		await user.click(screen.getByRole('button', { name: 'Add to plan' }));
 		const dialog = await screen.findByRole('dialog', { name: 'Plan Pancakes' });
-		expect(within(dialog).queryByRole('textbox', { name: 'Servings to plan' })).toBeNull();
 		await user.click(within(dialog).getByRole('combobox', { name: 'Meal' }));
 		await user.click(await screen.findByRole('option', { name: 'Something else…' }));
 		await user.type(within(dialog).getByRole('textbox', { name: 'Meal name' }), 'Tea: late');
