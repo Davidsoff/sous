@@ -22,24 +22,14 @@ export default defineConfig({
 		coverage: {
 			provider: 'v8',
 			ignoreNode: ignoreSvelteCompilerBranches,
-			include: ['src/lib/**/*.{ts,svelte}', 'src/routes/**/*.{ts,svelte}', 'tooling/**/*.ts'],
+			include: ['src/hooks.server.ts', 'src/lib/**/*.{ts,svelte}', 'src/routes/**/*.{ts,svelte}', 'tooling/**/*.ts'],
 			thresholds: {
-				statements: 97,
-				branches: 94,
-				functions: 97,
-				lines: 97,
-				// The domain code: each file needs full coverage.
-				'src/lib/cooklang/**/*.ts': { 100: true, perFile: true },
-				// Browser helpers, rune files included.
-				'src/lib/ui/**/*.ts': { perFile: true, statements: 100, branches: 100, functions: 100, lines: 100 },
-				// The server library: each file needs full coverage.
-				'src/lib/server/**/*.ts': { 100: true, perFile: true },
-				// The shared components and their rune files. The Svelte compiler branches are filtered out.
-				'src/lib/components/**/*.{ts,svelte}': { 100: true, perFile: true },
-				// The route handlers: each file needs full coverage.
-				'src/routes/**/*.ts': { 100: true, perFile: true },
-				// The route pages and the root layout. The Svelte compiler branches are filtered out, so the branch floor is 100%.
-				'src/routes/**/*.svelte': { 100: true, perFile: true }
+				// The total of all files.
+				100: true,
+				// Each TypeScript file needs full coverage. The glob also matches the rune files (.svelte.ts).
+				'**/*.ts': { 100: true, perFile: true },
+				// Each Svelte file needs full coverage. tooling/svelte-coverage.ts removes the branches that the Svelte compiler adds.
+				'**/*.svelte': { 100: true, perFile: true }
 			},
 			exclude: [
 				'**/*.test.ts',
