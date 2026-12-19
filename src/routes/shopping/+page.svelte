@@ -72,7 +72,6 @@
 		return view.atHome.length > 0 ? 'The pantry covers the whole list.' : 'Nothing to buy yet.';
 	});
 	const listed = $derived(view.entries.filter((entry) => entry.kind !== 'item'));
-	const servingsOf = $derived(new Map<string | null, number | null>(Object.entries(data.servings)));
 	const isEmpty = $derived(view.entries.length === 0);
 	const description = $derived(isEmpty ? undefined : `${String(counts.total - counts.checked)} of ${String(counts.total)} left to buy`);
 
@@ -104,8 +103,14 @@
 		if (await didSend({ action: 'add-items', items }, 'Couldn’t add the items')) extraItems = '';
 	}
 
+	function recipeServings(path: string | null): number | null {
+		/* v8 ignore next -- the server gives each listed recipe and menu a path */
+		const key = path ?? '';
+		return data.servings[key] ?? null;
+	}
+
 	async function setServings(entry: View.ListEntry, servings: number | null) {
-		if (servings === null || servings <= 0 || servings === listServings(entry.quantity, servingsOf.get(entry.path) ?? null)) return;
+		if (servings === null || servings <= 0 || servings === listServings(entry.quantity, recipeServings(entry.path))) return;
 		await didSend(
 			{ action: 'update', index: entry.index, quantity: servingsQuantity(servings) },
 			`Couldn’t change the servings of ${entry.label}`
@@ -293,7 +298,7 @@
 				<h2 id="on-this-list">On this list</h2>
 				<ul>
 					{#each listed as entry (entry.index)}
-						{const servings = $derived(listServings(entry.quantity, servingsOf.get(entry.path) ?? null))}
+						{const servings = $derived(listServings(entry.quantity, recipeServings(entry.path)))}
 						{const week = $derived(entry.kind === 'menu' && entry.path ? menuWeek(entry.path) : null)}
 						<li class="entry">
 							<div class="entry-text">
