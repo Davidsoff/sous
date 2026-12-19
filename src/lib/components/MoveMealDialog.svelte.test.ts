@@ -62,7 +62,7 @@ test('keeps a custom meal label, waits for the whole date, shows why a move fail
 	expect(kit.refresh).not.toHaveBeenCalled();
 	expect(screen.getByRole('dialog', { name: 'Move Leftovers' })).toBeTruthy();
 
-	fetch.mockImplementation(async () => Response.json({ ok: true }));
+	fetch.mockResolvedValue(Response.json({ ok: true }));
 	await user.click(dialog.getByRole('button', { name: 'Move meal' }));
 	expect(await screen.findByText('Moved Leftovers to Friday 4 Dec')).toBeTruthy();
 	expect(kit.refresh).toHaveBeenCalled();

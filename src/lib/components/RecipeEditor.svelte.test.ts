@@ -46,7 +46,7 @@ const meta = {
 	custom: {}
 };
 
-function parsed(title: string | null, warnings: string[] = []): ParsedRecipe {
+function parsed(title: string | null): ParsedRecipe {
 	return {
 		meta: { ...meta, title },
 		ingredients: [{ name: 'flour', quantity: null, note: null, optional: false, hidden: false, reference: null, isReference: false }],
@@ -69,7 +69,7 @@ function parsed(title: string | null, warnings: string[] = []): ParsedRecipe {
 				]
 			}
 		],
-		warnings
+		warnings: []
 	};
 }
 
@@ -298,7 +298,8 @@ describe('RecipeEditor for an existing recipe', () => {
 		editPasta();
 		await user.type(source(), 'Salt it.');
 		await user.click(save());
-		expect((await screen.findByText('The connection was reset')).getAttribute('role')).toBe('alert');
+		const problem = await screen.findByText('The connection was reset');
+		expect(problem.getAttribute('role')).toBe('alert');
 		expect(save().hasAttribute('disabled')).toBe(false);
 		isBroken = false;
 		await user.click(save());
@@ -311,10 +312,11 @@ describe('RecipeEditor for an existing recipe', () => {
 	it('shows a taken name next to the name, then renames and moves the recipe', async () => {
 		let isTaken = true;
 		const { calls } = server({
-			'PUT /api/recipes/Mains/Pasta': () =>
-				isTaken
+			'PUT /api/recipes/Mains/Pasta': () => {
+				return isTaken
 					? Response.json({ message: 'A recipe called Mains/Soup already exists' }, { status: 409 })
-					: Response.json(summary('Quick/Spaghetti', 'Pasta'))
+					: Response.json(summary('Quick/Spaghetti', 'Pasta'));
+			}
 		});
 		const user = userEvent.setup();
 		editPasta();
@@ -362,7 +364,6 @@ describe('RecipeEditor for an existing recipe', () => {
 		expect((upload?.headers as Record<string, string>)['content-type']).toBe('image/jpeg');
 		expect(await screen.findByText('Saved Pasta')).toBeTruthy();
 	});
-
 });
 
 function navigation(type = 'link', to: string | null = '/plan') {

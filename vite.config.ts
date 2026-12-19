@@ -32,6 +32,8 @@ export default defineConfig({
 				'src/lib/cooklang/**/*.ts': { 100: true, perFile: true },
 				// Browser helpers, rune files included.
 				'src/lib/ui/**/*.ts': { perFile: true, statements: 100, branches: 100, functions: 100, lines: 100 },
+				// The shared components and their rune files. The Svelte compiler branches are filtered out.
+				'src/lib/components/**/*.{ts,svelte}': { 100: true, perFile: true },
 				// The route handlers: each file needs full coverage.
 				'src/routes/**/*.ts': { 100: true, perFile: true }
 			},

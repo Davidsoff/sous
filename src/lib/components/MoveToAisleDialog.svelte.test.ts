@@ -20,9 +20,9 @@ function setup(options: { current?: string | null; onMove?: (aisle: string) => P
 const input = () => screen.getByRole<HTMLInputElement>('combobox', { name: 'Aisle' });
 
 describe('MoveToAisleDialog', () => {
-	it('asks for an aisle, refuses brackets, keeps the dialog open when the move fails and moves to a typed new aisle', async () => {
+	it('asks for an aisle, refuses brackets, shows a failed move, moves to a typed or a listed aisle once at a time, and starts again clean', async () => {
 		const user = userEvent.setup();
-		const { onMove } = setup({
+		const { onMove, rerender } = setup({
 			onMove: vi
 				.fn<(aisle: string) => Promise<void>>()
 				.mockRejectedValueOnce(new Error('The shopping list changed'))
@@ -30,7 +30,8 @@ describe('MoveToAisleDialog', () => {
 		});
 		const move = () => screen.getByRole('button', { name: 'Move item' });
 		await user.click(move());
-		expect((await screen.findByRole('alert')).textContent).toBe('Pick an aisle or type a new one.');
+		const alert = await screen.findByRole('alert');
+		expect(alert.textContent).toBe('Pick an aisle or type a new one.');
 		await user.type(input(), '[[x]');
 		await user.click(move());
 		expect(screen.getByRole('alert').textContent).toBe('An aisle name can’t contain [ or ].');
@@ -48,22 +49,20 @@ describe('MoveToAisleDialog', () => {
 			expect(screen.queryByRole('dialog')).toBeNull();
 		});
 		expect(onMove.mock.calls).toEqual([['Herbs'], ['Herbs']]);
-	});
 
-	it('starts from the current aisle, moves once to a listed aisle while the move runs, and starts again without the old error', async () => {
-		const user = userEvent.setup();
 		let finish = noop;
-		const { onMove, rerender } = setup({ current: 'Produce', onMove: () => new Promise<void>((resolve) => (finish = resolve)) });
+		const pending = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+		await rerender({ open: true, current: 'Produce', onMove: pending });
 		expect(await screen.findByRole('dialog', { name: 'Move Basil to an aisle' })).toBeTruthy();
 		expect(input().value).toBe('Produce');
 		await user.clear(input());
 		await user.click(input());
 		await user.click(await screen.findByRole('option', { name: 'Dairy' }));
-		const button = screen.getByRole('button', { name: 'Move item' });
+		const button = move();
 		await user.click(button);
 		await user.click(button);
-		expect(onMove).toHaveBeenCalledTimes(1);
-		expect(onMove).toHaveBeenCalledWith('Dairy');
+		expect(pending).toHaveBeenCalledTimes(1);
+		expect(pending).toHaveBeenCalledWith('Dairy');
 		expect(button.getAttribute('aria-busy')).toBe('true');
 		finish();
 		await waitFor(() => {
@@ -72,8 +71,8 @@ describe('MoveToAisleDialog', () => {
 
 		await rerender({ open: true, current: null });
 		await user.click(await screen.findByRole('button', { name: 'Move item' }));
-		const alert = await screen.findByRole('alert');
-		expect(alert.textContent).toBe('Pick an aisle or type a new one.');
+		const empty = await screen.findByRole('alert');
+		expect(empty.textContent).toBe('Pick an aisle or type a new one.');
 		await rerender({ open: false });
 		await rerender({ open: true, current: 'Dairy' });
 		const dialog = await screen.findByRole('dialog');
@@ -84,6 +83,6 @@ describe('MoveToAisleDialog', () => {
 		await waitFor(() => {
 			expect(screen.queryByRole('dialog')).toBeNull();
 		});
-		expect(onMove).toHaveBeenCalledTimes(1);
+		expect(pending).toHaveBeenCalledTimes(1);
 	});
 });

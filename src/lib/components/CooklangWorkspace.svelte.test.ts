@@ -133,40 +133,31 @@ describe('CooklangWorkspace', () => {
 		expect(screen.queryByRole('status', { hidden: true })).toBeNull();
 	});
 
-	it('updates the preview once, a moment after the text stops changing, says when it fails and keeps the last good one', async () => {
-		let isFail = false;
+	it('shows only the problem when the first preview fails, then updates once a moment after the text stops changing and keeps the last good preview', async () => {
+		let isFail = true;
 		const { texts } = server((text) =>
 			isFail ? Response.json({ message: 'Parser crashed' }, { status: 500 }) : Response.json(parsed('Soup', `${text} `))
 		);
 		const user = userEvent.setup();
-		const props = setup({ text: 'a', parsed: parsed('Soup') });
+		const props = setup({ text: 'a' });
+		expect(await screen.findByRole('status', { hidden: true })).toBeTruthy();
+		expect(preview().textContent).not.toContain('Loading the preview…');
+
+		isFail = false;
 		await user.type(source(), 'bc');
 		expect(props.onTextChange).toHaveBeenLastCalledWith('abc', expect.anything());
-		expect(texts()).toEqual([]);
+		expect(texts()).toEqual(['a']);
 		await waitFor(() => {
 			expect(preview().textContent).toContain('abc flour');
 		});
-		expect(texts()).toEqual(['abc']);
+		expect(texts()).toEqual(['a', 'abc']);
+		expect(screen.queryByRole('status', { hidden: true })).toBeNull();
 
 		isFail = true;
 		props.text = 'x';
 		const status = await screen.findByRole('status', { hidden: true });
 		expect(status.textContent).toBe('The preview couldn’t be updated: Parser crashed');
 		expect(preview().textContent).toContain('abc flour');
-
-		isFail = false;
-		props.text = 'y';
-		await waitFor(() => {
-			expect(preview().textContent).toContain('y flour');
-		});
-		expect(screen.queryByRole('status', { hidden: true })).toBeNull();
-	});
-
-	it('shows only the problem when the first preview fails', async () => {
-		server(() => Response.json({ message: 'Parser crashed' }, { status: 500 }));
-		setup();
-		expect(await screen.findByRole('status', { hidden: true })).toBeTruthy();
-		expect(preview().textContent).not.toContain('Loading the preview…');
 	});
 
 	it('inserts Cooklang from the toolbar around the selection, and names the preview after the title or calls it untitled', async () => {

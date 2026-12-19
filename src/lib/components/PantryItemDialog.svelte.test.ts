@@ -118,5 +118,4 @@ describe('PantryItemDialog', () => {
 		expect(screen.getByRole('dialog', { name: 'Edit Rice' })).toBeTruthy();
 		expect(save().hasAttribute('disabled')).toBe(false);
 	});
-
 });

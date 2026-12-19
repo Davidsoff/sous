@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import RecipeImage from './RecipeImage.svelte';
 
 describe('RecipeImage', () => {
-	it('shows the photo lazily, loads eagerly in another shape when asked, and shows a decorative placeholder without a photo', () => {
+	it('shows the photo lazily, loads eagerly in another shape, shows a placeholder without a photo or when it fails, and tries a new one', async () => {
 		const first = render(RecipeImage, { src: '/images/Pasta.jpg?v=1', alt: 'Pasta' });
 		const img = screen.getByRole('img', { name: 'Pasta' });
 		expect(img.getAttribute('src')).toBe('/images/Pasta.jpg?v=1');
@@ -20,9 +20,8 @@ describe('RecipeImage', () => {
 		const none = render(RecipeImage, { src: null, alt: 'Soup' });
 		expect(screen.queryByRole('img')).toBeNull();
 		expect(none.container.querySelector('[data-placeholder]')?.getAttribute('aria-hidden')).toBe('true');
-	});
+		none.unmount();
 
-	it('falls back to the placeholder when the photo fails, and tries a new one', async () => {
 		const { container, rerender } = render(RecipeImage, { src: '/broken.jpg', alt: 'Stew' });
 		await fireEvent.error(screen.getByRole('img', { name: 'Stew' }));
 		expect(screen.queryByRole('img')).toBeNull();

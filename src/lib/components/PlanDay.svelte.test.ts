@@ -5,7 +5,7 @@ import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import PlanDay from './PlanDay.svelte';
-import { createConfirmDialog, type ConfirmDialogAsk } from './confirm-dialog.svelte';
+import { createConfirmDialog } from './confirm-dialog.svelte';
 import MoveMealDialog, { type MovePayload } from './MoveMealDialog.svelte';
 import type { PlanDay as Day } from '../server/services/plan';
 
@@ -50,15 +50,15 @@ const saturday: Day = {
 	]
 };
 
-function setup(day: Day, today: boolean, answer = true) {
+function setup(day: Day, isToday: boolean, isConfirmed = true) {
 	const mover = createDialogController<MovePayload>();
-	const confirmRemove = vi.fn(async () => answer);
+	const confirmRemove = vi.fn(async () => isConfirmed);
 	render(OverlayHost);
 	render(PlanDay, {
 		week: '2026-W49',
 		weekServings: null,
 		day,
-		today,
+		today: isToday,
 		recipes: [
 			{ path: 'Soup', title: 'Tomato soup', folder: '', image: null, servings: 4, tags: [], ingredients: [] },
 			{ path: 'Bread', title: 'Bread', folder: '', image: null, servings: null, tags: [], ingredients: [] }
@@ -69,7 +69,7 @@ function setup(day: Day, today: boolean, answer = true) {
 		]),
 		labels: ['Lunch'],
 		mover,
-		confirmRemove: Object.assign(confirmRemove, { controller: createConfirmDialog().controller }) as unknown as ConfirmDialogAsk
+		confirmRemove: Object.assign(confirmRemove, { controller: createConfirmDialog().controller })
 	});
 	return { user: userEvent.setup(), mover, confirmRemove };
 }
@@ -121,7 +121,8 @@ test('shows an empty day that is not today, with a dialog to add a meal', async 
 
 test('removes an entry only once a person confirms', async () => {
 	const { user, confirmRemove } = setup(saturday, true, false);
-	await user.click((await menu(user, 'Bread')).getByRole('menuitem', { name: 'Remove' }));
+	const bread = await menu(user, 'Bread');
+	await user.click(bread.getByRole('menuitem', { name: 'Remove' }));
 	await waitFor(() => {
 		expect(confirmRemove).toHaveBeenCalledWith({
 			title: 'Remove Bread from Saturday?',
@@ -134,7 +135,8 @@ test('removes an entry only once a person confirms', async () => {
 	expect(fetch).not.toHaveBeenCalled();
 
 	confirmRemove.mockResolvedValue(true);
-	await user.click((await menu(user, 'Bread')).getByRole('menuitem', { name: 'Remove' }));
+	const again = await menu(user, 'Bread');
+	await user.click(again.getByRole('menuitem', { name: 'Remove' }));
 	expect(await screen.findByText('Removed Bread from Saturday')).toBeTruthy();
 	const [url, init] = fetch.mock.calls[0] as [string, RequestInit];
 	expect(url).toBe('/api/plan');
