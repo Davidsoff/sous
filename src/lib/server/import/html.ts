@@ -1,3 +1,4 @@
+import { groupsOf } from '../../cooklang/defined';
 import { escapeRegex } from './text';
 
 const NAMED: Record<string, string> = {
@@ -164,10 +165,10 @@ export function jsonLdBlocks(html: string): unknown[] {
 }
 
 export function decodeHtml(body: Uint8Array, contentType: string): string {
-	const { label: header } = /charset\s*=\s*["']?(?<label>[\w\-]+)/iv.exec(contentType)?.groups ?? {};
+	const { label: header } = groupsOf(/charset\s*=\s*["']?(?<label>[\w\-]+)/iv.exec(contentType));
 	const latin1 = new TextDecoder('latin1');
 	const head = latin1.decode(body.subarray(0, 2048));
-	const { label: meta } = /<meta[^>]+charset\s*=\s*["']?(?<label>[\w\-]+)/iv.exec(head)?.groups ?? {};
+	const { label: meta } = groupsOf(/<meta[^>]+charset\s*=\s*["']?(?<label>[\w\-]+)/iv.exec(head));
 	for (const label of [header, meta]) {
 		if (!label) continue;
 		try {

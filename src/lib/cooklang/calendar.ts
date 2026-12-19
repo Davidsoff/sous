@@ -1,4 +1,4 @@
-import { defined, NO_GROUPS } from './defined';
+import { defined, groupsOf } from './defined';
 
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const DAY_MS = 86_400_000;
@@ -10,7 +10,7 @@ export function calendarDate(year: number, month: number, day: number): Date | n
 }
 
 export function isCalendarDate(text: string): boolean {
-	const { year, month, day } = /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})$/v.exec(text)?.groups ?? NO_GROUPS;
+	const { year, month, day } = groupsOf(/^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})$/v.exec(text));
 	// Without a match, Number(undefined) is NaN and calendarDate gives null.
 	return calendarDate(Number(year), Number(month), Number(day)) !== null;
 }
@@ -55,7 +55,7 @@ export function isoWeek(date: string): string {
 }
 
 export function weekStart(week: string): string {
-	const { year, number } = /^(?<year>\d{4})-W(?<number>\d{2})$/v.exec(week)?.groups ?? NO_GROUPS;
+	const { year, number } = groupsOf(/^(?<year>\d{4})-W(?<number>\d{2})$/v.exec(week));
 	if (year === undefined) throw new Error(`Invalid week: ${week}`);
 	const jan4 = new Date(Date.UTC(Number(year), 0, 4));
 	const monday = addDays(toIsoDate(jan4), -isoWeekday(jan4));

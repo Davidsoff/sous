@@ -1,5 +1,5 @@
 import { normalizeName } from './aisle';
-import { NO_GROUPS } from './defined';
+import { groupsOf } from './defined';
 import { stripComments } from './menu';
 import { parseQuantity, quantityToCooklang } from './quantity';
 import type { Quantity } from './types';
@@ -54,7 +54,7 @@ export function parseShoppingList(text: string): ShoppingEntry[] {
 		const level = indentLevel(line);
 		while (stack.length > level) stack.pop();
 		const parent = stack.at(-1);
-		const { item } = /^\?\s+(?<item>.*)/v.exec(content)?.groups ?? NO_GROUPS;
+		const { item } = groupsOf(/^\?\s+(?<item>.*)/v.exec(content));
 		// A top-level `? x` line has no parent to select from, so it reads as `x`.
 		const selections = item !== undefined && parent ? parent.selections : null;
 		const { name, quantity } = splitNameQuantity(item ?? content);

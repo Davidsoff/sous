@@ -1,4 +1,4 @@
-import { defined, NO_GROUPS } from './defined';
+import { defined, groupsOf } from './defined';
 import type { Quantity, QuantityValue, UnitSystem } from './types';
 import { bestUnit, convertTemperature, findUnit, fromBase, toBase, unitById, unitKey, unitLabel, type UnitDefinition } from './units';
 
@@ -61,7 +61,7 @@ export function parseAmount(text: string): number | null {
 		const den = Number(bottom);
 		return den === 0 ? null : Number(whole) + Number(top) / den;
 	}
-	const { top, bottom } = /^(?<top>\d+)\s*\/\s*(?<bottom>\d+)/v.exec(trimmed)?.groups ?? NO_GROUPS;
+	const { top, bottom } = groupsOf(/^(?<top>\d+)\s*\/\s*(?<bottom>\d+)/v.exec(trimmed));
 	if (bottom !== undefined) {
 		const den = Number(bottom);
 		return den === 0 ? null : Number(top) / den;

@@ -7,6 +7,8 @@ export function servingsFactor(base: number | null, target: number | null): numb
 	return from > 0 && to > 0 ? to / from : 1;
 }
 
+function displayAmount(quantity: Quantity, factor: number, system: UnitSystem): string;
+function displayAmount(quantity: Quantity | null, factor: number, system: UnitSystem): string | null;
 function displayAmount(quantity: Quantity | null, factor: number, system: UnitSystem): string | null {
 	const scaled = scaleQuantity(quantity, factor);
 	return scaled && quantityText(convertQuantity(scaled, system));
@@ -91,7 +93,7 @@ export function stepPieces(recipe: ParsedRecipe, step: Step, factor: number, sys
 			}
 			// Inline amounts such as oven temperatures don't scale with servings.
 			case 'quantity': {
-				return { kind: 'quantity', text: quantityText(convertQuantity(item.quantity, system)) };
+				return { kind: 'quantity', text: displayAmount(item.quantity, 1, system) };
 			}
 		}
 	});

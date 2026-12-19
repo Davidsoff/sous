@@ -1,3 +1,4 @@
+import { groupsOf } from '../../cooklang/defined';
 import { decodeEntities, jsonLdBlocks, metaContent, plainText } from './html';
 
 interface ImportedSection {
@@ -119,7 +120,7 @@ export function isoMinutes(value: unknown): number | null {
 	if (typeof value !== 'string') return null;
 	const match = ISO_DURATION.exec(value.trim());
 	if (!match) return null;
-	const { days = '0', hours = '0', minutes = '0', seconds = '0' } = { ...match.groups };
+	const { days = '0', hours = '0', minutes = '0', seconds = '0' } = groupsOf(match);
 	const total = Number(days) * 1440 + Number(hours) * 60 + Number(minutes) + Number(seconds) / 60;
 	return total > 0 ? Math.round(total) : null;
 }

@@ -1,7 +1,7 @@
 import { parse as parseToml } from 'smol-toml';
 import { normalizeName } from './aisle';
 import { calendarDate, DAY_MS } from './calendar';
-import { NO_GROUPS } from './defined';
+import { groupsOf } from './defined';
 import { firstNumber, parseQuantity, quantityToCooklang } from './quantity';
 import type { Quantity } from './types';
 import { amountInBase, unitKey } from './units';
@@ -121,7 +121,7 @@ export function parsePantryDate(text: string | null): Date | null {
 		const { day, month, year } = dotted.groups;
 		return calendarDate(Number(year), Number(month), Number(day));
 	}
-	const { year, month, day } = /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})/v.exec(trimmed)?.groups ?? NO_GROUPS;
+	const { year, month, day } = groupsOf(/^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})/v.exec(trimmed));
 	// Without a match, Number(undefined) is NaN and calendarDate gives null.
 	return calendarDate(Number(year), Number(month), Number(day));
 }

@@ -1,4 +1,4 @@
-import { defined, NO_GROUPS } from './defined';
+import { defined, groupsOf } from './defined';
 import { parseAmount, valueToCooklang } from './quantity';
 import { trimEndWhile } from './text';
 import type { Quantity, QuantityValue } from './types';
@@ -182,7 +182,7 @@ function removeParentheses(text: string, notes: string[]): { text: string; isOpt
 }
 
 function amountValue(amount: RegExpExecArray): QuantityValue | null {
-	const { start: from, end: to } = defined<Partial<Record<string, string>>>(amount.groups);
+	const { start: from, end: to } = groupsOf(amount);
 	const start = parseAmount(defined(from));
 	if (start === null) return null;
 	const end = to === undefined ? null : parseAmount(to);
@@ -259,7 +259,7 @@ export function parseAmountText(input: string): Quantity | null {
 	if (!text) return null;
 	// The text has no line breaks, so the old trailing `\s*(.*)$` took the rest of the text.
 	const match = AMOUNT_PREFIX_RE.exec(text);
-	const { start: from, end: to } = match?.groups ?? NO_GROUPS;
+	const { start: from, end: to } = groupsOf(match);
 	const start = from === undefined ? null : parseAmount(from);
 	const end = to === undefined ? undefined : parseAmount(to);
 	if (!match || start === null || end === null) return { value: { kind: 'text', value: text }, unit: null, scalable: false };

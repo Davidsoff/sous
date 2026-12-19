@@ -207,11 +207,11 @@ function sourcesOf({ stryker, coverage }: ReportSources) {
 }
 
 // Every source and test file that a report names.
-function filesOf({ stryker, coverage }: ReportSources) {
+function filesOf(sources: ReportSources) {
 	return [
-		...Object.keys(stryker?.files ?? {}),
-		...Object.keys(stryker?.testFiles ?? {}),
-		...(coverage?.tests ?? []).flatMap(({ file, covered }) => [file, ...Object.keys(covered)])
+		...sourcesOf(sources),
+		...Object.keys(sources.stryker?.testFiles ?? {}),
+		...(sources.coverage?.tests ?? []).map(({ file }) => file)
 	];
 }
 

@@ -4,5 +4,9 @@ export function defined<T>(value: T | undefined): T {
 	return value;
 }
 
-// The groups of a failed match: `const { year } = RE.exec(text)?.groups ?? NO_GROUPS`.
-export const NO_GROUPS: Readonly<Partial<Record<string, string>>> = Object.freeze({});
+const NO_GROUPS: Readonly<Partial<Record<string, string>>> = Object.freeze({});
+
+// The named groups of a match, or no groups for a failed match: `const { year } = groupsOf(RE.exec(text))`.
+export function groupsOf(match: RegExpMatchArray | null): Readonly<Partial<Record<string, string>>> {
+	return match?.groups ?? NO_GROUPS;
+}

@@ -1,4 +1,5 @@
 import { normalizeName, OTHER_AISLE } from '../cooklang/aisle';
+import { groupsOf } from '../cooklang/defined';
 import { isServingsUnit } from '../cooklang/dinner';
 import { firstNumber, quantityText } from '../cooklang/quantity';
 import type { AisleGroup, ShoppingItem } from '../cooklang/shopping-view';
@@ -78,7 +79,7 @@ export function menuHint(quantity: Quantity | null): string {
 }
 
 export function menuWeek(path: string): string | null {
-	const { week } = /(?:^|\/)(?<week>\d{4}-W\d{2})\.menu$/v.exec(path)?.groups ?? {};
+	const { week } = groupsOf(/(?:^|\/)(?<week>\d{4}-W\d{2})\.menu$/v.exec(path));
 	return week && isPlanWeek(week) ? week : null;
 }
 
