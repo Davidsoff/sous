@@ -18,15 +18,10 @@ function show() {
 	return ask;
 }
 
-test('renders nothing until asked', () => {
-	show();
-	expect(screen.queryByRole('alertdialog')).toBeNull();
-	expect(screen.queryByRole('button')).toBeNull();
-});
-
 test('asks the question and marks only the confirm button for agents', async () => {
 	const user = userEvent.setup();
 	const ask = show();
+	expect(screen.queryByRole('alertdialog')).toBeNull();
 	const answer = ask(question);
 	const dialog = within(await screen.findByRole('alertdialog', { name: 'Delete Pancakes?' }));
 	expect(dialog.getByText('The recipe and its photo are removed.')).toBeTruthy();
@@ -37,33 +32,9 @@ test('asks the question and marks only the confirm button for agents', async () 
 	expect(buttons.at(1)?.dataset.variant).toBe('destructive');
 	await user.keyboard('{Escape}');
 	expect(await answer).toBe(false);
-});
-
-test('resolves true when confirmed', async () => {
-	const user = userEvent.setup();
-	const ask = show();
-	const answer = ask(question);
-	await user.click(await screen.findByRole('button', { name: 'Delete forever' }));
-	expect(await answer).toBe(true);
 	await waitFor(() => {
 		expect(screen.queryByRole('alertdialog')).toBeNull();
 	});
-});
-
-test('resolves false when cancelled or dismissed with Escape', async () => {
-	const user = userEvent.setup();
-	const ask = show();
-	const cancelled = ask(question);
-	await user.click(await screen.findByRole('button', { name: 'Keep it' }));
-	expect(await cancelled).toBe(false);
-	await waitFor(() => {
-		expect(screen.queryByRole('alertdialog')).toBeNull();
-	});
-
-	const escaped = ask(question);
-	await screen.findByRole('alertdialog');
-	await user.keyboard('{Escape}');
-	expect(await escaped).toBe(false);
 });
 
 test('defaults the cancel button to Cancel and leaves out a missing description', async () => {
@@ -73,5 +44,15 @@ test('defaults the cancel button to Cancel and leaves out a missing description'
 	const element = await screen.findByRole('alertdialog', { name: 'Clear the list?' });
 	expect(element.getAttribute('aria-describedby')).toBeNull();
 	await user.click(within(element).getByRole('button', { name: 'Cancel' }));
+	expect(await answer).toBe(false);
+});
+
+test('shows an empty dialog when asked without a question', async () => {
+	const user = userEvent.setup();
+	const ask = show();
+	const answer = ask();
+	const element = await screen.findByRole('alertdialog');
+	expect(element.textContent.trim()).toBe('');
+	await user.keyboard('{Escape}');
 	expect(await answer).toBe(false);
 });

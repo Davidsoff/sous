@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { PantryItem } from '../cooklang/pantry';
@@ -110,12 +110,14 @@ describe('PantryItemDialog', () => {
 			}
 		});
 		await user.click(save());
-		expect(await screen.findByText('Rice is already in fridge')).toBeTruthy();
+		// The dialog scope leaves out the live region, which gets the same text 100 ms later.
+		const dialog = within(screen.getByRole('dialog', { name: 'Edit Rice' }));
+		expect(await dialog.findByText('Rice is already in fridge')).toBeTruthy();
 		expect(field('Name').getAttribute('aria-invalid')).toBe('true');
 		expect(screen.queryByRole('alert')).toBeNull();
-		expect(screen.getByRole('dialog', { name: 'Edit Rice' })).toBeTruthy();
 		await user.type(field('Name'), 'x');
-		expect(screen.queryByText('Rice is already in fridge')).toBeNull();
+		expect(dialog.queryByText('Rice is already in fridge')).toBeNull();
+		expect(field('Name').hasAttribute('aria-invalid')).toBe(false);
 	});
 
 	it('shows other errors from the server in the form', async () => {
