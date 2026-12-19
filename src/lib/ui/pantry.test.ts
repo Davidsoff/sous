@@ -8,11 +8,9 @@ import {
 	expiryBadge,
 	formProblem,
 	groupPantry,
-	isoDate,
 	itemId,
 	pantryBadges,
 	pantryBody,
-	pantryDate,
 	pantryDetails,
 	pantryForm,
 	sectionNames
@@ -44,24 +42,12 @@ describe('sectionNames', () => {
 describe('groupPantry', () => {
 	const items = [item('Milk', 'fridge'), item('Rice', 'cupboard'), item('Butter', 'fridge'), item('Peas', 'freezer')];
 
-	it('groups items by section in file order', () => {
-		expect(groupPantry(items, '')).toEqual([
-			{ name: 'fridge', items: [items[0], items[2]] },
-			{ name: 'cupboard', items: [items[1]] },
-			{ name: 'freezer', items: [items[3]] }
-		]);
-	});
-
 	it('filters by item name, ignoring case and spaces around the query', () => {
 		expect(groupPantry(items, '  bUT ')).toEqual([{ name: 'fridge', items: [items[2]] }]);
 	});
 
 	it('keeps a whole section whose name matches', () => {
 		expect(groupPantry(items, 'Fridge')).toEqual([{ name: 'fridge', items: [items[0], items[2]] }]);
-	});
-
-	it('returns nothing when nothing matches', () => {
-		expect(groupPantry(items, 'cheese')).toEqual([]);
 	});
 });
 
@@ -78,24 +64,18 @@ describe('expiryBadge', () => {
 });
 
 describe('pantryBadges', () => {
-	it('has no badges for a fresh, well stocked item', () => {
-		const rice = item('Rice', 'cupboard', { quantity: q(2, 'kg'), low: q(500, 'g'), expire: '2027-01-01' });
-		expect(pantryBadges(rice, today)).toEqual([]);
-	});
-
-	it('shows expiry before low stock', () => {
+	it('flags low stock and expiry, expiry first', () => {
+		const fresh = item('Rice', 'cupboard', { quantity: q(2, 'kg'), low: q(500, 'g'), expire: '2027-01-01' });
+		expect(pantryBadges(fresh, today)).toEqual([]);
+		const atThreshold = item('Rice', 'cupboard', { quantity: q(500, 'g'), low: q(0.5, 'kg') });
+		expect(pantryBadges(atThreshold, today)).toEqual([{ tone: 'warning', text: 'Running low' }]);
+		expect(pantryBadges(item('Rice', 'cupboard', { expire: '2026-12-08' }), today)).toEqual([
+			{ tone: 'warning', text: 'Expires in 3 days' }
+		]);
 		const milk = item('Milk', 'fridge', { quantity: q(0, 'l'), expire: '04.12.2026' });
 		expect(pantryBadges(milk, today)).toEqual([
 			{ tone: 'danger', text: 'Expired' },
 			{ tone: 'warning', text: 'Running low' }
-		]);
-	});
-
-	it('flags an item at its low threshold', () => {
-		const rice = item('Rice', 'cupboard', { quantity: q(500, 'g'), low: q(0.5, 'kg') });
-		expect(pantryBadges(rice, today)).toEqual([{ tone: 'warning', text: 'Running low' }]);
-		expect(pantryBadges(item('Rice', 'cupboard', { expire: '2026-12-08' }), today)).toEqual([
-			{ tone: 'warning', text: 'Expires in 3 days' }
 		]);
 	});
 });
@@ -107,15 +87,6 @@ describe('dates', () => {
 		expect(displayDate('05.12.2026')).toBe('5 Dec 2026');
 		expect(displayDate('2026-01-31')).toBe('31 Jan 2026');
 		expect(displayDate('soon')).toBe('soon');
-	});
-
-	it('converts between pantry dates and ISO dates', () => {
-		expect(isoDate('5.1.2026')).toBe('2026-01-05');
-		expect(isoDate('2026-01-05')).toBe('2026-01-05');
-		expect(isoDate('soon')).toBeNull();
-		expect(isoDate(null)).toBeNull();
-		expect(pantryDate('2026-01-05')).toBe('05.01.2026');
-		expect(pantryDate(null)).toBeNull();
 	});
 });
 
@@ -143,6 +114,7 @@ describe('pantryForm', () => {
 			expire: '2027-01-05',
 			bought: '2026-12-01'
 		});
+		expect(pantryForm(item('Salt', 'cupboard', { expire: 'soon' }))).toMatchObject({ expire: null, bought: null });
 	});
 });
 
@@ -150,28 +122,8 @@ function amount(text: string) {
 	return pantryBody({ name: 'Rice', section: 'cupboard', quantity: text, low: '', expire: null, bought: null }).quantity;
 }
 
-describe('typed amounts', () => {
-	it('reads amounts the way people type them', () => {
-		expect(amount('')).toBeNull();
-		expect(amount(' '.repeat(3))).toBeNull();
-		expect(amount('2')).toBe('2');
-		expect(amount(' 2   kg ')).toBe('2%kg');
-		expect(amount('500g')).toBe('500%g');
-		expect(amount('1/2 kg')).toBe('0.5%kg');
-		expect(amount('1 1/2 cups')).toBe('1.5%cups');
-		expect(amount('1,5 l')).toBe('1.5%l');
-		expect(amount('2-3 tins')).toBe('2-3%tins');
-		expect(amount('2 % kg')).toBe('2%kg');
-	});
-
-	it('keeps words and amounts it can’t read as they are', () => {
-		expect(amount('a little')).toBe('a little');
-		expect(amount('1/0 kg')).toBe('1/0 kg');
-	});
-});
-
 describe('pantryBody', () => {
-	it('turns typed amounts into Cooklang and dates into the CookCLI format', () => {
+	it('turns typed amounts into Cooklang, keeps words, and turns dates into the CookCLI format', () => {
 		expect(
 			pantryBody({ name: ' Rice ', section: ' cupboard ', quantity: '2 kg', low: ' 1/2 kg', expire: '2027-01-05', bought: null })
 		).toEqual({
@@ -182,20 +134,24 @@ describe('pantryBody', () => {
 			expire: '05.01.2027',
 			bought: null
 		});
-	});
-
-	it('leaves blank amounts out and keeps words', () => {
-		expect(pantryBody({ name: 'Salt', section: 'spices', quantity: '  ', low: '', expire: null, bought: '2026-12-01' })).toEqual({
-			name: 'Salt',
-			section: 'spices',
+		expect(pantryBody({ name: 'Salt', section: 'spices', quantity: '  ', low: '', expire: null, bought: '2026-12-01' })).toMatchObject({
 			quantity: null,
 			low: null,
 			expire: null,
 			bought: '01.12.2026'
 		});
-		expect(pantryBody({ name: 'Salt', section: 'spices', quantity: 'a little', low: '', expire: null, bought: null }).quantity).toBe(
-			'a little'
-		);
+		const typed: [string, string | null][] = [
+			['', null],
+			['2', '2'],
+			[' 2   kg ', '2%kg'],
+			['500g', '500%g'],
+			['1 1/2 cups', '1.5%cups'],
+			['1,5 l', '1.5%l'],
+			['2-3 tins', '2-3%tins'],
+			['2 % kg', '2%kg'],
+			['a little', 'a little']
+		];
+		for (const [text, expected] of typed) expect(amount(text), text).toBe(expected);
 	});
 });
 

@@ -69,7 +69,7 @@ const COMPONENT = /@\??(?:(?<braced>[^\n#@\{\}~]+)\{(?<amount>[^\}]*)\}|(?<bare>
 export function parseComponents(text: string): MenuEntry[] {
 	const entries: MenuEntry[] = [];
 	for (const match of text.matchAll(COMPONENT)) {
-		const { braced, amount, bare } = match.groups ?? NO_GROUPS;
+		const { braced, amount, bare } = defined<Partial<Record<string, string>>>(match.groups);
 		const rawName = trimEndWhile(defined(braced ?? bare).trim(), /[!\),.:;?]/v);
 		if (!rawName) continue;
 		const quantity = parseQuantity(amount);

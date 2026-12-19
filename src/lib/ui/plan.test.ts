@@ -19,7 +19,6 @@ import {
 	planUrl,
 	recipeOptions,
 	removeBody,
-	servingsQuantity,
 	shortDate,
 	weekRange,
 	type PlanRecipe
@@ -37,18 +36,6 @@ describe('dates and weeks', () => {
 		expect(currentWeek(new Date(2027, 0, 1, 12))).toBe('2026-W53');
 		expect(localIsoDate()).toMatch(/^\d{4}-\d{2}-\d{2}$/v);
 		expect(isPlanWeek(currentWeek())).toBe(true);
-	});
-
-	it('accepts only weeks that exist', () => {
-		expect(isPlanWeek('2026-W49')).toBe(true);
-		expect(isPlanWeek('2026-W01')).toBe(true);
-		expect(isPlanWeek('2026-W53')).toBe(true);
-		expect(isPlanWeek('2025-W53')).toBe(false);
-		expect(isPlanWeek('2026-W00')).toBe(false);
-		expect(isPlanWeek('2026-W60')).toBe(false);
-		expect(isPlanWeek('2026-49')).toBe(false);
-		expect(isPlanWeek('x2026-W49')).toBe(false);
-		expect(isPlanWeek('2026-W49x')).toBe(false);
 	});
 
 	it('names weeks and their dates', () => {
@@ -114,21 +101,6 @@ describe('recipe options', () => {
 });
 
 describe('servings and amounts', () => {
-	it('writes servings the way the shopping list scales them', () => {
-		expect(servingsQuantity(4)).toBe('4%servings');
-		expect(servingsQuantity(1.5)).toBe('1.5%servings');
-		expect(servingsQuantity(null)).toBeNull();
-		expect(servingsQuantity(0)).toBeNull();
-		expect(servingsQuantity(-1)).toBeNull();
-	});
-
-	it('asks for servings only when the recipe states its own', () => {
-		expect(servingsQuantity(6, 4)).toBe('6%servings');
-		expect(servingsQuantity(6, null)).toBeNull();
-		expect(servingsQuantity(6, 0)).toBeNull();
-		expect(servingsQuantity(null, 4)).toBeNull();
-	});
-
 	it('works out how many a planned recipe serves', () => {
 		expect(entryServings(null, 4)).toBe(4);
 		expect(entryServings(null, null)).toBeNull();

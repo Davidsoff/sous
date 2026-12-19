@@ -28,6 +28,10 @@ export default defineConfig({
 				branches: 94,
 				functions: 97,
 				lines: 97,
+				// The domain code: each file needs full coverage.
+				'src/lib/cooklang/**/*.ts': { 100: true, perFile: true },
+				// Browser helpers, rune files included.
+				'src/lib/ui/**/*.ts': { perFile: true, statements: 100, branches: 100, functions: 100, lines: 100 },
 				// The server library: each file needs full coverage.
 				'src/lib/server/**/*.ts': { 100: true, perFile: true },
 				// The route handlers: each file needs full coverage.

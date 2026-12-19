@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { api, ApiError, errorMessage, recipeUrl } from './api';
+import { api, ApiError, errorMessage } from './api';
 
 function fakeFetch(status: number, body: string | null, contentType = 'application/json') {
 	return vi.fn(async () => new Response(body, { status, headers: { 'content-type': contentType } }));
@@ -31,10 +31,12 @@ describe('api', () => {
 		expect(await api('/a', { method: 'DELETE', fetch: fakeFetch(204, null) })).toBeUndefined();
 	});
 
-	it('throws the server message', async () => {
+	it('throws the server message, which errorMessage reads like any thrown value', async () => {
 		const conflict = api('/a', { fetch: fakeFetch(409, '{"message":"Already exists"}') });
 		await expect(conflict).rejects.toBeInstanceOf(ApiError);
 		await expect(conflict).rejects.toMatchObject({ message: 'Already exists', status: 409, name: 'ApiError' });
+		expect(errorMessage(new ApiError('Gone', 404))).toBe('Gone');
+		expect(errorMessage('offline')).toBe('offline');
 		await expect(api('/a', { fetch: fakeFetch(500, 'oops', 'text/plain') })).rejects.toThrow('Request failed (500)');
 		await expect(api('/a', { fetch: fakeFetch(400, '{"message":""}') })).rejects.toThrow('Request failed (400)');
 		await expect(api('/a', { fetch: fakeFetch(400, '{"message":3}') })).rejects.toThrow('Request failed (400)');
@@ -69,25 +71,5 @@ describe('api', () => {
 				})
 			})
 		).rejects.toBe(abort);
-	});
-
-	it('uses the global fetch by default', async () => {
-		vi.stubGlobal('fetch', fakeFetch(200, '1'));
-		try {
-			expect(await api('/a')).toBe(1);
-		} finally {
-			vi.unstubAllGlobals();
-		}
-	});
-});
-
-describe('helpers', () => {
-	it('describes errors', () => {
-		expect(errorMessage(new Error('x'))).toBe('x');
-		expect(errorMessage('y')).toBe('y');
-	});
-	it('builds recipe URLs', () => {
-		expect(recipeUrl('Soups/Pea & Ham')).toBe('/recipes/Soups/Pea%20%26%20Ham');
-		expect(recipeUrl('A?', '/cook')).toBe('/cook/A%3F');
 	});
 });

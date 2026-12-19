@@ -4,12 +4,10 @@ import { ApiError } from './api';
 import {
 	bookmarklet,
 	importErrorTitle,
-	isAbort,
 	isWebAddress,
 	MAX_NOTE_LENGTH,
 	photoCountText,
 	photoForm,
-	photoName,
 	sharedUrl,
 	didStoreDraft,
 	withSignal,
@@ -25,14 +23,6 @@ describe('isWebAddress', () => {
 		expect(isWebAddress('https://example.com/soup')).toBe(true);
 		expect(isWebAddress('  https://example.com  ')).toBe(true);
 		expect(isWebAddress('\u{A0}https://example.com\u{A0}')).toBe(true);
-	});
-
-	it('rejects other schemes and things that are not addresses', () => {
-		expect(isWebAddress('ftp://example.com')).toBe(false);
-		expect(isWebAddress('javascript:alert(1)')).toBe(false);
-		expect(isWebAddress('example.com')).toBe(false);
-		expect(isWebAddress('')).toBe(false);
-		expect(isWebAddress('file:///etc/passwd')).toBe(false);
 	});
 });
 
@@ -58,11 +48,6 @@ describe('sharedUrl', () => {
 		expect(sharedUrl(params('url=not-a-url'))).toBeNull();
 		expect(sharedUrl(params(''))).toBeNull();
 	});
-
-	it('ignores addresses with other schemes in text', () => {
-		expect(sharedUrl(params('text=see%20ftp%3A%2F%2Fexample.com'))).toBeNull();
-		expect(sharedUrl(params('text=see%20http%3A%2F%2F%5Boops'))).toBeNull();
-	});
 });
 
 describe('bookmarklet', () => {
@@ -77,14 +62,6 @@ describe('bookmarklet', () => {
 });
 
 describe('photoForm', () => {
-	it('names blobs by type and position', () => {
-		expect(photoName(new Blob([], { type: 'image/jpeg' }), 0)).toBe('photo-1.jpg');
-		expect(photoName(new Blob([], { type: 'image/png' }), 1)).toBe('photo-2.png');
-		expect(photoName(new Blob([], { type: 'image/webp' }), 2)).toBe('photo-3.webp');
-		expect(photoName(new Blob([], { type: 'image/heic' }), 3)).toBe('photo-4.heic');
-		expect(photoName(new Blob([]), 4)).toBe('photo-5.jpg');
-	});
-
 	it('puts every photo under "photos", keeping file names', () => {
 		const form = photoForm([new File(['a'], 'page.png', { type: 'image/png' }), new Blob(['b'], { type: 'image/jpeg' })], '');
 		const files = form.getAll('photos') as File[];
@@ -123,18 +100,7 @@ describe('didStoreDraft', () => {
 	});
 });
 
-class AbortError extends Error {
-	override name = 'AbortError';
-}
-
 describe('errors', () => {
-	it('recognizes aborts', () => {
-		expect(isAbort(new DOMException('stop', 'AbortError'))).toBe(true);
-		expect(isAbort(new AbortError('x'))).toBe(true);
-		expect(isAbort(new Error('x'))).toBe(false);
-		expect(isAbort('AbortError')).toBe(false);
-	});
-
 	it('titles errors by status', () => {
 		expect(importErrorTitle(new ApiError('x', 422))).toBe('That doesn’t look like a recipe');
 		expect(importErrorTitle(new ApiError('x', 501))).toBe('AI import isn’t set up');

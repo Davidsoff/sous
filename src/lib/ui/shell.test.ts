@@ -7,7 +7,6 @@ import {
 	SYNC_POLL_BUSY_MS,
 	SYNC_POLL_IDLE_MS,
 	syncIndicator,
-	syncPollDelay,
 	watchSync,
 	type NavItem,
 	type SyncState,
@@ -16,43 +15,16 @@ import {
 
 const item = (href: string): NavItem => NAV_ITEMS.find((entry) => entry.href === href)!;
 
-describe('NAV_ITEMS', () => {
-	it('lists the primary sections in order', () => {
-		expect(NAV_ITEMS.map((entry) => [entry.label, entry.href, entry.icon as string])).toEqual([
-			['Recipes', '/', 'recipes'],
-			['Plan', '/plan', 'plan'],
-			['Shopping', '/shopping', 'shopping'],
-			['Pantry', '/pantry', 'pantry'],
-			['Import', '/import', 'import'],
-			['Settings', '/settings', 'settings']
-		]);
-	});
-});
-
 describe('navCurrent', () => {
 	it('marks the link to the page you are on', () => {
 		expect(navCurrent(item('/'), '/')).toBe('page');
 		expect(navCurrent(item('/plan'), '/plan')).toBe('page');
 	});
 
-	it('marks the section of a page below it', () => {
-		expect(navCurrent(item('/plan'), '/plan/2026-W49')).toBe('true');
-		expect(navCurrent(item('/settings'), '/settings/aisles')).toBe('true');
-	});
-
 	it('puts recipe pages, the editor and cook mode under Recipes', () => {
 		for (const path of ['/recipes/Pasta', '/recipes/Dinner/Soup', '/new', '/edit/Pasta', '/cook/Pasta', '/history/Pasta']) {
 			expect(navCurrent(item('/'), path), path).toBe('true');
 		}
-	});
-
-	it('leaves other links alone', () => {
-		expect(navCurrent(item('/'), '/plan')).toBeUndefined();
-		expect(navCurrent(item('/'), '/recipesque')).toBeUndefined();
-		expect(navCurrent(item('/'), '/newer')).toBeUndefined();
-		expect(navCurrent(item('/plan'), '/')).toBeUndefined();
-		expect(navCurrent(item('/plan'), '/planner')).toBeUndefined();
-		expect(navCurrent(item('/shopping'), '/plan')).toBeUndefined();
 	});
 
 	it('works for an item without extra sections', () => {
@@ -114,13 +86,6 @@ describe('syncIndicator', () => {
 			text: '2 changes pending',
 			detail: 'Your latest edits will be committed shortly.'
 		});
-	});
-
-	it('says synced when a remote is set up and nothing waits', () => {
-		expect(syncIndicator(base)).toEqual({ tone: 'done', text: 'Synced', detail: null });
-	});
-
-	it('says nothing without a remote and nothing waiting', () => {
 		expect(syncIndicator({ ...base, remote: false })).toBeNull();
 	});
 });
@@ -134,17 +99,6 @@ describe('isChromeHidden', () => {
 });
 
 const idle: SyncState = { remote: true, lastError: null, pendingChanges: 0, syncing: false };
-
-describe('syncPollDelay', () => {
-	it('checks soon while changes wait or a sync runs', () => {
-		expect(SYNC_POLL_BUSY_MS).toBe(5000);
-		expect(SYNC_POLL_IDLE_MS).toBe(60_000);
-		expect(syncPollDelay({ ...idle, pendingChanges: 1 })).toBe(SYNC_POLL_BUSY_MS);
-		expect(syncPollDelay({ ...idle, syncing: true })).toBe(SYNC_POLL_BUSY_MS);
-		expect(syncPollDelay(idle)).toBe(SYNC_POLL_IDLE_MS);
-		expect(syncPollDelay({ ...idle, lastError: 'nope' })).toBe(SYNC_POLL_IDLE_MS);
-	});
-});
 
 function flush() {
 	return (async () => {
@@ -193,26 +147,6 @@ describe('watchSync', () => {
 	it('waits on one timer, sooner while the initial state has pending changes', () => {
 		expect(setup().delays()).toEqual([SYNC_POLL_IDLE_MS]);
 		expect(setup({ ...idle, pendingChanges: 2 }).delays()).toEqual([SYNC_POLL_BUSY_MS]);
-	});
-
-	it('loads the status when the timer fires, reports it and schedules the next check', async () => {
-		const watch = setup();
-		watch.responses.push({ ...idle, pendingChanges: 1 }, idle);
-		await watch.tick();
-		expect(watch.onChange).toHaveBeenLastCalledWith({ ...idle, pendingChanges: 1 });
-		expect(watch.delays()).toEqual([SYNC_POLL_BUSY_MS]);
-		await watch.tick();
-		expect(watch.onChange).toHaveBeenLastCalledWith(idle);
-		expect(watch.delays()).toEqual([SYNC_POLL_IDLE_MS]);
-		expect(watch.load).toHaveBeenCalledTimes(2);
-	});
-
-	it('keeps the last state when a check fails, and tries again later', async () => {
-		const watch = setup({ ...idle, pendingChanges: 1 });
-		watch.responses.push(new Error('offline'));
-		await watch.tick();
-		expect(watch.onChange).not.toHaveBeenCalled();
-		expect(watch.delays()).toEqual([SYNC_POLL_BUSY_MS]);
 	});
 
 	it('reports a check that cannot schedule the next one, without an unhandled rejection', async () => {

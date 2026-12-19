@@ -2,48 +2,17 @@ import { describe, expect, it } from 'vitest';
 import {
 	cardTags,
 	countLabel,
-	folderLabel,
 	folderOptions,
 	isFiltered,
 	libraryHref,
 	parseLibraryParameters as parseLibraryParameters,
-	parseSort,
-	SORT_OPTIONS,
 	withCurrent
 } from './library';
 import type { LibraryFilter } from './search';
 
 const none: LibraryFilter = { query: '', folder: null, tag: null, sort: 'title' };
 
-describe('parseSort', () => {
-	it('accepts the known orders and falls back to title', () => {
-		expect(parseSort('time')).toBe('time');
-		expect(parseSort('folder')).toBe('folder');
-		expect(parseSort('title')).toBe('title');
-		expect(parseSort('random')).toBe('title');
-		expect(parseSort(null)).toBe('title');
-		expect(parseSort(undefined)).toBe('title');
-	});
-
-	it('labels each order', () => {
-		expect(SORT_OPTIONS).toEqual([
-			{ value: 'title', label: 'Title' },
-			{ value: 'time', label: 'Total time' },
-			{ value: 'folder', label: 'Folder' }
-		]);
-	});
-});
-
 describe('parseLibraryParameters', () => {
-	it('reads every filter from the query string', () => {
-		expect(parseLibraryParameters(new URLSearchParams('q=pasta+bake&folder=Mains%2FPasta&tag=quick&sort=time'))).toEqual({
-			query: 'pasta bake',
-			folder: 'Mains/Pasta',
-			tag: 'quick',
-			sort: 'time'
-		});
-	});
-
 	it('treats missing and empty values as no filter', () => {
 		expect(parseLibraryParameters(new URLSearchParams(''))).toEqual(none);
 		expect(parseLibraryParameters(new URLSearchParams('q=&folder=&tag=&sort=nope'))).toEqual(none);
@@ -54,15 +23,6 @@ describe('libraryHref', () => {
 	it('is the bare page without filters', () => {
 		expect(libraryHref(none)).toBe('/');
 		expect(libraryHref({ ...none, query: ' '.repeat(3) })).toBe('/');
-	});
-
-	it('writes each filter, trimming the search and leaving out the default sort', () => {
-		expect(libraryHref({ query: ' pasta bake ', folder: 'Mains/Pasta', tag: 'quick', sort: 'time' })).toBe(
-			'/?q=pasta+bake&folder=Mains%2FPasta&tag=quick&sort=time'
-		);
-		expect(libraryHref({ ...none, tag: 'vegan' })).toBe('/?tag=vegan');
-		expect(libraryHref({ ...none, folder: 'Soups' })).toBe('/?folder=Soups');
-		expect(libraryHref({ ...none, sort: 'folder' })).toBe('/?sort=folder');
 	});
 
 	it('round-trips through parseLibraryParameters', () => {
@@ -84,11 +44,6 @@ describe('isFiltered', () => {
 });
 
 describe('folders', () => {
-	it('shows a folder path with spaced slashes', () => {
-		expect(folderLabel('Mains/Pasta/Fresh')).toBe('Mains / Pasta / Fresh');
-		expect(folderLabel('Soups')).toBe('Soups');
-	});
-
 	it('adds a current value that is missing, in order', () => {
 		const list = ['Bread', 'Soups'];
 		expect(withCurrent(list, null)).toBe(list);

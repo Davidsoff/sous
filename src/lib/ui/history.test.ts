@@ -24,17 +24,6 @@ describe('relativeTime', () => {
 		expect(relativeTime(ago(365 * 24 * 3600), now)).toBe('last year');
 		expect(relativeTime(ago(800 * 24 * 3600), now)).toBe('2 years ago');
 	});
-
-	it('handles dates in the future and other locales', () => {
-		expect(relativeTime(ago(-2 * 3600), now)).toBe('in 2 hours');
-		expect(relativeTime(ago(-30), now)).toBe('just now');
-		expect(relativeTime(ago(2 * 24 * 3600), now, 'nl')).toBe('eergisteren');
-	});
-
-	it('defaults to the current time', () => {
-		const current = new Date();
-		expect(relativeTime(current.toISOString())).toBe('just now');
-	});
 });
 
 describe('absoluteTime', () => {

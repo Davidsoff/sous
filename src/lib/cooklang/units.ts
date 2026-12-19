@@ -1,3 +1,5 @@
+import { defined } from './defined';
+
 export type Dimension = 'mass' | 'volume' | 'time' | 'temperature' | 'length';
 type MeasureSystem = 'metric' | 'imperial' | 'both';
 
@@ -130,7 +132,7 @@ export function findUnit(unit: string | null | undefined): UnitDefinition | null
 	if (!unit) return null;
 	const trimmed = unit.trim();
 	const exact = caseSensitive[trimmed];
-	return exact ? (byId.get(exact) ?? null) : (byAlias.get(trimmed.toLowerCase()) ?? null);
+	return exact ? defined(byId.get(exact)) : (byAlias.get(trimmed.toLowerCase()) ?? null);
 }
 
 // Amounts with the same key can be compared: a known unit gives its dimension, any other unit its own text.
