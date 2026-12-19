@@ -14,6 +14,7 @@ npx vitest run src/lib/ui        # one folder
 npm run build                    # adapter-node build into build/
 npx stryker run                  # mutation testing; break threshold 80%, CI fails below it
 npm run test:mutation:files -- <file>...  # Stryker on the named files only; reports/stryker-incremental.json stays the same
+npm run report:redundancy        # the redundant tests, in reports/redundancy/report.txt; about 2 hours (Stryker with every killer)
 npm run verify                   # every check below, then the tests with coverage, then the build
 npm run tools:install            # install the pinned Python and binary lint tools into .tools/
 ```
@@ -39,7 +40,7 @@ Run `npm run verify` before handoff. It stops at the first failing step. To run 
 
 `npm run tools:install` installs the Python lint tools and the prebuilt binary lint tools into `.tools/`. It checks each download against a pinned SHA-256. It needs Python 3.11 or later, Linux or macOS on amd64 or arm64, and network access to PyPI and github.com. Lefthook runs a pre-commit hook (`lefthook.yml`) on the staged files. `npm run prepare` installs the hook. Run `npm run verify` as well.
 
-The vitest coverage thresholds are 97% for statements, functions and lines, and 94% for branches. `vitest run --coverage` fails below them. CI runs the `lint`, `image`, `test` and `mutation` jobs (`.github/workflows/ci.yml`). The workflow sets `LEFTHOOK=0`.
+Each file in the coverage report needs 100% statements, branches, functions and lines. `vite.config.ts` has one per-file rule for the TypeScript files (rune files included) and one for the Svelte files. `tooling/svelte-coverage.ts` removes the branches that the Svelte compiler adds, so the Svelte branches also need 100%. `vitest run --coverage` fails below a threshold and names the file and the metric. CI runs the `lint`, `image`, `test` and `mutation` jobs (`.github/workflows/ci.yml`). The workflow sets `LEFTHOOK=0`. The weekly `redundancy` workflow (`.github/workflows/redundancy.yml`) runs `npm run report:redundancy` and uploads the report. It does not gate pull requests.
 
 `vite.config.ts` sets `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1` for the tests that use git. To smoke-test the built server, run `AUTH_MODE=none RECIPES_DIR=<tmp dir> ORIGIN=http://localhost:3000 node build`.
 
@@ -75,9 +76,11 @@ The vitest coverage thresholds are 97% for statements, functions and lines, and 
   - Route types come from `./$types`. After you add a route, run `npm run check` so that the types exist.
 - **Testing:**
   - Test each module through its interface. "Tests" in `CODING_STANDARDS.md` says what a module is.
-  - Give every interface a component test (`*.svelte.test.ts`, @testing-library/svelte, jsdom) and an agent test (`createAgent` from `@ui-sdk/svelte/agent`). In the agent test, `snapshot()` has a label for every non-offPage entry, and `act()` drives the main task.
+  - Give every interface an agent test (`createAgent` from `@ui-sdk/svelte/agent`). In the agent test, `snapshot()` has a label for every non-offPage entry, and `act()` drives the main task. Add a component test (`*.svelte.test.ts`, @testing-library/svelte, jsdom) only where it covers code or kills a mutant that the agent test does not.
   - Mock `fetch` and `#lib/ui/kit.ts` (navigation) rather than the network.
-  - Mutation testing is mandatory. New logic in `src/lib/**/*.ts` must keep the Stryker score at or above 80%.
+  - Mutation testing is mandatory. Stryker mutates the TypeScript in `src/lib`, `src/routes` and `tooling`, and `src/hooks.server.ts`. It does not mutate Svelte files, rune files, tests, test helpers or fixtures. New logic must keep the Stryker score at or above 80%.
+  - Keep the test suite minimal. A test is redundant when other tests of its module kill all its mutants and cover all its code. `npm run report:redundancy` lists the redundant tests. Merge or delete each one. The report always keeps the agent tests.
+  - A coverage ignore comment needs a reason, the same as a disable comment: `/* v8 ignore next -- reason */`. ESLint fails a hint without a `--` reason.
 - **Disable comments need a reason.** Write `// eslint-disable-next-line rule -- reason`. ESLint fails on a disable comment without a `--` reason or without an effect.
 - **Layer rules** (`.dependency-cruiser.cjs`, run by `npm run lint:deps`). Every rule is an error:
   - `src/lib/cooklang` does not import `src/lib/server`, `src/lib/ui`, `src/lib/components`, Svelte or `@sveltejs/*`.

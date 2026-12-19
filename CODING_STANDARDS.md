@@ -27,6 +27,19 @@ Report a change that adds or changes the behaviour of a module when no test chec
 
 The reason: tests at the interface stay true when the module changes inside. The coverage thresholds and the Stryker score still apply to the files inside the folder, so the tests at the interface must reach them.
 
+### Give each new test a new mutant kill or a new branch
+
+Each new test must kill a Stryker mutant or cover a branch that no other test of its module kills or covers. To check a new case of a behaviour that a test already checks, add a row to the table of that test.
+
+Report a new test that kills no new mutant and covers no new branch. These tests are correct:
+
+- An agent test (`*.agent.svelte.test.ts`). It checks the agent labels, and coverage cannot see them.
+- A test of a module that coverage and Stryker do not measure, for example `src/manifest.test.ts` (static files).
+
+The weekly redundancy report (`npm run report:redundancy`) also finds these tests, after the merge. The review finds them before the merge.
+
+The reason: the maintainer wants the smallest test suite, with one test for each branch if possible. A test that adds no kill and no branch makes the suite slower and each change more expensive.
+
 ## Names
 
 ### Use the glossary terms in names
