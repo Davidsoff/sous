@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
 import AddMealDialog from './AddMealDialog.svelte';
 import type { PlanRecipe } from '../ui/plan';
@@ -25,6 +26,7 @@ afterEach(() => {
 
 async function open(list = recipes, dinnerServings: number | null = null) {
 	const user = userEvent.setup();
+	render(OverlayHost);
 	render(AddMealDialog, {
 		date: '2026-12-01',
 		dayName: 'Tuesday',
@@ -48,10 +50,12 @@ test('finds a recipe by ingredient and starts from its servings', async () => {
 		expect(servings.value).toBe('4');
 	});
 	expect(servings.disabled).toBe(false);
+	await user.click(within(dialog).getByRole('button', { name: 'More servings' }));
 	await user.click(within(dialog).getByRole('button', { name: 'Add to plan' }));
 	await waitFor(() => {
 		expect(kit.refresh).toHaveBeenCalled();
 	});
+	expect(await screen.findByText('Planned Tomato soup on Tuesday')).toBeTruthy();
 	const [url, init] = fetch.mock.calls[0] as [string, RequestInit];
 	expect(url).toBe('/api/plan');
 	expect(JSON.parse(init.body as string)).toEqual({
@@ -59,7 +63,7 @@ test('finds a recipe by ingredient and starts from its servings', async () => {
 		date: '2026-12-01',
 		label: 'Dinner',
 		path: 'Soup',
-		quantity: '4%servings'
+		quantity: '5%servings'
 	});
 });
 
@@ -75,14 +79,6 @@ test('plans a recipe without servings as written', async () => {
 	});
 	const [, init] = fetch.mock.calls[0] as [string, RequestInit];
 	expect(JSON.parse(init.body as string)).toMatchObject({ path: 'Bread', quantity: null });
-});
-
-test('starts with free text when there are no recipes', async () => {
-	const { dialog } = await open([]);
-	expect(within(dialog).getByRole('radio', { name: 'A recipe' }).hasAttribute('disabled')).toBe(true);
-	expect(within(dialog).getByRole('radio', { name: 'Something else' }).getAttribute('aria-checked')).toBe('true');
-	expect(within(dialog).getByRole('textbox', { name: 'Dish or note' })).toBeTruthy();
-	expect(within(dialog).queryByRole('combobox', { name: 'Recipe' })).toBeNull();
 });
 
 test("uses the day's dinner servings for a dinner, and the recipe's for other meals", async () => {
@@ -123,8 +119,11 @@ test("uses the day's dinner servings for a dinner, and the recipe's for other me
 	});
 });
 
-test('refuses a meal name the menu file cannot keep, before it calls the server', async () => {
+test('starts with free text without recipes, and refuses a meal name the menu file cannot keep', async () => {
 	const { user, dialog } = await open([]);
+	expect(within(dialog).getByRole('radio', { name: 'A recipe' }).hasAttribute('disabled')).toBe(true);
+	expect(within(dialog).getByRole('radio', { name: 'Something else' }).getAttribute('aria-checked')).toBe('true');
+	expect(within(dialog).queryByRole('combobox', { name: 'Recipe' })).toBeNull();
 	await user.type(within(dialog).getByRole('textbox', { name: 'Dish or note' }), 'Leftovers');
 	await user.click(within(dialog).getByRole('combobox', { name: 'Meal' }));
 	await user.click(await screen.findByRole('option', { name: 'Something else…' }));
@@ -134,4 +133,50 @@ test('refuses a meal name the menu file cannot keep, before it calls the server'
 		expect(within(dialog).getByRole('alert').textContent).toBe('The meal name cannot contain @ or :.');
 	});
 	expect(fetch).not.toHaveBeenCalled();
+});
+
+test('asks for a recipe or a dish, and plans a dish', async () => {
+	const { user, dialog } = await open();
+	const add = within(dialog).getByRole('button', { name: 'Add to plan' });
+	await user.click(add);
+	expect(await within(dialog).findByText('Choose a recipe to add.')).toBeTruthy();
+	await user.click(within(dialog).getByRole('radio', { name: 'Something else' }));
+	await user.click(add);
+	expect(await within(dialog).findByText('Write what to add, like Leftovers.')).toBeTruthy();
+	await user.click(within(dialog).getByRole('radio', { name: 'A recipe' }));
+	expect(within(dialog).getByRole('combobox', { name: 'Recipe' })).toBeTruthy();
+	await user.click(within(dialog).getByRole('radio', { name: 'Something else' }));
+	await user.type(within(dialog).getByRole('textbox', { name: 'Dish or note' }), ' Leftovers ');
+	await user.click(add);
+	expect(await screen.findByText('Planned Leftovers on Tuesday')).toBeTruthy();
+	expect(fetch).toHaveBeenCalledTimes(1);
+	const [, init] = fetch.mock.calls[0] as [string, RequestInit];
+	expect(JSON.parse(init.body as string)).toMatchObject({ action: 'add', label: 'Dinner', name: 'Leftovers' });
+});
+
+test('plans a recipe that left the list while the dialog was open, and forgets a cleared recipe', async () => {
+	const user = userEvent.setup();
+	render(OverlayHost);
+	const view = render(AddMealDialog, { date: '2026-12-01', dayName: 'Tuesday', recipes, labels: ['Dinner'] });
+	await user.click(screen.getByRole('button', { name: 'Add meal on Tuesday' }));
+	const dialog = await screen.findByRole('dialog', { name: 'Add a meal on Tuesday' });
+	const recipe = within(dialog).getByRole('combobox', { name: 'Recipe' });
+	const servings = within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Servings to cook' });
+	await user.type(recipe, 'tomato');
+	await user.click(await screen.findByRole('option', { name: 'Tomato soup' }));
+	await waitFor(() => {
+		expect(servings.value).toBe('4');
+	});
+	await user.clear(recipe);
+	await user.tab();
+	await waitFor(() => {
+		expect(servings.value).toBe('');
+	});
+	await user.type(recipe, 'tomato');
+	await user.click(await screen.findByRole('option', { name: 'Tomato soup' }));
+	await view.rerender({ recipes: recipes.slice(1) });
+	await user.click(within(dialog).getByRole('button', { name: 'Add to plan' }));
+	expect(await screen.findByText('Planned The recipe on Tuesday')).toBeTruthy();
+	const [, init] = fetch.mock.calls[0] as [string, RequestInit];
+	expect(JSON.parse(init.body as string)).toMatchObject({ path: 'Soup', quantity: null });
 });

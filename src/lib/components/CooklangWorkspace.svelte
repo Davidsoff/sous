@@ -4,6 +4,7 @@
 	import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/svelte/tabs';
 	import { Textarea } from '@ui-sdk/svelte/textarea';
 	import { Toolbar, ToolbarButton, ToolbarSeparator } from '@ui-sdk/svelte/toolbar';
+	import { defined } from '../cooklang/defined';
 	import type { ParsedRecipe } from '../cooklang/types';
 	import { api, errorMessage } from '../ui/api';
 	import { inBackground } from '../ui/background';
@@ -60,13 +61,13 @@
 	});
 
 	async function insert(kind: SnippetKind) {
-		const field = editorArea?.querySelector('textarea') ?? null;
-		const [start, end]: [number, number] = field ? [field.selectionStart, field.selectionEnd] : [text.length, text.length];
-		const edit = insertSnippet(text, start, end, kind);
+		// The toolbar and the editor are in the same tab panel, so the editor exists.
+		const field = defined(editorArea?.querySelectorAll('textarea')[0]);
+		const edit = insertSnippet(text, field.selectionStart, field.selectionEnd, kind);
 		onTextChange(edit.text);
 		await tick();
-		field?.focus();
-		field?.setSelectionRange(edit.selectionStart, edit.selectionEnd);
+		field.focus();
+		field.setSelectionRange(edit.selectionStart, edit.selectionEnd);
 	}
 
 	const snippets: { kind: SnippetKind; label: string }[] = [

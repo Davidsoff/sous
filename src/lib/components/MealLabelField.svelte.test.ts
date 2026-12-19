@@ -17,15 +17,11 @@ test('offers the labels and asks for a name for something else', async () => {
 	expect(await screen.findByRole('textbox', { name: 'Meal name' })).toBeTruthy();
 });
 
-test('shows a custom label that is already chosen', () => {
-	render(MealLabelField, { labels: ['Dinner'], choice: CUSTOM_LABEL, custom: 'Picnic' });
-	expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Meal name' }).value).toBe('Picnic');
-});
-
 test('says why the menu file cannot keep a meal name', async () => {
 	const user = userEvent.setup();
 	render(MealLabelField, { labels: ['Dinner'], choice: CUSTOM_LABEL, custom: 'Tea' });
 	const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Meal name' });
+	expect(input.value).toBe('Tea');
 	expect(input.maxLength).toBe(100);
 	expect(screen.queryByText('The meal name cannot contain @ or :.')).toBeNull();
 	await user.type(input, ': late');

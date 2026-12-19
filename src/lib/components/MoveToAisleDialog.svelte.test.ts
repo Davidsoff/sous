@@ -20,69 +20,49 @@ function setup(options: { current?: string | null; onMove?: (aisle: string) => P
 const input = () => screen.getByRole<HTMLInputElement>('combobox', { name: 'Aisle' });
 
 describe('MoveToAisleDialog', () => {
-	it('names the dialog after the item and starts from its current aisle', async () => {
-		setup({ current: 'Produce' });
-		expect(await screen.findByRole('dialog', { name: 'Move Basil to an aisle' })).toBeTruthy();
-		expect(input().value).toBe('Produce');
-		expect(screen.getByRole('button', { name: 'Move item' })).toBeTruthy();
-		expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
-	});
-
-	it('moves the item to a listed aisle', async () => {
+	it('asks for an aisle, refuses brackets, shows a failed move, moves to a typed or a listed aisle once at a time, and starts again clean', async () => {
 		const user = userEvent.setup();
-		const { onMove } = setup();
-		await user.click(input());
-		await user.click(await screen.findByRole('option', { name: 'Dairy' }));
-		await user.click(screen.getByRole('button', { name: 'Move item' }));
-		expect(onMove).toHaveBeenCalledWith('Dairy');
-		await waitFor(() => {
-			expect(screen.queryByRole('dialog')).toBeNull();
+		const { onMove, rerender } = setup({
+			onMove: vi
+				.fn<(aisle: string) => Promise<void>>()
+				.mockRejectedValueOnce(new Error('The shopping list changed'))
+				.mockResolvedValueOnce()
 		});
-	});
-
-	it('creates a new aisle from typed text', async () => {
-		const user = userEvent.setup();
-		const { onMove } = setup({ current: 'Produce' });
-		await user.clear(input());
-		await user.type(input(), '  Herbs ');
-		await user.click(screen.getByRole('button', { name: 'Move item' }));
-		expect(onMove).toHaveBeenCalledWith('Herbs');
-	});
-
-	it('asks for an aisle and refuses brackets', async () => {
-		const user = userEvent.setup();
-		const { onMove } = setup();
-		await user.click(screen.getByRole('button', { name: 'Move item' }));
+		const move = () => screen.getByRole('button', { name: 'Move item' });
+		await user.click(move());
 		const alert = await screen.findByRole('alert');
 		expect(alert.textContent).toBe('Pick an aisle or type a new one.');
 		await user.type(input(), '[[x]');
-		await user.click(screen.getByRole('button', { name: 'Move item' }));
+		await user.click(move());
 		expect(screen.getByRole('alert').textContent).toBe('An aisle name can’t contain [ or ].');
 		expect(onMove).not.toHaveBeenCalled();
-	});
 
-	it('keeps the dialog open with the error when the move fails', async () => {
-		const user = userEvent.setup();
-		setup({
-			current: 'Produce',
-			onMove: async () => {
-				throw new Error('Pick an aisle');
-			}
+		await user.clear(input());
+		await user.type(input(), '  Herbs ');
+		await user.click(move());
+		await waitFor(() => {
+			expect(screen.getByRole('alert').textContent).toBe('The shopping list changed');
 		});
-		await user.click(screen.getByRole('button', { name: 'Move item' }));
-		const alert = await screen.findByRole('alert');
-		expect(alert.textContent).toBe('Pick an aisle');
 		expect(screen.getByRole('dialog', { name: 'Move Basil to an aisle' })).toBeTruthy();
-	});
+		await user.click(move());
+		await waitFor(() => {
+			expect(screen.queryByRole('dialog')).toBeNull();
+		});
+		expect(onMove.mock.calls).toEqual([['Herbs'], ['Herbs']]);
 
-	it('moves once while the move runs and starts again without the old error', async () => {
-		const user = userEvent.setup();
 		let finish = noop;
-		const { onMove, rerender } = setup({ current: 'Produce', onMove: () => new Promise<void>((resolve) => (finish = resolve)) });
-		const button = screen.getByRole('button', { name: 'Move item' });
+		const pending = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+		await rerender({ open: true, current: 'Produce', onMove: pending });
+		expect(await screen.findByRole('dialog', { name: 'Move Basil to an aisle' })).toBeTruthy();
+		expect(input().value).toBe('Produce');
+		await user.clear(input());
+		await user.click(input());
+		await user.click(await screen.findByRole('option', { name: 'Dairy' }));
+		const button = move();
 		await user.click(button);
 		await user.click(button);
-		expect(onMove).toHaveBeenCalledTimes(1);
+		expect(pending).toHaveBeenCalledTimes(1);
+		expect(pending).toHaveBeenCalledWith('Dairy');
 		expect(button.getAttribute('aria-busy')).toBe('true');
 		finish();
 		await waitFor(() => {
@@ -91,22 +71,18 @@ describe('MoveToAisleDialog', () => {
 
 		await rerender({ open: true, current: null });
 		await user.click(await screen.findByRole('button', { name: 'Move item' }));
-		const alert = await screen.findByRole('alert');
-		expect(alert.textContent).toBe('Pick an aisle or type a new one.');
+		const empty = await screen.findByRole('alert');
+		expect(empty.textContent).toBe('Pick an aisle or type a new one.');
 		await rerender({ open: false });
 		await rerender({ open: true, current: 'Dairy' });
 		const dialog = await screen.findByRole('dialog');
 		expect(dialog.querySelector('[role="alert"]')).toBeNull();
 		expect(input().value).toBe('Dairy');
-	});
 
-	it('closes on Cancel without moving', async () => {
-		const user = userEvent.setup();
-		const { onMove } = setup();
-		await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+		await user.click(screen.getByRole('button', { name: 'Cancel' }));
 		await waitFor(() => {
 			expect(screen.queryByRole('dialog')).toBeNull();
 		});
-		expect(onMove).not.toHaveBeenCalled();
+		expect(pending).toHaveBeenCalledTimes(1);
 	});
 });

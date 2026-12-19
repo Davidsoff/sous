@@ -20,8 +20,8 @@ const base: RecipeSummary = {
 };
 
 describe('RecipeCard', () => {
-	it('links the title to the recipe and shows its photo, time, folder and first tags', () => {
-		const { container } = render(RecipeCard, { recipe: base });
+	it('links the title to the recipe and shows its photo, folder and first tags', () => {
+		const { container } = render(RecipeCard, { recipe: { ...base, totalTime: null } });
 		const link = screen.getByRole('link', { name: 'Spaghetti carbonara' });
 		expect(link.getAttribute('href')).toBe('/recipes/Mains/Pasta/Carbonara');
 		expect(link.hasAttribute('aria-describedby')).toBe(false);
@@ -29,8 +29,7 @@ describe('RecipeCard', () => {
 		expect(container.querySelector('img')?.getAttribute('src')).toBe('/images/Mains/Pasta/Carbonara.jpg');
 		expect(container.querySelector('img')?.getAttribute('alt')).toBe('');
 		expect(screen.getByText('Silky, peppery and quick.')).toBeTruthy();
-		expect(screen.getByText('1 h 35 min')).toBeTruthy();
-		expect(screen.getByText('Mains / Pasta')).toBeTruthy();
+		expect(container.querySelector('.meta')?.textContent.trim()).toBe('Mains / Pasta');
 		const tags = within(screen.getByRole('list', { name: 'Tags' })).getAllByRole('listitem');
 		expect(tags.map((tag) => tag.textContent)).toEqual(['quick', 'Italian', 'eggs', '+2']);
 		expect(tags.at(3)?.getAttribute('aria-label')).toBe('2 more');
@@ -52,8 +51,8 @@ describe('RecipeCard', () => {
 	});
 
 	it('shows the time alone, and no tag list without tags', () => {
-		render(RecipeCard, { recipe: { ...base, folder: '', tags: [], totalTime: 20 } });
-		expect(screen.getByText('20 min')).toBeTruthy();
+		render(RecipeCard, { recipe: { ...base, folder: '', tags: [], totalTime: 95 } });
+		expect(screen.getByText('1 h 35 min')).toBeTruthy();
 		expect(screen.queryByRole('list', { name: 'Tags' })).toBeNull();
 	});
 

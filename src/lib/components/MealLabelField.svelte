@@ -13,13 +13,17 @@
 
 	let { labels, choice = $bindable(), custom = $bindable() }: Props = $props();
 
-	const problem = $derived(choice === CUSTOM_LABEL ? mealLabelProblem(custom) : null);
+	function choose(next: string | null) {
+		/* v8 ignore next -- the select has no clear button, so it selects nothing only when code tells it to */
+		choice = next ?? choice;
+	}
+
 	const items = $derived([...labels.map((label) => ({ value: label, label })), { value: CUSTOM_LABEL, label: 'Something else…' }]);
 </script>
 
 <Field>
 	<FieldLabel>Meal</FieldLabel>
-	<Select {items} bind:value={() => choice, (next: string | null) => (choice = next ?? choice)}>
+	<Select {items} bind:value={() => choice, choose}>
 		<SelectTrigger>
 			<SelectValue />
 		</SelectTrigger>
@@ -34,6 +38,7 @@
 	</Select>
 </Field>
 {#if choice === CUSTOM_LABEL}
+	{@const problem = mealLabelProblem(custom)}
 	<Field {...problem ? { invalid: true } : {}}>
 		<FieldLabel>Meal name</FieldLabel>
 		<Input bind:value={custom} placeholder="Brunch, picnic, party…" maxlength={MAX_MEAL_LABEL} />

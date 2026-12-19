@@ -129,11 +129,6 @@
 		await navigate(recipeUrl(summary.path));
 	}
 
-	function submit(event: SubmitEvent) {
-		event.preventDefault();
-		inBackground(save(), 'Couldn’t save the recipe');
-	}
-
 	function keydown(event: KeyboardEvent) {
 		if (!isSaveShortcut(event)) return;
 		event.preventDefault();
@@ -198,7 +193,7 @@
 	<p class="form-error" role="alert">{errors.form}</p>
 {/if}
 
-<form class="details" onsubmit={submit} novalidate>
+<div class="details">
 	{#if isNew}
 		<Field {...errors.title ? { invalid: true } : {}}>
 			<FieldLabel>Title</FieldLabel>
@@ -235,7 +230,7 @@
 		<Input bind:value={message} placeholder={isNew ? 'Add recipe' : 'Update recipe'} autocomplete="off" />
 		<FieldDescription>Optional. Describes this change in the recipe’s history.</FieldDescription>
 	</Field>
-</form>
+</div>
 
 <CooklangWorkspace {text} {title} {parsed} error={errors.text} onTextChange={changeText} />
 

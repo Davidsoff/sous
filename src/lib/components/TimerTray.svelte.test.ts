@@ -20,30 +20,8 @@ function show() {
 }
 
 describe('TimerTray', () => {
-	it('shows nothing without timers', () => {
-		show();
-		expect(screen.queryByRole('region', { name: 'Timers' })).toBeNull();
-	});
-
-	it('shows each timer with its time left and progress', async () => {
-		show();
-		timers.start('Pasta (step 2)', 600);
-		timers.start('Sauce (step 3)', 65);
-		flushSync();
-		expect(screen.getByRole('region', { name: 'Timers' })).toBeTruthy();
-		expect(screen.getByText('Pasta (step 2)')).toBeTruthy();
-		expect(screen.getByText('10:00')).toBeTruthy();
-		expect(screen.getByText('1:05')).toBeTruthy();
-		expect(screen.getByRole('progressbar', { name: 'Pasta (step 2) progress' })).toBeTruthy();
-		expect(document.querySelectorAll('.timer-tray [data-icon="timer"]')).toHaveLength(2);
-
-		vi.advanceTimersByTime(60_000);
-		flushSync();
-		expect(screen.getByText('9:00')).toBeTruthy();
-		expect(screen.getByText('0:05')).toBeTruthy();
-	});
-
-	it('pauses, resumes, adds a minute and dismisses', async () => {
+	it('needs the timers from its page, then pauses, resumes, adds a minute and dismisses', async () => {
+		expect(() => render(TimerTray)).toThrow('getCookTimers needs setCookTimers');
 		const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 		show();
 		timers.start('Rice', 120);
@@ -60,19 +38,25 @@ describe('TimerTray', () => {
 		expect(screen.queryByText('Rice')).toBeNull();
 	});
 
-	it('shows a finished timer as done until dismissed', async () => {
+	it('shows nothing without timers, then each timer with its time left and progress, and a finished timer as done', () => {
 		show();
+		expect(screen.queryByRole('region', { name: 'Timers' })).toBeNull();
+		timers.start('Pasta (step 2)', 600);
 		timers.start('Eggs', 5);
 		flushSync();
-		vi.advanceTimersByTime(6000);
+		expect(screen.getByRole('region', { name: 'Timers' })).toBeTruthy();
+		expect(screen.getByText('Pasta (step 2)')).toBeTruthy();
+		expect(screen.getByText('10:00')).toBeTruthy();
+		expect(screen.getByText('0:05')).toBeTruthy();
+		expect(screen.getByRole('progressbar', { name: 'Pasta (step 2) progress' })).toBeTruthy();
+		expect(document.querySelectorAll('.timer-tray [data-icon="timer"]')).toHaveLength(2);
+
+		vi.advanceTimersByTime(60_000);
 		flushSync();
+		expect(screen.getByText('9:00')).toBeTruthy();
 		expect(screen.getByText('Done')).toBeTruthy();
 		expect(screen.queryByRole('button', { name: 'Pause Eggs' })).toBeNull();
 		expect(screen.queryByRole('button', { name: 'Resume Eggs' })).toBeNull();
 		expect(screen.getByRole('button', { name: 'Dismiss Eggs' }).closest('[data-done]')).toBeTruthy();
-	});
-
-	it('needs the timers from its page', () => {
-		expect(() => render(TimerTray)).toThrow('getCookTimers needs setCookTimers');
 	});
 });
