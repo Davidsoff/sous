@@ -8,6 +8,7 @@ davidsoff
 deepseek
 emberstack
 groq
+jridgewell
 katex
 kubeconform
 kubernetescrd

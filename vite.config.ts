@@ -3,6 +3,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { svelteTesting } from '@testing-library/svelte/vite';
 import { defineConfig } from 'vitest/config';
 import { ignoreSvelteCompilerBranches } from './tooling/svelte-coverage.ts';
+import { svelteIfBlockMappings } from './tooling/svelte-source-map.ts';
 
 export default defineConfig({
 	plugins: [
@@ -12,7 +13,8 @@ export default defineConfig({
 				runes: ({ filename }) => (filename.split(/[\/\\]/v).includes('node_modules') ? undefined : true)
 			},
 			adapter: adapter({ precompress: true })
-		})
+		}),
+		process.env.VITEST ? svelteIfBlockMappings() : undefined
 	],
 	ssr: {
 		external: ['@cooklang/cooklang']

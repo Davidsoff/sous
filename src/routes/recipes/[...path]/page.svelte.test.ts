@@ -148,11 +148,12 @@ describe('recipe page', () => {
 		});
 	});
 
-	it('checks a custom meal name like the planner does', async () => {
+	it('asks for no servings when the recipe has none, and checks a custom meal name like the planner does', async () => {
 		const user = userEvent.setup();
-		show();
+		show(pageData('---\ntitle: Pancakes\n---\nWhisk @flour{200%g}.'));
 		await user.click(screen.getByRole('button', { name: 'Add to plan' }));
 		const dialog = await screen.findByRole('dialog', { name: 'Plan Pancakes' });
+		expect(within(dialog).queryByRole('textbox', { name: 'Servings to plan' })).toBeNull();
 		await user.click(within(dialog).getByRole('combobox', { name: 'Meal' }));
 		await user.click(await screen.findByRole('option', { name: 'Something else…' }));
 		await user.type(within(dialog).getByRole('textbox', { name: 'Meal name' }), 'Tea: late');

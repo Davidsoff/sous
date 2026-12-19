@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import nodePath from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import * as wasm from './cooklang/wasm';
+import './context';
 import { alice, git, remoteWithRecipes, temporaryDirectory } from './test-helpers';
 
 const cleanups: (() => Promise<void> | void)[] = [];
@@ -14,8 +14,10 @@ afterEach(async () => {
 
 const warn = () => vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-// The module keeps the context in a cache, so each test loads its own copy.
-// The WebAssembly glue is outside the module graph, so all copies share the one parser.
+let copies = 0;
+
+// The module keeps the context in a cache, so each test loads its own copy. The import above loads the other modules
+// before the tests, so that their top-level code runs one time, outside any test.
 async function contextModule(env: Record<string, string> = {}) {
 	const root = temporaryDirectory();
 	const remote = remoteWithRecipes(root.dir, { 'Soup.cook': '---\ntitle: Soup\n---\nBoil @water.\n' });
@@ -32,9 +34,9 @@ async function contextModule(env: Record<string, string> = {}) {
 		...env
 	};
 	for (const [key, value] of Object.entries(settings)) vi.stubEnv(key, value);
-	vi.resetModules();
-	vi.doMock('./cooklang/wasm', () => wasm);
-	const module = await import('./context');
+	copies += 1;
+	const copy = `./context.ts?copy=${String(copies)}`;
+	const module = (await import(/* @vite-ignore */ copy)) as typeof import('./context');
 	cleanups.push(async () => {
 		await module.shutdown();
 		root.cleanup();
