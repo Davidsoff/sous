@@ -17,12 +17,9 @@ import {
 } from './calendar';
 
 describe('calendarDate', () => {
-	it('gives the date at midnight UTC', () => {
+	it('gives the date at midnight UTC, and refuses values that roll into another date', () => {
 		expect(calendarDate(2028, 2, 29)?.toISOString()).toBe('2028-02-29T00:00:00.000Z');
 		expect(calendarDate(2026, 12, 31)?.toISOString()).toBe('2026-12-31T00:00:00.000Z');
-	});
-
-	it('refuses values that roll into another date', () => {
 		expect(calendarDate(2026, 2, 31)).toBeNull();
 		expect(calendarDate(2027, 2, 29)).toBeNull();
 		expect(calendarDate(2026, 0, 10)).toBeNull();
@@ -93,19 +90,15 @@ describe('dates and weeks', () => {
 		expect(() => weekStart('x2026-W49')).toThrow('Invalid week');
 		expect(() => weekStart('2026-W490')).toThrow('Invalid week');
 	});
-	it('names weekdays and adds days', () => {
+	it('names weekdays, counts them from Monday and adds days in UTC', () => {
 		expect(weekdayName('2026-11-30')).toBe('Monday');
 		expect(weekdayName('2026-12-06')).toBe('Sunday');
 		expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
 		expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
 		expect(WEEKDAYS).toHaveLength(7);
-	});
-	it('counts weekdays from Monday', () => {
 		expect(isoWeekday(parseIsoDate('2026-11-30'))).toBe(0);
 		expect(isoWeekday(parseIsoDate('2026-12-05'))).toBe(5);
 		expect(isoWeekday(parseIsoDate('2026-12-06'))).toBe(6);
-	});
-	it('reads and writes ISO dates in UTC', () => {
 		expect(parseIsoDate('2026-02-03').toISOString()).toBe('2026-02-03T00:00:00.000Z');
 		const lateEvening = new Date(Date.UTC(2026, 11, 31, 23, 59));
 		expect(toIsoDate(lateEvening)).toBe('2026-12-31');

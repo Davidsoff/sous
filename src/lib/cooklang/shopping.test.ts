@@ -41,7 +41,9 @@ const ref = (path: string, quantity: string | null, options: Partial<ShoppingRef
 };
 
 describe('parseShoppingList', () => {
-	it('reads the spec example', () => {
+	it('reads the spec example, selection lines, optional references and empty text, keeps nesting across blank lines and reads tabs as two spaces', () => {
+		const expected = [ref('a', null, { children: [ref('b', null), ref('c', null, { children: [ref('d', null, { optional: true })] })] })];
+		expect(parseShoppingList('./a\n\n  ./b\n\t./c\n\t  ? ./d\n')).toEqual(expected);
 		const burrito = ref('Breakfast/Mexican Style Burrito', '2', {
 			children: [ref('Components/Guacamole', '2'), ref('Components/Beans', '2')]
 		});
@@ -53,46 +55,38 @@ describe('parseShoppingList', () => {
 			{ kind: 'item', name: 'olive oil', quantity: parseQuantity('4%l') },
 			{ kind: 'item', name: 'salt', quantity: null }
 		]);
-	});
-
-	it('reads selection lines and optional references', () => {
-		const entries = parseShoppingList(selections);
-		expect(entries[0]).toEqual(
+		expect(parseShoppingList(selections)).toEqual([
 			ref('Breakfast/Eggs on toast', '2', {
 				children: [
 					ref('sauces/chimichurri', '2', { optional: true, selections: [{ name: 'parsley', quantity: null }] }),
 					ref('Components/Salsa', '2')
 				],
 				selections: [{ name: 'chilli flakes', quantity: parseQuantity('2%pinch') }]
-			})
-		);
-		expect(entries.slice(1)).toEqual([
+			}),
 			ref('Salads/Boring', '2'),
 			{ kind: 'item', name: 'indented free', quantity: parseQuantity('1') },
 			{ kind: 'item', name: 'top-level question', quantity: null }
 		]);
-	});
-
-	it('keeps nesting across blank lines and reads tabs as two spaces', () => {
-		const expected = [ref('a', null, { children: [ref('b', null), ref('c', null, { children: [ref('d', null, { optional: true })] })] })];
-		expect(parseShoppingList('./a\n\n  ./b\n\t./c\n\t  ? ./d\n')).toEqual(expected);
-	});
-
-	it('reads an indented first line as a top-level entry', () => {
 		expect(parseShoppingList('  ./orphan{1}\n  ? lonely')).toEqual([ref('orphan', '1'), { kind: 'item', name: 'lonely', quantity: null }]);
+		expect(parseShoppingList('\n\n')).toEqual([]);
 	});
 
-	it('reads names, quantities and question marks strictly', () => {
+	it('reads names, quantities and question marks strictly, in linear time', () => {
 		expect(parseShoppingList('olive oil {4%l}\npepper{1} ground\nwhat? nothing\n{2}\n./x\n  ?  ./y\n')).toEqual([
 			{ kind: 'item', name: 'olive oil', quantity: parseQuantity('4%l') },
 			{ kind: 'item', name: 'pepper{1} ground', quantity: null },
 			{ kind: 'item', name: 'what? nothing', quantity: null },
 			ref('x', null, { children: [ref('y', null, { optional: true })] })
 		]);
+		expect(parseShoppingList('a\u{2028}b{1}')).toEqual([{ kind: 'item', name: 'a\u{2028}b{1}', quantity: null }]);
+		expect(parseShoppingList('a{1}\u{2028}')).toEqual([{ kind: 'item', name: 'a', quantity: parseQuantity('1') }]);
+		expectLinear((n) => parseShoppingList(`a${'{'.repeat(n)}x`));
+		expectLinear((n) => parseShoppingList(`a${'{'.repeat(n)}}`));
 	});
 
-	it('reads empty text', () => {
-		expect(parseShoppingList('\n\n')).toEqual([]);
+	it('needs a closing brace at the end, after the last opening brace', () => {
+		expect(parseShoppingList('salt{1')).toEqual([{ kind: 'item', name: 'salt{1', quantity: null }]);
+		expect(parseShoppingList('a{}{2}')).toEqual([{ kind: 'item', name: 'a{}', quantity: parseQuantity('2') }]);
 	});
 });
 
@@ -121,13 +115,24 @@ describe('serializeShoppingList', () => {
 });
 
 describe('checked log', () => {
-	it('replays the log', () => {
+	it('replays the log, and reads a sign with only white space as the empty name, in linear time', () => {
 		const state = parseChecked('  + salt\n+ Avocados\n+ olive oil\n- avocados\n+ avocados\n- salt\nnonsense\nx+ salt\n');
 		expect([...state]).toEqual([
 			['salt', false],
 			['avocados', true],
 			['olive oil', true]
 		]);
+		expect([...parseChecked('+  ')]).toEqual([['', true]]);
+		expect([...parseChecked('+ ')]).toEqual([]);
+		expect([...parseChecked('+ \r')]).toEqual([]);
+		expect([...parseChecked('- a\u{2028}b')]).toEqual([]);
+		expect([...parseChecked('- a \u{2028}')]).toEqual([['a', false]]);
+		expectLinear((n) => parseChecked(`+${' '.repeat(n)}\u{2028}`));
+		expectLinear((n) => parseChecked(`+ a${' '.repeat(n)}\u{2028}x`));
+	});
+
+	it('needs a sign and white space', () => {
+		expect([...parseChecked('x a\n+a')]).toEqual([]);
 	});
 
 	it('writes lines', () => {
@@ -138,40 +143,5 @@ describe('checked log', () => {
 	it('compacts to checked items still on the list', () => {
 		const state = parseChecked('+ salt\n+ avocados\n- butter\n+ gone\n');
 		expect(compactChecked(state, ['Salt', 'Avocados', 'butter'])).toBe('+ salt\n+ avocados\n');
-	});
-});
-
-describe('lines with line breaks and white space', () => {
-	it('keeps a name with a line break inside as text', () => {
-		expect(parseShoppingList('a\u{2028}b{1}')).toEqual([{ kind: 'item', name: 'a\u{2028}b{1}', quantity: null }]);
-		expect(parseShoppingList('a{1}\u{2028}')).toEqual([{ kind: 'item', name: 'a', quantity: parseQuantity('1') }]);
-	});
-	it('reads a sign with only white space as the empty name', () => {
-		expect([...parseChecked('+  ')]).toEqual([['', true]]);
-		expect([...parseChecked('+ ')]).toEqual([]);
-		expect([...parseChecked('+ \r')]).toEqual([]);
-		expect([...parseChecked('- a\u{2028}b')]).toEqual([]);
-		expect([...parseChecked('- a \u{2028}')]).toEqual([['a', false]]);
-	});
-});
-
-describe('linear time on long lines', () => {
-	it('splits names and quantities', () => {
-		expectLinear((n) => parseShoppingList(`a${'{'.repeat(n)}x`));
-		expectLinear((n) => parseShoppingList(`a${'{'.repeat(n)}}`));
-	});
-	it('reads the check log', () => {
-		expectLinear((n) => parseChecked(`+${' '.repeat(n)}\u{2028}`));
-		expectLinear((n) => parseChecked(`+ a${' '.repeat(n)}\u{2028}x`));
-	});
-});
-
-describe('strict lines', () => {
-	it('needs a closing brace at the end, after the last opening brace', () => {
-		expect(parseShoppingList('salt{1')).toEqual([{ kind: 'item', name: 'salt{1', quantity: null }]);
-		expect(parseShoppingList('a{}{2}')).toEqual([{ kind: 'item', name: 'a{}', quantity: parseQuantity('2') }]);
-	});
-	it('needs a sign and white space in the check log', () => {
-		expect([...parseChecked('x a\n+a')]).toEqual([]);
 	});
 });

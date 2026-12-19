@@ -120,7 +120,7 @@ const AMOUNT_PREFIX_RE = new RegExp(AMOUNT_PREFIX, 'iv');
 export function normalizeFractions(text: string): string {
 	return text
 		.replaceAll(/(?<=\d)\s*(?=[¼½¾⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])/gv, ' ')
-		.replaceAll(/[¼½¾⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]/gv, (fraction) => VULGAR.get(fraction) ?? fraction)
+		.replaceAll(/[¼½¾⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]/gv, (fraction) => defined(VULGAR.get(fraction)))
 		.replaceAll(/(?<top>\d)\s*⁄\s*(?<bottom>\d)/gv, '$<top>/$<bottom>');
 }
 
@@ -182,7 +182,7 @@ function removeParentheses(text: string, notes: string[]): { text: string; isOpt
 }
 
 function amountValue(amount: RegExpExecArray): QuantityValue | null {
-	const { start: from, end: to } = amount.groups ?? NO_GROUPS;
+	const { start: from, end: to } = defined<Partial<Record<string, string>>>(amount.groups);
 	const start = parseAmount(defined(from));
 	if (start === null) return null;
 	const end = to === undefined ? null : parseAmount(to);
