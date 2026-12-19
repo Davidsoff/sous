@@ -62,7 +62,7 @@ test('resets a changed day to the recipe servings when the week has no default',
 	expect(screen.getByRole('button', { name: 'Use recipe servings on Friday' })).toBeTruthy();
 });
 
-test('overrides the dinner servings of a day, keeps an unchanged day when cleared, says when a change fails and closes with Done', async () => {
+test('overrides the dinner servings of a day, keeps an unchanged day when cleared, says when a change fails, sends nothing for a change back and closes with Done', async () => {
 	const { user, popover } = await open(3, false, 3);
 	expect(screen.getByText('Dinner for 3')).toBeTruthy();
 	expect(popover.textContent).toContain("This day uses the week's 3 servings.");
@@ -92,6 +92,13 @@ test('overrides the dinner servings of a day, keeps an unchanged day when cleare
 	expect(await screen.findByText('Couldn’t change dinner on Friday')).toBeTruthy();
 	expect(screen.getByText('2026-12-11 is not in Week 50, 2026')).toBeTruthy();
 	expect(kit.refresh).not.toHaveBeenCalled();
+
+	// After the failed change, the day still has 3 servings, so a change back to 3 sends nothing.
+	const sent = fetch.mock.calls.length;
+	await user.clear(input);
+	await user.type(input, '3');
+	await user.tab();
+	expect(fetch).toHaveBeenCalledTimes(sent);
 
 	await user.click(screen.getByRole('button', { name: 'Done' }));
 	await waitFor(() => {
