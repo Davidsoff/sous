@@ -36,6 +36,30 @@ interface TestFacts extends TestName {
 	facts: Set<string>;
 }
 
+// The module of a source or test file, by "Test each module through its interface" in CODING_STANDARDS.md.
+// A fact about a source file counts only for the tests of its module, so a consumer test cannot make them redundant.
+type ModuleOf = (file: string) => string;
+
+const folderOf = (file: string) => file.slice(0, file.lastIndexOf('/') + 1);
+// "quantity" for quantity.ts, quantity.test.ts and quantity.fallback.test.ts; "Card" for Card.agent.svelte.test.ts.
+const stemOf = (file: string) => file.slice(folderOf(file).length).split('.', 1)[0];
+
+// A folder module is a folder where the reports name an index.ts or an index.test.ts.
+function modules(files: string[]): ModuleOf {
+	const folders = files
+		.filter((file) => stemOf(file) === 'index')
+		.map((file) => folderOf(file))
+		.toSorted((a, b) => b.length - a.length);
+	return (file) => {
+		// A SvelteKit route folder is one module: the route files, the components next to them and their tests.
+		if (file.startsWith('src/routes/')) return `${folderOf(file)}*`;
+		// A folder module also holds its subfolders, except a subfolder that is a folder module of its own.
+		const folder = folders.find((candidate) => file.startsWith(candidate));
+		// Any other module is the files that have the same name before the first dot.
+		return folder === undefined ? `${folderOf(file)}${stemOf(file)}.*` : `${folder}**`;
+	};
+}
+
 type Tests = Map<string, TestFacts>;
 
 // Each source adds facts to the same test objects. The key of a test is its file and its full name.
@@ -56,14 +80,26 @@ function coveredFacts(source: string, { statements, functions, branches }: PerTe
 	];
 }
 
-function coverageFacts(tests: Tests, coverage: PerTestCoverage) {
+function coverageFacts(tests: Tests, coverage: PerTestCoverage, moduleOf: ModuleOf) {
 	for (const { file, name, covered } of coverage.tests) {
 		const { facts } = testFacts(tests, file, name);
-		for (const [source, locations] of Object.entries(covered)) for (const fact of coveredFacts(source, locations)) facts.add(fact);
+		for (const [source, locations] of Object.entries(covered)) {
+			if (moduleOf(source) === moduleOf(file)) for (const fact of coveredFacts(source, locations)) facts.add(fact);
+		}
 	}
 }
 
-function strykerFacts(tests: Tests, report: schema.MutationTestResult) {
+function killer(byId: Map<string, TestFacts>, testId: string, mutant: string, file: string) {
+	const test = byId.get(testId);
+	if (test === undefined) {
+		throw new Error(
+			`The Stryker report names the test "${testId}" as the killer of mutant ${mutant} in ${file}, but its test files do not list this test.`
+		);
+	}
+	return test;
+}
+
+function strykerFacts(tests: Tests, report: schema.MutationTestResult, moduleOf: ModuleOf) {
 	const byId = new Map<string, TestFacts>();
 	const testFiles = Object.entries(report.testFiles ?? {});
 	for (const [file, { tests: fileTests }] of testFiles) {
@@ -72,13 +108,8 @@ function strykerFacts(tests: Tests, report: schema.MutationTestResult) {
 	for (const [file, { mutants }] of Object.entries(report.files)) {
 		for (const { id, killedBy = [] } of mutants) {
 			for (const testId of killedBy) {
-				const test = byId.get(testId);
-				if (test === undefined) {
-					throw new Error(
-						`The Stryker report names the test "${testId}" as the killer of mutant ${id} in ${file}, but its test files do not list this test.`
-					);
-				}
-				test.facts.add(`kills mutant ${id} in ${file}`);
+				const test = killer(byId, testId, id, file);
+				if (moduleOf(file) === moduleOf(test.file)) test.facts.add(`kills mutant ${id} in ${file}`);
 			}
 		}
 	}
@@ -130,14 +161,23 @@ function countByKind(facts: Set<string>) {
 		.join(', ');
 }
 
-function format(tests: TestFacts[], keep: TestFacts[], redundant: TestFacts[], coveredBy: (test: TestFacts) => TestFacts[]) {
+interface Analysis {
+	tests: TestFacts[];
+	keep: TestFacts[];
+	redundant: TestFacts[];
+	coveredBy: (test: TestFacts) => TestFacts[];
+	moduleOf: ModuleOf;
+}
+
+function format({ tests, keep, redundant, coveredBy, moduleOf }: Analysis) {
 	const noFact = redundant.filter((test) => test.facts.size === 0).length;
 	const count = (items: unknown[]) => String(items.length);
 	const reasons = redundant.flatMap((test) => {
+		const module = moduleOf(test.file);
 		const reason =
 			test.facts.size === 0
-				? '  It kills no mutant and covers no measured code. Check what it tests before you delete it.'
-				: `  Kept tests have all its facts (${countByKind(test.facts)}): ${coveredBy(test)
+				? `  It kills no mutant and covers no measured code in its module ${module}. Check what it tests before you delete it.`
+				: `  Kept tests of its module ${module} have all its facts (${countByKind(test.facts)}): ${coveredBy(test)
 						.map((other) => label(other))
 						.join('; ')}`;
 		return [label(test), reason];
@@ -150,10 +190,20 @@ function format(tests: TestFacts[], keep: TestFacts[], redundant: TestFacts[], c
 	].join('\n');
 }
 
+// Every source and test file that a report names.
+function filesOf({ stryker, coverage }: ReportSources) {
+	return [
+		...Object.keys(stryker?.files ?? {}),
+		...Object.keys(stryker?.testFiles ?? {}),
+		...(coverage?.tests ?? []).flatMap(({ file, covered }) => [file, ...Object.keys(covered)])
+	];
+}
+
 export function analyse(sources: ReportSources): RedundancyReport {
 	const byKey: Tests = new Map();
-	if (sources.stryker !== undefined) strykerFacts(byKey, sources.stryker);
-	if (sources.coverage !== undefined) coverageFacts(byKey, sources.coverage);
+	const moduleOf = modules(filesOf(sources));
+	if (sources.stryker !== undefined) strykerFacts(byKey, sources.stryker, moduleOf);
+	if (sources.coverage !== undefined) coverageFacts(byKey, sources.coverage, moduleOf);
 	const tests = byKey.values().toArray();
 	const kept = cover(tests, new Set(tests.filter((test) => isAgentTest(test))));
 	const keep = tests.filter((test) => kept.has(test)).toSorted(byFileAndName);
@@ -162,6 +212,6 @@ export function analyse(sources: ReportSources): RedundancyReport {
 	return {
 		keep: keep.map((test) => name(test)),
 		redundant: redundant.map((test) => ({ ...name(test), coveredBy: coveredByKept(test).map((other) => name(other)) })),
-		text: format(tests, keep, redundant, coveredByKept)
+		text: format({ tests, keep, redundant, coveredBy: coveredByKept, moduleOf })
 	};
 }

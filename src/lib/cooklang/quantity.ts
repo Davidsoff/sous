@@ -143,6 +143,8 @@ export function scaleQuantity(quantity: Quantity | null, factor: number): Quanti
 	return factor === 1 || !quantity?.scalable ? quantity : { ...quantity, value: mapValue(quantity.value, (n) => n * factor) };
 }
 
+export function firstNumber(value: Exclude<QuantityValue, { kind: 'text' }>): number;
+export function firstNumber(value: QuantityValue): number | null;
 export function firstNumber(value: QuantityValue): number | null {
 	if (value.kind === 'number') return value.value;
 	if (value.kind === 'range') return value.start;
@@ -162,7 +164,7 @@ export function convertQuantity(quantity: Quantity, system: UnitSystem): Quantit
 			value: mapValue(quantity.value, (n) => convertTemperature(n, from, to))
 		};
 	}
-	const lower = firstNumber(quantity.value) ?? 0;
+	const lower = firstNumber(quantity.value);
 	const to = bestUnit(toBase(lower, from), from.dimension, system);
 	return {
 		...quantity,
