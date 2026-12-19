@@ -349,7 +349,7 @@
 		item={item.name}
 		current={aisleOf(view.aisles, item.key)}
 		aisles={aisleOptions(data.aisles, view.aisles)}
-		onMove={(aisle) => moveTo(item, aisle)}
+		onMove={(aisle: string) => moveTo(item, aisle)}
 	/>
 {/if}
 

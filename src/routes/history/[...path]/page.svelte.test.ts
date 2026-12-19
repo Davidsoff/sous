@@ -4,7 +4,7 @@ import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import Page from './+page.svelte';
-import { history, older, pageData, revisions } from './fixtures';
+import { history, pageData, revisions } from './fixtures';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);

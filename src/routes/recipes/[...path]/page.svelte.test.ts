@@ -123,7 +123,8 @@ describe('recipe page', () => {
 		const date = within(dialog).getByRole('textbox', { name: 'Date' });
 		await user.clear(date);
 		await user.click(within(dialog).getByRole('button', { name: 'Plan meal' }));
-		expect((await within(dialog).findByRole('alert')).textContent).toBe('Choose a date.');
+		const missing = await within(dialog).findByRole('alert');
+		expect(missing.textContent).toBe('Choose a date.');
 		await user.click(within(dialog).getByRole('button', { name: 'Choose a date' }));
 		expect(await screen.findByRole('grid')).toBeTruthy();
 		await user.keyboard('{Escape}');
