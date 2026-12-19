@@ -1,7 +1,9 @@
 name: Redundancy report
 
 # The report shows the tests that add nothing (npm run report:redundancy). It is not a gate for pull requests.
-# It runs every week, and you can start it by hand in the Actions tab.
+# It runs every week on the default branch. To make the report for another branch, start it by hand in the Actions tab
+# and choose the branch in "Use workflow from". The branch must have this file.
+run-name: Redundancy report for ${{ github.ref_name }}
 on:
   schedule:
     # Every Sunday at 03:17 UTC.
@@ -10,9 +12,9 @@ on:
 
 permissions: {}
 
-# A new run waits for the run before it. It does not cancel it.
+# A new run for the same branch waits for the run before it. It does not cancel it.
 concurrency:
-  group: redundancy-report
+  group: redundancy-report-${{ github.ref }}
   cancel-in-progress: false
 
 env:
