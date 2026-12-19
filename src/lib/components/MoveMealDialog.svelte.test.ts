@@ -20,35 +20,6 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-test('keeps a custom meal label and shows why a move failed', async () => {
-	const user = userEvent.setup();
-	const controller = createDialogController<MovePayload>();
-	render(MoveMealDialog, { controller, labels: ['Lunch', 'Dinner'] });
-	const closed = controller.open({ payload: { ref: { date: '2026-12-03', meal: 2, entry: 1 }, title: 'Leftovers', label: 'Picnic' } });
-
-	const dialog = await screen.findByRole('dialog', { name: 'Move Leftovers' });
-	expect(within(dialog).getByText('Planned on Thursday 3 Dec.')).toBeTruthy();
-	expect(within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Meal name' }).value).toBe('Picnic');
-	await user.click(within(dialog).getByRole('button', { name: 'Move meal' }));
-
-	await waitFor(() => {
-		expect(within(dialog).getByRole('alert').textContent).toBe('That meal is no longer planned');
-	});
-	const [, init] = fetch.mock.calls[0] as [string, RequestInit];
-	expect(JSON.parse(init.body as string)).toEqual({
-		action: 'move',
-		date: '2026-12-03',
-		meal: 2,
-		entry: 1,
-		toDate: '2026-12-03',
-		toLabel: 'Picnic'
-	});
-	expect(kit.refresh).not.toHaveBeenCalled();
-	expect(screen.getByRole('dialog', { name: 'Move Leftovers' })).toBeTruthy();
-	await user.keyboard('{Escape}');
-	expect(await closed).toMatchObject({ reason: 'escape-key' });
-});
-
 test('refuses a meal name the menu file cannot keep, before it calls the server', async () => {
 	const user = userEvent.setup();
 	const controller = createDialogController<MovePayload>();
@@ -65,15 +36,16 @@ test('refuses a meal name the menu file cannot keep, before it calls the server'
 	expect(await closed).toMatchObject({ reason: 'escape-key' });
 });
 
-test('moves a meal to another day once the whole date is there', async () => {
-	fetch.mockImplementation(async () => Response.json({ ok: true }));
+test('keeps a custom meal label, waits for the whole date, shows why a move failed and moves the meal', async () => {
 	const user = userEvent.setup();
 	render(OverlayHost);
 	const controller = createDialogController<MovePayload>();
 	render(MoveMealDialog, { controller, labels: ['Lunch', 'Dinner'] });
-	const closed = controller.open({ payload: { ref: { date: '2026-12-03', meal: 0, entry: 0 }, title: 'Soup', label: 'Dinner' } });
+	const closed = controller.open({ payload: { ref: { date: '2026-12-03', meal: 2, entry: 1 }, title: 'Leftovers', label: 'Picnic' } });
 
-	const dialog = within(await screen.findByRole('dialog', { name: 'Move Soup' }));
+	const dialog = within(await screen.findByRole('dialog', { name: 'Move Leftovers' }));
+	expect(dialog.getByText('Planned on Thursday 3 Dec.')).toBeTruthy();
+	expect(dialog.getByRole<HTMLInputElement>('textbox', { name: 'Meal name' }).value).toBe('Picnic');
 	const day = dialog.getByRole('spinbutton', { name: 'day' });
 	await user.click(day);
 	await user.keyboard('{Backspace}{Backspace}');
@@ -84,10 +56,25 @@ test('moves a meal to another day once the whole date is there', async () => {
 	await user.click(day);
 	await user.keyboard('04');
 	await user.click(dialog.getByRole('button', { name: 'Move meal' }));
-	expect(await screen.findByText('Moved Soup to Friday 4 Dec')).toBeTruthy();
+	await waitFor(() => {
+		expect(dialog.getByRole('alert').textContent).toBe('That meal is no longer planned');
+	});
+	expect(kit.refresh).not.toHaveBeenCalled();
+	expect(screen.getByRole('dialog', { name: 'Move Leftovers' })).toBeTruthy();
+
+	fetch.mockImplementation(async () => Response.json({ ok: true }));
+	await user.click(dialog.getByRole('button', { name: 'Move meal' }));
+	expect(await screen.findByText('Moved Leftovers to Friday 4 Dec')).toBeTruthy();
 	expect(kit.refresh).toHaveBeenCalled();
-	const [, init] = fetch.mock.calls[0] as [string, RequestInit];
-	expect(JSON.parse(init.body as string)).toMatchObject({ toDate: '2026-12-04', toLabel: 'Dinner' });
+	const [, init] = fetch.mock.calls.at(-1) as [string, RequestInit];
+	expect(JSON.parse(init.body as string)).toEqual({
+		action: 'move',
+		date: '2026-12-03',
+		meal: 2,
+		entry: 1,
+		toDate: '2026-12-04',
+		toLabel: 'Picnic'
+	});
 	expect(await closed).toMatchObject({ reason: 'action' });
 });
 

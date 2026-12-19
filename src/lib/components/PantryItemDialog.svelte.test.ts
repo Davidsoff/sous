@@ -52,27 +52,6 @@ describe('PantryItemDialog', () => {
 		});
 	});
 
-	it('fills in the item being edited, renames it and moves it to a listed section', async () => {
-		const user = userEvent.setup();
-		const { onSave } = setup({ item: rice });
-		expect(await screen.findByRole('dialog', { name: 'Edit Rice' })).toBeTruthy();
-		expect(field('Name').value).toBe('Rice');
-		expect(section().value).toBe('cupboard');
-		expect(field('Quantity').value).toBe('2 kg');
-		expect(field('Running low at').value).toBe('500 g');
-		await user.clear(field('Name'));
-		await user.type(field('Name'), 'Basmati rice');
-		await user.clear(section());
-		await user.click(section());
-		await user.click(await screen.findByRole('option', { name: 'fridge' }));
-		await user.clear(field('Running low at'));
-		await user.click(save());
-		expect(onSave).toHaveBeenCalledWith(
-			{ name: 'Basmati rice', section: 'fridge', quantity: '2%kg', low: null, expire: '05.01.2027', bought: '01.12.2026' },
-			{ name: 'Rice', section: 'cupboard' }
-		);
-	});
-
 	it('asks for a name and a section before saving, and closes on Cancel without saving', async () => {
 		const user = userEvent.setup();
 		const { onSave } = setup();
@@ -89,23 +68,40 @@ describe('PantryItemDialog', () => {
 		expect(onSave).not.toHaveBeenCalled();
 	});
 
-	it('shows a duplicate on the name field and keeps the dialog open', async () => {
+	it('fills in the item being edited, shows a duplicate on the name field, then renames it and moves it to a listed section', async () => {
 		const user = userEvent.setup();
-		setup({
+		const { onSave } = setup({
 			item: rice,
-			onSave: async () => {
-				throw new ApiError('Rice is already in fridge', 409);
-			}
+			onSave: vi.fn<Save>().mockRejectedValueOnce(new ApiError('Rice is already in fridge', 409)).mockResolvedValueOnce()
 		});
+		// The dialog scope leaves out the live region, which gets the same error text 100 ms later.
+		const dialog = within(await screen.findByRole('dialog', { name: 'Edit Rice' }));
+		expect(field('Name').value).toBe('Rice');
+		expect(section().value).toBe('cupboard');
+		expect(field('Quantity').value).toBe('2 kg');
+		expect(field('Running low at').value).toBe('500 g');
 		await user.click(save());
-		// The dialog scope leaves out the live region, which gets the same text 100 ms later.
-		const dialog = within(screen.getByRole('dialog', { name: 'Edit Rice' }));
 		expect(await dialog.findByText('Rice is already in fridge')).toBeTruthy();
 		expect(field('Name').getAttribute('aria-invalid')).toBe('true');
 		expect(screen.queryByRole('alert')).toBeNull();
 		await user.type(field('Name'), 'x');
 		expect(dialog.queryByText('Rice is already in fridge')).toBeNull();
 		expect(field('Name').hasAttribute('aria-invalid')).toBe(false);
+
+		await user.clear(field('Name'));
+		await user.type(field('Name'), 'Basmati rice');
+		await user.clear(section());
+		await user.click(section());
+		await user.click(await screen.findByRole('option', { name: 'fridge' }));
+		await user.clear(field('Running low at'));
+		await user.click(save());
+		expect(onSave).toHaveBeenLastCalledWith(
+			{ name: 'Basmati rice', section: 'fridge', quantity: '2%kg', low: null, expire: '05.01.2027', bought: '01.12.2026' },
+			{ name: 'Rice', section: 'cupboard' }
+		);
+		await waitFor(() => {
+			expect(screen.queryByRole('dialog')).toBeNull();
+		});
 	});
 
 	it('shows other errors from the server in the form', async () => {

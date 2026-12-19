@@ -37,22 +37,6 @@ function body(): unknown {
 	return JSON.parse(init.body as string);
 }
 
-test('overrides the dinner servings of a day', async () => {
-	const { user, popover } = await open(3, false, 3);
-	expect(screen.getByText('Dinner for 3')).toBeTruthy();
-	expect(popover.textContent).toContain("This day uses the week's 3 servings.");
-	expect(screen.queryByRole('button', { name: /Use the week's servings/v })).toBeNull();
-	const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Dinner servings for Friday' });
-	expect(input.value).toBe('3');
-	await user.click(screen.getByRole('button', { name: 'More servings' }));
-	await user.tab();
-	await waitFor(() => {
-		expect(kit.refresh).toHaveBeenCalled();
-	});
-	expect(body()).toEqual({ action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-11', servings: 4 });
-	expect(await screen.findByText('Dinner on Friday is for 4 servings')).toBeTruthy();
-});
-
 test('resets a changed day to the week default', async () => {
 	const { user, popover } = await open(6, true, 3);
 	expect(screen.getByText('Dinner for 6 (changed)')).toBeTruthy();
@@ -78,15 +62,30 @@ test('resets a changed day to the recipe servings when the week has no default',
 	expect(screen.getByRole('button', { name: 'Use recipe servings on Friday' })).toBeTruthy();
 });
 
-test('keeps an unchanged day when its servings are cleared, says when a change fails and closes with Done', async () => {
-	const { user } = await open(3, false, 3);
+test('overrides the dinner servings of a day, keeps an unchanged day when cleared, says when a change fails and closes with Done', async () => {
+	const { user, popover } = await open(3, false, 3);
+	expect(screen.getByText('Dinner for 3')).toBeTruthy();
+	expect(popover.textContent).toContain("This day uses the week's 3 servings.");
+	expect(screen.queryByRole('button', { name: /Use the week's servings/v })).toBeNull();
 	const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Dinner servings for Friday' });
+	expect(input.value).toBe('3');
 	await user.click(input);
-	await user.tab();
-	await user.clear(input);
 	await user.tab();
 	expect(fetch).not.toHaveBeenCalled();
 
+	await user.click(screen.getByRole('button', { name: 'More servings' }));
+	await user.tab();
+	await waitFor(() => {
+		expect(kit.refresh).toHaveBeenCalled();
+	});
+	expect(body()).toEqual({ action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-11', servings: 4 });
+	expect(await screen.findByText('Dinner on Friday is for 4 servings')).toBeTruthy();
+
+	await user.clear(input);
+	await user.tab();
+	expect(fetch).toHaveBeenCalledTimes(1);
+
+	kit.refresh.mockClear();
 	fetch.mockImplementation(async () => Response.json({ message: '2026-12-11 is not in Week 50, 2026' }, { status: 400 }));
 	await user.type(input, '5');
 	await user.tab();

@@ -156,8 +156,8 @@ describe('RecipeEditor for a new recipe', () => {
 		expect(titleInput().value).toBe('Chai');
 	});
 
-	it('saves the recipe with its title and a listed folder, without the skipped photo, then opens it', async () => {
-		const { calls } = server({ 'POST /api/recipes': () => Response.json(summary('Desserts/Tea', 'Tea'), { status: 201 }) });
+	it('saves the recipe with its title and a listed folder, without the skipped photo, says when it got a numbered name, then opens it', async () => {
+		const { calls } = server({ 'POST /api/recipes': () => Response.json(summary('Desserts/Tea 2', 'Tea'), { status: 201 }) });
 		const onSaved = vi.fn();
 		const user = userEvent.setup();
 		editNew({ onSaved, imageUrl: 'https://example.com/tea.jpg' });
@@ -167,31 +167,18 @@ describe('RecipeEditor for a new recipe', () => {
 		await user.click(screen.getByRole('button', { name: 'Skip the imported photo' }));
 		await user.type(screen.getByRole('textbox', { name: 'Commit message' }), 'First tea');
 		await user.click(save());
-		await waitFor(() => {
-			expect(kit.navigate).toHaveBeenCalledWith('/recipes/Desserts/Tea');
-		});
-		const [request] = calls('POST /api/recipes');
-		expect(body(request)).toEqual({
+		expect(await screen.findByText('Saved Tea')).toBeTruthy();
+		expect(screen.getByText('A recipe called “Tea” already exists, so this one is saved as “Tea 2”.')).toBeTruthy();
+		expect(kit.navigate).toHaveBeenCalledWith('/recipes/Desserts/Tea%202');
+		expect(body(calls('POST /api/recipes')[0])).toEqual({
 			text: NEW_RECIPE.replace('title: ', 'title: Tea'),
 			title: 'Tea',
 			folder: 'Desserts',
 			message: 'First tea'
 		});
-		expect(onSaved).toHaveBeenCalledWith(summary('Desserts/Tea', 'Tea'));
-		expect(await screen.findByText('Saved Tea')).toBeTruthy();
-		expect(calls('PUT /api/photos/Desserts/Tea')).toHaveLength(0);
-		expect(calls('POST /api/photos/Desserts/Tea')).toHaveLength(0);
-	});
-
-	it('says when the title was taken and the recipe got a numbered name', async () => {
-		server({ 'POST /api/recipes': () => Response.json(summary('Tea 2', 'Tea'), { status: 201 }) });
-		const user = userEvent.setup();
-		editNew();
-		await user.type(titleInput(), 'Tea');
-		await user.click(save());
-		expect(await screen.findByText('Saved Tea')).toBeTruthy();
-		expect(screen.getByText('A recipe called “Tea” already exists, so this one is saved as “Tea 2”.')).toBeTruthy();
-		expect(kit.navigate).toHaveBeenCalledWith('/recipes/Tea%202');
+		expect(onSaved).toHaveBeenCalledWith(summary('Desserts/Tea 2', 'Tea'));
+		expect(calls('PUT /api/photos/Desserts/Tea%202')).toHaveLength(0);
+		expect(calls('POST /api/photos/Desserts/Tea%202')).toHaveLength(0);
 	});
 
 	it('mentions the numbered name next to a photo problem', async () => {
@@ -253,16 +240,6 @@ describe('RecipeEditor for a new recipe', () => {
 		expect(kit.navigate).not.toHaveBeenCalled();
 	});
 
-	it('shows other failures above the form', async () => {
-		server({ 'POST /api/recipes': () => Response.json({ message: 'Disk full' }, { status: 500 }) });
-		const user = userEvent.setup();
-		editNew();
-		await user.click(save());
-		const element = await screen.findByText('Disk full');
-		expect(element.getAttribute('role')).toBe('alert');
-		expect(save().hasAttribute('disabled')).toBe(false);
-	});
-
 	it('shows import warnings and saves the imported photo after the recipe', async () => {
 		const { calls } = server({
 			'POST /api/recipes': () => Response.json(summary('Tea'), { status: 201 }),
@@ -322,6 +299,7 @@ describe('RecipeEditor for an existing recipe', () => {
 		await user.type(source(), 'Salt it.');
 		await user.click(save());
 		expect((await screen.findByText('The connection was reset')).getAttribute('role')).toBe('alert');
+		expect(save().hasAttribute('disabled')).toBe(false);
 		isBroken = false;
 		await user.click(save());
 		await waitFor(() => {

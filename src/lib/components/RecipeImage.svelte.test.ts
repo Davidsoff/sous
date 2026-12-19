@@ -3,25 +3,23 @@ import { describe, expect, it } from 'vitest';
 import RecipeImage from './RecipeImage.svelte';
 
 describe('RecipeImage', () => {
-	it('shows the photo, lazily, with its alt text', () => {
-		const { container } = render(RecipeImage, { src: '/images/Pasta.jpg?v=1', alt: 'Pasta' });
+	it('shows the photo lazily, loads eagerly in another shape when asked, and shows a decorative placeholder without a photo', () => {
+		const first = render(RecipeImage, { src: '/images/Pasta.jpg?v=1', alt: 'Pasta' });
 		const img = screen.getByRole('img', { name: 'Pasta' });
 		expect(img.getAttribute('src')).toBe('/images/Pasta.jpg?v=1');
 		expect(img.getAttribute('loading')).toBe('lazy');
-		expect(container.querySelector('[data-placeholder]')).toBeNull();
-		expect((container.firstElementChild as HTMLElement).style.getPropertyValue('--sous-image-aspect')).toBe('4 / 3');
-	});
+		expect(first.container.querySelector('[data-placeholder]')).toBeNull();
+		expect((first.container.firstElementChild as HTMLElement).style.getPropertyValue('--sous-image-aspect')).toBe('4 / 3');
+		first.unmount();
 
-	it('loads eagerly and takes another shape when asked', () => {
-		const { container } = render(RecipeImage, { src: '/a.jpg', alt: '', loading: 'eager', aspect: '16 / 9' });
-		expect(container.querySelector('img')?.getAttribute('loading')).toBe('eager');
-		expect((container.firstElementChild as HTMLElement).style.getPropertyValue('--sous-image-aspect')).toBe('16 / 9');
-	});
+		const eager = render(RecipeImage, { src: '/a.jpg', alt: '', loading: 'eager', aspect: '16 / 9' });
+		expect(eager.container.querySelector('img')?.getAttribute('loading')).toBe('eager');
+		expect((eager.container.firstElementChild as HTMLElement).style.getPropertyValue('--sous-image-aspect')).toBe('16 / 9');
+		eager.unmount();
 
-	it('shows a decorative placeholder without a photo', () => {
-		const { container } = render(RecipeImage, { src: null, alt: 'Soup' });
+		const none = render(RecipeImage, { src: null, alt: 'Soup' });
 		expect(screen.queryByRole('img')).toBeNull();
-		expect(container.querySelector('[data-placeholder]')?.getAttribute('aria-hidden')).toBe('true');
+		expect(none.container.querySelector('[data-placeholder]')?.getAttribute('aria-hidden')).toBe('true');
 	});
 
 	it('falls back to the placeholder when the photo fails, and tries a new one', async () => {
