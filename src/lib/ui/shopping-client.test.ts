@@ -9,8 +9,12 @@ afterEach(() => {
 const view = (warning: string): ShoppingView => ({ entries: [], aisles: [], atHome: [], missing: [], warnings: [warning] });
 
 describe('ShoppingClient', () => {
-	test('posts a change and gives the view of the response to the page', async () => {
-		const fetch = vi.fn(async () => Response.json(view('After the check-off')));
+	test('posts a change and gives the view of the response to the page, and a failed send does not stop the next send', async () => {
+		const fetch = vi
+			.fn<() => Promise<Response>>()
+			.mockResolvedValueOnce(Response.json(view('After the check-off')))
+			.mockResolvedValueOnce(Response.json({ message: 'That item is no longer on the list' }, { status: 404 }))
+			.mockResolvedValueOnce(Response.json(view('After the add')));
 		vi.stubGlobal('fetch', fetch);
 		const onView = vi.fn();
 		const client = new ShoppingClient({ onView });
@@ -23,24 +27,14 @@ describe('ShoppingClient', () => {
 		expect(url).toBe('/api/shopping');
 		expect(init.method).toBe('POST');
 		expect(JSON.parse(init.body as string)).toEqual({ action: 'check', key: 'milk', checked: true });
-	});
-
-	test('a failed send gives its error, keeps the view, and does not stop the next send', async () => {
-		const fetch = vi
-			.fn<() => Promise<Response>>()
-			.mockResolvedValueOnce(Response.json({ message: 'That item is no longer on the list' }, { status: 404 }))
-			.mockResolvedValueOnce(Response.json(view('After the add')));
-		vi.stubGlobal('fetch', fetch);
-		const onView = vi.fn();
-		const client = new ShoppingClient({ onView });
 
 		const failed = client.send({ action: 'remove-loose-item', key: 'milk' });
 		const next = client.send({ action: 'add-items', items: ['eggs'] });
-
 		await expect(failed).rejects.toThrow('That item is no longer on the list');
 		expect(await next).toEqual(view('After the add'));
-		expect(fetch).toHaveBeenCalledTimes(2);
-		expect(onView).toHaveBeenCalledExactlyOnceWith(view('After the add'));
+		expect(fetch).toHaveBeenCalledTimes(3);
+		expect(onView).toHaveBeenCalledTimes(2);
+		expect(onView).toHaveBeenLastCalledWith(view('After the add'));
 	});
 
 	test('is busy until every send and task has finished, and runs other tasks in the same order', async () => {

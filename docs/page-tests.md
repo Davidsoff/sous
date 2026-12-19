@@ -10,7 +10,8 @@ This file tells you how to write the component tests and the agent tests of a pa
 
 Do not add stubs in test files. Ask for a change to the setup file instead.
 
-- Put `page.svelte.test.ts` (wiring) and `page.agent.svelte.test.ts` (one `createAgent` per file) next to the `+page.svelte` of the route. Put `Thing.svelte.test.ts` next to a component.
+- Give each page and each component an agent test. Put `page.agent.svelte.test.ts` (one `createAgent` per file) next to the `+page.svelte` of the route, and `Thing.agent.svelte.test.ts` next to a component.
+- Add a wiring test (`page.svelte.test.ts`) or a component test (`Thing.svelte.test.ts`) only where it covers code that the agent test does not. An example is an error state that the agent cannot reach. Put the checks of the same state in one test.
 - Render a page with all its props, or the type check fails. Use `render(Page, { data, params, form: undefined } as unknown as PageProps)` with `PageProps` from `./$types` (see `src/routes/recipes/[...path]/page.svelte.test.ts`).
 - Mock navigation and the network, never the server. Mock `#lib/ui/kit.ts` (the mock also covers relative imports of it), and mock `fetch` with `vi.stubGlobal`.
 - If a page reads `$app/state`, mock `$app/state` too: `vi.mock('$app/state', () => ({ page }))`, as `src/routes/error.svelte.test.ts` does.
@@ -49,3 +50,17 @@ test('an agent can add a recipe to the shopping list', async () => {
 	expect(kit.refresh).toHaveBeenCalled();
 });
 ```
+
+## The redundancy report
+
+The redundancy report (`npm run report:redundancy`) always keeps the agent tests, because they check the agent labels and coverage cannot see them. It also keeps the server-render tests (`*.ssr.test.ts`), because coverage measures only the client build of a Svelte file. Write a server-render test only for markup that must be in the server HTML. It lists a wiring test or a component test as redundant when the other tests of its module cover all its code. The module of a page is its route folder. The module of a component is its own files.
+
+To check the client tests of one area in about one minute, run the coverage of each test, then the report:
+
+```bash
+npx vitest run --config vitest.per-test-coverage.config.ts --project client \
+  --coverage.include='src/lib/components/**' --coverage.reportsDirectory=reports/redundancy/components src/lib/components
+node scripts/redundancy-report.mjs --coverage reports/redundancy/components/per-test.json
+```
+
+For the route pages, use `--coverage.include='src/routes/**/*.svelte'` and the folder `src/routes`. Coverage does not show what a test checks. Before you delete a redundant test, move each of its checks into a test that you keep.

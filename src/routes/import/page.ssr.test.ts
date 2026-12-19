@@ -6,13 +6,11 @@ import { pageData } from './fixtures';
 
 const html = (data: PageProps['data']) => render(Page, { props: { data, params: {}, form: undefined } as unknown as PageProps }).body;
 
-test('a shared address is in the server-rendered web address field', () => {
-	const input = /<input[^>]*type="url"[^>]*>/v.exec(html(pageData({ sharedUrl: 'https://recipes.example/pie' })))?.[0];
-	expect(input).toContain('value="https://recipes.example/pie"');
-});
+const field = (data: PageProps['data']) => /<input[^>]*type="url"[^>]*>/v.exec(html(data))?.[0];
 
-test('without a shared address the field starts empty', () => {
-	const input = /<input[^>]*type="url"[^>]*>/v.exec(html(pageData()))?.[0];
-	expect(input).toBeTruthy();
-	expect(input).not.toContain('value="http');
+test('the server-rendered web address field holds the shared address, and is empty without one', () => {
+	expect(field(pageData({ sharedUrl: 'https://recipes.example/pie' }))).toContain('value="https://recipes.example/pie"');
+	const empty = field(pageData());
+	expect(empty).toBeTruthy();
+	expect(empty).not.toContain('value="http');
 });

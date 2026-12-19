@@ -65,47 +65,49 @@ function component(source: string, generate: 'client' | 'server' = 'client') {
 }
 
 describe('ignoreSvelteCompilerBranches', () => {
-	it.each([
-		{
-			place: 'a text interpolation, next to a branch of the script block',
-			source: "<script>let { a } = $props(); const shown = a ?? '';</script><p>{a} text {shown}</p>",
-			kept: ["$$props.a ?? ''"]
-		},
-		{
-			place: 'a text interpolation around branches that a person wrote',
-			source:
-				"<script>let { a } = $props();</script><p>{a ?? 'none'} text</p><p>{a ?? null} text</p><p>{a || ''} text</p><p>{a ? 'x' : 'y'} text</p>",
-			kept: ["$$props.a ?? 'none'", "$$props.a ?? ''", "$$props.a || ''", "$$props.a ? 'x' : 'y'"]
-		},
-		{
-			place: 'attribute, class, style and value interpolations',
-			source:
-				'<script>let { a } = $props();</script><p class="x {a}" style="color: {a}" title="{a} {a.length > 1}"></p><input value="{a} q" />',
-			kept: []
-		},
-		{
-			place: 'a page title with text',
-			source: "<script>let { a } = $props();</script><svelte:head><title>{a} · {a ? 'x' : 'y'}</title></svelte:head>",
-			kept: ["$$props.a ? 'x' : 'y'"]
-		},
-		{
-			place: 'a page title without text',
-			source: '<script>let { a } = $props();</script><svelte:head><title>{a}</title></svelte:head>',
-			kept: []
-		},
-		{
-			place: 'a component prop with text, next to a static prop and a spread',
-			source:
-				'<script>import Child from \'./Child.svelte\'; let { a } = $props();</script><Child label="{a} z" static="s" />{#if a}<Child {...a} />{/if}',
-			kept: ['if ($$props.a) $$render(consequent);']
-		},
-		{
-			place: 'a snippet parameter',
-			source: "{#snippet row(item)}<i>{item}</i>{/snippet}{@render row('x')}",
-			kept: []
+	it('hides the compiler fallbacks of text, attribute, page title, component prop and snippet parameter interpolations', async () => {
+		for (const { place, source, kept } of [
+			{
+				place: 'a text interpolation, next to a branch of the script block',
+				source: "<script>let { a } = $props(); const shown = a ?? '';</script><p>{a} text {shown}</p>",
+				kept: ["$$props.a ?? ''"]
+			},
+			{
+				place: 'a text interpolation around branches that a person wrote',
+				source:
+					"<script>let { a } = $props();</script><p>{a ?? 'none'} text</p><p>{a ?? null} text</p><p>{a || ''} text</p><p>{a ? 'x' : 'y'} text</p>",
+				kept: ["$$props.a ?? 'none'", "$$props.a ?? ''", "$$props.a || ''", "$$props.a ? 'x' : 'y'"]
+			},
+			{
+				place: 'attribute, class, style and value interpolations',
+				source:
+					'<script>let { a } = $props();</script><p class="x {a}" style="color: {a}" title="{a} {a.length > 1}"></p><input value="{a} q" />',
+				kept: []
+			},
+			{
+				place: 'a page title with text',
+				source: "<script>let { a } = $props();</script><svelte:head><title>{a} · {a ? 'x' : 'y'}</title></svelte:head>",
+				kept: ["$$props.a ? 'x' : 'y'"]
+			},
+			{
+				place: 'a page title without text',
+				source: '<script>let { a } = $props();</script><svelte:head><title>{a}</title></svelte:head>',
+				kept: []
+			},
+			{
+				place: 'a component prop with text, next to a static prop and a spread',
+				source:
+					'<script>import Child from \'./Child.svelte\'; let { a } = $props();</script><Child label="{a} z" static="s" />{#if a}<Child {...a} />{/if}',
+				kept: ['if ($$props.a) $$render(consequent);']
+			},
+			{
+				place: 'a snippet parameter',
+				source: "{#snippet row(item)}<i>{item}</i>{/snippet}{@render row('x')}",
+				kept: []
+			}
+		]) {
+			expect(await reportedBranches(component(source), 'Fixture.svelte'), place).toEqual(kept);
 		}
-	])('hides the compiler fallback of $place', async ({ source, kept }) => {
-		expect(await reportedBranches(component(source), 'Fixture.svelte')).toEqual(kept);
 	});
 
 	it.each([

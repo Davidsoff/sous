@@ -13,6 +13,8 @@ interface RedundantTest extends TestName {
 export interface RedundancyReport {
 	keep: TestName[];
 	redundant: RedundantTest[];
+	// The tests of a module with no mutant and no covered code, for example a test of a static file. No report can check them.
+	unmeasured: TestName[];
 	text: string;
 }
 
@@ -115,8 +117,9 @@ function strykerFacts(tests: Tests, report: schema.MutationTestResult, moduleOf:
 	}
 }
 
-// Agent tests check agent labels that no fact shows, so the report always keeps them.
-const isAgentTest = (test: TestName) => test.file.endsWith('.agent.svelte.test.ts');
+// The report always keeps the tests whose checks no fact shows: agent tests check the agent labels, and
+// server-render tests check the server build of a Svelte file, which coverage does not measure (tooling/svelte-coverage.ts).
+const isExempt = (test: TestName) => test.file.endsWith('.agent.svelte.test.ts') || test.file.endsWith('.ssr.test.ts');
 
 // Greedy set cover: add the test with the most new facts until no test adds a fact. On a tie, the first test wins.
 function cover<Test extends TestFacts>(tests: Test[], keep = new Set<Test>()): Set<Test> {
@@ -165,11 +168,12 @@ interface Analysis {
 	tests: TestFacts[];
 	keep: TestFacts[];
 	redundant: TestFacts[];
+	unmeasured: TestFacts[];
 	coveredBy: (test: TestFacts) => TestFacts[];
 	moduleOf: ModuleOf;
 }
 
-function format({ tests, keep, redundant, coveredBy, moduleOf }: Analysis) {
+function format({ tests, keep, redundant, unmeasured, coveredBy, moduleOf }: Analysis) {
 	const noFact = redundant.filter((test) => test.facts.size === 0).length;
 	const count = (items: unknown[]) => String(items.length);
 	const reasons = redundant.flatMap((test) => {
@@ -182,12 +186,24 @@ function format({ tests, keep, redundant, coveredBy, moduleOf }: Analysis) {
 						.join('; ')}`;
 		return [label(test), reason];
 	});
+	const unchecked = unmeasured.flatMap((test) => {
+		return [
+			label(test),
+			`  Its module ${moduleOf(test.file)} has no measured code (no mutant and no covered code), so no report can check it. Keep it.`
+		];
+	});
 	return [
-		`Redundancy report: ${count(tests)} tests, ${count(keep)} to keep, ${count(redundant)} redundant. Redundant tests with no fact: ${String(noFact)}.`,
-		...(redundant.length > 0 ? [''] : []),
+		`Redundancy report: ${count(tests)} tests, ${count(keep)} to keep, ${count(redundant)} redundant, ${count(unmeasured)} with no measured code in its module. Redundant tests with no fact: ${String(noFact)}.`,
+		...(reasons.length + unchecked.length > 0 ? [''] : []),
 		...reasons,
+		...unchecked,
 		''
 	].join('\n');
+}
+
+// Every source file that a report names: a file with a mutant or with code that a test covers.
+function sourcesOf({ stryker, coverage }: ReportSources) {
+	return [...Object.keys(stryker?.files ?? {}), ...(coverage?.tests ?? []).flatMap(({ covered }) => Object.keys(covered))];
 }
 
 // Every source and test file that a report names.
@@ -204,14 +220,18 @@ export function analyse(sources: ReportSources): RedundancyReport {
 	const moduleOf = modules(filesOf(sources));
 	if (sources.stryker !== undefined) strykerFacts(byKey, sources.stryker, moduleOf);
 	if (sources.coverage !== undefined) coverageFacts(byKey, sources.coverage, moduleOf);
-	const tests = byKey.values().toArray();
-	const kept = cover(tests, new Set(tests.filter((test) => isAgentTest(test))));
+	const all = byKey.values().toArray();
+	const measured = new Set(sourcesOf(sources).map((file) => moduleOf(file)));
+	const tests = all.filter((test) => measured.has(moduleOf(test.file)));
+	const unmeasured = all.filter((test) => !measured.has(moduleOf(test.file))).toSorted(byFileAndName);
+	const kept = cover(tests, new Set(tests.filter((test) => isExempt(test))));
 	const keep = tests.filter((test) => kept.has(test)).toSorted(byFileAndName);
 	const redundant = tests.filter((test) => !kept.has(test)).toSorted(byFileAndName);
 	const coveredByKept = (test: TestFacts) => coveredBy(test, keep);
 	return {
 		keep: keep.map((test) => name(test)),
 		redundant: redundant.map((test) => ({ ...name(test), coveredBy: coveredByKept(test).map((other) => name(other)) })),
-		text: format({ tests, keep, redundant, coveredBy: coveredByKept, moduleOf })
+		unmeasured: unmeasured.map((test) => name(test)),
+		text: format({ tests: all, keep, redundant, unmeasured, coveredBy: coveredByKept, moduleOf })
 	};
 }

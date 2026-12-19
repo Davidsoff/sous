@@ -29,28 +29,28 @@ async function request(path: string, headers: Record<string, string> = {}) {
 afterEach(() => vi.clearAllMocks());
 
 describe('handle', () => {
-	it('returns JSON { message } when an API request is not signed in', async () => {
+	it('returns JSON { message } when an API request is not signed in or its group is not allowed', async () => {
 		setApp({});
 		const { response, resolve } = await request('/api/recipes');
 		expect(response.status).toBe(401);
 		expect(response.headers.get('content-type')).toMatch(/^application\/json/v);
 		expect(await response.json()).toEqual({ message: 'You are not signed in. Open the app through the sign-in proxy (Authelia).' });
 		expect(resolve).not.toHaveBeenCalled();
-	});
 
-	it('returns JSON { message } with 403 when the group is not allowed', async () => {
 		setApp({ AUTH_ALLOWED_GROUPS: 'cooks' });
-		const { response } = await request('/api/shopping', { 'remote-user': 'ann', 'remote-groups': 'guests' });
-		expect(response.status).toBe(403);
-		expect(await response.json()).toEqual({ message: 'Your account is not in a group allowed to use this app.' });
+		const refused = await request('/api/shopping', { 'remote-user': 'ann', 'remote-groups': 'guests' });
+		expect(refused.response.status).toBe(403);
+		expect(await refused.response.json()).toEqual({ message: 'Your account is not in a group allowed to use this app.' });
 	});
 
-	it.each(['/', '/recipes/Pasta', '/api', '/apiary'])('returns plain text for the page request %s', async (path) => {
+	it('returns plain text for a page request, also for a path that only starts with /api', async () => {
 		setApp({});
-		const { response } = await request(path);
-		expect(response.status).toBe(401);
-		expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8');
-		expect(await response.text()).toBe('You are not signed in. Open the app through the sign-in proxy (Authelia).');
+		for (const path of ['/', '/recipes/Pasta', '/api', '/apiary']) {
+			const { response } = await request(path);
+			expect(response.status, path).toBe(401);
+			expect(response.headers.get('content-type'), path).toBe('text/plain; charset=utf-8');
+			expect(await response.text(), path).toBe('You are not signed in. Open the app through the sign-in proxy (Authelia).');
+		}
 	});
 
 	it('lets /healthz through without the app or a sign-in', async () => {

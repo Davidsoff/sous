@@ -8,30 +8,6 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('CookTimers', () => {
-	it('counts down a started timer', () => {
-		const timers = new CookTimers();
-		const id = timers.start('Pasta', 600);
-		expect(id).toBe(1);
-		expect(timers.timers).toMatchObject([{ id: 1, label: 'Pasta', total: 600, running: true, done: false, remaining: 600, progress: 0 }]);
-		vi.advanceTimersByTime(60_000);
-		expect(timers.timers.at(0)).toMatchObject({ remaining: 540, progress: 10 });
-		timers.destroy();
-	});
-
-	it('pauses and resumes', () => {
-		const timers = new CookTimers();
-		const id = timers.start('Rice', 120);
-		vi.advanceTimersByTime(30_000);
-		timers.pause(id);
-		expect(timers.timers.at(0)).toMatchObject({ running: false, done: false, remaining: 90 });
-		vi.advanceTimersByTime(60_000);
-		expect(timers.timers.at(0)?.remaining).toBe(90);
-		timers.resume(id);
-		vi.advanceTimersByTime(10_000);
-		expect(timers.timers.at(0)).toMatchObject({ running: true, remaining: 80 });
-		timers.destroy();
-	});
-
 	it('adds a minute, also to a paused or finished timer', () => {
 		const onFinish = vi.fn();
 		const timers = new CookTimers({ onFinish });
@@ -54,48 +30,53 @@ describe('CookTimers', () => {
 		timers.destroy();
 	});
 
-	it('rings once when a timer finishes and stays done until dismissed', () => {
+	it('runs several timers at once, rings once for each finished timer and stops ticking when none are left', () => {
 		const onFinish = vi.fn();
 		const timers = new CookTimers({ onFinish, tickMs: 1000 });
-		const short = timers.start('Toast', 5);
-		timers.start('Stew', 600);
+		const toast = timers.start('Toast', 5);
+		const stew = timers.start('Stew', 600);
+		expect([toast, stew]).toEqual([1, 2]);
+		expect(timers.timers).toMatchObject([
+			{ id: 1, label: 'Toast', total: 5, running: true, done: false, remaining: 5, progress: 0 },
+			{ id: 2, label: 'Stew', total: 600, running: true, done: false, remaining: 600, progress: 0 }
+		]);
 		vi.advanceTimersByTime(4000);
 		expect(onFinish).not.toHaveBeenCalled();
 		vi.advanceTimersByTime(1000);
 		expect(onFinish).toHaveBeenCalledTimes(1);
-		expect(onFinish).toHaveBeenCalledWith(expect.objectContaining({ id: short, label: 'Toast' }));
-		vi.advanceTimersByTime(10_000);
+		expect(onFinish).toHaveBeenCalledWith(expect.objectContaining({ id: toast, label: 'Toast' }));
+		vi.advanceTimersByTime(55_000);
 		expect(onFinish).toHaveBeenCalledTimes(1);
-		expect(timers.timers.map((t) => [t.label, t.done, t.running])).toEqual([
-			['Toast', true, false],
-			['Stew', false, true]
+		expect(timers.timers).toMatchObject([
+			{ label: 'Toast', done: true, running: false },
+			{ label: 'Stew', done: false, running: true, remaining: 540, progress: 10 }
 		]);
 
-		timers.dismiss(short);
+		timers.dismiss(toast);
 		expect(timers.timers.map((t) => t.label)).toEqual(['Stew']);
-		timers.destroy();
-	});
-
-	it('runs several timers at once and stops ticking when none are left', () => {
-		const onFinish = vi.fn();
-		const timers = new CookTimers({ onFinish });
-		const a = timers.start('A', 10);
-		const b = timers.start('B', 20);
-		expect(b).toBe(a + 1);
-		timers.dismiss(a);
-		timers.dismiss(b);
-		expect(vi.getTimerCount()).toBe(0);
-		vi.advanceTimersByTime(30_000);
-		expect(onFinish).not.toHaveBeenCalled();
-	});
-
-	it('leaves other timers alone and stops on destroy', () => {
-		const timers = new CookTimers({ now: () => Date.now() });
-		const a = timers.start('A', 10);
-		timers.start('B', 10);
-		timers.pause(a);
-		expect(timers.timers.map((t) => t.running)).toEqual([false, true]);
 		expect(vi.getTimerCount()).toBe(1);
+		timers.dismiss(stew);
+		expect(vi.getTimerCount()).toBe(0);
+		vi.advanceTimersByTime(600_000);
+		expect(onFinish).toHaveBeenCalledTimes(1);
+	});
+
+	it('pauses and resumes one timer, leaves the other timers alone and stops on destroy', () => {
+		const timers = new CookTimers({ now: () => Date.now() });
+		const rice = timers.start('Rice', 120);
+		timers.start('Eggs', 600);
+		vi.advanceTimersByTime(30_000);
+		timers.pause(rice);
+		expect(timers.timers).toMatchObject([
+			{ running: false, done: false, remaining: 90 },
+			{ running: true, remaining: 570 }
+		]);
+		expect(vi.getTimerCount()).toBe(1);
+		vi.advanceTimersByTime(60_000);
+		expect(timers.timers.map((t) => t.remaining)).toEqual([90, 510]);
+		timers.resume(rice);
+		vi.advanceTimersByTime(10_000);
+		expect(timers.timers.at(0)).toMatchObject({ running: true, remaining: 80 });
 		timers.destroy();
 		expect(vi.getTimerCount()).toBe(0);
 		timers.destroy();
