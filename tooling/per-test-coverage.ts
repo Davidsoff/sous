@@ -1,4 +1,3 @@
-/* v8 ignore file -- Vitest loads this module in the child run of tooling/per-test-coverage.test.ts, which tests it there. */
 // A Vitest coverage provider that records the coverage of each test, for the redundancy report (tooling/redundancy.ts).
 // vitest.per-test-coverage.config.ts loads it, with tooling/per-test-coverage.setup.ts in each test project.
 import { randomUUID } from 'node:crypto';
@@ -34,7 +33,6 @@ type Covered = PerTestCoverage['tests'][number]['covered'];
 interface Recorder {
 	session?: inspector.Session;
 	tests: TestResult[];
-	// The setup file calls reset before each test and record after each test.
 	reset(): Promise<void>;
 	record(task: TestTask): Promise<void>;
 }
@@ -51,6 +49,19 @@ const state: Recorder = (globals[RECORDER] ??= {
 		state.tests.push({ file: task.file.filepath, name: testName(task), result: await take() });
 	}
 });
+
+type Hook = (run: (context: { task: TestTask }) => Promise<void>) => void;
+
+// The setup file gives the beforeEach and the afterEach of Vitest.
+// The code that ran before the test (imports, beforeAll) belongs to no test.
+export function recordEachTest(before: Hook, after: Hook): void {
+	before(async () => {
+		await state.reset();
+	});
+	after(async ({ task }) => {
+		await state.record(task);
+	});
+}
 
 // The Stryker test name: the suite names and the test name, joined with " > ".
 function testName(task: TestTask) {

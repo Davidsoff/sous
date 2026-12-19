@@ -6,17 +6,13 @@ export default {
 	testRunner: 'vitest',
 	plugins: ['@stryker-mutator/vitest-runner'],
 	vitest: { configFile: 'vitest.stryker.config.ts' },
-	// Stryker mutates the TypeScript of the app and of the tooling: src/hooks.server.ts, src/lib, src/routes and tooling.
-	// It does not mutate tests, test helpers, fixtures, type files, rune files or Svelte files.
+	// The TypeScript of the app and of the tooling, without tests, test helpers, fixtures, type files, rune files and Svelte files.
 	// The per-file coverage thresholds still apply to the rune files and the Svelte files.
 	mutate: [
 		'src/hooks.server.ts',
 		'src/lib/**/*.ts',
 		'tooling/**/*.ts',
 		'!tooling/**/*.test.ts',
-		// Vitest loads these in a child run (tooling/per-test-coverage.test.ts), where the mutants are not active.
-		'!tooling/per-test-coverage.ts',
-		'!tooling/per-test-coverage.setup.ts',
 		'!src/lib/**/*.test.ts',
 		'!src/lib/**/*.d.ts',
 		'!src/lib/**/types.ts',
