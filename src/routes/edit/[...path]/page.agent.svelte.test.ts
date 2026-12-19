@@ -1,4 +1,4 @@
-import { render } from '@testing-library/svelte';
+import { render, screen } from '@testing-library/svelte';
 import { createAgent } from '@ui-sdk/svelte/agent';
 import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
@@ -51,6 +51,10 @@ test('an agent can rename a recipe, move it to a folder and save it', async () =
 	vi.stubGlobal('fetch', fetch);
 	render(OverlayHost);
 	render(Page, { data, params: { path: 'Pancakes' }, form: undefined });
+	expect(screen.getByRole('heading', { level: 1, name: 'Edit Pancakes' })).toBeTruthy();
+	expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Cooklang' }).value).toBe(text);
+	expect(screen.getByRole('region', { name: 'Preview', hidden: true }).textContent).toContain('flour');
+	expect(fetch).not.toHaveBeenCalled();
 
 	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more' && entry.component !== 'closed');
 	for (const entry of entries) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();

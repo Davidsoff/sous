@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
@@ -26,6 +26,9 @@ function show(data = pageData()) {
 	render(OverlayHost);
 	render(Page, { data, params: {}, form: undefined });
 }
+
+// The open tab, without ui-sdk's announcer region, which repeats a field error for a while.
+const panel = () => within(screen.getByRole('tabpanel'));
 
 function answer(response: () => Response) {
 	const fetch = vi.fn(async (_url: string, _init?: RequestInit) => response());
@@ -101,10 +104,10 @@ describe('web page', () => {
 		const field = screen.getByLabelText('Web address');
 		await user.type(field, 'recipes.example/pie');
 		await user.click(screen.getByRole('button', { name: 'Import page' }));
-		expect(await screen.findByText('Enter a web address that starts with http:// or https://')).toBeTruthy();
+		expect(await panel().findByText('Enter a web address that starts with http:// or https://')).toBeTruthy();
 		expect(fetch).not.toHaveBeenCalled();
 		await user.type(field, 'x');
-		expect(screen.queryByText('Enter a web address that starts with http:// or https://')).toBeNull();
+		expect(panel().queryByText('Enter a web address that starts with http:// or https://')).toBeNull();
 	});
 
 	it('shows the server’s reason when the page has no recipe', async () => {
@@ -205,10 +208,10 @@ describe('text', () => {
 		const user = userEvent.setup();
 		await user.click(screen.getByRole('tab', { name: 'Text' }));
 		await user.click(screen.getByRole('button', { name: 'Import text' }));
-		expect(await screen.findByText('Paste the recipe first')).toBeTruthy();
+		expect(await panel().findByText('Paste the recipe first')).toBeTruthy();
 		expect(fetch).not.toHaveBeenCalled();
 		await user.type(screen.getByLabelText('Recipe text'), 'x');
-		expect(screen.queryByText('Paste the recipe first')).toBeNull();
+		expect(panel().queryByText('Paste the recipe first')).toBeNull();
 	});
 
 	it('explains that text needs AI when it is off', async () => {
