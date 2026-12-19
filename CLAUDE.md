@@ -40,7 +40,9 @@ Run `npm run verify` before handoff. It stops at the first failing step. To run 
 
 `npm run tools:install` installs the Python lint tools and the prebuilt binary lint tools into `.tools/`. It checks each download against a pinned SHA-256. It needs Python 3.11 or later, Linux or macOS on amd64 or arm64, and network access to PyPI and github.com. Lefthook runs a pre-commit hook (`lefthook.yml`) on the staged files. `npm run prepare` installs the hook. Run `npm run verify` as well.
 
-Each file in the coverage report needs 100% statements, branches, functions and lines. `vite.config.ts` has one per-file rule for the TypeScript files (rune files included) and one for the Svelte files. `tooling/svelte-coverage.ts` removes the branches that the Svelte compiler adds, so the Svelte branches also need 100%. `vitest run --coverage` fails below a threshold and names the file and the metric. CI runs the `lint`, `image`, `test` and `mutation` jobs (`.github/workflows/ci.yml`). The workflow sets `LEFTHOOK=0`. The weekly `redundancy` workflow (`.github/workflows/redundancy.yml`) runs `npm run report:redundancy` and uploads the report. It does not gate pull requests.
+Each file in the coverage report needs 100% statements, branches, functions and lines. `vite.config.ts` has one per-file rule for the TypeScript files (rune files included) and one for the Svelte files. `tooling/svelte-coverage.ts` removes the branches that the Svelte compiler adds, so the Svelte branches also need 100%. `vitest run --coverage` fails below a threshold and names the file and the metric.
+
+CI runs the `lint`, `image`, `test` and `mutation` jobs (`.github/workflows/ci.yml`). The workflow sets `LEFTHOOK=0`. The weekly Redundancy report workflow (`.github/workflows/redundancy.yml`) runs `npm run report:redundancy` and uploads the report. It does not gate pull requests.
 
 `vite.config.ts` sets `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1` for the tests that use git. To smoke-test the built server, run `AUTH_MODE=none RECIPES_DIR=<tmp dir> ORIGIN=http://localhost:3000 node build`.
 
