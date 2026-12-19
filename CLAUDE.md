@@ -79,7 +79,7 @@ Each file in the coverage report needs 100% statements, branches, functions and 
   - Give every interface an agent test (`createAgent` from `@ui-sdk/svelte/agent`). In the agent test, `snapshot()` has a label for every non-offPage entry, and `act()` drives the main task. Add a component test (`*.svelte.test.ts`, @testing-library/svelte, jsdom) only where it covers code or kills a mutant that the agent test does not.
   - Mock `fetch` and `#lib/ui/kit.ts` (navigation) rather than the network.
   - Mutation testing is mandatory. Stryker mutates the TypeScript in `src/lib`, `src/routes` and `tooling`, and `src/hooks.server.ts`. It does not mutate Svelte files, rune files, tests, test helpers or fixtures. New logic must keep the Stryker score at or above 80%.
-  - Keep the test suite minimal. A test is redundant when other tests of its module kill all its mutants and cover all its code. `npm run report:redundancy` lists the redundant tests. Merge or delete each one. The report always keeps the agent tests.
+  - Keep the test suite minimal. A test is redundant when other tests of its module kill all its mutants and cover all its code. `npm run report:redundancy` lists the redundant tests. Merge or delete each one. The report always keeps the agent tests and the server-render tests (`*.ssr.test.ts`).
   - A coverage ignore comment needs a reason, the same as a disable comment: `/* v8 ignore next -- reason */`. ESLint fails a hint without a `--` reason.
 - **Disable comments need a reason.** Write `// eslint-disable-next-line rule -- reason`. ESLint fails on a disable comment without a `--` reason or without an effect.
 - **Layer rules** (`.dependency-cruiser.cjs`, run by `npm run lint:deps`). Every rule is an error:

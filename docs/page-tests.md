@@ -53,7 +53,7 @@ test('an agent can add a recipe to the shopping list', async () => {
 
 ## The redundancy report
 
-The redundancy report (`npm run report:redundancy`) always keeps the agent tests, because they check the agent labels and coverage cannot see them. It lists a wiring test or a component test as redundant when the other tests of its module cover all its code. The module of a page is its route folder. The module of a component is its own files.
+The redundancy report (`npm run report:redundancy`) always keeps the agent tests, because they check the agent labels and coverage cannot see them. It also keeps the server-render tests (`*.ssr.test.ts`), because coverage measures only the client build of a Svelte file. Write a server-render test only for markup that must be in the server HTML. It lists a wiring test or a component test as redundant when the other tests of its module cover all its code. The module of a page is its route folder. The module of a component is its own files.
 
 To check the client tests of one area in about one minute, run the coverage of each test, then the report:
 

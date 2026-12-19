@@ -249,6 +249,23 @@ test('an agent test that adds no fact is kept, and its coverage counts for the o
 	});
 });
 
+test('a server-render test is kept with no fact, because coverage measures only the client build of a Svelte file', () => {
+	const page = 'src/routes/import/+page.svelte';
+	const coverage = {
+		tests: [
+			covers('src/routes/import/page.svelte.test.ts > fills in a shared address', page, { statements: [0] }),
+			{ file: 'src/routes/import/page.ssr.test.ts', name: 'puts a shared address in the server-rendered field', covered: {} }
+		]
+	};
+	expect(analyse({ coverage })).toMatchObject({
+		keep: [
+			{ file: 'src/routes/import/page.ssr.test.ts', name: 'puts a shared address in the server-rendered field' },
+			{ file: 'src/routes/import/page.svelte.test.ts', name: 'fills in a shared address' }
+		],
+		redundant: []
+	});
+});
+
 test('the facts of a test in both reports add up', () => {
 	const stryker = strykerReport(
 		{ 'src/lib/sum.test.ts': ['adds', 'adds again'] },

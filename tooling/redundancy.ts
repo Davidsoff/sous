@@ -117,8 +117,9 @@ function strykerFacts(tests: Tests, report: schema.MutationTestResult, moduleOf:
 	}
 }
 
-// Agent tests check agent labels that no fact shows, so the report always keeps them.
-const isAgentTest = (test: TestName) => test.file.endsWith('.agent.svelte.test.ts');
+// The report always keeps the tests whose checks no fact shows: agent tests check the agent labels, and
+// server-render tests check the server build of a Svelte file, which coverage does not measure (tooling/svelte-coverage.ts).
+const isExempt = (test: TestName) => test.file.endsWith('.agent.svelte.test.ts') || test.file.endsWith('.ssr.test.ts');
 
 // Greedy set cover: add the test with the most new facts until no test adds a fact. On a tie, the first test wins.
 function cover<Test extends TestFacts>(tests: Test[], keep = new Set<Test>()): Set<Test> {
@@ -223,7 +224,7 @@ export function analyse(sources: ReportSources): RedundancyReport {
 	const measured = new Set(sourcesOf(sources).map((file) => moduleOf(file)));
 	const tests = all.filter((test) => measured.has(moduleOf(test.file)));
 	const unmeasured = all.filter((test) => !measured.has(moduleOf(test.file))).toSorted(byFileAndName);
-	const kept = cover(tests, new Set(tests.filter((test) => isAgentTest(test))));
+	const kept = cover(tests, new Set(tests.filter((test) => isExempt(test))));
 	const keep = tests.filter((test) => kept.has(test)).toSorted(byFileAndName);
 	const redundant = tests.filter((test) => !kept.has(test)).toSorted(byFileAndName);
 	const coveredByKept = (test: TestFacts) => coveredBy(test, keep);

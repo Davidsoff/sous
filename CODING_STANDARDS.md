@@ -34,6 +34,7 @@ Each new test must kill a Stryker mutant or cover a branch that no other test of
 Report a new test that kills no new mutant and covers no new branch. These tests are correct:
 
 - An agent test (`*.agent.svelte.test.ts`). It checks the agent labels, and coverage cannot see them.
+- A server-render test (`*.ssr.test.ts`) of markup that must be in the server HTML, for example the shared address in `src/routes/import/page.ssr.test.ts`. Coverage measures only the client build of a Svelte file.
 - A test of a module that coverage and Stryker do not measure, for example `src/manifest.test.ts` (static files).
 
 The weekly redundancy report (`npm run report:redundancy`) also finds these tests, after the merge. The review finds them before the merge.
