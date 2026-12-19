@@ -28,8 +28,8 @@
 		});
 	}
 
+	// The input commits only a changed value.
 	function commit(next: number | null) {
-		if (next === day.dinner.servings) return;
 		if (next !== null) inBackground(save(next), `Couldn’t change dinner on ${day.name}`);
 		else if (day.dinner.changed) inBackground(save(null), `Couldn’t change dinner on ${day.name}`);
 	}

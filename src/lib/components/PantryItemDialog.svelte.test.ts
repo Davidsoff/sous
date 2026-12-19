@@ -28,7 +28,7 @@ const section = () => screen.getByRole<HTMLInputElement>('combobox', { name: 'Se
 const save = () => screen.getByRole('button', { name: 'Save item' });
 
 describe('PantryItemDialog', () => {
-	it('adds a new item with typed amounts and a new section', async () => {
+	it('adds a new item with typed amounts, dates and a new section', async () => {
 		const user = userEvent.setup();
 		const { onSave } = setup();
 		expect(await screen.findByRole('dialog', { name: 'Add to the pantry' })).toBeTruthy();
@@ -38,9 +38,13 @@ describe('PantryItemDialog', () => {
 		await user.type(section(), 'Shelf');
 		await user.type(field('Quantity'), '1 1/2 kg');
 		await user.type(field('Running low at'), '250 g');
+		await user.click(within(screen.getByRole('group', { name: 'Expires' })).getByRole('spinbutton', { name: 'month' }));
+		await user.keyboard('03012027');
+		await user.click(within(screen.getByRole('group', { name: 'Bought' })).getByRole('spinbutton', { name: 'month' }));
+		await user.keyboard('12142026');
 		await user.click(save());
 		expect(onSave).toHaveBeenCalledWith(
-			{ name: 'Oats', section: 'Shelf', quantity: '1.5%kg', low: '250%g', expire: null, bought: null },
+			{ name: 'Oats', section: 'Shelf', quantity: '1.5%kg', low: '250%g', expire: '01.03.2027', bought: '14.12.2026' },
 			null
 		);
 		await waitFor(() => {
@@ -48,17 +52,7 @@ describe('PantryItemDialog', () => {
 		});
 	});
 
-	it('picks a listed section', async () => {
-		const user = userEvent.setup();
-		const { onSave } = setup();
-		await user.type(field('Name'), 'Butter');
-		await user.click(section());
-		await user.click(await screen.findByRole('option', { name: 'fridge' }));
-		await user.click(save());
-		expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: 'Butter', section: 'fridge', quantity: null, low: null }), null);
-	});
-
-	it('fills in the item being edited and keeps what is unchanged', async () => {
+	it('fills in the item being edited, renames it and moves it to a listed section', async () => {
 		const user = userEvent.setup();
 		const { onSave } = setup({ item: rice });
 		expect(await screen.findByRole('dialog', { name: 'Edit Rice' })).toBeTruthy();
@@ -66,16 +60,6 @@ describe('PantryItemDialog', () => {
 		expect(section().value).toBe('cupboard');
 		expect(field('Quantity').value).toBe('2 kg');
 		expect(field('Running low at').value).toBe('500 g');
-		await user.click(save());
-		expect(onSave).toHaveBeenCalledWith(
-			{ name: 'Rice', section: 'cupboard', quantity: '2%kg', low: '500%g', expire: '05.01.2027', bought: '01.12.2026' },
-			{ name: 'Rice', section: 'cupboard' }
-		);
-	});
-
-	it('renames an item and moves it to another section', async () => {
-		const user = userEvent.setup();
-		const { onSave } = setup({ item: rice });
 		await user.clear(field('Name'));
 		await user.type(field('Name'), 'Basmati rice');
 		await user.clear(section());
@@ -83,13 +67,13 @@ describe('PantryItemDialog', () => {
 		await user.click(await screen.findByRole('option', { name: 'fridge' }));
 		await user.clear(field('Running low at'));
 		await user.click(save());
-		expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: 'Basmati rice', section: 'fridge', low: null }), {
-			name: 'Rice',
-			section: 'cupboard'
-		});
+		expect(onSave).toHaveBeenCalledWith(
+			{ name: 'Basmati rice', section: 'fridge', quantity: '2%kg', low: null, expire: '05.01.2027', bought: '01.12.2026' },
+			{ name: 'Rice', section: 'cupboard' }
+		);
 	});
 
-	it('asks for a name and a section before saving', async () => {
+	it('asks for a name and a section before saving, and closes on Cancel without saving', async () => {
 		const user = userEvent.setup();
 		const { onSave } = setup();
 		await user.click(save());
@@ -98,6 +82,10 @@ describe('PantryItemDialog', () => {
 		await user.type(field('Name'), 'Oats');
 		await user.click(save());
 		expect(screen.getByRole('alert').textContent).toBe('Pick a section or type a new one.');
+		await user.click(screen.getByRole('button', { name: 'Cancel' }));
+		await waitFor(() => {
+			expect(screen.queryByRole('dialog')).toBeNull();
+		});
 		expect(onSave).not.toHaveBeenCalled();
 	});
 
@@ -135,13 +123,4 @@ describe('PantryItemDialog', () => {
 		expect(save().hasAttribute('disabled')).toBe(false);
 	});
 
-	it('closes on Cancel without saving', async () => {
-		const user = userEvent.setup();
-		const { onSave } = setup();
-		await user.click(await screen.findByRole('button', { name: 'Cancel' }));
-		await waitFor(() => {
-			expect(screen.queryByRole('dialog')).toBeNull();
-		});
-		expect(onSave).not.toHaveBeenCalled();
-	});
 });

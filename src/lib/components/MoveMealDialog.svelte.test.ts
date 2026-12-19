@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { createDialogController } from '@ui-sdk/svelte/dialog';
+import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import MoveMealDialog, { type MovePayload } from './MoveMealDialog.svelte';
@@ -62,4 +63,45 @@ test('refuses a meal name the menu file cannot keep, before it calls the server'
 	expect(fetch).not.toHaveBeenCalled();
 	await user.keyboard('{Escape}');
 	expect(await closed).toMatchObject({ reason: 'escape-key' });
+});
+
+test('moves a meal to another day once the whole date is there', async () => {
+	fetch.mockImplementation(async () => Response.json({ ok: true }));
+	const user = userEvent.setup();
+	render(OverlayHost);
+	const controller = createDialogController<MovePayload>();
+	render(MoveMealDialog, { controller, labels: ['Lunch', 'Dinner'] });
+	const closed = controller.open({ payload: { ref: { date: '2026-12-03', meal: 0, entry: 0 }, title: 'Soup', label: 'Dinner' } });
+
+	const dialog = within(await screen.findByRole('dialog', { name: 'Move Soup' }));
+	const day = dialog.getByRole('spinbutton', { name: 'day' });
+	await user.click(day);
+	await user.keyboard('{Backspace}{Backspace}');
+	await user.click(dialog.getByRole('button', { name: 'Move meal' }));
+	expect(await dialog.findByText('Enter the whole date to move it to.')).toBeTruthy();
+	expect(fetch).not.toHaveBeenCalled();
+
+	await user.click(day);
+	await user.keyboard('04');
+	await user.click(dialog.getByRole('button', { name: 'Move meal' }));
+	expect(await screen.findByText('Moved Soup to Friday 4 Dec')).toBeTruthy();
+	expect(kit.refresh).toHaveBeenCalled();
+	const [, init] = fetch.mock.calls[0] as [string, RequestInit];
+	expect(JSON.parse(init.body as string)).toMatchObject({ toDate: '2026-12-04', toLabel: 'Dinner' });
+	expect(await closed).toMatchObject({ reason: 'action' });
+});
+
+test('moves nothing when it opens without a meal', async () => {
+	const user = userEvent.setup();
+	const controller = createDialogController<MovePayload>();
+	render(MoveMealDialog, { controller, labels: ['Dinner'] });
+	const closed = controller.open();
+	const dialog = await screen.findByRole('dialog', { name: 'Move meal' });
+	expect(dialog.getAttribute('aria-describedby')).toBeNull();
+	await user.click(within(dialog).getByRole('button', { name: 'Move meal' }));
+	await waitFor(() => {
+		expect(screen.queryByRole('dialog')).toBeNull();
+	});
+	expect(fetch).not.toHaveBeenCalled();
+	await closed;
 });
