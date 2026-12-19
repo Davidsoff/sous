@@ -15,10 +15,6 @@ const eslint = new ESLint({
 	ruleFilter: ({ ruleId }) => ruleId === RULE
 });
 
-test('the ESLint config of the repository uses the plugin', () => {
-	expect(config.filter(({ plugins }) => plugins?.sous === plugin)).toHaveLength(1);
-});
-
 async function lint(code: string, filePath = 'src/lib/fixture.ts') {
 	const results = await eslint.lintText(code, { filePath });
 	return results.flatMap(({ messages }) => messages.map(({ ruleId, line, message }) => ({ ruleId, line, message })));
@@ -37,6 +33,8 @@ const HINTS = ['v8', 'c8', 'istanbul', 'node:coverage'].flatMap((prefix) =>
 );
 
 test('lint fails on each coverage ignore hint with no reason', async () => {
+	// The config of the repository must use this plugin module, or the mutants of Stryker do not reach ESLint.
+	expect(config.filter(({ plugins }) => plugins?.sous === plugin)).toHaveLength(1);
 	expect(await lintComments(HINTS.map((hint) => `/* ${hint} */`))).toEqual(
 		HINTS.map((hint) => ({ ruleId: RULE, comment: `/* ${hint} */`, message: message(hint) }))
 	);
