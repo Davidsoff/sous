@@ -51,5 +51,11 @@ test('an agent can open an old version and, with a person’s approval, restore 
 		expect(kit.navigate).toHaveBeenCalledWith('/recipes/Breakfast/Pancakes');
 	});
 	const put = fetch.mock.calls.find(([, init]) => init?.method === 'PUT') as unknown as [string, RequestInit];
+	expect(put[0]).toBe('/api/recipes/Breakfast/Pancakes');
 	expect(JSON.parse(put[1].body as string)).toEqual({ text: older, message: 'Restore Breakfast/Pancakes to bbbbbbb' });
+	expect(await screen.findByText('Restored Pancakes to version bbbbbbb')).toBeTruthy();
+
+	const clear = await agent.act({ steps: [{ ref: 'Versions', action: 'clear' }] });
+	expect(clear.ok, clear.error?.message).toBe(true);
+	expect(screen.getByText('Choose a version to see it and what has changed since.')).toBeTruthy();
 });

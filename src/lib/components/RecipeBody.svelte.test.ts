@@ -1,10 +1,7 @@
 import { render, screen, within } from '@testing-library/svelte';
-import { createRawSnippet } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import { parseRecipe } from '../server/cooklang/parse';
-import { stepPieces } from '../ui/recipe-view';
 import RecipeBody from './RecipeBody.svelte';
-import StepText from './StepText.svelte';
 
 const recipe = parseRecipe(`---
 servings: 2
@@ -24,8 +21,8 @@ function stepItems() {
 }
 
 describe('RecipeBody', () => {
-	it('lists ingredients, cookware and numbered steps with sections and notes', () => {
-		render(RecipeBody, { recipe });
+	it('lists ingredients, cookware and numbered steps with sections, notes, links and timers, and scales and converts amounts', async () => {
+		const view = render(RecipeBody, { recipe });
 		const ingredients = screen.getByRole('region', { name: 'Ingredients' });
 		const rows = within(ingredients)
 			.getAllByRole('listitem')
@@ -41,16 +38,10 @@ describe('RecipeBody', () => {
 		expect(stepItems().map((li) => li.querySelector('.number')?.textContent)).toEqual(['1', '2']);
 		expect(stepItems().at(0)?.textContent).toContain('eggs (2)');
 		expect(stepItems().at(0)?.textContent).toContain('milk (250 ml)');
-	});
-
-	it('links referenced recipes', () => {
-		render(RecipeBody, { recipe });
 		expect(screen.getByRole('link', { name: 'Pesto' }).getAttribute('href')).toBe('/recipes/Sauces/Pesto');
-	});
+		expect(document.querySelector('[data-timer]')?.textContent).toBe('20 min');
 
-	it('scales and converts amounts in the list and in the steps', () => {
-		render(RecipeBody, { recipe, factor: 2, units: 'imperial' });
-		const ingredients = screen.getByRole('region', { name: 'Ingredients' });
+		await view.rerender({ factor: 2, units: 'imperial' });
 		expect(within(ingredients).getByText('4')).toBeTruthy();
 		const milk = within(ingredients).getAllByRole('listitem').at(1)?.textContent;
 		expect(milk).toMatch(/cup/v);
@@ -59,27 +50,10 @@ describe('RecipeBody', () => {
 		expect(stepItems().at(0)?.textContent).toMatch(/milk \(.*cup/v);
 	});
 
-	it('makes timers stand out', () => {
-		render(RecipeBody, { recipe });
-		const timer = document.querySelector('[data-timer]');
-		expect(timer?.textContent).toBe('20 min');
-	});
-
 	it('says when there is nothing to list', () => {
 		render(RecipeBody, { recipe: parseRecipe('') });
 		expect(screen.getByText('No ingredients listed.')).toBeTruthy();
 		expect(screen.getByText('No steps yet.')).toBeTruthy();
 		expect(screen.queryByRole('heading', { name: 'Cookware' })).toBeNull();
-	});
-});
-
-describe('StepText', () => {
-	it('lets the caller render timers', () => {
-		const step = recipe.sections.at(1)?.content.find((c) => c.type === 'step' && c.step.items.some((index) => index.type === 'timer'));
-		if (step?.type !== 'step') throw new Error('no timer step');
-		const timer = createRawSnippet((piece: () => { label: string }) => ({ render: () => `<b class="mine">${piece().label}</b>` }));
-		render(StepText, { pieces: stepPieces(recipe, step.step, 1, 'original'), timer });
-		expect(document.querySelector('.mine')?.textContent).toBe('20 min');
-		expect(document.querySelector('[data-timer]')).toBeNull();
 	});
 });

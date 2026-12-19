@@ -32,11 +32,20 @@ async function reportedBranches(code: string, filename: string): Promise<string[
 	const output = transformed?.code ?? '';
 	const branches: string[] = [];
 	const chain = new WeakSet<Node>();
+	const methods = new WeakSet<Node>();
 	const report = (node: Node) => {
 		if (ignoreSvelteCompilerBranches(node as never, 'branch') !== true) branches.push(output.slice(node.start, node.end));
 	};
+	// The walker gives a method to the hook as its MethodDefinition or Property node, not as the function inside it.
+	const isFunction = (node: Node) => {
+		if (node.type === 'MethodDefinition' || (node.type === 'Property' && isNode(node.value) && node.value.type === 'FunctionExpression')) {
+			methods.add(node.value as Node);
+			return true;
+		}
+		return node.type.includes('Function') && !methods.has(node);
+	};
 	const visit = (node: Node): void => {
-		if (node.type.includes('Function')) ignoreSvelteCompilerBranches(node as never, 'function');
+		if (isFunction(node) && ignoreSvelteCompilerBranches(node as never, 'function') === 'ignore-this-and-nested-nodes') return;
 		if (node.type === 'VariableDeclarator' && isNode(node.init)) ignoreSvelteCompilerBranches(node.init as never, 'statement');
 		if (node.type === 'LogicalExpression' && !chain.has(node)) {
 			joinChain(node, chain);
@@ -51,8 +60,8 @@ async function reportedBranches(code: string, filename: string): Promise<string[
 	return branches;
 }
 
-function component(source: string) {
-	return compile(source, { filename: 'Fixture.svelte', dev: true, runes: true }).js.code;
+function component(source: string, generate: 'client' | 'server' = 'client') {
+	return compile(source, { filename: 'Fixture.svelte', dev: true, runes: true, generate }).js.code;
 }
 
 describe('ignoreSvelteCompilerBranches', () => {
@@ -120,11 +129,18 @@ describe('ignoreSvelteCompilerBranches', () => {
 				"import * as format from './format';",
 				"import { noop } from './noop';",
 				"export const label = (a, done = noop) => { const [, second] = a; document.title = `${a ?? ''} · Sous`; widget.set_text(`${a ?? ''} y`); return format.join(`${a ?? ''} x`); };",
-				"export const props = { get title() { return `${props.a ?? ''}`; } };"
+				"export const props = { get title() { return `${props.a ?? ''}`; } };",
+				'export class Box { open(a) { return a ? 1 : 2; } }'
 			].join('\n'),
-			kept: ['done = __vite_ssr_import_1__.noop', "a ?? ''", "a ?? ''", "a ?? ''", "props.a ?? ''"]
+			kept: ['done = __vite_ssr_import_1__.noop', "a ?? ''", "a ?? ''", "a ?? ''", "props.a ?? ''", 'a ? 1 : 2']
 		}
 	])('keeps the branches that a person wrote in $place', async ({ code, kept }) => {
 		expect(await reportedBranches(code, 'fixture.ts')).toEqual(kept);
+	});
+
+	it('hides the server compile of a component and of its snippets', async () => {
+		const source =
+			"<script>let { a } = $props(); let open = $state(false);</script>{#snippet row(item)}<i>{item ?? 'none'}</i>{/snippet}{#if open}<p>{a ? 'x' : 'y'}</p>{/if}{@render row(a)}";
+		expect(await reportedBranches(component(source, 'server'), 'Fixture.svelte')).toEqual([]);
 	});
 });

@@ -65,6 +65,13 @@ function rewrite(node: Node) {
 	if (isNode(node.left) && isInternal(node.left.object, DOCUMENT)) removePageTitleFallbacks(node);
 }
 
+// The server compile of a component: function Page($$renderer, $$props), and each snippet that it moves out of the component.
+// The walker gives a method as its MethodDefinition or Property node, which has no params.
+function isServerRender(node: Node) {
+	const parameters = node.params as Node[] | undefined;
+	return parameters?.[0]?.name === '$$renderer';
+}
+
 const scanned = new WeakSet<Node>();
 
 function scan(node: Node) {
@@ -75,8 +82,10 @@ function scan(node: Node) {
 
 // Replaces each compiler fallback with its operand before the walker reaches it. To hide the fallback would also
 // hide a branch that a person wrote in the operand, because the walker joins a chain of `??` into one branch.
+// Coverage measures a component on its client compile only. The server compile has the same source, but on the server
+// each state has its initial value, so a server-render test cannot reach the branches that test a later state.
 export const ignoreSvelteCompilerBranches: NonNullable<CoverageOptions['ignoreNode']> = (node) => {
 	const root = node as unknown as Node;
 	if (!scanned.has(root)) scan(root);
-	return false;
+	return isServerRender(root) ? 'ignore-this-and-nested-nodes' : false;
 };

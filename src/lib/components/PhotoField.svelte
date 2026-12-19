@@ -10,6 +10,7 @@
 		formatFileSize,
 		type FileRejection
 	} from '@ui-sdk/svelte/file-input';
+	import { defined } from '../cooklang/defined';
 	import { PHOTO_TYPES, rejectionMessage } from '../ui/recipe-editor';
 	import RecipeImage from './RecipeImage.svelte';
 
@@ -23,9 +24,9 @@
 
 	let { image, maxImageBytes, photos = $bindable(), remotePhoto = $bindable(), error = $bindable() }: Props = $props();
 
+	// The file input calls this only with at least one rejected file.
 	function rejectPhoto(rejected: FileRejection[]) {
-		const first = rejected.at(0);
-		if (first) error = rejectionMessage(first.reasons, maxImageBytes);
+		error = rejectionMessage(defined(rejected.at(0)).reasons, maxImageBytes);
 	}
 
 	function choosePhotos(value: File[]) {

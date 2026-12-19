@@ -111,16 +111,23 @@ test('an agent can search, filter, sort and open a recipe', async () => {
 	expect(followed).toEqual(['/recipes/Mains/Omelette']);
 });
 
-test('an agent can clear filters that match nothing', async () => {
+test('an agent can clear filters that match nothing, and the sort order', async () => {
 	nav.url = new URL('http://localhost/?q=tofu&sort=time');
 	render(Page, { data: pageData(library, ['Mains', 'Mains/Pasta', 'Soups']), params: {}, form: undefined });
 	expect(screen.getByRole('heading', { level: 2, name: 'No recipes match' })).toBeTruthy();
+	expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search recipes' }).value).toBe('tofu');
 	expect(names()).toContain('Clear filters');
 
 	const result = await agent.act({ steps: [{ ref: 'Clear filters', action: 'press' }] });
 	expect(result.ok, result.error?.message).toBe(true);
 	expect(shownTitles()).toEqual(['Omelette', 'Gazpacho', 'Carbonara', 'Lasagne']);
 	expect(nav.url.search).toBe('?sort=time');
+	expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+
+	const sort = await agent.act({ steps: [{ ref: 'Sort by', action: 'clear' }] });
+	expect(sort.ok, sort.error?.message).toBe(true);
+	expect(shownTitles()).toEqual(['Carbonara', 'Gazpacho', 'Lasagne', 'Omelette']);
+	expect(nav.url.search).toBe('');
 });
 
 test('an agent can start a library from the empty state', async () => {

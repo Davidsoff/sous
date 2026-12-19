@@ -1,9 +1,10 @@
-import { render } from '@testing-library/svelte';
+import { render, screen } from '@testing-library/svelte';
 import { createAgent } from '@ui-sdk/svelte/agent';
 import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, expect, test, vi } from 'vitest';
 import { parseRecipe } from '#lib/server/cooklang/parse.ts';
+import { NEW_RECIPE } from '#lib/ui/editor.ts';
 import Page from './+page.svelte';
 import type { PageProps } from './$types';
 
@@ -13,6 +14,7 @@ vi.mock('$app/navigation', () => ({ beforeNavigate: () => {} }));
 afterEach(() => {
 	vi.unstubAllGlobals();
 	toast.dismiss();
+	sessionStorage.clear();
 });
 
 const agent = createAgent({ allow: () => true });
@@ -33,8 +35,12 @@ test('an agent can write and save a new recipe', async () => {
 		url === '/api/preview' ? Response.json(empty) : Response.json({ path: 'Drinks/Tea', title: 'Tea' }, { status: 201 })
 	);
 	vi.stubGlobal('fetch', fetch);
+	// Without ?draft=1 in the link, a stored import draft stays unused.
+	sessionStorage.setItem('sous:import-draft', JSON.stringify({ text: 'Brew.', title: 'Old tea', imageUrl: null, warnings: [] }));
 	render(OverlayHost);
 	render(Page, { data, params: {}, form: undefined });
+	expect(screen.getByRole('heading', { level: 1, name: 'New recipe' })).toBeTruthy();
+	expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Cooklang' }).value).toBe(NEW_RECIPE);
 
 	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more' && entry.component !== 'closed');
 	for (const entry of entries) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();

@@ -43,6 +43,7 @@ test('an agent can edit and save the aisles, choose default units and sync', asy
 	});
 	expect(result.ok, result.error?.message).toBe(true);
 	await screen.findByText('Saved 2 aisles');
+	await screen.findByText('Synced');
 	expect(fetch).toHaveBeenCalledWith(
 		'/api/pantry',
 		expect.objectContaining({ method: 'POST', body: JSON.stringify({ action: 'aisles', text }) })

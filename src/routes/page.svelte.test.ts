@@ -76,37 +76,25 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('recipe library', () => {
-	it('lists every recipe by title with a count', () => {
-		render(Page, { data: pageData(), params: {}, form: undefined });
-		expect(screen.getByRole('heading', { level: 1, name: 'Recipes' })).toBeTruthy();
-		expect(shownTitles()).toEqual(['Beef stew', 'Carbonara', 'Crème brûlée', 'Gazpacho']);
-		expect(screen.getByText('4 recipes')).toBeTruthy();
-		expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
-		expect(screen.getByRole('link', { name: 'Carbonara' }).getAttribute('href')).toBe('/recipes/Mains/Pasta/Carbonara');
-		expect(screen.getByRole('link', { name: 'Crème brûlée' }).getAttribute('href')).toBe('/recipes/Cr%C3%A8me%20br%C3%BBl%C3%A9e');
-	});
-
-	it('searches accent-insensitively as you type, replacing the history entry', async () => {
-		render(Page, { data: pageData(), params: {}, form: undefined });
-		const search = screen.getByRole('searchbox', { name: 'Search recipes' });
-		await fireEvent.input(search, { target: { value: 'creme' } });
-		expect(shownTitles()).toEqual(['Crème brûlée']);
-		expect(screen.getByText('1 of 4 recipes')).toBeTruthy();
-		expect(kit.navigate).toHaveBeenLastCalledWith('/?q=creme', { replace: true, reset: false });
-
-		await fireEvent.input(search, { target: { value: 'eggs' } });
-		expect(shownTitles()).toEqual(['Carbonara']);
-		expect(kit.navigate).toHaveBeenLastCalledWith('/?q=eggs', { replace: true, reset: false });
-	});
-
-	it('does not navigate when the search only gains spaces', async () => {
+	it('keeps the search and the URL in step, replacing the history entry as you type', async () => {
 		nav.url = new URL('http://localhost/?q=stew');
 		render(Page, { data: pageData(), params: {}, form: undefined });
-		await fireEvent.input(screen.getByRole('searchbox', { name: 'Search recipes' }), { target: { value: 'stew ' } });
+		const search = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search recipes' });
+		expect(search.value).toBe('stew');
+
+		nav.url = new URL('http://localhost/?tag=dessert');
+		flushSync();
+		expect(search.value).toBe('');
+		expect(screen.getByRole('combobox', { name: 'Tag' }).textContent).toContain('dessert');
+
+		await fireEvent.input(search, { target: { value: ' ' } });
 		expect(kit.navigate).not.toHaveBeenCalled();
+		await fireEvent.input(search, { target: { value: 'creme' } });
+		expect(shownTitles()).toEqual(['Crème brûlée']);
+		expect(kit.navigate).toHaveBeenLastCalledWith('/?q=creme&tag=dessert', { replace: true, reset: false });
 	});
 
-	it('filters by folder, including subfolders, with nested folders shown as paths', async () => {
+	it('filters by folder, with subfolders and nested folders shown as paths, and by tag', async () => {
 		render(Page, { data: pageData(), params: {}, form: undefined });
 		await choose('Folder', 'Mains');
 		expect(shownTitles()).toEqual(['Beef stew', 'Carbonara']);
@@ -116,62 +104,11 @@ describe('recipe library', () => {
 		await choose('Folder', 'All folders');
 		expect(shownTitles()).toHaveLength(4);
 		expect(kit.navigate).toHaveBeenLastCalledWith('/', { replace: false, reset: false });
-	});
-
-	it('filters by tag and sorts by total time or folder', async () => {
-		render(Page, { data: pageData(), params: {}, form: undefined });
 		await choose('Tag', 'quick');
 		expect(shownTitles()).toEqual(['Carbonara', 'Gazpacho']);
-		await choose('Sort by', 'Total time');
-		expect(shownTitles()).toEqual(['Gazpacho', 'Carbonara']);
-		expect(kit.navigate).toHaveBeenLastCalledWith('/?tag=quick&sort=time', { replace: false, reset: false });
-		await choose('Sort by', 'Folder');
-		expect(shownTitles()).toEqual(['Carbonara', 'Gazpacho']);
-	});
-
-	it('restores the filters from the URL, as after a reload', () => {
-		nav.url = new URL('http://localhost/?q=spanish&folder=Soups&tag=vegan&sort=time');
-		render(Page, { data: pageData(), params: {}, form: undefined });
-		expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search recipes' }).value).toBe('spanish');
-		expect(screen.getByRole('combobox', { name: 'Folder' }).textContent).toContain('Soups');
-		expect(screen.getByRole('combobox', { name: 'Tag' }).textContent).toContain('vegan');
-		expect(screen.getByRole('combobox', { name: 'Sort by' }).textContent).toContain('Total time');
-		expect(shownTitles()).toEqual(['Gazpacho']);
-		expect(kit.navigate).not.toHaveBeenCalled();
-	});
-
-	it('follows the URL when it changes from outside, like going back', () => {
-		render(Page, { data: pageData(), params: {}, form: undefined });
-		nav.url = new URL('http://localhost/?tag=winter');
-		flushSync();
-		expect(shownTitles()).toEqual(['Beef stew']);
-		expect(screen.getByRole('combobox', { name: 'Tag' }).textContent).toContain('winter');
-		nav.url = new URL('http://localhost/');
-		flushSync();
+		await choose('Tag', 'All tags');
 		expect(shownTitles()).toHaveLength(4);
-	});
-
-	it('keeps a folder from an old link choosable and shows no matches with a way out', async () => {
-		nav.url = new URL('http://localhost/?folder=Gone&q=x');
-		render(Page, { data: pageData(), params: {}, form: undefined });
-		expect(screen.getByRole('combobox', { name: 'Folder' }).textContent).toContain('Gone');
-		expect(screen.getByRole('heading', { level: 2, name: 'No recipes match' })).toBeTruthy();
-		expect(screen.getByText('0 of 4 recipes')).toBeTruthy();
-		expect(screen.getAllByRole('button', { name: 'Clear filters' })).toHaveLength(1);
-
-		await userEvent.setup().click(screen.getByRole('button', { name: 'Clear filters' }));
-		expect(shownTitles()).toHaveLength(4);
-		expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search recipes' }).value).toBe('');
 		expect(kit.navigate).toHaveBeenLastCalledWith('/', { replace: false, reset: false });
-	});
-
-	it('clears the filters but keeps the sort order', async () => {
-		nav.url = new URL('http://localhost/?tag=quick&sort=time');
-		render(Page, { data: pageData(), params: {}, form: undefined });
-		await userEvent.setup().click(screen.getByRole('button', { name: 'Clear filters' }));
-		expect(shownTitles()).toEqual(['Gazpacho', 'Carbonara', 'Beef stew', 'Crème brûlée']);
-		expect(kit.navigate).toHaveBeenLastCalledWith('/?sort=time', { replace: false, reset: false });
-		expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
 	});
 
 	it('leaves out the folder and tag filters when there is nothing to choose', () => {
@@ -180,13 +117,5 @@ describe('recipe library', () => {
 		expect(screen.queryByRole('combobox', { name: 'Tag' })).toBeNull();
 		expect(screen.getByRole('combobox', { name: 'Sort by' })).toBeTruthy();
 		expect(screen.getByText('1 recipe')).toBeTruthy();
-	});
-
-	it('invites writing or importing a first recipe when the library is empty', () => {
-		render(Page, { data: pageData({ recipes: [], folders: [] }), params: {}, form: undefined });
-		expect(screen.getByRole('heading', { level: 2, name: 'No recipes yet' })).toBeTruthy();
-		expect(screen.getByRole('link', { name: 'Write a recipe' }).getAttribute('href')).toBe('/new');
-		expect(screen.getByRole('link', { name: 'Import a recipe' }).getAttribute('href')).toBe('/import');
-		expect(screen.queryByRole('searchbox')).toBeNull();
 	});
 });

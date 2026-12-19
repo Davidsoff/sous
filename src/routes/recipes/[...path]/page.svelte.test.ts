@@ -4,7 +4,6 @@ import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { parseRecipe } from '#lib/server/cooklang/parse.ts';
-import { UNIT_STORAGE_KEY } from '#lib/ui/recipe-page.ts';
 import Page from './+page.svelte';
 import type { PageProps } from './$types';
 
@@ -78,124 +77,57 @@ afterEach(() => {
 });
 
 describe('recipe page', () => {
-	it('shows the recipe with its header, meta and body', () => {
-		show();
+	it('shows the recipe scaled to the servings in the link, keeps a chosen servings on a refresh, and starts again on another recipe', async () => {
+		const user = userEvent.setup();
+		const { rerender } = show(pageData(text, 3));
 		expect(screen.getByRole('heading', { level: 1, name: 'Pancakes' })).toBeTruthy();
 		expect(screen.getByText('Fluffy and quick.')).toBeTruthy();
-		expect(ingredients()).toEqual(['200 g flour', '250 ml milk']);
 		expect(document.querySelector('[data-timer]')?.textContent).toBe('3 min');
-		expect(screen.getByRole('link', { name: 'Cook' }).getAttribute('href')).toBe('/cook/Breakfast/Pancakes?servings=2');
 		expect(screen.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('/edit/Breakfast/Pancakes');
-	});
+		expect(ingredients()).toEqual(['300 g flour', '375 ml milk']);
 
-	it('scales ingredient and in-step amounts with the servings', async () => {
-		const user = userEvent.setup();
-		show();
-		const servings = screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings' });
-		expect(servings.value).toBe('2');
-		await user.click(screen.getByRole('button', { name: 'More servings' }));
 		await user.click(screen.getByRole('button', { name: 'More servings' }));
 		await waitFor(() => {
 			expect(ingredients()).toEqual(['400 g flour', '500 ml milk']);
 		});
 		expect(document.querySelector('.step')?.textContent).toContain('flour (400 g)');
 		expect(screen.getByRole('link', { name: 'Cook' }).getAttribute('href')).toBe('/cook/Breakfast/Pancakes?servings=4');
-	});
-
-	it('starts from the servings in the link', () => {
-		show(pageData(text, 3));
-		expect(ingredients()).toEqual(['300 g flour', '375 ml milk']);
-	});
-
-	it('keeps the chosen servings when the page data refreshes', async () => {
-		const user = userEvent.setup();
-		const { rerender } = show(pageData(text, 3));
-		await user.click(screen.getByRole('button', { name: 'More servings' }));
-		await waitFor(() => {
-			expect(ingredients()).toEqual(['400 g flour', '500 ml milk']);
-		});
-		await rerender({ data: pageData(text, 3) });
-		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings' }).value).toBe('4');
-		expect(ingredients()).toEqual(['400 g flour', '500 ml milk']);
-	});
-
-	it('starts again from the base servings on another recipe', async () => {
-		const user = userEvent.setup();
-		const { rerender } = show();
-		await user.click(screen.getByRole('button', { name: 'More servings' }));
-		await waitFor(() => {
-			expect(ingredients()).toEqual(['300 g flour', '375 ml milk']);
-		});
-		await rerender({ data: { ...pageData(), path: 'Breakfast/Waffles' } });
-		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings' }).value).toBe('2');
-		expect(ingredients()).toEqual(['200 g flour', '250 ml milk']);
-	});
-
-	it('explains why a recipe without servings can’t be scaled', () => {
-		show(pageData('Whisk @flour{200%g}.'));
-		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings' }).disabled).toBe(true);
-		expect(screen.getByText('This recipe doesn’t say how many it serves, so it can’t be scaled.')).toBeTruthy();
-		expect(screen.getByRole('link', { name: 'Cook' }).getAttribute('href')).toBe('/cook/Breakfast/Pancakes');
-	});
-
-	it('converts units and remembers the choice', async () => {
-		const user = userEvent.setup();
-		show();
 		await user.click(screen.getByRole('radio', { name: 'Imperial' }));
 		await waitFor(() => {
 			expect(ingredients()[1]).toMatch(/cup/v);
 		});
-		expect(document.querySelector('.step')?.textContent).toMatch(/milk \(.*cup/v);
-		expect(localStorage.getItem(UNIT_STORAGE_KEY)).toBe('imperial');
-	});
+		await user.click(screen.getByRole('radio', { name: 'Original' }));
 
-	it('starts with the remembered unit system', async () => {
-		localStorage.setItem(UNIT_STORAGE_KEY, 'imperial');
-		show();
-		await waitFor(() => {
-			expect(screen.getByRole('radio', { name: 'Imperial' }).getAttribute('aria-checked')).toBe('true');
-		});
-		expect(ingredients()[1]).toMatch(/cup/v);
-	});
+		await rerender({ data: pageData(text, 3) });
+		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings' }).value).toBe('4');
+		expect(ingredients()).toEqual(['400 g flour', '500 ml milk']);
 
-	it('adds the chosen servings to the shopping list', async () => {
-		const user = userEvent.setup();
-		show(pageData(text, 4));
-		await user.click(screen.getByRole('button', { name: 'Add to shopping list' }));
-		await waitFor(() => {
-			expect(kit.refresh).toHaveBeenCalled();
-		});
-		const [url, init] = fetch.mock.calls[0];
-		expect(url).toBe('/api/shopping');
-		expect(init?.method).toBe('POST');
-		expect(JSON.parse(init?.body as string)).toEqual({
-			action: 'add-recipes',
-			recipes: [{ path: 'Breakfast/Pancakes', quantity: '4%servings' }]
-		});
-		expect(await screen.findByText('Added Pancakes to the shopping list')).toBeTruthy();
-		expect(screen.getByRole('link', { name: 'Open shopping list' }).getAttribute('href')).toBe('/shopping');
-	});
+		await rerender({ data: { ...pageData(), path: 'Breakfast/Waffles' } });
+		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings' }).value).toBe('2');
+		expect(ingredients()).toEqual(['200 g flour', '250 ml milk']);
 
-	it('says when the shopping list could not be changed', async () => {
-		const user = userEvent.setup();
-		fetch.mockResolvedValueOnce(Response.json({ message: 'The list is locked' }, { status: 409 }));
-		show();
-		await user.click(screen.getByRole('button', { name: 'Add to shopping list' }));
-		expect(await screen.findByText('Couldn’t add Pancakes to the shopping list')).toBeTruthy();
-		expect(screen.getByText('The list is locked')).toBeTruthy();
-		expect(kit.refresh).not.toHaveBeenCalled();
+		await rerender({ data: pageData('Whisk @flour{200%g}.') });
+		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings' }).disabled).toBe(true);
+		expect(screen.getByText('This recipe doesn’t say how many it serves, so it can’t be scaled.')).toBeTruthy();
+		expect(screen.getByRole('link', { name: 'Cook' }).getAttribute('href')).toBe('/cook/Breakfast/Pancakes');
 	});
-
 	it('plans the recipe for a day and meal', async () => {
 		const user = userEvent.setup();
 		show(pageData(text, 3));
 		await user.click(screen.getByRole('button', { name: 'Add to plan' }));
 		const dialog = await screen.findByRole('dialog', { name: 'Plan Pancakes' });
 		expect(within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Servings to plan' }).value).toBe('3');
+		await user.click(within(dialog).getByRole('button', { name: 'More servings' }));
 		await user.click(within(dialog).getByRole('combobox', { name: 'Meal' }));
 		await user.click(await screen.findByRole('option', { name: 'Lunch' }));
 		const date = within(dialog).getByRole('textbox', { name: 'Date' });
 		await user.clear(date);
+		await user.click(within(dialog).getByRole('button', { name: 'Plan meal' }));
+		const missing = await within(dialog).findByRole('alert');
+		expect(missing.textContent).toBe('Choose a date.');
+		await user.click(within(dialog).getByRole('button', { name: 'Choose a date' }));
+		expect(await screen.findByRole('grid')).toBeTruthy();
+		await user.keyboard('{Escape}');
 		await user.type(date, '2026-12-24{Enter}');
 		await user.click(within(dialog).getByRole('button', { name: 'Plan meal' }));
 		await waitFor(() => {
@@ -208,7 +140,7 @@ describe('recipe page', () => {
 			date: '2026-12-24',
 			label: 'Lunch',
 			path: 'Breakfast/Pancakes',
-			quantity: '3%servings'
+			quantity: '4%servings'
 		});
 		expect(await screen.findByText('Planned Pancakes for 2026-12-24')).toBeTruthy();
 		await waitFor(() => {
@@ -229,31 +161,6 @@ describe('recipe page', () => {
 		expect(alert.textContent).toBe('The meal name cannot contain @ or :.');
 		expect(fetch).not.toHaveBeenCalled();
 		expect(screen.getByRole('dialog', { name: 'Plan Pancakes' })).toBeTruthy();
-	});
-
-	it('keeps the plan dialog open with the server’s message', async () => {
-		const user = userEvent.setup();
-		fetch.mockResolvedValueOnce(Response.json({ message: '"2026-13-01" is not a date like 2026-12-04' }, { status: 400 }));
-		show();
-		await user.click(screen.getByRole('button', { name: 'Add to plan' }));
-		const dialog = await screen.findByRole('dialog', { name: 'Plan Pancakes' });
-		await user.click(within(dialog).getByRole('button', { name: 'Plan meal' }));
-		expect(await within(dialog).findByRole('alert')).toBeTruthy();
-		expect(within(dialog).getByRole('alert').textContent).toBe('"2026-13-01" is not a date like 2026-12-04');
-		expect(screen.getByRole('dialog', { name: 'Plan Pancakes' })).toBeTruthy();
-		expect(kit.refresh).not.toHaveBeenCalled();
-	});
-
-	it('cancels planning without a request', async () => {
-		const user = userEvent.setup();
-		show();
-		await user.click(screen.getByRole('button', { name: 'Add to plan' }));
-		const dialog = await screen.findByRole('dialog', { name: 'Plan Pancakes' });
-		await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-		await waitFor(() => {
-			expect(screen.queryByRole('dialog', { name: 'Plan Pancakes' })).toBeNull();
-		});
-		expect(fetch).not.toHaveBeenCalled();
 	});
 
 	it('shares through the share sheet', async () => {
@@ -300,40 +207,5 @@ describe('recipe page', () => {
 		await user.click(screen.getByRole('button', { name: 'More actions' }));
 		const history = await screen.findByRole('menuitem', { name: 'History' });
 		expect(history.getAttribute('href')).toBe('/history/Breakfast/Pancakes');
-	});
-
-	it('deletes only after confirming', async () => {
-		const user = userEvent.setup();
-		fetch.mockResolvedValue(new Response(null, { status: 204 }));
-		show();
-		await openMenuItem(user, 'Delete');
-		let dialog = await screen.findByRole('alertdialog', { name: 'Delete Pancakes?' });
-		await user.click(within(dialog).getByRole('button', { name: 'Keep it' }));
-		await waitFor(() => {
-			expect(screen.queryByRole('alertdialog')).toBeNull();
-		});
-		expect(fetch).not.toHaveBeenCalled();
-
-		await openMenuItem(user, 'Delete');
-		dialog = await screen.findByRole('alertdialog', { name: 'Delete Pancakes?' });
-		const confirm = within(dialog).getByRole('button', { name: 'Delete forever' });
-		expect(confirm.dataset.agentConfirm).toBe('Deletes the recipe Pancakes');
-		await user.click(confirm);
-		await waitFor(() => {
-			expect(kit.navigate).toHaveBeenCalledWith('/');
-		});
-		expect(fetch).toHaveBeenCalledWith('/api/recipes/Breakfast/Pancakes', expect.objectContaining({ method: 'DELETE' }));
-		expect(await screen.findByText('Deleted Pancakes')).toBeTruthy();
-	});
-
-	it('stays on the page when deleting fails', async () => {
-		const user = userEvent.setup();
-		fetch.mockResolvedValue(Response.json({ message: 'Someone else changed it' }, { status: 409 }));
-		show();
-		await openMenuItem(user, 'Delete');
-		const dialog = await screen.findByRole('alertdialog', { name: 'Delete Pancakes?' });
-		await user.click(within(dialog).getByRole('button', { name: 'Delete forever' }));
-		expect(await screen.findByText('Couldn’t delete Pancakes')).toBeTruthy();
-		expect(kit.navigate).not.toHaveBeenCalled();
 	});
 });

@@ -74,7 +74,9 @@ test('an agent can step through the recipe and start a timer', async () => {
 	});
 	expect(result.ok, result.error?.message).toBe(true);
 	expect(screen.getByText('Step 3 of 3')).toBeTruthy();
-	expect(screen.getByRole('checkbox', { name: '200 g rice' }).getAttribute('aria-checked')).toBe('true');
+	const rice = screen.getByRole('checkbox', { name: '200 g rice' });
+	expect(rice.getAttribute('aria-checked')).toBe('true');
+	expect(rice.closest('li')?.hasAttribute('data-ready')).toBe(true);
 	expect(screen.getByText('12 min (step 2)')).toBeTruthy();
 
 	const tray = agent

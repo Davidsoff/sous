@@ -1,4 +1,4 @@
-import { render } from '@testing-library/svelte';
+import { render, screen } from '@testing-library/svelte';
 import { createAgent } from '@ui-sdk/svelte/agent';
 import { expect, test } from 'vitest';
 import CreatableCombobox from './CreatableCombobox.svelte';
@@ -15,6 +15,7 @@ test('an agent can pick a listed folder or type a new one', async () => {
 		query: ''
 	});
 	render(CreatableCombobox, props);
+	expect(screen.getByRole('combobox', { name: 'Folder' }).hasAttribute('maxlength')).toBe(false);
 
 	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more' && entry.component !== 'closed');
 	for (const entry of entries) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();

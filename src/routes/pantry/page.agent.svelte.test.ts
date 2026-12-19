@@ -1,4 +1,4 @@
-import { render, waitFor } from '@testing-library/svelte';
+import { render, screen, waitFor } from '@testing-library/svelte';
 import { createAgent } from '@ui-sdk/svelte/agent';
 import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
@@ -60,6 +60,7 @@ test('an agent can add an item to the pantry', async () => {
 		item: { name: 'Oats', section: 'cupboard', quantity: '1%kg', low: '200%g', expire: '01.03.2027', bought: null },
 		original: null
 	});
+	expect(await screen.findByText('Added Oats to the pantry')).toBeTruthy();
 });
 
 test('an agent needs a person to delete an item', async () => {
@@ -85,4 +86,5 @@ test('an agent needs a person to delete an item', async () => {
 		expect(kit.refresh).toHaveBeenCalled();
 	});
 	expect(body(fetch)).toEqual({ action: 'delete', name: 'Rice', section: 'cupboard' });
+	expect(await screen.findByText('Removed Rice from the pantry')).toBeTruthy();
 });

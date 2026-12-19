@@ -42,9 +42,7 @@
 	let index = $state(0);
 	const current = $derived(clampStep(index, steps.length));
 	const step = $derived(steps.at(current));
-	const pieces = $derived(step ? stepPieces(data.parsed, step.step, factor, units) : []);
 	const rows = $derived(ingredientRows(data.parsed, factor, units));
-	const highlighted = $derived(step ? stepIngredientKeys(data.parsed, step.step) : new Set<string>());
 	let ready = $state<Record<string, boolean>>({});
 
 	let isAskedPermission = false;
@@ -78,13 +76,13 @@
 
 	type TimerPiece = Extract<StepPiece, { kind: 'timer' }>;
 
-	function startTimer(piece: TimerPiece) {
+	function startTimer(piece: TimerPiece, seconds: number) {
 		if (!isAskedPermission) {
 			isAskedPermission = true;
 			inBackground(askNotificationPermission(browserAlarmEnv()), 'Couldn’t ask for permission to show timer notifications');
 		}
 		const label = timerName(piece.name, piece.label, current + 1);
-		timers.start(label, piece.seconds ?? 0);
+		timers.start(label, seconds);
 	}
 
 	function preview(item: (typeof steps)[number]): string {
@@ -139,6 +137,8 @@
 	</PageHeader>
 
 	{#if step}
+		{@const pieces = stepPieces(data.parsed, step.step, factor, units)}
+		{@const highlighted = stepIngredientKeys(data.parsed, step.step)}
 		<div class="layout">
 			<section class="stage" aria-label="Current step">
 				<Progress
@@ -160,10 +160,11 @@
 					<StepText {pieces}>
 						{#snippet timer(piece: TimerPiece)}
 							{#if piece.seconds}
+								{@const seconds = piece.seconds}
 								<Button
 									class="timer-button"
 									onclick={() => {
-										startTimer(piece);
+										startTimer(piece, seconds);
 									}}
 								>
 									Start {piece.label}

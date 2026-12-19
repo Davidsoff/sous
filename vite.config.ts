@@ -34,8 +34,12 @@ export default defineConfig({
 				'src/lib/ui/**/*.ts': { perFile: true, statements: 100, branches: 100, functions: 100, lines: 100 },
 				// The server library: each file needs full coverage.
 				'src/lib/server/**/*.ts': { 100: true, perFile: true },
+				// The shared components and their rune files. The Svelte compiler branches are filtered out.
+				'src/lib/components/**/*.{ts,svelte}': { 100: true, perFile: true },
 				// The route handlers: each file needs full coverage.
-				'src/routes/**/*.ts': { 100: true, perFile: true }
+				'src/routes/**/*.ts': { 100: true, perFile: true },
+				// The route pages and the root layout. The Svelte compiler branches are filtered out, so the branch floor is 100%.
+				'src/routes/**/*.svelte': { 100: true, perFile: true }
 			},
 			exclude: [
 				'**/*.test.ts',

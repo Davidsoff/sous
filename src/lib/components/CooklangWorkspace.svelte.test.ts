@@ -82,67 +82,20 @@ const source = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'C
 const preview = () => screen.getByRole('region', { name: 'Preview', hidden: true });
 
 describe('CooklangWorkspace', () => {
-	it('previews the text at once when it has no parsed recipe', async () => {
-		const { texts } = server();
-		setup();
-		expect(preview().textContent).toContain('Loading the preview…');
-		await waitFor(() => {
-			expect(preview().textContent).toContain('Mix the flour');
-		});
-		expect(texts()).toEqual(['Mix @flour{}.']);
-		expect(preview().textContent).toContain('Preview');
-		expect(screen.getByRole('tablist', { name: 'Editor view' })).toBeTruthy();
-		expect(screen.getByRole('tab', { name: 'Edit' })).toBeTruthy();
-		expect(screen.getByRole('tab', { name: 'Preview' })).toBeTruthy();
-	});
-
-	it('shows a parsed recipe without asking for a preview', async () => {
-		const { fetch } = server();
-		setup({ parsed: parsed('Pasta') });
-		expect(preview().textContent).toContain('Pasta');
-		await new Promise((resolve) => setTimeout(resolve, 10));
-		expect(fetch).not.toHaveBeenCalled();
-	});
-
-	it('names the preview after the title, or calls it untitled', async () => {
-		server(() => Response.json(parsed(null)));
-		const props = setup({ title: 'Tea', parsed: parsed(null) });
-		expect(preview().textContent).toContain('Tea');
-		props.title = '';
-		await waitFor(() => {
-			expect(preview().textContent).toContain('Untitled recipe');
-		});
-	});
-
-	it('updates the preview once, a moment after the text stops changing', async () => {
-		const { texts } = server((text) => Response.json(parsed('Soup', `${text} `)));
-		const user = userEvent.setup();
-		const props = setup({ text: 'a', parsed: parsed('Soup') });
-		await user.type(source(), 'bc');
-		expect(props.onTextChange).toHaveBeenLastCalledWith('abc', expect.anything());
-		expect(texts()).toEqual([]);
-		await waitFor(() => {
-			expect(texts()).toEqual(['abc']);
-		});
-		await waitFor(() => {
-			expect(preview().textContent).toContain('abc flour');
-		});
-		props.text = 'from the title';
-		await waitFor(() => {
-			expect(texts()).toEqual(['abc', 'from the title']);
-		});
-	});
-
-	it('keeps only the newest preview when answers come back out of order', async () => {
+	it('previews the text at once without a parsed recipe, and keeps only the newest preview when answers come back out of order', async () => {
 		const answers: ((response: Response) => void)[] = [];
-		server(() => {
+		const { texts } = server(() => {
 			return new Promise<Response>((resolve) => {
 				answers.push(resolve);
 			});
 		});
 		const props = setup({ text: 'old' });
+		expect(screen.getByRole('tablist', { name: 'Editor view' })).toBeTruthy();
+		expect(screen.getByRole('tab', { name: 'Edit' })).toBeTruthy();
+		expect(screen.getByRole('tab', { name: 'Preview' })).toBeTruthy();
+		expect(preview().textContent).toContain('Loading the preview…');
 		await waitFor(() => {
-			expect(answers).toHaveLength(1);
+			expect(texts()).toEqual(['old']);
 		});
 		props.text = 'new';
 		await waitFor(() => {
@@ -180,33 +133,38 @@ describe('CooklangWorkspace', () => {
 		expect(screen.queryByRole('status', { hidden: true })).toBeNull();
 	});
 
-	it('says when the preview fails, keeps the last good one and clears the problem later', async () => {
+	it('shows only the problem when the first preview fails, then updates once a moment after the text stops changing and keeps the last good preview', async () => {
 		let isFail = true;
-		server(() => (isFail ? Response.json({ message: 'Parser crashed' }, { status: 500 }) : Response.json(parsed('Soup 2'))));
-		const props = setup({ parsed: parsed('Soup') });
+		const { texts } = server((text) =>
+			isFail ? Response.json({ message: 'Parser crashed' }, { status: 500 }) : Response.json(parsed('Soup', `${text} `))
+		);
+		const user = userEvent.setup();
+		const props = setup({ text: 'a' });
+		expect(await screen.findByRole('status', { hidden: true })).toBeTruthy();
+		expect(preview().textContent).not.toContain('Loading the preview…');
+
+		isFail = false;
+		await user.type(source(), 'bc');
+		expect(props.onTextChange).toHaveBeenLastCalledWith('abc', expect.anything());
+		expect(texts()).toEqual(['a']);
+		await waitFor(() => {
+			expect(preview().textContent).toContain('abc flour');
+		});
+		expect(texts()).toEqual(['a', 'abc']);
+		expect(screen.queryByRole('status', { hidden: true })).toBeNull();
+
+		isFail = true;
 		props.text = 'x';
 		const status = await screen.findByRole('status', { hidden: true });
 		expect(status.textContent).toBe('The preview couldn’t be updated: Parser crashed');
-		expect(preview().textContent).toContain('Soup');
-		isFail = false;
-		props.text = 'y';
-		await waitFor(() => {
-			expect(preview().textContent).toContain('Soup 2');
-		});
-		expect(screen.queryByRole('status', { hidden: true })).toBeNull();
+		expect(preview().textContent).toContain('abc flour');
 	});
 
-	it('shows only the problem when the first preview fails', async () => {
-		server(() => Response.json({ message: 'Parser crashed' }, { status: 500 }));
-		setup();
-		expect(await screen.findByRole('status', { hidden: true })).toBeTruthy();
-		expect(preview().textContent).not.toContain('Loading the preview…');
-	});
-
-	it('inserts Cooklang from the toolbar around the selection', async () => {
-		server();
+	it('inserts Cooklang from the toolbar around the selection, and names the preview after the title or calls it untitled', async () => {
+		server(() => Response.json(parsed(null)));
 		const user = userEvent.setup();
-		const props = setup({ text: 'Add salt.', parsed: parsed(null) });
+		const props = setup({ text: 'Add salt.', title: 'Tea', parsed: parsed(null) });
+		expect(preview().textContent).toContain('Tea');
 		expect(screen.getByRole('toolbar', { name: 'Insert Cooklang' })).toBeTruthy();
 		for (const name of ['Ingredient', 'Cookware', 'Timer', 'Section', 'Note']) expect(screen.getByRole('button', { name })).toBeTruthy();
 		source().setSelectionRange(4, 8);
@@ -220,18 +178,20 @@ describe('CooklangWorkspace', () => {
 		expect(source().value).toMatch(/^Add @salt\{\}\.#/v);
 		await user.click(screen.getByRole('button', { name: 'Section' }));
 		expect(source().value).toContain('\n\n== ');
+		props.title = '';
+		await waitFor(() => {
+			expect(preview().textContent).toContain('Untitled recipe');
+		});
 	});
 
-	it('marks the text invalid with the error it is given', () => {
-		server();
-		setup({ parsed: parsed(null), error: 'Write the recipe before saving it.' });
-		expect(screen.getByText('Write the recipe before saving it.')).toBeTruthy();
-		expect(source().getAttribute('aria-invalid')).toBe('true');
-	});
-
-	it('leaves the text valid without an error', () => {
-		server();
-		setup({ parsed: parsed(null) });
+	it('shows a parsed recipe without asking for a preview, and marks the text invalid with the error it is given', async () => {
+		const { fetch } = server();
+		const props = setup({ parsed: parsed('Pasta') });
+		expect(preview().textContent).toContain('Pasta');
 		expect(source().hasAttribute('aria-invalid')).toBe(false);
+		props.error = 'Write the recipe before saving it.';
+		expect(await screen.findByText('Write the recipe before saving it.')).toBeTruthy();
+		expect(source().getAttribute('aria-invalid')).toBe('true');
+		expect(fetch).not.toHaveBeenCalled();
 	});
 });

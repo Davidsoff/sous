@@ -1,4 +1,4 @@
-import { render } from '@testing-library/svelte';
+import { render, screen, within } from '@testing-library/svelte';
 import { createAgent } from '@ui-sdk/svelte/agent';
 import { createRawSnippet } from 'svelte';
 import { afterEach, beforeEach, expect, test } from 'vitest';
@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 test('an agent can read the navigation and go to another section', async () => {
-	render(AppShell, {
+	const view = render(AppShell, {
 		pathname: '/plan',
 		user: { name: 'Ada Lovelace', email: 'ada@example.com' },
 		sync: { remote: true, lastError: null, pendingChanges: 2, syncing: false },
@@ -40,6 +40,30 @@ test('an agent can read the navigation and go to another section', async () => {
 		expect(labels, `${label} is missing from the snapshot`).toContain(label);
 	}
 
+	const nav = within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link');
+	expect(nav.map((link) => [link.textContent.trim(), link.getAttribute('href'), link.getAttribute('aria-current')])).toEqual([
+		['Recipes', '/', null],
+		['Plan', '/plan', 'page'],
+		['Shopping', '/shopping', null],
+		['Pantry', '/pantry', null],
+		['Import', '/import', null],
+		['Settings', '/settings', null]
+	]);
+	expect(screen.getByRole('link', { name: 'New recipe' }).getAttribute('href')).toBe('/new');
+	expect(screen.getByText('AL').getAttribute('aria-hidden')).toBe('true');
+	expect(screen.getByText('Ada Lovelace').parentElement?.getAttribute('title')).toBe('ada@example.com');
+	const home = screen.getByRole('link', { name: 'Sous' });
+	expect(home.getAttribute('href')).toBe('/');
+	expect(home.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+	const skip = screen.getByRole('link', { name: 'Skip to content' });
+	expect(skip.getAttribute('href')).toBe('#main');
+	const main = screen.getByRole('main');
+	expect([main.id, main.getAttribute('tabindex')]).toEqual(['main', '-1']);
+	expect(within(main).getByText('Page content')).toBeTruthy();
+	expect(Object.hasOwn(screen.getByRole('banner').dataset, 'printHide')).toBe(true);
+	expect(Object.hasOwn(skip.dataset, 'printHide')).toBe(true);
+	expect(Object.hasOwn(main.dataset, 'printHide')).toBe(false);
+
 	const result = await agent.act({
 		steps: [
 			{ ref: 'Shopping', action: 'press' },
@@ -49,10 +73,14 @@ test('an agent can read the navigation and go to another section', async () => {
 	});
 	expect(result.ok, result.error?.message).toBe(true);
 	expect(followed).toEqual(['/shopping', '/', '/new']);
+
+	await view.rerender({ pathname: '/recipes/Pasta' });
+	expect(screen.getByRole('link', { name: 'Recipes' }).getAttribute('aria-current')).toBe('true');
+	expect(screen.getByRole('link', { name: 'Plan' }).hasAttribute('aria-current')).toBe(false);
 });
 
-test('an agent sees only the page in cook mode', () => {
-	render(AppShell, {
+test('an agent sees only the page in cook mode', async () => {
+	const view = render(AppShell, {
 		pathname: '/cook/Pasta',
 		user: { name: 'Ada Lovelace', email: 'ada@example.com' },
 		sync: { remote: true, lastError: null, pendingChanges: 2, syncing: false },
@@ -63,4 +91,12 @@ test('an agent sees only the page in cook mode', () => {
 		.filter((entry) => !entry.offPage)
 		.map((entry) => entry.label);
 	for (const label of ['Recipes', 'Plan', 'New recipe', '2 changes pending']) expect(labels).not.toContain(label);
+	expect(screen.queryByRole('banner')).toBeNull();
+	expect(screen.queryByRole('link', { name: 'Skip to content' })).toBeNull();
+	expect(Object.hasOwn(screen.getByRole('main').dataset, 'bare')).toBe(true);
+	expect(within(screen.getByRole('main')).getByText('Page content')).toBeTruthy();
+
+	await view.rerender({ pathname: '/recipes/Pasta' });
+	expect(screen.getByRole('banner')).toBeTruthy();
+	expect(Object.hasOwn(screen.getByRole('main').dataset, 'bare')).toBe(false);
 });

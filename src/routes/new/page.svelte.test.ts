@@ -49,21 +49,6 @@ function show(data: Partial<typeof base> = {}) {
 const source = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Cooklang' });
 
 describe('new recipe page', () => {
-	it('starts from the template', () => {
-		server();
-		show();
-		expect(screen.getByRole('heading', { level: 1, name: 'New recipe' })).toBeTruthy();
-		expect(source().value).toBe(NEW_RECIPE);
-		expect(screen.queryByRole('note', { name: 'Import warnings' })).toBeNull();
-	});
-
-	it('ignores a stored draft unless the link asks for it', () => {
-		server();
-		sessionStorage.setItem('sous:import-draft', JSON.stringify({ text: 'Brew.', title: 'Tea', imageUrl: null, warnings: [] }));
-		show();
-		expect(source().value).toBe(NEW_RECIPE);
-	});
-
 	it('opens an imported draft with its title and warnings, then saves its photo and forgets it', async () => {
 		const fetch = server();
 		const user = userEvent.setup();

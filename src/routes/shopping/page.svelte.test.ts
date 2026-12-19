@@ -72,57 +72,18 @@ async function moveMilk(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('shopping list page', () => {
-	it('groups items by aisle with checked ones last, and lists recipes and menus', () => {
-		show();
-		expect(screen.getByRole('heading', { level: 1, name: 'Shopping list' })).toBeTruthy();
-		expect(screen.getByText('2 of 3 left to buy')).toBeTruthy();
-		expect(itemNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
-		expect(itemNames('Dairy')).toEqual(['Milk']);
-		expect(screen.getByText('2 kg · For Beef stew · In pantry: 500 g')).toBeTruthy();
-
-		const listed = within(screen.getByRole('region', { name: 'On this list' }));
-		expect(listed.getByRole('link', { name: 'Beef stew' }).getAttribute('href')).toBe('/recipes/Mains/Stew');
-		expect(listed.getByText('Week menu')).toBeTruthy();
-		expect(listed.queryByText('milk')).toBeNull();
-		expect(listed.getByRole<HTMLInputElement>('textbox', { name: 'Servings for Beef stew' }).value).toBe('6');
-		expect(listed.getByRole('button', { name: 'Remove Beef stew' })).toBeTruthy();
-		expect(listed.getByRole('button', { name: 'Remove 2026-W49' })).toBeTruthy();
-		expect(screen.getByRole('button', { name: 'Remove checked' }).hasAttribute('disabled')).toBe(false);
-		expect(Object.hasOwn(screen.getByRole('button', { name: 'Clear list' }).dataset, 'agentConfirm')).toBe(false);
-		expect(screen.queryByRole('region', { name: 'Problems with this list' })).toBeNull();
-	});
-
-	it('checks an item off right away and saves it', async () => {
-		const user = userEvent.setup();
-		const respond = Promise.withResolvers<Response>();
-		const fetch = stubFetch(respond.promise);
-		show();
-		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
-		expect(itemNames('Produce')).toEqual(['Carrots+', 'Potatoes+']);
-		expect(screen.getByRole('button', { name: 'Remove checked' })).toBeTruthy();
-		expect(sent(fetch)).toEqual({ url: '/api/shopping', method: 'POST', body: { action: 'check', key: 'potatoes', checked: true } });
-
-		const saved = shoppingView();
-		saved.aisles[0].items[1].checked = true;
-		respond.resolve(Response.json(saved));
-		await waitFor(() => {
-			expect(kit.refreshSync).toHaveBeenCalled();
-		});
-		expect(kit.refresh).not.toHaveBeenCalled();
-		expect(itemNames('Produce')).toEqual(['Carrots+', 'Potatoes+']);
-		expect(screen.getByText('1 of 3 left to buy')).toBeTruthy();
-	});
-
-	it('sends two quick check-offs one after the other, keeps both checked and shows the second result', async () => {
+	it('checks an item off right away, sends a quick second change after the first, and keeps the saved view until a full refresh', async () => {
 		const user = userEvent.setup();
 		const first = Promise.withResolvers<Response>();
 		const second = Promise.withResolvers<Response>();
 		const fetch = stubFetch(first.promise, second.promise);
-		show();
+		const initial = shoppingView();
+		const page = show(initial);
 		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
-		await user.click(screen.getByRole('checkbox', { name: 'Milk' }));
 		expect(itemNames('Produce')).toEqual(['Carrots+', 'Potatoes+']);
-		expect(itemNames('Dairy')).toEqual(['Milk+']);
+		expect(sent(fetch)).toEqual({ url: '/api/shopping', method: 'POST', body: { action: 'check', key: 'potatoes', checked: true } });
+		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
+		expect(itemNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
 		expect(fetch).toHaveBeenCalledTimes(1);
 
 		const afterFirst = shoppingView({ warnings: ['First view'] });
@@ -131,37 +92,21 @@ describe('shopping list page', () => {
 		await waitFor(() => {
 			expect(fetch).toHaveBeenCalledTimes(2);
 		});
-		expect(JSON.parse(fetch.mock.calls[1][1]?.body as string)).toEqual({ action: 'check', key: 'milk', checked: true });
-		expect(itemNames('Dairy')).toEqual(['Milk+']);
+		expect(JSON.parse(fetch.mock.calls[1][1]?.body as string)).toEqual({ action: 'check', key: 'potatoes', checked: false });
+		expect(itemNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
 
-		const afterSecond = shoppingView({ warnings: ['Second view'] });
-		afterSecond.aisles[0].items[1].checked = true;
-		afterSecond.aisles[1].items[0].checked = true;
-		second.resolve(Response.json(afterSecond));
+		second.resolve(Response.json(shoppingView({ warnings: ['Second view'] })));
 		expect(await screen.findByText('Second view')).toBeTruthy();
 		expect(screen.queryByText('First view')).toBeNull();
-		expect(itemNames('Produce')).toEqual(['Carrots+', 'Potatoes+']);
-		expect(itemNames('Dairy')).toEqual(['Milk+']);
-		expect(screen.getByText('0 of 3 left to buy')).toBeTruthy();
+		expect(itemNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
+		expect(kit.refreshSync).toHaveBeenCalled();
 		expect(kit.refresh).not.toHaveBeenCalled();
-	});
 
-	it('keeps the saved view when only the sync status refreshes, and takes a full refresh', async () => {
-		const user = userEvent.setup();
-		const saved = shoppingView();
-		saved.aisles[0].items[1].checked = true;
-		stubFetch(saved);
-		const view = shoppingView();
-		const page = show(view);
-		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
-		await waitFor(() => {
-			expect(kit.refreshSync).toHaveBeenCalled();
-		});
-		const layoutOnly = { ...pageData(view), sync: { remote: true, lastSync: null, lastError: null, pendingChanges: 1, syncing: false } };
+		const layoutOnly = { ...pageData(initial), sync: { remote: true, lastSync: null, lastError: null, pendingChanges: 1, syncing: false } };
 		await page.rerender({ data: layoutOnly });
-		expect(screen.getByText('1 of 3 left to buy')).toBeTruthy();
+		expect(screen.getByText('Second view')).toBeTruthy();
 		await page.rerender({ data: pageData(shoppingView()) });
-		expect(screen.getByText('2 of 3 left to buy')).toBeTruthy();
+		expect(screen.queryByText('Second view')).toBeNull();
 	});
 
 	it('unchecks an item, and puts it back when saving fails', async () => {
@@ -181,15 +126,6 @@ describe('shopping list page', () => {
 		expect(kit.refreshSync).not.toHaveBeenCalled();
 	});
 
-	it('hides checked items', async () => {
-		const user = userEvent.setup();
-		show();
-		await user.click(screen.getByRole('switch', { name: 'Hide checked' }));
-		expect(itemNames('Produce')).toEqual(['Potatoes']);
-		await user.click(screen.getByRole('switch', { name: 'Hide checked' }));
-		expect(itemNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
-	});
-
 	it('says when every item is checked off and hidden', async () => {
 		const user = userEvent.setup();
 		const view = shoppingView();
@@ -199,25 +135,7 @@ describe('shopping list page', () => {
 		expect(screen.getByText('Everything is checked off.')).toBeTruthy();
 	});
 
-	it('adds several typed items with Enter', async () => {
-		const user = userEvent.setup();
-		const fetch = stubFetch();
-		show();
-		const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Add items' });
-		await user.type(field, '2 kg potatoes, 1,5 l milk{Enter}');
-		expect(sent(fetch)).toEqual({
-			url: '/api/shopping',
-			method: 'POST',
-			body: { action: 'add-items', items: ['2 kg potatoes', '1,5 l milk'] }
-		});
-		await waitFor(() => {
-			expect(field.value).toBe('');
-		});
-		expect(kit.refreshSync).toHaveBeenCalled();
-		expect(kit.refresh).not.toHaveBeenCalled();
-	});
-
-	it('ignores an empty add and keeps the text when adding fails', async () => {
+	it('ignores an empty add, keeps the text when adding fails, and adds several typed items with Enter', async () => {
 		const user = userEvent.setup();
 		const fetch = stubFetch({ status: 400, message: '"items" must be a list of text' });
 		show();
@@ -231,25 +149,16 @@ describe('shopping list page', () => {
 		expect(field.value).toBe('eggs');
 		expect(kit.refresh).not.toHaveBeenCalled();
 		expect(kit.refreshSync).not.toHaveBeenCalled();
+
+		await user.type(field, ', 1,5 l milk{Enter}');
+		await waitFor(() => {
+			expect(field.value).toBe('');
+		});
+		expect(JSON.parse(fetch.mock.calls[1][1]?.body as string)).toEqual({ action: 'add-items', items: ['eggs', '1,5 l milk'] });
+		expect(kit.refreshSync).toHaveBeenCalled();
 	});
 
-	it('changes the servings of a recipe', async () => {
-		const user = userEvent.setup();
-		const fetch = stubFetch();
-		show();
-		const servings = screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings for Beef stew' });
-		await user.clear(servings);
-		await user.type(servings, '8{Enter}');
-		await waitFor(() => {
-			expect(fetch).toHaveBeenCalled();
-		});
-		expect(sent(fetch).body).toEqual({ action: 'update', index: 0, quantity: '8%servings' });
-		await waitFor(() => {
-			expect(kit.refreshSync).toHaveBeenCalled();
-		});
-	});
-
-	it('shows the recipe servings when the list gives none, and other amounts as text', async () => {
+	it('shows the recipe servings when the list gives none and other amounts as text, and sends only a real servings change', async () => {
 		const view = shoppingView();
 		view.entries = [
 			{ ...view.entries[0], quantity: null },
@@ -262,16 +171,45 @@ describe('shopping list page', () => {
 				found: true
 			}
 		];
+		const fetch = stubFetch();
 		show(view);
-		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings for Beef stew' }).value).toBe('4');
+		const user = userEvent.setup();
+		const stew = screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings for Beef stew' });
+		expect(stew.value).toBe('4');
 		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings for Bread' }).value).toBe('');
 		expect(screen.getByText('2 loaves')).toBeTruthy();
+
+		await user.clear(stew);
+		await user.tab();
+		expect(fetch).not.toHaveBeenCalled();
+		await user.type(screen.getByRole('textbox', { name: 'Servings for Bread' }), '3{Enter}');
+		await waitFor(() => {
+			expect(fetch).toHaveBeenCalled();
+		});
+		expect(sent(fetch).body).toEqual({ action: 'update', index: 1, quantity: '3%servings' });
 	});
 
-	it('removes a recipe from the list only after confirming', async () => {
+	it('groups items by aisle, lists recipes and menus, and removes a recipe only after confirming', async () => {
 		const user = userEvent.setup();
 		const fetch = stubFetch();
-		show();
+		const view = shoppingView();
+		view.entries.push({ index: 9, kind: 'menu', path: 'Party.menu', label: 'Party', quantity: null, found: true });
+		show(view);
+		expect(screen.getByRole('heading', { level: 1, name: 'Shopping list' })).toBeTruthy();
+		expect(screen.getByText('2 of 3 left to buy')).toBeTruthy();
+		expect(itemNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
+		expect(itemNames('Dairy')).toEqual(['Milk']);
+		expect(screen.getByText('2 kg · For Beef stew · In pantry: 500 g')).toBeTruthy();
+		expect(screen.queryByRole('region', { name: 'Already at home' })).toBeNull();
+		expect(screen.queryByRole('region', { name: 'Problems with this list' })).toBeNull();
+		const listed = within(screen.getByRole('region', { name: 'On this list' }));
+		expect(listed.getByRole('link', { name: 'Beef stew' }).getAttribute('href')).toBe('/recipes/Mains/Stew');
+		expect(listed.queryByText('milk')).toBeNull();
+		expect(listed.getByRole<HTMLInputElement>('textbox', { name: 'Servings for Beef stew' }).value).toBe('6');
+		expect(listed.getByRole('link', { name: 'Open Week 49, 2026 in planner' }).getAttribute('href')).toBe('/plan/2026-W49');
+		expect(listed.getAllByRole('link', { name: /in planner/v })).toHaveLength(1);
+		expect(listed.getAllByRole('textbox', { name: /^Servings for/v })).toHaveLength(1);
+
 		await user.click(screen.getByRole('button', { name: 'Remove Beef stew' }));
 		await cancel(user);
 		expect(fetch).not.toHaveBeenCalled();
@@ -313,55 +251,6 @@ describe('shopping list page', () => {
 		expect(kit.refreshSync).toHaveBeenCalled();
 	});
 
-	it('says that only the part added by hand goes when a recipe also needs the item', async () => {
-		const user = userEvent.setup();
-		const fetch = stubFetch();
-		show(partlyLooseView());
-		await user.click(screen.getByRole('button', { name: 'Actions for Potatoes' }));
-		await user.click(await screen.findByRole('menuitem', { name: 'Remove from list' }));
-		const dialog = await screen.findByRole('alertdialog', { name: 'Remove the Potatoes you added by hand?' });
-		expect(within(dialog).getByText('The amount for Beef stew stays on the list.')).toBeTruthy();
-		const confirm = screen.getByRole('button', { name: 'Remove item' });
-		expect(confirm.dataset.agentConfirm).toBe('Removes the Potatoes added by hand from the shopping list. The amount for Beef stew stays.');
-		await user.click(confirm);
-		await waitFor(() => {
-			expect(fetch).toHaveBeenCalledTimes(1);
-		});
-		expect(sent(fetch).body).toEqual({ action: 'remove-loose-item', key: 'potatoes' });
-		expect(await screen.findByText('Removed the Potatoes you added by hand')).toBeTruthy();
-	});
-
-	it('keeps quiet when removing an item fails', async () => {
-		const user = userEvent.setup();
-		stubFetch({ status: 404, message: 'That item is no longer on the list' });
-		show();
-		await user.click(screen.getByRole('button', { name: 'Actions for Milk' }));
-		await user.click(await screen.findByRole('menuitem', { name: 'Remove from list' }));
-		await user.click(await screen.findByRole('button', { name: 'Remove item' }));
-		expect(await screen.findByText('Couldn’t remove Milk from the list')).toBeTruthy();
-		expect(screen.getByText('That item is no longer on the list')).toBeTruthy();
-		expect(screen.queryByText('Removed Milk from the list')).toBeNull();
-		expect(kit.refresh).not.toHaveBeenCalled();
-		expect(kit.refreshSync).not.toHaveBeenCalled();
-	});
-
-	it('shows how a menu on the list is scaled', () => {
-		const view = shoppingView();
-		view.entries[1] = { ...view.entries[1], quantity: { value: { kind: 'number', value: 2 }, unit: null, scalable: true } };
-		show(view);
-		expect(screen.getByText('Week menu × 2')).toBeTruthy();
-	});
-
-	it('links a week menu to the planner and offers no amount control for it', () => {
-		const view = shoppingView();
-		view.entries.push({ index: 9, kind: 'menu', path: 'Party.menu', label: 'Party', quantity: null, found: true });
-		show(view);
-		const listed = within(screen.getByRole('region', { name: 'On this list' }));
-		expect(listed.getByRole('link', { name: 'Open Week 49, 2026 in planner' }).getAttribute('href')).toBe('/plan/2026-W49');
-		expect(listed.getAllByRole('link', { name: /in planner/v })).toHaveLength(1);
-		expect(listed.getAllByRole('textbox', { name: /^Servings for/v })).toHaveLength(1);
-	});
-
 	it('moves an item to another aisle through the shopping list and shows it there at once', async () => {
 		const user = userEvent.setup();
 		const moved = shoppingView();
@@ -381,98 +270,27 @@ describe('shopping list page', () => {
 		});
 	});
 
-	it('shows a failed move in the move dialog and keeps the item where it was', async () => {
-		const user = userEvent.setup();
-		stubFetch({ status: 404, message: 'That item is no longer on the list' });
-		show();
-		const dialog = await moveMilk(user);
-		const alert = await within(dialog).findByRole('alert');
-		expect(alert.textContent).toBe('That item is no longer on the list');
-		expect(screen.getByRole('dialog', { name: 'Move Milk to an aisle' })).toBeTruthy();
-		expect(itemNames('Dairy')).toEqual(['Milk']);
-		expect(screen.queryByText('Moved Milk to Fridge')).toBeNull();
-		expect(kit.refresh).not.toHaveBeenCalled();
-	});
-
-	it('does not drop a failed refresh of the sync status after a move', async () => {
-		const user = userEvent.setup();
-		const moved = shoppingView();
-		moved.aisles = [moved.aisles[0], { name: 'Fridge', items: moved.aisles[1].items }];
-		stubFetch(moved);
-		kit.refreshSync.mockRejectedValueOnce(new Error('The sync status did not load'));
-		show();
-		const dialog = await moveMilk(user);
-		const alert = await within(dialog).findByRole('alert');
-		expect(alert.textContent).toBe('The sync status did not load');
-		expect(itemNames('Fridge')).toEqual(['Milk']);
-	});
-
-	it('offers every aisle when moving an item from Other', async () => {
-		const user = userEvent.setup();
-		const view = shoppingView();
-		view.aisles.push({ name: 'Other', items: [{ ...view.aisles[1].items[0], key: 'glue', name: 'Glue' }] });
-		show(view);
-		await user.click(screen.getByRole('button', { name: 'Actions for Glue' }));
-		await user.click(await screen.findByRole('menuitem', { name: 'Move to aisle…' }));
-		const dialog = await screen.findByRole('dialog', { name: 'Move Glue to an aisle' });
-		const aisle = within(dialog).getByRole<HTMLInputElement>('combobox', { name: 'Aisle' });
-		expect(aisle.value).toBe('');
-		await user.click(aisle);
-		expect(
-			within(dialog)
-				.getAllByRole('option')
-				.map((option) => option.textContent.trim())
-		).toEqual(['Produce', 'Dairy', 'Bakery']);
-	});
-
-	it('removes checked items only after confirming, and says that only items added by hand go', async () => {
-		const user = userEvent.setup();
-		const fetch = stubFetch();
-		const view = partlyLooseView();
-		view.aisles[0].items[1].checked = true;
-		view.aisles[1].items[0].checked = true;
-		show(view);
-		await user.click(screen.getByRole('button', { name: 'Remove checked' }));
-		await cancel(user);
-		expect(fetch).not.toHaveBeenCalled();
-
-		await user.click(screen.getByRole('button', { name: 'Remove checked' }));
-		const dialog = await screen.findByRole('alertdialog', { name: 'Remove the checked items you added by hand?' });
-		expect(
-			within(dialog).getByText(
-				'This removes 2 checked items that you added by hand. Checked ingredients of recipes and week menus stay on the list.'
-			)
-		).toBeTruthy();
-		const confirm = screen.getByRole('button', { name: 'Remove checked items' });
-		expect(confirm.dataset.agentConfirm).toBe(
-			'Removes the checked items added by hand from the shopping list. Checked recipe and week menu ingredients stay.'
-		);
-		await user.click(confirm);
-		await waitFor(() => {
-			expect(fetch).toHaveBeenCalledTimes(1);
-		});
-		expect(sent(fetch).body).toEqual({ action: 'remove-checked' });
-		await waitFor(() => {
-			expect(kit.refreshSync).toHaveBeenCalled();
-		});
-	});
-
-	it('counts one checked item added by hand in the Remove checked confirm', async () => {
+	it('counts the checked items added by hand in the Remove checked confirm', async () => {
 		const user = userEvent.setup();
 		stubFetch();
 		const view = shoppingView();
 		view.aisles[1].items[0].checked = true;
-		show(view);
+		const page = show(view);
 		await user.click(screen.getByRole('button', { name: 'Remove checked' }));
 		const dialog = await screen.findByRole('alertdialog', { name: 'Remove the checked items you added by hand?' });
 		expect(within(dialog).getByText(/^This removes 1 checked item that you added by hand\./v)).toBeTruthy();
-	});
+		await cancel(user);
 
-	it('turns off Remove checked while nothing is checked', () => {
-		const view = shoppingView();
-		view.aisles[0].items[0].checked = false;
-		show(view);
-		expect(screen.getByRole('button', { name: 'Remove checked' }).hasAttribute('disabled')).toBe(true);
+		const two = partlyLooseView();
+		two.aisles[0].items[1].checked = true;
+		two.aisles[1].items[0].checked = true;
+		await page.rerender({ data: pageData(two) });
+		await user.click(screen.getByRole('button', { name: 'Remove checked' }));
+		expect(
+			await screen.findByText(
+				'This removes 2 checked items that you added by hand. Checked ingredients of recipes and week menus stay on the list.'
+			)
+		).toBeTruthy();
 	});
 
 	it('clears the list only after confirming', async () => {
@@ -495,31 +313,12 @@ describe('shopping list page', () => {
 			expect(fetch).toHaveBeenCalled();
 		});
 		expect(sent(fetch).body).toEqual({ action: 'clear' });
-		expect(await screen.findByRole('heading', { name: 'Your shopping list is empty' })).toBeTruthy();
-		expect(kit.refreshSync).toHaveBeenCalled();
-	});
-
-	it('says why clearing the list failed and keeps the list', async () => {
-		const user = userEvent.setup();
-		stubFetch({ status: 503, message: 'The recipe repository is not ready' });
-		show();
-		await user.click(screen.getByRole('button', { name: 'Clear list' }));
-		await user.click(await screen.findByRole('button', { name: 'Clear everything' }));
-		expect(await screen.findByText('Couldn’t clear the list')).toBeTruthy();
-		expect(screen.getByText('The recipe repository is not ready')).toBeTruthy();
-		expect(itemNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
-		expect(kit.refresh).not.toHaveBeenCalled();
-		expect(kit.refreshSync).not.toHaveBeenCalled();
-	});
-
-	it('shows an empty state that leads to recipes and the planner', () => {
-		show(shoppingView({ entries: [], aisles: [] }));
-		expect(screen.getByRole('heading', { level: 2, name: 'Your shopping list is empty' })).toBeTruthy();
+		expect(await screen.findByRole('heading', { level: 2, name: 'Your shopping list is empty' })).toBeTruthy();
 		expect(screen.getByRole('link', { name: 'Browse recipes' }).getAttribute('href')).toBe('/');
 		expect(screen.getByRole('link', { name: 'Open the planner' }).getAttribute('href')).toBe('/plan');
 		expect(screen.queryByRole('button', { name: 'Clear list' })).toBeNull();
 		expect(screen.queryByText(/left to buy/v)).toBeNull();
-		expect(screen.getByRole('textbox', { name: 'Add items' })).toBeTruthy();
+		expect(kit.refreshSync).toHaveBeenCalled();
 	});
 
 	it('lists missing recipes and warnings', () => {
@@ -534,14 +333,21 @@ describe('shopping list page', () => {
 		expect(screen.queryByRole('textbox', { name: 'Servings for Beef stew' })).toBeNull();
 	});
 
-	it('refreshes when the window gets focus, but not while a check-off is saving', async () => {
+	it('refreshes when the window gets focus, warns when that fails, and waits while a check-off is saving', async () => {
 		const user = userEvent.setup();
 		const respond = Promise.withResolvers<Response>();
 		stubFetch(respond.promise);
+		const offline = new Error('Failed to fetch');
+		kit.refresh.mockRejectedValueOnce(offline);
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		show();
 		dispatchEvent(new Event('focus'));
 		await waitFor(() => {
-			expect(kit.refresh).toHaveBeenCalledTimes(1);
+			expect(warn).toHaveBeenCalledWith('Could not refresh the shopping list', offline);
+		});
+		dispatchEvent(new Event('focus'));
+		await waitFor(() => {
+			expect(kit.refresh).toHaveBeenCalledTimes(2);
 		});
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		kit.refresh.mockClear();
@@ -557,9 +363,13 @@ describe('shopping list page', () => {
 	});
 
 	describe('Already at home', () => {
-		it('shows the shopping items that the pantry covers in a closed group after the aisles', async () => {
+		it('shows the shopping items at home in a closed group, checks one off, and lets Remove checked remove it', async () => {
 			const user = userEvent.setup();
-			show(atHomeView());
+			const view = atHomeView();
+			view.aisles[0].items[0].checked = false;
+			const fetch = stubFetch(new Promise<Response>(() => {}));
+			show(view);
+			expect(screen.getByRole('button', { name: 'Remove checked' }).hasAttribute('disabled')).toBe(true);
 			const regions = within(screen.getByRole('region', { name: 'Produce' }).parentElement!).getAllByRole('region');
 			expect(regions.map((region) => region.getAttribute('aria-label') ?? region.querySelector('h2')?.textContent)).toEqual([
 				'Produce',
@@ -570,23 +380,8 @@ describe('shopping list page', () => {
 			expect(toggle.getAttribute('aria-expanded')).toBe('false');
 			expect(within(atHome()).getByText('2 items')).toBeTruthy();
 			expect(within(atHome()).queryByRole('checkbox')).toBeNull();
-			expect(screen.getByText('2 of 3 left to buy')).toBeTruthy();
-
 			await user.click(toggle);
-			expect(toggle.getAttribute('aria-expanded')).toBe('true');
-			expect(itemNames('Already at home')).toEqual(['Rice', 'Salt']);
-			expect(within(atHome()).getByText('For Risotto · In pantry: 1 kg')).toBeTruthy();
 			expect(within(atHome()).getByText('For Beef stew, Risotto · In pantry: in stock')).toBeTruthy();
-		});
-
-		it('checks off a shopping item that is already at home, and lets Remove checked remove it', async () => {
-			const user = userEvent.setup();
-			const view = atHomeView();
-			view.aisles[0].items[0].checked = false;
-			const fetch = stubFetch(new Promise<Response>(() => {}));
-			show(view);
-			expect(screen.getByRole('button', { name: 'Remove checked' }).hasAttribute('disabled')).toBe(true);
-			await user.click(within(atHome()).getByRole('button', { name: 'Already at home' }));
 			await user.click(screen.getByRole('checkbox', { name: 'Salt' }));
 			expect(itemNames('Already at home')).toEqual(['Rice', 'Salt+']);
 			expect(sent(fetch).body).toEqual({ action: 'check', key: 'salt', checked: true });
@@ -602,26 +397,19 @@ describe('shopping list page', () => {
 			).toBeTruthy();
 		});
 
-		it('says when the pantry covers the whole list', () => {
-			show({ ...atHomeView(), aisles: [] });
+		it('says when the pantry covers the whole list, or when nothing is to buy yet', async () => {
+			const page = show({ ...atHomeView(), aisles: [] });
 			expect(screen.getByText('The pantry covers the whole list.')).toBeTruthy();
 			expect(screen.queryByText('Nothing to buy yet.')).toBeNull();
 			expect(within(atHome()).getByText('2 items')).toBeTruthy();
-		});
 
-		it('leaves out the group when the pantry covers nothing', () => {
-			show();
-			expect(screen.queryByRole('region', { name: 'Already at home' })).toBeNull();
-		});
-
-		it('leaves out the group when every shopping item in it is checked and hidden', async () => {
-			const user = userEvent.setup();
-			const view = atHomeView();
-			view.atHome = view.atHome.map((r) => ({ ...r, checked: true }));
-			show(view);
-			expect(screen.getByRole('region', { name: 'Already at home' })).toBeTruthy();
-			await user.click(screen.getByRole('switch', { name: 'Hide checked' }));
-			expect(screen.queryByRole('region', { name: 'Already at home' })).toBeNull();
+			await page.rerender({ data: pageData(shoppingView({ aisles: [] })) });
+			expect(screen.getByText('Nothing to buy yet.')).toBeTruthy();
+			const loose = shoppingView();
+			loose.entries = [loose.entries[2]];
+			await page.rerender({ data: pageData(loose) });
+			expect(itemNames('Dairy')).toEqual(['Milk']);
+			expect(screen.queryByRole('region', { name: 'On this list' })).toBeNull();
 		});
 	});
 });

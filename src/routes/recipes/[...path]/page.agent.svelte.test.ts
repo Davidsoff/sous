@@ -1,4 +1,4 @@
-import { render, waitFor } from '@testing-library/svelte';
+import { render, screen, waitFor } from '@testing-library/svelte';
 import { createAgent } from '@ui-sdk/svelte/agent';
 import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
@@ -83,6 +83,8 @@ test('an agent can scale the recipe and add it to the shopping list', async () =
 		action: 'add-recipes',
 		recipes: [{ path: 'Pancakes', quantity: '6%servings' }]
 	});
+	expect(await screen.findByText('Added Pancakes to the shopping list')).toBeTruthy();
+	expect(screen.getByRole('link', { name: 'Open shopping list' }).getAttribute('href')).toBe('/shopping');
 });
 
 test('an agent needs a person to delete the recipe', async () => {
@@ -108,4 +110,5 @@ test('an agent needs a person to delete the recipe', async () => {
 		expect(kit.navigate).toHaveBeenCalledWith('/');
 	});
 	expect(fetch).toHaveBeenCalledWith('/api/recipes/Pancakes', expect.objectContaining({ method: 'DELETE' }));
+	expect(await screen.findByText('Deleted Pancakes')).toBeTruthy();
 });
