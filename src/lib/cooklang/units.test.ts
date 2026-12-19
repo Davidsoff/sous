@@ -28,6 +28,9 @@ describe('findUnit / unitKey', () => {
 		expect(findUnit(null)).toBeNull();
 		expect(findUnit(undefined)).toBeNull();
 		expect(findUnit('')).toBeNull();
+		// Names of object members are not units.
+		expect(findUnit('toString')).toBeNull();
+		expect(unitKey('constructor')).toBe('unit:constructor');
 		expect(unitKey('g')).toBe('dim:mass');
 		expect(unitKey(' KG ')).toBe('dim:mass');
 		expect(unitKey('cups')).toBe('dim:volume');
