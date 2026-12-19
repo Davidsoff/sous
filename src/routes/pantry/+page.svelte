@@ -67,7 +67,7 @@
 
 	function run(action: string, item: PantryItem) {
 		if (action === 'edit') openEditor(item);
-		else if (action === 'delete') inBackground(remove(item), `Couldn’t remove ${item.name}`);
+		else inBackground(remove(item), `Couldn’t remove ${item.name}`);
 	}
 </script>
 
