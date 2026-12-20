@@ -41,4 +41,4 @@ Used by `/wayfinder`.
 
 ## Sync
 
-See "Git and beads" in `CLAUDE.md`.
+See "Git and beads" in `AGENTS.md`.

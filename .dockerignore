@@ -9,6 +9,7 @@ build
 .beads
 .dolt
 *.gate.lock*
+.agents
 .claude
 .vscode
 reports

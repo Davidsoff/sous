@@ -332,7 +332,7 @@ AUTH_MODE=none RECIPES_DIR=$(mktemp -d) ORIGIN=http://localhost:3000 node build
 ```
 
 The code conventions (Svelte 5 runes, `#lib/...` imports, ui-sdk components, test layout) are in
-[`CLAUDE.md`](CLAUDE.md) and the documents that it names in "Task docs".
+[`AGENTS.md`](AGENTS.md) and the documents that it names in "Task docs".
 
 ## Testing
 

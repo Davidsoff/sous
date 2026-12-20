@@ -6,14 +6,14 @@ Run `bd prime` again after a compaction or a clear. The SessionStart hook runs i
 
 - Track all work in beads. Create the bead before you write code, and claim it when you start.
 - Keep persistent knowledge with `bd remember "insight"`. Search it with `bd memories <keyword>`.
-- Git authority is in `CLAUDE.md`, section "Git and beads". That section is the only source for commits, pushes and the sync of beads.
+- Git authority is in `AGENTS.md`, section "Git and beads". That section is the only source for commits, pushes and the sync of beads.
 
 ## Session close
 
 1. Close the finished beads: `bd close <id> ... --reason "<result>"`.
 2. File a bead for each piece of work that remains.
-3. Run the checks that `CLAUDE.md` asks for before handoff.
-4. Handle git as "Git and beads" in `CLAUDE.md` says. Include `.beads/issues.jsonl` in a commit.
+3. Run the checks that `AGENTS.md` asks for before handoff.
+4. Handle git as "Git and beads" in `AGENTS.md` says. Include `.beads/issues.jsonl` in a commit.
 5. Hand off: the changes, the validation, the bead status and any step that failed.
 
 ## Commands

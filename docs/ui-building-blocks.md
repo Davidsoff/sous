@@ -11,7 +11,7 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
 
 ## ui-sdk
 
-- Follow the ui-sdk skill (`.claude/skills/ui-sdk/SKILL.md` and its `references/`) and `node_modules/@ui-sdk/svelte/docs/llms.txt`.
+- Follow the ui-sdk skill (`.agents/skills/ui-sdk/SKILL.md` and its `references/`) and `node_modules/@ui-sdk/svelte/docs/llms.txt`.
 - Import each component from its own entry (`@ui-sdk/svelte/button`).
 - Make every control a ui-sdk part. Use `Button`, never a bare `<button>` or `<input>`.
 - Build forms with `Field` + `FieldLabel` + `Input`/`Textarea`/`Select`.

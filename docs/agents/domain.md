@@ -21,7 +21,7 @@ If a file does not exist, continue and say nothing about it. Do not suggest that
 
 ## Use the words of the glossary
 
-When your output names a domain concept, use the term from `GLOSSARY.md`. This applies to a bead title, a refactor proposal, a hypothesis and a test name. Do not use a synonym that the glossary tells you not to use. `CLAUDE.md` also fixes some terms, for example "recipe repository".
+When your output names a domain concept, use the term from `GLOSSARY.md`. This applies to a bead title, a refactor proposal, a hypothesis and a test name. Do not use a synonym that the glossary tells you not to use. `AGENTS.md` also fixes some terms, for example "recipe repository".
 
 For names in code, also read "Names" in `CODING_STANDARDS.md`.
 

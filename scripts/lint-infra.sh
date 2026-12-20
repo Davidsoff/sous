@@ -43,7 +43,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 # Skip the skills that the skills CLI installs (skills-lock.json).
-mapfile -t shell_files < <(git ls-files --cached --others --exclude-standard -- '*.sh' | grep -v '^\.claude/skills/')
+mapfile -t shell_files < <(git ls-files --cached --others --exclude-standard -- '*.sh' | grep -v '^\.agents/skills/')
 
 names=()
 results=()

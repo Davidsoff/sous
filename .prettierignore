@@ -7,7 +7,7 @@ reports/
 .beads/*
 !.beads/PRIME.md
 # Skills installed with the skills CLI (skills-lock.json)
-.claude/skills/*
+.agents/skills/*
 package-lock.json
 skills-lock.json
 static/

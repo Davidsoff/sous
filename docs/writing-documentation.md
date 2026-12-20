@@ -1,6 +1,6 @@
 # Writing documentation
 
-Write all documentation about 80% of the way to ASD-STE100 Simplified Technical English (STE). This applies to current and future documentation: `README.md`, `CLAUDE.md`, `AGENTS.md`, `deploy/**/*.md`, other Markdown docs, and the descriptions in beads issues. Code comments follow the same rules when they are full sentences. It does not apply to UI text, commit messages or vendored files (`.claude/skills/ui-sdk/`, `node_modules/`, generated `.beads/README.md`).
+Write all documentation about 80% of the way to ASD-STE100 Simplified Technical English (STE). This applies to current and future documentation: `README.md`, `AGENTS.md`, `deploy/**/*.md`, other Markdown docs, and the descriptions in beads issues. Code comments follow the same rules when they are full sentences. It does not apply to UI text, commit messages or vendored files (`.agents/skills/ui-sdk/`, `node_modules/`, generated `.beads/README.md`).
 
 "80% of the way" means: obey the core STE writing rules below. Use the STE approved words where a common word does the job. Technical names and terms (API, commit, container, repository, Cooklang, ingress) are permitted. Do not make a sentence less clear only to use an approved word.
 
