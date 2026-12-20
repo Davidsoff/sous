@@ -14,7 +14,7 @@
 		".stryker-tmp*",
 		".tools/",
 		".beads/!(PRIME.md)",
-		".claude/skills/**",
+		".agents/skills/**",
 		"package-lock.json",
 		"skills-lock.json",
 		"static/",

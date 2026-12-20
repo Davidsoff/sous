@@ -12,7 +12,7 @@ chmod 700 .beads >&2 || true
 git config --get beads.role >/dev/null || git config beads.role maintainer >&2 || true
 
 # A fresh clone has no database. bd bootstrap makes it from .beads/issues.jsonl and adds a Dolt remote.
-# Beads travel only in .beads/issues.jsonl (CLAUDE.md, "Git and beads"), so remove that remote.
+# Beads travel only in .beads/issues.jsonl (AGENTS.md, "Git and beads"), so remove that remote.
 fresh_clone='"action": *"jsonl-import"'
 if [[ "$(bd bootstrap --dry-run --json 2>/dev/null)" =~ $fresh_clone ]]; then
 	if bd bootstrap --yes >&2; then

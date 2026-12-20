@@ -7,7 +7,7 @@
 		"^\\.stryker-tmp",
 		"^\\.tools/",
 		"^\\.beads/",
-		"^\\.claude/skills/([^b]|b[^e]|be[^a])",
+		"^\\.agents/skills/([^b]|b[^e]|be[^a])",
 		"^package-lock\\.json$",
 		"^skills-lock\\.json$",
 		"^tools/requirements\\.txt$",

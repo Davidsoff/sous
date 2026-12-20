@@ -7,7 +7,7 @@ This file holds the review rules of Sous. Each rule is a judgement call that no 
 - Apply every rule to the lines that the change adds or changes.
 - Cite a finding by the section and the heading of its rule, for example "Tests: Test each module through its interface".
 - A rule in this file wins over the smell baseline of the code-review skill.
-- Also check the change against the conventions in `CLAUDE.md` and its task docs that no tool enforces. Examples: specific error text, no swallowed errors, privacy, the `ConfirmDialog` wording, a `Menu` for each row, runes only.
+- Also check the change against the conventions in `AGENTS.md` and its task docs that no tool enforces. Examples: specific error text, no swallowed errors, privacy, the `ConfirmDialog` wording, a `Menu` for each row, runes only.
 - Do not report a convention that a tool enforces: ESLint, dependency-cruiser, knip, the type check, the coverage thresholds or Stryker. Leave those findings to the tools.
 
 To add a rule, put it in the section for its topic. Give it a heading that says the rule as a command. Write the rule, the findings to report, the limits and the reason. Write in the STE style of `docs/writing-documentation.md`. If a tool can check the rule, add the check instead of a rule.

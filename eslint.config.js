@@ -23,7 +23,7 @@ export default defineConfig(
 		'.stryker-tmp*',
 		'.tools/',
 		'static/',
-		'.claude/skills/',
+		'.agents/skills/',
 		'.beads/',
 		'node_modules/'
 	]),
@@ -70,7 +70,7 @@ export default defineConfig(
 		files: sourceFiles,
 		plugins: { sous },
 		rules: {
-			// CLAUDE.md conventions.
+			// AGENTS.md conventions.
 			'svelte/require-each-key': 'error',
 			'svelte/no-at-html-tags': 'error',
 			'svelte/block-lang': ['error', { enforceScriptPresent: false, script: ['ts'], style: [null] }],
@@ -172,7 +172,7 @@ export default defineConfig(
 			'no-useless-escape': ['error', { allowRegexCharacters: ['&'] }],
 			// @typescript-eslint/no-deprecated reports the same uses with the TypeScript message.
 			'sonarjs/deprecation': 'off',
-			// `void task` hid failures (CLAUDE.md: never swallow errors silently). Handle the error or give a reason.
+			// `void task` hid failures (AGENTS.md: never swallow errors silently). Handle the error or give a reason.
 			'@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }]
 		}
 	},

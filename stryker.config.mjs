@@ -30,7 +30,7 @@ export default {
 		'!src/routes/**/fixtures.ts'
 	],
 	// The Python venv in .tools has links that the sandbox copy cannot follow.
-	ignorePatterns: ['/.tools', '/.beads', '/.claude'],
+	ignorePatterns: ['/.tools', '/.beads', '/.agents', '/.claude'],
 	coverageAnalysis: 'perTest',
 	ignoreStatic: true,
 	incremental: true,
