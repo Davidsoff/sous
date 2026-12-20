@@ -1,4 +1,6 @@
-import type { ESLint, Rule } from 'eslint';
+import { AST_NODE_TYPES, ASTUtils, ESLintUtils, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import type { Rule } from 'eslint';
+import ts from 'typescript';
 
 // The coverage provider reads these hints (tooling/coverage-ignore-hints.test.ts).
 const HINT = /(?:istanbul|[cv]8|node:coverage)\s+ignore(?:\s+\w+)?/v;
@@ -26,4 +28,90 @@ const coverageIgnoreReason: Rule.RuleModule = {
 	}
 };
 
-export const plugin: ESLint.Plugin = { rules: { 'coverage-ignore-reason': coverageIgnoreReason } };
+// A key of a literal type names a known property. A key of type string can also name a member of Object.prototype.
+function isOpenString(type: ts.Type) {
+	return (type.isUnion() ? type.types : [type]).some((part) => (part.flags & ts.TypeFlags.StringLike) !== 0 && !part.isStringLiteral());
+}
+
+// The test that must be true before the code runs the child of this parent.
+function guardOf(parent: TSESTree.Node, child: TSESTree.Node) {
+	if ((parent.type === AST_NODE_TYPES.ConditionalExpression || parent.type === AST_NODE_TYPES.IfStatement) && parent.consequent === child)
+		return parent.test;
+	if (parent.type === AST_NODE_TYPES.LogicalExpression && parent.operator === '&&' && parent.right === child) return parent.left;
+	return null;
+}
+
+// `Object.name` or `Object['name']`.
+function isObjectMember(node: TSESTree.Node, name: string) {
+	return (
+		node.type === AST_NODE_TYPES.MemberExpression &&
+		node.object.type === AST_NODE_TYPES.Identifier &&
+		node.object.name === 'Object' &&
+		ASTUtils.getPropertyName(node) === name
+	);
+}
+
+// `Object.create(null)`, also inside `as`.
+function isNullPrototype(node: TSESTree.Expression) {
+	const call = node.type === AST_NODE_TYPES.TSAsExpression ? node.expression : node;
+	const prototype = (call.type === AST_NODE_TYPES.CallExpression && isObjectMember(call.callee, 'create') ? call.arguments : []).at(0);
+	return prototype?.type === AST_NODE_TYPES.Literal && prototype.raw === 'null';
+}
+
+function isWrite(node: TSESTree.MemberExpression) {
+	return node.parent.type === AST_NODE_TYPES.AssignmentExpression && node.parent.operator === '=' && node.parent.left === node;
+}
+
+const noPlainObjectLookup: TSESLint.RuleModule<'prototypeLookup'> = {
+	meta: {
+		type: 'problem',
+		docs: { description: 'Disallow a lookup by a string key on an object that has Object.prototype as its prototype.' },
+		messages: {
+			prototypeLookup:
+				'A lookup by a string key on a plain object also finds the members of Object.prototype, for example "toString". Use a Map, or check the key with Object.hasOwn.'
+		},
+		schema: []
+	},
+	create(context) {
+		const { sourceCode } = context;
+		const services = ESLintUtils.getParserServices(context);
+		const checker = services.program.getTypeChecker();
+		// The type of Object.create(null) is any, so a declaration gives it the type of a plain object.
+		const hasNullPrototype = ({ object }: TSESTree.MemberExpression) => {
+			const variable = object.type === AST_NODE_TYPES.Identifier ? ASTUtils.findVariable(sourceCode.getScope(object), object) : null;
+			const definition = variable?.defs[0]?.node;
+			return definition?.type === AST_NODE_TYPES.VariableDeclarator && definition.init !== null && isNullPrototype(definition.init);
+		};
+		// Two expressions are the same when their tokens are the same, whatever the spaces, comments and line breaks.
+		const tokens = (node: TSESTree.Node) => sourceCode.getTokens(node).map((token) => token.value);
+		const isSame = (a: TSESTree.Node, b: TSESTree.Node) => tokens(a).join(' ') === tokens(b).join(' ');
+		// `Object.hasOwn(object, key)` for the object and the key of the lookup.
+		const isHasOwn = (test: TSESTree.Expression, { object, property }: TSESTree.MemberExpression) => {
+			const guardArguments = test.type === AST_NODE_TYPES.CallExpression && isObjectMember(test.callee, 'hasOwn') ? test.arguments : [];
+			const [target, key] = [guardArguments.at(0), guardArguments.at(1)];
+			return target !== undefined && key !== undefined && isSame(target, object) && isSame(key, property);
+		};
+		const isGuarded = (node: TSESTree.MemberExpression) => {
+			let child: TSESTree.Node = node;
+			for (const parent of sourceCode.getAncestors(node).toReversed()) {
+				const test = guardOf(parent, child);
+				if (test !== null && isHasOwn(test, node)) return true;
+				child = parent;
+			}
+			return false;
+		};
+		return {
+			'MemberExpression[computed=true]'(node: TSESTree.MemberExpression) {
+				const objectType = checker.getApparentType(services.getTypeAtLocation(node.object));
+				const isPlainLookup = objectType.getStringIndexType() !== undefined && isOpenString(services.getTypeAtLocation(node.property));
+				if (isPlainLookup && !isWrite(node) && !hasNullPrototype(node) && !isGuarded(node))
+					context.report({ node, messageId: 'prototypeLookup' });
+			}
+		};
+	}
+};
+
+// The typescript-eslint plugin type accepts the rules of ESLint and of typescript-eslint.
+export const plugin: TSESLint.FlatConfig.Plugin = {
+	rules: { 'coverage-ignore-reason': coverageIgnoreReason, 'no-plain-object-lookup': noPlainObjectLookup }
+};

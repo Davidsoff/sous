@@ -1,27 +1,14 @@
 import { render, screen, within } from '@testing-library/svelte';
 import { createAgent } from '@ui-sdk/svelte/agent';
 import { createRawSnippet } from 'svelte';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import AppShell from './AppShell.svelte';
+import { recordFollowedLinks } from '../../test/follow';
 
 const agent = createAgent();
 const children = createRawSnippet(() => ({ render: () => '<p>Page content</p>' }));
 
-// jsdom can't navigate, so record where a followed link would go instead.
-let followed: string[] = [];
-function follow(event: MouseEvent) {
-	const link = (event.target as Element).closest('a');
-	if (!link) return;
-	event.preventDefault();
-	followed.push(link.getAttribute('href') ?? '');
-}
-beforeEach(() => {
-	followed = [];
-	document.addEventListener('click', follow);
-});
-afterEach(() => {
-	document.removeEventListener('click', follow);
-});
+const followed = recordFollowedLinks();
 
 test('an agent can read the navigation and go to another section', async () => {
 	const view = render(AppShell, {

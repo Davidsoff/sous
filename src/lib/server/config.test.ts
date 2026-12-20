@@ -149,7 +149,7 @@ describe('secrets from files', () => {
 			['both', ' x ', 'x'],
 			['lead', '\n\t x', 'x'],
 			['multi', '\na\nb\n', 'a\nb']
-		];
+		] as const;
 		for (const [name, content, value] of files) expect(apiKey({ LLM_API_KEY_FILE: file(`key-${name}`, content) }), name).toBe(value);
 
 		const missing = path.join(directory, 'key-missing');

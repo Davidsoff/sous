@@ -124,13 +124,17 @@ for (const [definition, aliases] of definitions) {
 }
 
 // Case matters only where cooks use it to tell units apart: `t`/`T` and `C`.
-const caseSensitive: Record<string, string> = { t: 'tsp', T: 'tbsp', C: '°C' };
+const caseSensitive = new Map([
+	['t', 'tsp'],
+	['T', 'tbsp'],
+	['C', '°C']
+]);
 
 export function findUnit(unit: string | null | undefined): UnitDefinition | null {
 	if (!unit) return null;
 	const trimmed = unit.trim();
-	const exact = caseSensitive[trimmed];
-	return exact ? (byId.get(exact) ?? null) : (byAlias.get(trimmed.toLowerCase()) ?? null);
+	const exact = caseSensitive.get(trimmed);
+	return (exact === undefined ? byAlias.get(trimmed.toLowerCase()) : byId.get(exact)) ?? null;
 }
 
 // Amounts with the same key can be compared: a known unit gives its dimension, any other unit its own text.

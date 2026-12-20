@@ -55,7 +55,7 @@ function show() {
 	render(Page, { data, params: { path: 'Pancakes' }, form: undefined });
 }
 
-test('an agent can scale the recipe and add it to the shopping list', async () => {
+test('an agent can scale the recipe and add it to the shopping list and the plan', async () => {
 	const fetch = vi.fn(async () => Response.json({}));
 	vi.stubGlobal('fetch', fetch);
 	show();
@@ -85,6 +85,22 @@ test('an agent can scale the recipe and add it to the shopping list', async () =
 	});
 	expect(await screen.findByText('Added Pancakes to the shopping list')).toBeTruthy();
 	expect(screen.getByRole('link', { name: 'Open shopping list' }).getAttribute('href')).toBe('/shopping');
+
+	const planned = await agent.act({
+		steps: [
+			{ ref: 'Add to plan', action: 'press' },
+			{ ref: 'Plan Pancakes', action: 'press', args: ['Plan meal'] }
+		]
+	});
+	expect(planned.ok, planned.error?.message).toBe(true);
+	await waitFor(() => {
+		expect(fetch).toHaveBeenCalledTimes(2);
+	});
+	expect(JSON.parse((fetch.mock.calls[1] as unknown as [string, { body: string }])[1].body)).toMatchObject({
+		action: 'add',
+		path: 'Pancakes',
+		quantity: '6%servings'
+	});
 });
 
 test('an agent needs a person to delete the recipe', async () => {

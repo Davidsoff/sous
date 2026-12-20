@@ -47,7 +47,7 @@ export default defineConfig(
 			globals: { ...globals.browser, ...globals.node },
 			parserOptions: {
 				projectService: {
-					allowDefaultProject: ['*.js', '*.mjs', '*.cjs', '.*.cjs', 'scripts/*.mjs'],
+					allowDefaultProject: ['*.js', '*.mjs', '*.cjs', '.*.cjs', '.*.mjs', 'scripts/*.mjs'],
 					// The default of 8 is too low for the root configs and scripts/*.mjs together.
 					maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 16
 				},
@@ -101,6 +101,8 @@ export default defineConfig(
 			'@eslint-community/eslint-comments/require-description': 'error',
 			// A coverage ignore hint needs a reason, as a disable comment does: "v8 ignore next -- reason".
 			'sous/coverage-ignore-reason': 'error',
+			// A string-key lookup on a plain object finds Object.prototype members ("toString"), a bug in the sous-r0u work.
+			'sous/no-plain-object-lookup': 'error',
 
 			// Framework and API contracts.
 			// SvelteKit route files start with "+" (+page.svelte, +layout.server.ts).
@@ -173,7 +175,11 @@ export default defineConfig(
 			// @typescript-eslint/no-deprecated reports the same uses with the TypeScript message.
 			'sonarjs/deprecation': 'off',
 			// `void task` hid failures (AGENTS.md: never swallow errors silently). Handle the error or give a reason.
-			'@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }]
+			'@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }],
+			// npm run check:strict sets noPropertyAccessFromIndexSignature, so an index signature needs brackets (dataset['tone']).
+			'@typescript-eslint/dot-notation': ['error', { allowIndexSignaturePropertyAccess: true }],
+			// npm run check:strict sets exactOptionalPropertyTypes, so `name?: T | undefined` also accepts an explicit undefined.
+			'sonarjs/no-redundant-optional': 'off'
 		}
 	},
 	{

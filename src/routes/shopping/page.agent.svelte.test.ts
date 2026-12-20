@@ -13,7 +13,7 @@ afterEach(() => {
 	toast.dismiss();
 });
 
-function bodyOf(call: [string, RequestInit?]): unknown {
+function bodyOf(call: [string, (RequestInit | undefined)?]): unknown {
 	const body = call[1]?.body;
 	return JSON.parse(typeof body === 'string' ? body : '');
 }
@@ -32,7 +32,7 @@ test('an agent can check off an item, add one and change servings', async () => 
 	const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
 		const view = shoppingView();
 		if ((JSON.parse(typeof init?.body === 'string' ? init.body : '') as { action: string }).action === 'check')
-			view.aisles[0].items[1].checked = true;
+			view.aisles.at(0)!.items.at(1)!.checked = true;
 		return Response.json(view);
 	});
 	vi.stubGlobal('fetch', fetch);
@@ -81,13 +81,13 @@ test('an agent can check off an item, add one and change servings', async () => 
 	await waitFor(() => {
 		expect(fetch).toHaveBeenCalledTimes(3);
 	});
-	expect(bodyOf(fetch.mock.calls[2])).toEqual({ action: 'update', index: 0, quantity: '8%servings' });
+	expect(bodyOf(fetch.mock.calls.at(2)!)).toEqual({ action: 'update', index: 0, quantity: '8%servings' });
 });
 
 test('an agent can open Already at home and check off a shopping item in it', async () => {
 	const fetch = vi.fn(async (_url: string, _init?: RequestInit) => {
 		const view = atHomeView();
-		view.atHome[0].checked = true;
+		view.atHome.at(0)!.checked = true;
 		return Response.json(view);
 	});
 	vi.stubGlobal('fetch', fetch);
@@ -176,7 +176,7 @@ for (const removal of removals) {
 		await waitFor(() => {
 			expect(fetch).toHaveBeenCalledTimes(1);
 		});
-		expect(bodyOf(fetch.mock.calls[0])).toEqual(removal.body);
+		expect(bodyOf(fetch.mock.calls.at(0)!)).toEqual(removal.body);
 	});
 }
 

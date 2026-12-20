@@ -233,6 +233,11 @@ describe('referencePath', () => {
 	});
 });
 
+// A recipe with a parser warning and an error after the key. The parser does not check the key `notes`.
+function withKey(key: string, value: string) {
+	return `---\n${key}: ${value}\nservings: some\n---\nAdd @&missing{1}.`;
+}
+
 describe('parser reports', () => {
 	it('strips markup, decodes entities and keeps only the warnings that name an error', () => {
 		expect(cleanReport("<span style='x'>Warning:</span> key &#39;a&#39; &amp; &lt;b&gt;")).toEqual(["Warning: key 'a' & <b>"]);
@@ -242,6 +247,37 @@ describe('parser reports', () => {
 		expect(parserErrors(parsed)).toEqual([]);
 		const warnings = ['Error: bad timer', 'Warning: Errors ahead', 'Some Error here', 'error: lower case'];
 		expect(parserErrors({ ...parsed, warnings })).toEqual(['Error: bad timer', 'Some Error here']);
+	});
+
+	it('reads the amounts of the yield, and hides the parser warning on a yield that Sous reads', () => {
+		const grams = { value: { kind: 'number', value: 500 }, unit: 'g', scalable: true };
+		const jars = { value: { kind: 'number', value: 2 }, unit: 'jars', scalable: true };
+		const loaves = { value: { kind: 'range', start: 1, end: 2 }, unit: 'loaves', scalable: true };
+		const cases: [value: string, amounts: unknown[], isReadable: boolean][] = [
+			['500 g', [grams], true],
+			['500%g', [grams], true],
+			['1-2 loaves', [loaves], true],
+			['[500 g, 2 jars]', [grams, jars], true],
+			['[[2 jars]]', [jars], true],
+			['many', [], false],
+			['', [], false],
+			['[]', [], false],
+			['[500 g, many]', [grams], false],
+			['[500 g, ""]', [grams], false],
+			['{a: 1}', [], false]
+		];
+		for (const [value, amounts, isReadable] of cases) {
+			const parsed = parseRecipe(withKey('yield', value));
+			const others = parseRecipe(withKey('notes', value)).warnings;
+			expect(parsed.meta.yield, value).toEqual(amounts);
+			if (isReadable) expect(parsed.warnings, value).toEqual(others);
+			else {
+				expect(parsed.warnings.join('\n'), value).toMatch(/^Warning: Unsupported value for key: 'yield'\n/v);
+				expect(parsed.warnings.join('\n').endsWith(`\n${others.join('\n')}`), value).toBe(true);
+			}
+		}
+		expect(parseRecipe('---\nyield: 500 g\n---\nAdd @salt.').warnings).toEqual([]);
+		expect(parseRecipe('Add @salt.').meta.yield).toEqual([]);
 	});
 });
 

@@ -20,11 +20,12 @@ function dependencies(
 	vision: ReturnType<typeof fakeModel> | null = text
 ): ImportDependencies & { asked: string[] } {
 	const asked: string[] = [];
+	const pagesByUrl = new Map(Object.entries(pages));
 	return {
 		asked,
 		fetchPage: async (url, accept) => {
 			asked.push(accept);
-			const page = pages[url];
+			const page = pagesByUrl.get(url);
 			if (!page) throw new Error('not found');
 			return { url, contentType: 'text/html', body: Buffer.from(''), ...page };
 		},

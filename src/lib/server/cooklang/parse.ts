@@ -7,6 +7,7 @@ import type {
 	ScaledRecipeWithReport,
 	Value as RawValue
 } from '@cooklang/cooklang/pkg/cooklang_wasm.js';
+import { parseAmountText } from '../../cooklang/ingredient-line';
 import { toSeconds } from '../../cooklang/units';
 import { firstNumber } from '../../cooklang/quantity';
 import type {
@@ -142,7 +143,7 @@ export function parseServings(value: unknown): { servings: number | null; label:
 	return { servings: servings > 0 ? servings : null, label: label || null };
 }
 
-function toMeta(raw: ScaledRecipeWithReport): RecipeMeta {
+function toMeta(raw: ScaledRecipeWithReport, amounts: Quantity[]): RecipeMeta {
 	const m = raw.metadata;
 	const {
 		servings: mapServings,
@@ -181,6 +182,7 @@ function toMeta(raw: ScaledRecipeWithReport): RecipeMeta {
 		time: { total, prep, cook },
 		image,
 		locale: m.locale ? m.locale.filter(Boolean).join('_') : null,
+		yield: amounts,
 		custom: m.custom as Record<string, unknown>
 	};
 }
@@ -192,6 +194,28 @@ export function cleanReport(report: string): string[] {
 		.replaceAll(/&(?<name>amp|gt|lt|quot|#39|apos);/gv, (_, name: keyof typeof ENTITIES) => ENTITIES[name])
 		.trim();
 	return text ? [text] : [];
+}
+
+// The parser leaves a yield such as `500 g` out of the metadata, so Sous reads the raw value.
+// The yield is readable when it has values, and each value is an amount with a number.
+function parseYield(value: unknown): { amounts: Quantity[]; isReadable: boolean } {
+	const values = Array.isArray(value) ? value : [value];
+	const amounts = values
+		.map((item) => parseAmountText(String(item)))
+		.filter((amount): amount is Quantity => amount !== null && amount.value.kind !== 'text');
+	return { amounts, isReadable: values.length > 0 && amounts.length === values.length };
+}
+
+// The parser reads `yield` as a number only, so it warns on a yield such as `500 g` that Sous reads.
+function withoutYieldWarning(report: string[]): string[] {
+	return report
+		.map((text) => {
+			return text
+				.split(/\n(?=(?:Error|Warning):)/v)
+				.filter((diagnostic) => !diagnostic.startsWith("Warning: Unsupported value for key: 'yield'\n"))
+				.join('\n');
+		})
+		.filter(Boolean);
 }
 
 // Finds the next match at or after `from`. The calls must not go back, so the text is read once.
@@ -255,12 +279,16 @@ export function parseRecipe(text: string): ParsedRecipe {
 			})
 		};
 	});
+	const { yield: yieldValue } = raw.recipe.raw_metadata.map as Record<string, unknown>;
+	const parsedYield = parseYield(yieldValue);
+	const meta = toMeta(raw, parsedYield.amounts);
+	const report = cleanReport(raw.report);
 	return {
-		meta: toMeta(raw),
+		meta,
 		ingredients: raw.recipe.ingredients.map((ingredient) => toIngredient(ingredient)),
 		cookware: raw.recipe.cookware.map((cookware) => toCookware(cookware)),
 		timers: raw.recipe.timers.map((timer) => toTimer(timer)),
 		sections,
-		warnings: [...warnings, ...cleanReport(raw.report)]
+		warnings: [...warnings, ...(parsedYield.isReadable ? withoutYieldWarning(report) : report)]
 	};
 }

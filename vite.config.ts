@@ -14,7 +14,7 @@ export default defineConfig({
 			},
 			adapter: adapter({ precompress: true })
 		}),
-		process.env.VITEST ? svelteIfBlockMappings() : undefined
+		process.env['VITEST'] ? svelteIfBlockMappings() : undefined
 	],
 	ssr: {
 		external: ['@cooklang/cooklang']
@@ -30,7 +30,8 @@ export default defineConfig({
 				100: true,
 				// Each TypeScript file needs full coverage. The glob also matches the rune files (.svelte.ts).
 				'**/*.ts': { 100: true, perFile: true },
-				// Each Svelte file needs full coverage. tooling/svelte-coverage.ts removes the branches that the Svelte compiler adds.
+				// Each Svelte file needs full coverage, branches included. tooling/svelte-coverage.ts removes the branches that the Svelte compiler adds.
+				// tooling/svelte-source-map.ts maps each {#if} block whose test is a prop or a call, which the Svelte compiler does not map.
 				'**/*.svelte': { 100: true, perFile: true }
 			},
 			exclude: [

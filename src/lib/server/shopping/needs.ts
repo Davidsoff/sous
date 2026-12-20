@@ -1,6 +1,6 @@
 import { isServingsUnit } from '../../cooklang/dinner';
 import type { Menu } from '../../cooklang/menu';
-import { firstNumber, parseQuantity, scaleQuantity } from '../../cooklang/quantity';
+import { firstNumber, scaleQuantity } from '../../cooklang/quantity';
 import type { ShoppingEntry, ShoppingReference } from '../../cooklang/shopping';
 import type { ParsedRecipe, Quantity } from '../../cooklang/types';
 import { amountInBase, unitKey } from '../../cooklang/units';
@@ -22,13 +22,6 @@ interface CollectResult {
 
 const MAX_DEPTH = 8;
 
-function yields(recipe: ParsedRecipe): Quantity[] {
-	const { yield: raw } = recipe.meta.custom;
-	// A missing yield parses to a quantity without a unit, and such a yield never matches.
-	const list = Array.isArray(raw) ? raw : [raw];
-	return list.map((item) => parseQuantity(String(item))).filter((q): q is Quantity => q !== null);
-}
-
 // A plain number multiplies the recipe, `%servings` targets a number of servings,
 // any other unit is matched against the recipe's `yield`.
 function referenceFactor(
@@ -43,7 +36,7 @@ function referenceFactor(
 	if (amount === null) return { factor: 1, warning: null };
 	if (!quantity.unit?.trim()) return { factor: amount, warning: null };
 	if (isServingsUnit(quantity.unit)) return { factor: amount / (recipe.meta.servings ?? 1), warning: null };
-	const match = yields(recipe).find((y) => unitKey(y.unit) === unitKey(quantity.unit));
+	const match = recipe.meta.yield.find((y) => unitKey(y.unit) === unitKey(quantity.unit));
 	const yieldAmount = match ? firstNumber(match.value) : null;
 	return match && yieldAmount
 		? { factor: amountInBase(amount, quantity.unit) / amountInBase(yieldAmount, match.unit), warning: null }

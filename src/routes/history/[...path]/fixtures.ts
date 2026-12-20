@@ -13,7 +13,9 @@ title: Pancakes
 Whisk @flour{200%g} with @milk{250%ml}.
 `;
 
-export const history = [
+type Version = PageProps['data']['history'][number];
+
+export const history: [Version, Version] = [
 	{
 		hash: 'aaaaaaa1111111111111111111111111111111111',
 		author: 'Ada',
@@ -30,7 +32,7 @@ export const history = [
 	}
 ];
 
-export function pageData(versions = history): PageProps['data'] {
+export function pageData(versions: Version[] = history): PageProps['data'] {
 	return {
 		user: { name: 'Ada', email: 'ada@example.com' },
 		aiEnabled: false,

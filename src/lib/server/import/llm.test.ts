@@ -53,6 +53,7 @@ describe('models', () => {
 		expect(() => createModel('vllm:qwen', config)).toThrow(
 			'Unknown LLM provider "vllm". Use one of anthropic, openai, google, openai-compatible, ollama,'
 		);
+		expect(() => createModel('constructor:x', config)).toThrow('Unknown LLM provider "constructor"');
 	});
 
 	it('sends the API key to the configured address', async () => {

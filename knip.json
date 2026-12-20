@@ -4,6 +4,8 @@
 	"entry": [
 		// Stryker runs vitest with this config (stryker.config.mjs: vitest.configFile).
 		"vitest.stryker.config.ts",
+		// scripts/redundancy.mjs runs Stryker with this config.
+		"stryker.redundancy.config.mjs",
 		// Developers and package.json scripts run these with node.
 		"scripts/*.mjs"
 	],

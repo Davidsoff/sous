@@ -1,6 +1,6 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import nodePath from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, TestRunner, vi, type RunnerTestCase } from 'vitest';
 import { SHOPPING_CHECKED } from './paths';
 import { RecipeStore, StoreError } from './store';
 import {
@@ -31,12 +31,28 @@ function subjects(directory: string): string[] {
 	return git(directory, 'log', '--format=%s').trim().split('\n');
 }
 
-async function waitFor(isDone: () => boolean) {
-	const until = Date.now() + 3000;
+// Check state in this process only: a check that starts a Git process every 10 ms slows the store under test.
+// The wait ends just before the test timeout, so a slow machine does not fail a correct test, and the error names the condition.
+async function waitFor(isDone: () => boolean, condition: string) {
+	const test = TestRunner.getCurrentTest<RunnerTestCase>();
+	const until = (test.result?.startTime ?? Date.now()) + test.timeout - 250;
 	while (!isDone()) {
-		if (Date.now() > until) throw new Error('Timed out waiting');
+		if (Date.now() > until) throw new Error(`Timed out waiting until ${condition}`);
 		await new Promise((r) => setTimeout(r, 10));
 	}
+}
+
+// A call stays in settledResults as 'incomplete' until its promise settles.
+function settledCalls(spy: { mock: { settledResults: { type: string }[] } }): number {
+	return spy.mock.settledResults.filter((result) => result.type !== 'incomplete').length;
+}
+
+// Makes the change, then waits for the end of the sync that the store starts on its own timer.
+async function syncedAfter(store: RecipeStore, change: () => Promise<unknown>): Promise<void> {
+	const sync = vi.spyOn(store.repo, 'sync');
+	const before = settledCalls(sync);
+	await change();
+	await waitFor(() => settledCalls(sync) > before, 'the store ends a sync');
 }
 
 function quietErrors() {
@@ -174,13 +190,15 @@ describe('RecipeStore', () => {
 			const store = new RecipeStore(repositoryAt(nodePath.join(root.dir, 'local'), null), { ...options, commitDelayMs: 20 });
 			stores.push(store);
 			await store.start();
+			const commit = vi.spyOn(store.repo, 'commit');
 			await writeData(store, '.shopping-list', 'salt\n', alice, 'Update shopping list');
-			await new Promise((r) => setTimeout(r, 200));
+			await waitFor(() => settledCalls(commit) === 1, 'the store ends a commit');
 			expect(subjects(store.root)[0]).toBe('Update shopping list');
 		}
 	});
 
-	it('syncs between two stores, reindexes pulled recipes and reports sync errors', async () => {
+	// Three cases, each with its own remote and clones, start about 180 Git processes: over 5 s on a loaded machine.
+	it('syncs between two stores, reindexes pulled recipes and reports sync errors', { timeout: 20_000 }, async () => {
 		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'Boil @water.\n' });
 		const a = storeAt(nodePath.join(root.dir, 'a'), remote);
 		const b = storeAt(nodePath.join(root.dir, 'b'), remote);
@@ -479,15 +497,16 @@ describe('RecipeStore details', () => {
 		stores.push(store);
 		await store.start();
 		const pushed = () => git(remote, 'log', '-1', '--format=%s').trim();
-		await store.save('Bread', 'x', alice);
-		await waitFor(() => pushed() === 'Add Bread');
-		await store.saveImage('Bread', new Uint8Array([1]), 'jpg', alice);
-		await waitFor(() => pushed() === 'Update photo of Bread');
-		await store.delete('Bread', alice);
-		await waitFor(() => pushed() === 'Delete Bread');
-		await writeData(store, '.shopping-list', 'salt\n', alice, 'Update shopping list');
-		await store.flush();
-		await waitFor(() => pushed() === 'Update shopping list');
+		await syncedAfter(store, () => store.save('Bread', 'x', alice));
+		expect(pushed()).toBe('Add Bread');
+		await syncedAfter(store, () => store.saveImage('Bread', new Uint8Array([1]), 'jpg', alice));
+		expect(pushed()).toBe('Update photo of Bread');
+		await syncedAfter(store, () => store.delete('Bread', alice));
+		expect(pushed()).toBe('Delete Bread');
+		await syncedAfter(store, async () => {
+			await writeData(store, '.shopping-list', 'salt\n', alice, 'Update shopping list');
+			await store.flush();
+		});
 		expect(pushed()).toBe('Update shopping list');
 	});
 
@@ -500,8 +519,8 @@ describe('RecipeStore details', () => {
 		await b.start();
 		await b.save('Bread', 'x', alice);
 		await b.syncNow();
-		await waitFor(() => a.exists('Bread'));
-		await waitFor(() => a.list().some((s) => s.path === 'Bread'));
+		await waitFor(() => a.exists('Bread'), 'store a has Bread');
+		await waitFor(() => a.list().some((s) => s.path === 'Bread'), 'store a lists Bread');
 
 		await writeData(b, '.shopping-list', 'salt\n', alice, 'Update shopping list');
 		await b.stop();
@@ -561,10 +580,10 @@ describe('RecipeStore data commits', () => {
 				return real(...arguments_);
 			});
 		await writeData(store, '.shopping-list', 'milk\n', alice, 'Update shopping list');
-		await waitFor(() => commit.mock.calls.length === 2);
+		await waitFor(() => commit.mock.calls.length === 2, 'the store starts a second commit');
 		expect(store.syncStatus()).toMatchObject({ pendingChanges: 1, lastError: 'Sous could not commit .shopping-list: disk full' });
 		release();
-		await waitFor(() => store.syncStatus().pendingChanges === 0);
+		await waitFor(() => store.syncStatus().pendingChanges === 0, 'the store has no pending change');
 		expect(store.syncStatus().lastError).toBeNull();
 		expect(subjects(store.root)[0]).toBe('Update shopping list');
 		expect(commit).toHaveBeenCalledTimes(2);
@@ -645,10 +664,9 @@ describe('RecipeStore data commits', () => {
 		const store = new RecipeStore(repositoryAt(nodePath.join(root.dir, 'a'), remote), { ...options, syncDelayMs: 20, commitDelayMs: 20 });
 		stores.push(store);
 		await store.start();
-		await writeData(store, 'config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now');
-		await waitFor(() => git(remote, 'log', '-1', '--format=%s').trim() === 'Update aisles');
-		await store.update(alice, (tx) => tx.write('.shopping-list', 'milk\n', 'Add milk'));
-		await waitFor(() => git(remote, 'log', '-1', '--format=%s').trim() === 'Add milk');
+		await syncedAfter(store, () => writeData(store, 'config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now'));
+		expect(git(remote, 'log', '-1', '--format=%s').trim()).toBe('Update aisles');
+		await syncedAfter(store, () => store.update(alice, (tx) => tx.write('.shopping-list', 'milk\n', 'Add milk')));
 		expect(git(remote, 'log', '-1', '--format=%s').trim()).toBe('Add milk');
 		{
 			await nextCase();
@@ -670,8 +688,7 @@ describe('RecipeStore data commits', () => {
 			const store = new RecipeStore(repositoryAt(nodePath.join(root.dir, 'a'), remote), { ...options, syncDelayMs: 20 });
 			stores.push(store);
 			await store.start();
-			await writeData(store, 'config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now');
-			await waitFor(() => git(remote, 'log', '-1', '--format=%s').trim() === 'Update aisles');
+			await syncedAfter(store, () => writeData(store, 'config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now'));
 			expect(git(remote, 'log', '-1', '--format=%s').trim()).toBe('Update aisles');
 		}
 	});
@@ -726,7 +743,7 @@ describe('RecipeStore data commits', () => {
 		vi.spyOn(store.repo, 'commit').mockRejectedValueOnce(new Error('disk full'));
 		await writeData(store, 'config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now');
 		expect(store.syncStatus().pendingChanges).toBe(1);
-		await waitFor(() => store.syncStatus().pendingChanges === 0);
+		await waitFor(() => store.syncStatus().pendingChanges === 0, 'the store has no pending change');
 		expect(subjects(store.root)[0]).toBe('Update aisles');
 	});
 
@@ -740,7 +757,8 @@ describe('RecipeStore data commits', () => {
 		await writeData(store, '.shopping-list', 'eggs\n', alice, 'Add eggs');
 		await new Promise((r) => setTimeout(r, 300));
 		expect(commit).not.toHaveBeenCalled();
-		await waitFor(() => subjects(store.root)[0] === 'Add milk; Add eggs');
+		await waitFor(() => settledCalls(commit) === 1, 'the store ends a commit');
+		expect(subjects(store.root)[0]).toBe('Add milk; Add eggs');
 		expect(commit).toHaveBeenCalledTimes(1);
 		{
 			await nextCase();
@@ -769,7 +787,7 @@ describe('RecipeStore data commits', () => {
 		const sync = vi.spyOn(store.repo, 'sync');
 		await store.save('Bread', 'x', alice);
 		await store.save('Cake', 'x', alice);
-		await waitFor(() => sync.mock.calls.length === 1);
+		await waitFor(() => sync.mock.calls.length === 1, 'the store starts a sync');
 		await new Promise((r) => setTimeout(r, 300));
 		expect(sync).toHaveBeenCalledTimes(1);
 	});
@@ -782,7 +800,7 @@ describe('RecipeStore data commits', () => {
 		const sync = vi.spyOn(store.repo, 'sync');
 		await writeData(store, '.shopping-list', 'milk\n', alice, 'Add milk');
 		await store.flush();
-		await waitFor(() => sync.mock.calls.length === 1);
+		await waitFor(() => sync.mock.calls.length === 1, 'the store starts a sync');
 		await new Promise((r) => setTimeout(r, 250));
 		expect(sync).toHaveBeenCalledTimes(1);
 	});

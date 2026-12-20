@@ -114,58 +114,6 @@ describe('recipe page', () => {
 		const dialog = await screen.findByRole('dialog', { name: 'Plan Pancakes' });
 		expect(within(dialog).queryByRole('textbox', { name: 'Servings to plan' })).toBeNull();
 	});
-	it('plans the recipe for a day and meal', async () => {
-		const user = userEvent.setup();
-		show(pageData(text, 3));
-		await user.click(screen.getByRole('button', { name: 'Add to plan' }));
-		const dialog = await screen.findByRole('dialog', { name: 'Plan Pancakes' });
-		expect(within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Servings to plan' }).value).toBe('3');
-		await user.click(within(dialog).getByRole('button', { name: 'More servings' }));
-		await user.click(within(dialog).getByRole('combobox', { name: 'Meal' }));
-		await user.click(await screen.findByRole('option', { name: 'Lunch' }));
-		const date = within(dialog).getByRole('textbox', { name: 'Date' });
-		await user.clear(date);
-		await user.click(within(dialog).getByRole('button', { name: 'Plan meal' }));
-		const missing = await within(dialog).findByRole('alert');
-		expect(missing.textContent).toBe('Choose a date.');
-		await user.click(within(dialog).getByRole('button', { name: 'Choose a date' }));
-		expect(await screen.findByRole('grid')).toBeTruthy();
-		await user.keyboard('{Escape}');
-		await user.type(date, '2026-12-24{Enter}');
-		await user.click(within(dialog).getByRole('button', { name: 'Plan meal' }));
-		await waitFor(() => {
-			expect(kit.refresh).toHaveBeenCalled();
-		});
-		const [url, init] = fetch.mock.calls[0];
-		expect(url).toBe('/api/plan');
-		expect(JSON.parse(init?.body as string)).toEqual({
-			action: 'add',
-			date: '2026-12-24',
-			label: 'Lunch',
-			path: 'Breakfast/Pancakes',
-			quantity: '4%servings'
-		});
-		expect(await screen.findByText('Planned Pancakes for 2026-12-24')).toBeTruthy();
-		await waitFor(() => {
-			expect(screen.queryByRole('dialog', { name: 'Plan Pancakes' })).toBeNull();
-		});
-	});
-
-	it('checks a custom meal name like the planner does', async () => {
-		const user = userEvent.setup();
-		show();
-		await user.click(screen.getByRole('button', { name: 'Add to plan' }));
-		const dialog = await screen.findByRole('dialog', { name: 'Plan Pancakes' });
-		await user.click(within(dialog).getByRole('combobox', { name: 'Meal' }));
-		await user.click(await screen.findByRole('option', { name: 'Something else…' }));
-		await user.type(within(dialog).getByRole('textbox', { name: 'Meal name' }), 'Tea: late');
-		await user.click(within(dialog).getByRole('button', { name: 'Plan meal' }));
-		const alert = await within(dialog).findByRole('alert');
-		expect(alert.textContent).toBe('The meal name cannot contain @ or :.');
-		expect(fetch).not.toHaveBeenCalled();
-		expect(screen.getByRole('dialog', { name: 'Plan Pancakes' })).toBeTruthy();
-	});
-
 	it('shares through the share sheet', async () => {
 		const user = userEvent.setup();
 		const share = vi.fn(async () => {});

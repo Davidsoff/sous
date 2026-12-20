@@ -55,6 +55,7 @@ export class ConfigError extends Error {
 type Environment = Record<string, string | undefined>;
 
 function text(env: Environment, key: string): string | null {
+	// eslint-disable-next-line sous/no-plain-object-lookup -- each key is the name of an environment variable in this file, not input.
 	const value = env[key]?.trim() ?? '';
 	return value === '' ? null : value;
 }

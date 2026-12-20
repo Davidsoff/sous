@@ -29,7 +29,7 @@ function show(data = pantryData()) {
 }
 
 function posted() {
-	const [url, init] = fetch.mock.calls[0];
+	const [url, init] = fetch.mock.calls.at(0)!;
 	const body = typeof init?.body === 'string' ? init.body : '';
 	return { url, method: init?.method, body: JSON.parse(body) as unknown };
 }
@@ -54,8 +54,8 @@ describe('pantry page', () => {
 			]);
 		});
 		expect(rowText(screen.getByRole('region', { name: 'cupboard' }))).toEqual(['Rice 400 g Running low Low at 500 g', 'Salt']);
-		expect(within(fridge).getByText('Expired').dataset.tone).toBe('danger');
-		expect(within(fridge).getByText('Expires tomorrow').dataset.tone).toBe('warning');
+		expect(within(fridge).getByText('Expired').dataset['tone']).toBe('danger');
+		expect(within(fridge).getByText('Expires tomorrow').dataset['tone']).toBe('warning');
 		expect(screen.getByRole('button', { name: 'Add item' }).hasAttribute('disabled')).toBe(false);
 		expect(screen.queryByRole('alert')).toBeNull();
 

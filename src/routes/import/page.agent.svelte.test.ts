@@ -16,7 +16,7 @@ afterEach(() => {
 
 const agent = createAgent({ allow: () => true });
 
-function bodyOf(call: [string, RequestInit?]): unknown {
+function bodyOf(call: [string, (RequestInit | undefined)?]): unknown {
 	const body = call[1]?.body;
 	return JSON.parse(typeof body === 'string' ? body : '');
 }
@@ -46,7 +46,7 @@ test('an agent can import a web page with AI, and paste text', async () => {
 	await vi.waitFor(() => {
 		expect(kit.navigate).toHaveBeenCalledWith('/new?draft=1', { replace: false });
 	});
-	expect(bodyOf(fetch.mock.calls[0])).toEqual({ url: 'https://recipes.example/pie', ai: true });
+	expect(bodyOf(fetch.mock.calls.at(0)!)).toEqual({ url: 'https://recipes.example/pie', ai: true });
 	expect(JSON.parse(sessionStorage.getItem('sous:import-draft') ?? 'null')).toEqual(draft);
 
 	const text = await agent.act({
@@ -60,5 +60,5 @@ test('an agent can import a web page with AI, and paste text', async () => {
 	await vi.waitFor(() => {
 		expect(fetch).toHaveBeenCalledTimes(2);
 	});
-	expect(bodyOf(fetch.mock.calls[1])).toEqual({ text: 'Apple pie. 3 apples.' });
+	expect(bodyOf(fetch.mock.calls.at(1)!)).toEqual({ text: 'Apple pie. 3 apples.' });
 });

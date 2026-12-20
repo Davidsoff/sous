@@ -19,7 +19,7 @@ describe('SyncIndicator', () => {
 		const pending = screen.getByRole('link', { name: '2 changes pending' });
 		expect(pending.getAttribute('href')).toBe('/settings');
 		expect(pending.getAttribute('title')).toBe('Your latest edits will be committed and pushed shortly.');
-		expect(pending.dataset.tone).toBe('pending');
+		expect(pending.dataset['tone']).toBe('pending');
 
 		await vi.advanceTimersByTimeAsync(5000);
 		expect(fetch).toHaveBeenCalledTimes(1);
@@ -37,7 +37,7 @@ describe('SyncIndicator', () => {
 		dispatchEvent(new Event('focus'));
 		const failed = await screen.findByRole('link', { name: 'Sync failed' });
 		expect(failed.getAttribute('title')).toBe('Push rejected');
-		expect(failed.dataset.tone).toBe('error');
+		expect(failed.dataset['tone']).toBe('error');
 
 		await view.rerender({ sync: { ...clean, pendingChanges: 1 } });
 		expect(screen.getByRole('link', { name: '1 change pending' })).toBeTruthy();
@@ -47,7 +47,7 @@ describe('SyncIndicator', () => {
 		const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
 		dispatchEvent(new Event('offline'));
 		const offline = await screen.findByRole('link', { name: 'Offline' });
-		expect(offline.dataset.tone).toBe('offline');
+		expect(offline.dataset['tone']).toBe('offline');
 		expect(offline.title).toBe('Changes can’t be saved until you’re back online.');
 		onLine.mockReturnValue(true);
 		dispatchEvent(new Event('online'));

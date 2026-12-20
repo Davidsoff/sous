@@ -1,9 +1,10 @@
 import { render, screen } from '@testing-library/svelte';
 import { createAgent } from '@ui-sdk/svelte/agent';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import type { RecipeSummary } from '#lib/cooklang/types.ts';
 import Page from './+page.svelte';
 import type { PageProps } from './$types';
+import { recordFollowedLinks } from '../test/follow';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async (_href: string, _options?: object) => {}), refresh: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);
@@ -17,24 +18,12 @@ vi.mock('$app/state', () => {
 	};
 });
 
-// jsdom can't navigate, so record where a followed link would go instead.
-let followed: string[] = [];
-function follow(event: MouseEvent) {
-	const link = (event.target as Element).closest('a');
-	if (!link) return;
-	event.preventDefault();
-	followed.push(link.getAttribute('href') ?? '');
-}
+const followed = recordFollowedLinks();
 beforeEach(() => {
-	followed = [];
 	nav.url = new URL('http://localhost/');
 	kit.navigate.mockImplementation(async (href: string) => {
 		nav.url = new URL(href, 'http://localhost');
 	});
-	document.addEventListener('click', follow);
-});
-afterEach(() => {
-	document.removeEventListener('click', follow);
 });
 
 function recipe(path: string, title: string, extra: Partial<RecipeSummary> = {}): RecipeSummary {

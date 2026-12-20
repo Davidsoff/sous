@@ -31,6 +31,7 @@ function meta(overrides: Partial<RecipeMeta> = {}): RecipeMeta {
 		time: { total: null, prep: null, cook: null },
 		image: null,
 		locale: null,
+		yield: [],
 		custom: {},
 		...overrides
 	};

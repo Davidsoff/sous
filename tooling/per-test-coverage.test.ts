@@ -166,7 +166,7 @@ test('the provider writes the statements, functions and branch locations that ea
 		async convertCoverage(coverage: { result: Profiler.ScriptCoverage[] }, from: object, environment: string) {
 			expect(from).toBe(project);
 			environments.push(environment);
-			return coverage.result[0].functions[0].ranges[0].count === 1
+			return coverage.result.at(0)!.functions.at(0)!.ranges.at(0)!.count === 1
 				? converted({ 0: 1, 1: 0 }, { 0: 0, 1: 2 }, { 0: [0, 1], 1: [0, 0] })
 				: converted({ 0: 0, 1: 0 }, { 0: 0, 1: 0 }, { 0: [0, 0], 1: [0, 0] });
 		}

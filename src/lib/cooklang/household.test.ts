@@ -16,7 +16,7 @@ describe('household settings file', () => {
 			['theme = "dark"\n', 'show'],
 			['pantry_subtraction = "subtract"\n', 'subtract'],
 			['pantry_subtraction = "show"\n', 'show']
-		]) {
+		] as const) {
 			expect(parseHouseholdSettings(text), text).toEqual({ pantrySubtraction });
 		}
 	});

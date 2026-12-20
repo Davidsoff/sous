@@ -35,6 +35,7 @@ describe('input', () => {
 		expect(() => integer({ a: 1.5 }, 'a')).toThrow('whole number');
 		expect(() => integer({ a: '1' }, 'a')).toThrow('whole number');
 		expect(hasFlag({}, 'a')).toBe(false);
+		expect(hasFlag({}, 'constructor')).toBe(false);
 		expect(hasFlag({ a: true }, 'a')).toBe(true);
 		expect(hasFlag({ a: false }, 'a')).toBe(false);
 		expect(() => hasFlag({ a: 'yes' }, 'a')).toThrow('"a" must be true or false');

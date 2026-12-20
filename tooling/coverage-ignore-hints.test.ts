@@ -103,7 +103,7 @@ interface FileCoverage {
 
 const VITEST = path.resolve('node_modules/vitest/vitest.mjs');
 let root = '';
-let coverage: Partial<Record<string, FileCoverage>> = {};
+let coverage = new Map<string, FileCoverage>();
 
 const slug = (text: string) => text.replaceAll(/[^0-9a-z]+/gv, '-');
 
@@ -118,12 +118,14 @@ function source(lines: string[], prefix: string | undefined): string {
 }
 
 function describeCoverage(name: string): string {
-	const file = coverage[path.join(root, 'cases', name)];
+	const file = coverage.get(path.join(root, 'cases', name));
 	if (file === undefined) return 'not in the report';
 	const statements = Object.entries(file.s)
 		.filter(([, count]) => count === 0)
+		// eslint-disable-next-line sous/no-plain-object-lookup -- each id is a key of the same coverage report, not a name of Object.prototype.
 		.map(([id]) => file.statementMap[id]?.start.line);
 	const branches = Object.entries(file.b).flatMap(([id, counts]) =>
+		// eslint-disable-next-line sous/no-plain-object-lookup -- each id is a key of the same coverage report, not a name of Object.prototype.
 		counts.map((count, index) => (count === 0 ? file.branchMap[id]?.locations[index]?.start.line : undefined))
 	);
 	const lines = [...new Set([...statements, ...branches])].filter((line) => line !== undefined).toSorted((a, b) => a - b);
@@ -162,7 +164,8 @@ beforeAll(async () => {
 		],
 		{ cwd: root }
 	);
-	coverage = JSON.parse(await readFile(path.join(reports, 'coverage-final.json'), 'utf8')) as Record<string, FileCoverage>;
+	const report = JSON.parse(await readFile(path.join(reports, 'coverage-final.json'), 'utf8')) as Record<string, FileCoverage>;
+	coverage = new Map(Object.entries(report));
 }, 60_000);
 
 afterAll(async () => {

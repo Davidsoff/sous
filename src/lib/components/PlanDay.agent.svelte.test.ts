@@ -1,27 +1,36 @@
 import { render, screen, waitFor, within } from '@testing-library/svelte';
-import userEvent from '@testing-library/user-event';
+import { createAgent } from '@ui-sdk/svelte/agent';
 import { createDialogController } from '@ui-sdk/svelte/dialog';
 import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi, type Mock } from 'vitest';
 import PlanDay from './PlanDay.svelte';
 import { createConfirmDialog } from './confirm-dialog.svelte';
 import MoveMealDialog, { type MovePayload } from './MoveMealDialog.svelte';
 import type { PlanDay as Day } from '../server/services/plan';
+import { recordFollowedLinks } from '../../test/follow';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);
 
-let fetch: ReturnType<typeof vi.fn>;
+const followed = recordFollowedLinks();
+
+let fetch: Mock<(url: string, init: RequestInit) => Promise<Response>>;
 beforeEach(() => {
 	fetch = vi.fn(async () => Response.json({ ok: true }));
 	vi.stubGlobal('fetch', fetch);
-	kit.refresh.mockClear();
 });
 afterEach(() => {
 	toast.dismiss();
 	vi.unstubAllGlobals();
+	vi.clearAllMocks();
 });
+
+const agent = createAgent({ allow: () => true });
+
+function entries() {
+	return agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more' && entry.component !== 'closed');
+}
 
 const factor = { value: { kind: 'number' as const, value: 2 }, unit: null, scalable: true };
 
@@ -50,7 +59,7 @@ const saturday: Day = {
 	]
 };
 
-function setup(day: Day, isToday: boolean, isConfirmed = true) {
+function show(day: Day, isToday: boolean, isConfirmed = true) {
 	const mover = createDialogController<MovePayload>();
 	const confirmRemove = vi.fn(async () => isConfirmed);
 	render(OverlayHost);
@@ -71,58 +80,68 @@ function setup(day: Day, isToday: boolean, isConfirmed = true) {
 		mover,
 		confirmRemove: Object.assign(confirmRemove, { controller: createConfirmDialog().controller })
 	});
-	return { user: userEvent.setup(), mover, confirmRemove };
+	return { mover, confirmRemove };
 }
 
-async function menu(user: ReturnType<typeof userEvent.setup>, title: string) {
-	await user.click(screen.getByRole('button', { name: `Actions for ${title} on Saturday` }));
-	return within(await screen.findByRole('menu'));
+async function act(ref: string, action: 'press' | 'setOpen', options: unknown[] = []) {
+	const result = await agent.act({ steps: [{ ref, action, args: options }] });
+	expect(result.ok, result.error?.message).toBe(true);
 }
 
-test('shows a day with scaled recipes, items and missing recipes, and their actions, and opens the move dialog', async () => {
-	const { user, mover } = setup(saturday, true);
+test('an agent can read a day, cook or open a planned recipe, and move an entry to another day', async () => {
+	const { mover } = show(saturday, true);
 	render(MoveMealDialog, { controller: mover, labels: ['Lunch'] });
+
+	for (const entry of entries()) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+	expect(entries().map((entry) => [entry.component, entry.label, entry.row])).toEqual([
+		['popover', 'Change dinner on Saturday', undefined],
+		['menu', 'Actions for Tomato soup on Saturday', 'Tomato soup 8 servings'],
+		['menu', 'Actions for Bread on Saturday', 'Bread × 2'],
+		['menu', 'Actions for Cheese on Saturday', 'Cheese 200 g'],
+		['menu', 'Actions for Gone on Saturday', 'Gone Recipe not found'],
+		['dialog', 'Add meal on Saturday', undefined]
+	]);
 	const region = screen.getByRole('region', { name: 'Saturday 5 Dec Today' });
 	const day = within(region);
 	expect(region.getAttribute('aria-current')).toBe('date');
-	expect(day.getByText('8 servings')).toBeTruthy();
-	expect(day.getByText('× 2')).toBeTruthy();
-	expect(day.getByText('200 g')).toBeTruthy();
-	expect(day.getByText('Recipe not found')).toBeTruthy();
 	expect(day.getByRole('link', { name: 'Tomato soup' }).getAttribute('href')).toBe('/recipes/Soup');
 	expect(day.queryByRole('link', { name: 'Gone' })).toBeNull();
 	expect(day.queryByText('Nothing planned')).toBeNull();
 	expect(day.getByText('Dinner as each recipe serves')).toBeTruthy();
 
-	const soup = await menu(user, 'Tomato soup');
-	expect(soup.getByRole('menuitem', { name: 'Cook' }).getAttribute('href')).toBe('/cook/Soup?servings=8');
-	expect(soup.getByRole('menuitem', { name: 'Open recipe' }).getAttribute('href')).toBe('/recipes/Soup');
-	await user.keyboard('{Escape}');
+	await act('Actions for Tomato soup on Saturday', 'press', ['Cook']);
+	await act('Actions for Tomato soup on Saturday', 'press', ['Open recipe']);
+	expect(followed).toEqual(['/cook/Soup?servings=8', '/recipes/Soup']);
 	for (const title of ['Cheese', 'Gone']) {
-		const items = await menu(user, title);
-		expect(items.getAllByRole('menuitem').map((item) => item.textContent.trim())).toEqual(['Move to another day…', 'Remove']);
-		await user.keyboard('{Escape}');
+		await act(`Actions for ${title} on Saturday`, 'setOpen', [true]);
+		expect(entries().find((entry) => entry.label === `Actions for ${title} on Saturday`)?.buttons).toEqual([
+			'Move to another day…',
+			'Remove'
+		]);
+		await act(`Actions for ${title} on Saturday`, 'setOpen', [false]);
 	}
-	const cheese = await menu(user, 'Cheese');
-	await user.click(cheese.getByRole('menuitem', { name: 'Move to another day…' }));
+
+	await act('Actions for Cheese on Saturday', 'press', ['Move to another day…']);
 	expect(await screen.findByRole('dialog', { name: 'Move Cheese' })).toBeTruthy();
 	expect(mover.getPayload()).toEqual({ ref: { date: '2026-12-05', meal: 0, entry: 2 }, title: 'Cheese', label: 'Lunch' });
 });
 
-test('shows an empty day that is not today, with a dialog to add a meal', async () => {
-	const { user } = setup({ ...saturday, meals: [], dinner: { servings: 3, changed: false } }, false);
+test('an agent can open the add meal dialog of an empty day that is not today', async () => {
+	show({ ...saturday, meals: [], dinner: { servings: 3, changed: false } }, false);
 	const day = screen.getByRole('region', { name: 'Saturday 5 Dec' });
 	expect(day.hasAttribute('aria-current')).toBe(false);
 	expect(within(day).getByText('Nothing planned')).toBeTruthy();
-	await user.click(within(day).getByRole('button', { name: 'Add meal on Saturday' }));
-	const dialog = within(await screen.findByRole('dialog', { name: 'Add a meal on Saturday' }));
-	expect(dialog.getByText('Saturday 5 Dec')).toBeTruthy();
+	expect(entries().map((entry) => entry.label)).toEqual(['Change dinner on Saturday', 'Add meal on Saturday']);
+
+	await act('Add meal on Saturday', 'press');
+	const dialog = entries().find((entry) => entry.component === 'dialog');
+	expect(dialog?.label).toBe('Add a meal on Saturday');
+	expect(dialog?.text?.at(1)).toBe('Saturday 5 Dec');
 });
 
-test('removes an entry only once a person confirms', async () => {
-	const { user, confirmRemove } = setup(saturday, true, false);
-	const bread = await menu(user, 'Bread');
-	await user.click(bread.getByRole('menuitem', { name: 'Remove' }));
+test('an agent removes an entry only once a person confirms', async () => {
+	const { confirmRemove } = show(saturday, true, false);
+	await act('Actions for Bread on Saturday', 'press', ['Remove']);
 	await waitFor(() => {
 		expect(confirmRemove).toHaveBeenCalledWith({
 			title: 'Remove Bread from Saturday?',
@@ -135,11 +154,10 @@ test('removes an entry only once a person confirms', async () => {
 	expect(fetch).not.toHaveBeenCalled();
 
 	confirmRemove.mockResolvedValue(true);
-	const again = await menu(user, 'Bread');
-	await user.click(again.getByRole('menuitem', { name: 'Remove' }));
+	await act('Actions for Bread on Saturday', 'press', ['Remove']);
 	expect(await screen.findByText('Removed Bread from Saturday')).toBeTruthy();
-	const [url, init] = fetch.mock.calls[0] as [string, RequestInit];
+	const [url, init] = fetch.mock.calls.at(0) ?? [];
 	expect(url).toBe('/api/plan');
-	expect(JSON.parse(init.body as string)).toEqual({ action: 'remove', date: '2026-12-05', meal: 0, entry: 1 });
+	expect(JSON.parse(init?.body as string)).toEqual({ action: 'remove', date: '2026-12-05', meal: 0, entry: 1 });
 	expect(kit.refresh).toHaveBeenCalled();
 });

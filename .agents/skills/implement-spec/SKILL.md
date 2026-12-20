@@ -1,8 +1,10 @@
 ---
 name: implement-spec
-description: "Implement the result of /to-spec and /to-tickets in code."
+description: 'Implement the result of /to-spec and /to-tickets in code.'
 disable-model-invocation: true
 ---
+
+<!-- Upstream: github.com/mattpocock/skills, skills/engineering/implement-spec/SKILL.md at commit 3e16bfae7f8810fc16e49adce5e7fe0773c79762. Sous changes this skill and does not lock it in skills-lock.json. Merge upstream changes by hand. -->
 
 You have been provided a spec. This spec should have tickets associated with it, describing how to implement the spec.
 
@@ -18,25 +20,39 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
 **Implementer subagents** should be run in the background where possible for maximum concurrency.
 
+## Prompt skeletons
+
+Write each implementer prompt from [IMPLEMENTER.md](IMPLEMENTER.md) and each merger prompt from [MERGER.md](MERGER.md). Each skeleton has a table of its own blanks. These blanks are the same in both skeletons:
+
+| Blank           | Value                                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `{spec}`        | The spec issue.                                                                                                    |
+| `{integration}` | The integration branch.                                                                                            |
+| `{notes}`       | The notes folder from step 2.                                                                                      |
+| `{trailers}`    | The attribution lines for commit messages, from the session instructions.                                          |
+| `{checks}`      | `npm run verify`. For a ticket that changes only documents, the lints that the ticket names.                       |
+| `{flaky}`       | The tests that time out under CPU load, each with its bead. If there are none, delete the sentence with `{flaky}`. |
+
+To keep each prompt short, fill the blanks that are the same for all tickets one time. Save the results as `{notes}/IMPLEMENTER.md` and `{notes}/MERGER.md`. Then each prompt names its file and gives `{ticket}`, `{branch}` and `{checks}`. An implementer prompt also gives the notes for its ticket.
+
 ## Steps
 
 1. Read the spec and tickets to understand the task graph.
 
-2. (optional) Use an **exploration subagent** to conduct any exploration required by the tickets - relevant codebase files or external documentation. Ensure the exploration subagent can save files - it should save its markdown notes in a directory outside the repo, accessible by all future subagents. This lets **implementer subagents** focus on implementation rather than exploration.
+2. (optional) Use an **exploration subagent** to conduct any exploration required by the tickets - relevant codebase files or external documentation. Ensure the exploration subagent can save files - it should save its markdown notes in a **notes folder** outside the repo, accessible by all future subagents. This lets **implementer subagents** focus on implementation rather than exploration.
 
 3. Create the integration branch. If the issue tracker closes work through PRs, or the user asks for one, open a draft PR after the first merge in step 5 (a branch with no commits ahead of main can't open one), marked as closing the spec and tickets.
 
-4. Use a fresh **implementer subagent** for each ticket, each in its own worktree on its own branch. Each implementer subagent:
-   - confirms its worktree is based on the integration branch before starting, and resets onto it if not;
-   - calls the Skill tool with `tdd` to build the ticket;
-   - merges the integration branch tip into its own branch before reporting done
+4. Use a fresh **implementer subagent** for each ticket, each in its own worktree on its own branch. Its prompt (IMPLEMENTER.md) gives its steps.
 
-5. Once an **implementer subagent** completes, merge its work to the integration branch with a **merger subagent**.
+5. Once an **implementer subagent** completes, merge its work to the integration branch with a **merger subagent**. Its prompt (MERGER.md) gives its steps.
 
 6. If this changes the **frontier** of available tickets, kick off more **implementer subagents** to work on the new tickets. This allows for maximum concurrency.
 
 7. Once all tickets are complete, call the Skill tool with `code-review` on the integration branch. Fix all issues raised by the code review in a single fresh **implementer subagent**.
 
 8. If a draft PR exists, rewrite its body (keeping the closing references), comment the code review's reports on it and mark it ready for review. Otherwise, resolve each ticket the way the issue tracker closes work, and report the integration branch.
+
+   Before you close a ticket, in this step or earlier, append its evidence to its bead: `bd update <id> --append-notes "<evidence>"`. The evidence is the main result of each check that the implementer and the merger reported. Include the negative checks, the Stryker scores, the redundancy results and the `npm run verify` result. Copy the text itself, not a path. The notes folder does not survive the cloud container, but the bead travels in `.beads/issues.jsonl`.
 
 9. Clean up all **implementer subagent** worktrees.

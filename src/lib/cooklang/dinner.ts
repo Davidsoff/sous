@@ -34,7 +34,7 @@ export function dinnerServings(meta: Record<string, unknown>): DinnerServings {
 }
 
 export function resolveDinner(settings: DinnerServings, date: string): number | null {
-	return settings.days[date] ?? settings.week;
+	return (Object.hasOwn(settings.days, date) ? settings.days[date] : undefined) ?? settings.week;
 }
 
 export function withDinnerServings(meta: Record<string, unknown>, settings: DinnerServings): Record<string, unknown> {

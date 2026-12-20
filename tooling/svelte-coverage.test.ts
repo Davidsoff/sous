@@ -3,7 +3,10 @@ import { moduleRunnerTransform, parseAst } from 'vite';
 import { describe, expect, it } from 'vitest';
 import { ignoreSvelteCompilerBranches } from './svelte-coverage';
 
-type Node = { type: string; start: number; end: number } & Record<string, unknown>;
+type Node = { type: string; start: number; end: number; init?: unknown; left?: unknown; right?: unknown; value?: unknown } & Record<
+	string,
+	unknown
+>;
 
 function isNode(value: unknown): value is Node {
 	return typeof value === 'object' && value !== null && typeof (value as Node).type === 'string';

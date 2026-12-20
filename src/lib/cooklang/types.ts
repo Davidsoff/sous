@@ -73,6 +73,8 @@ export interface RecipeMeta {
 	time: RecipeTime;
 	image: string | null;
 	locale: string | null;
+	// The amounts of the `yield` key with a number, with or without a unit (`500 g`, `500%g`, `1-2 loaves`).
+	yield: Quantity[];
 	custom: Record<string, unknown>;
 }
 

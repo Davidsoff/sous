@@ -18,8 +18,15 @@ const recipes: PlanRecipe[] = [
 	{ path: 'Bread', title: 'Bread', folder: '', image: null, servings: null, tags: [], ingredients: ['flour'] }
 ];
 
-const days = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06'];
-const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const days: [date: string, name: string][] = [
+	['2026-11-30', 'Monday'],
+	['2026-12-01', 'Tuesday'],
+	['2026-12-02', 'Wednesday'],
+	['2026-12-03', 'Thursday'],
+	['2026-12-04', 'Friday'],
+	['2026-12-05', 'Saturday'],
+	['2026-12-06', 'Sunday']
+];
 
 export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 	return {
@@ -30,10 +37,10 @@ export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 		next: '2026-W50',
 		dinnerServings: 4,
 		days: days
-			.map((date, index) => {
+			.map(([date, name]) => {
 				return {
 					date,
-					name: names[index],
+					name,
 					meals: [],
 					dinner: date === '2026-12-04' ? { servings: 6, changed: true } : { servings: 4, changed: false }
 				};

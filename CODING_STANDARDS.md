@@ -37,9 +37,19 @@ Report a new test that kills no new mutant and covers no new statement, branch o
 - A server-render test (`*.ssr.test.ts`) of markup that must be in the server HTML, for example the shared address in `src/routes/import/page.ssr.test.ts`. Coverage measures only the client build of a Svelte file.
 - A test of a module that coverage and Stryker do not measure, for example `src/manifest.test.ts` (static files).
 
-The weekly redundancy report (`npm run report:redundancy`) finds the tests that break this rule after the merge. The review finds them before the merge.
+The weekly redundancy report (`npm run report:redundancy`) finds the tests that break this rule after the merge. The review finds them before the merge. Merge or delete each test that the report or the review finds.
 
 The reason: the maintainer wants the smallest test suite, with one test for each branch if possible. A test that adds no kill and no coverage makes the suite slower and each change more expensive.
+
+### Cover a branch with a test, do not delete it
+
+To cover a branch or a fallback, write a test that runs it. Do not delete the branch only to reach the coverage thresholds.
+
+Report a change that deletes a branch or a fallback, for example an `else`, a `??` default or a guard that throws. The deletion is correct when the change shows that no input the types allow can reach the branch. A type cast, a `!` assertion or an `any` type does not show this.
+
+A lookup on a plain object by a string key can find the members of `Object.prototype`, for example `constructor` and `toString`. Thus a fallback after this lookup is reachable. Keep the fallback, and test it with one of these names.
+
+The reason: a deleted branch that an input can reach is a bug that no test finds. In the sous-r0u work, a change deleted a fallback in `src/lib/cooklang/units.ts` to reach 100% coverage. After that, `units.ts` threw for the units `toString` and `constructor`. Only the final code review found the bug.
 
 ## Names
 

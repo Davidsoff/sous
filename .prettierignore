@@ -6,8 +6,13 @@ reports/
 .tools/
 .beads/*
 !.beads/PRIME.md
-# Skills installed with the skills CLI (skills-lock.json)
+# The skills CLI installs the skills in skills-lock.json. Sous owns and formats the skills after the "!".
+# npm run lint:skills checks that this list names each owned skill.
 .agents/skills/*
+!.agents/skills/domain-modeling/
+!.agents/skills/grill-with-docs/
+!.agents/skills/grilling/
+!.agents/skills/implement-spec/
 package-lock.json
 skills-lock.json
 static/

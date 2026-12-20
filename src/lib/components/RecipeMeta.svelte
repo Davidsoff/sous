@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Button } from '@ui-sdk/svelte/button';
 	import type { ParsedRecipe } from '../cooklang/types';
 	import { metaFacts, sourceInfo } from '../ui/recipe-page';
 	import Icon from './Icon.svelte';
@@ -32,7 +33,12 @@
 		<p class="source">
 			Source:
 			{#if source.href}
-				<a href={source.href} rel="noopener noreferrer external" target="_blank">{source.text}</a>
+				{@const href = source.href}
+				<Button>
+					{#snippet render({ props })}
+						<a {...props} class="source-link" {href} rel="noopener noreferrer external" target="_blank">{source.text}</a>
+					{/snippet}
+				</Button>
 			{:else}
 				{source.text}
 			{/if}
@@ -96,6 +102,27 @@
 		color: var(--ui-muted-foreground);
 	}
 
+	/* Reset web.css's button look: the source stays a plain link, as app.css styles one. */
+	.source-link {
+		display: inline;
+		height: auto;
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		background: none;
+		color: var(--ui-primary);
+		font: inherit;
+		white-space: normal;
+		user-select: auto;
+		text-decoration: underline;
+		text-decoration-color: color-mix(in oklab, currentcolor 45%, transparent);
+		text-underline-offset: 0.2em;
+	}
+
+	.source-link:hover {
+		text-decoration-color: currentcolor;
+	}
+
 	.tags {
 		display: flex;
 		flex-wrap: wrap;
@@ -140,6 +167,11 @@
 
 	/* With nothing left to print, the empty box would still take a gap in the page's layout. */
 	@media print {
+		.source-link {
+			color: inherit;
+			text-decoration: none;
+		}
+
 		.recipe-meta:not(:has(> :not([data-print-hide]))) {
 			display: none;
 		}

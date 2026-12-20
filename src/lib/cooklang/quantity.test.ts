@@ -47,7 +47,7 @@ it('roundDecimal keeps three significant digits, and formatDecimal drops trailin
 		[1.234, 1.23],
 		[0.005, 0.01],
 		[-12.34, -12.3]
-	]) {
+	] as const) {
 		expect(roundDecimal(input), String(input)).toBe(expected);
 	}
 	expect(formatDecimal(2.5)).toBe('2.5');

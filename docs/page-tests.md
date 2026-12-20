@@ -6,19 +6,20 @@ This file tells you how to write the component tests and the agent tests of a pa
 
 - It stubs what jsdom lacks for ui-sdk popups, `URL.createObjectURL` and `matchMedia`.
 - It turns on `__UI_SDK_STRICT__`. Development warnings then fail the test.
+- It makes the text queries (`getByText`, `findByText` and the others) skip the ui-sdk announcer region. About 100 ms after a field error or a toast shows, ui-sdk copies its text into this hidden region. Without the setting, a query on a slow machine finds the text twice and fails.
 - It unmounts after each test.
 
 Do not add stubs in test files. Ask for a change to the setup file instead.
 
-- Give each page and each component an agent test. Put `page.agent.svelte.test.ts` (one `createAgent` per file) next to the `+page.svelte` of the route, and `Thing.agent.svelte.test.ts` next to a component. A layout gets `layout.agent.svelte.test.ts`.
+- Give each page and each component an agent test. Put `page.agent.svelte.test.ts` (one `createAgent` per file) next to the `+page.svelte` of the route, and `Thing.agent.svelte.test.ts` next to a component. A layout gets `layout.agent.svelte.test.ts`, and the error page gets `error.agent.svelte.test.ts`.
 - A component that shows no control and no text, for example `Icon`, gets no agent test. The agent snapshot of it is always empty. Give it a component test.
 - Add a wiring test (`page.svelte.test.ts`) or a component test (`Thing.svelte.test.ts`) only where it covers code that the agent test does not. An example is an error state that the agent cannot reach. Put the checks of the same state in one test.
 - Render a page with all its props, or the type check fails. Use `render(Page, { data, params, form: undefined } as unknown as PageProps)` with `PageProps` from `./$types` (see `src/routes/recipes/[...path]/page.svelte.test.ts`).
 - Mock navigation and the network, never the server. Mock `#lib/ui/kit.ts` (the mock also covers relative imports of it), and mock `fetch` with `vi.stubGlobal`.
-- If a page reads `$app/state`, mock `$app/state` too: `vi.mock('$app/state', () => ({ page }))`, as `src/routes/error.svelte.test.ts` does.
+- If a page reads `$app/state`, mock `$app/state` too: `vi.mock('$app/state', () => ({ page }))`, as `src/routes/error.agent.svelte.test.ts` does.
 - `src/test/setup.ts` keeps one overlay host attached for the whole run (`overlays.attachHost()`). The reason: the toaster checks for a host about one second after the first toast, and that check can occur between tests. Do not detach the host in a test.
 - Toasts need the host. (`ConfirmDialog` renders in place and does not need it.) Render `OverlayHost` from `@ui-sdk/svelte/overlays` beside the page with `render(OverlayHost)`. Then `await screen.findByText('Saved')`. Call `toast.dismiss()` in `afterEach`, because the toaster continues to exist after the test.
-- jsdom cannot follow links. For this reason, `src/lib/components/AppShell.agent.svelte.test.ts` records the clicked `href` with a document click listener.
+- jsdom cannot follow links. To check the `href` of each clicked link, call `recordFollowedLinks()` from `src/test/follow.ts` at the top level of the test file.
 
 This is the agent test skeleton:
 
@@ -55,6 +56,8 @@ test('an agent can add a recipe to the shopping list', async () => {
 ## The redundancy report
 
 A test must kill a mutant or cover a statement, branch or function that no kept test of its module does. The redundancy report (`npm run report:redundancy`) lists each test that does not as redundant. The module of a page is its route folder. The module of a component is its own files.
+
+To make the report for some modules only, name one file or folder of each module, for example `npm run report:redundancy -- src/lib/server/errors.ts src/lib/components`. A folder names each module that has a file in it. The run takes minutes, not 2 hours. It writes the report to `reports/redundancy/report.txt` and the raw reports to `reports/redundancy/scoped/`.
 
 The report always keeps the agent tests, because they check the agent labels and coverage cannot see them. It also keeps the server-render tests (`*.ssr.test.ts`), because coverage measures only the client build of a Svelte file. Write a server-render test only for markup that must be in the server HTML.
 

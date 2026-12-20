@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Checkbox, CheckboxIndicator, type CheckedState } from '@ui-sdk/svelte/checkbox';
 	import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@ui-sdk/svelte/dialog';
@@ -43,7 +44,7 @@
 	const current = $derived(clampStep(index, steps.length));
 	const step = $derived(steps.at(current));
 	const rows = $derived(ingredientRows(data.parsed, factor, units));
-	let ready = $state<Record<string, boolean>>({});
+	const ready = new SvelteMap<string, boolean>();
 
 	let isAskedPermission = false;
 	const timers = new CookTimers({
@@ -90,7 +91,7 @@
 	}
 
 	function setReady(key: string, checked: CheckedState) {
-		ready[key] = checked === true;
+		ready.set(key, checked === true);
 	}
 </script>
 
@@ -201,10 +202,10 @@
 				{#if rows.length > 0}
 					<ul>
 						{#each rows as row (row.key)}
-							<li data-current={highlighted.has(row.key) || undefined} data-ready={ready[row.key] || undefined}>
+							<li data-current={highlighted.has(row.key) || undefined} data-ready={ready.get(row.key) === true || undefined}>
 								<label>
 									<Checkbox
-										checked={ready[row.key] ?? false}
+										checked={ready.get(row.key) ?? false}
 										onCheckedChange={(checked) => {
 											setReady(row.key, checked);
 										}}

@@ -47,7 +47,7 @@ const folderOf = (file: string) => file.slice(0, file.lastIndexOf('/') + 1);
 const stemOf = (file: string) => file.slice(folderOf(file).length).split('.', 1)[0];
 
 // A folder module is a folder where the reports name an index.ts or an index.test.ts.
-function modules(files: string[]): ModuleOf {
+export function modules(files: string[]): ModuleOf {
 	const folders = files
 		.filter((file) => stemOf(file) === 'index')
 		.map((file) => folderOf(file))

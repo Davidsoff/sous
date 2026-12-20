@@ -1,4 +1,4 @@
-import { cleanup } from '@testing-library/svelte';
+import { cleanup, configure } from '@testing-library/svelte';
 import { overlays } from '@ui-sdk/core/overlays';
 import { afterEach } from 'vitest';
 
@@ -6,6 +6,10 @@ declare global {
 	var __UI_SDK_STRICT__: boolean | undefined;
 }
 globalThis.__UI_SDK_STRICT__ = true;
+
+// About 100 ms after a field error or a toast shows, ui-sdk copies its text into a hidden live region.
+// Text queries skip that region, so they find one element however slow the machine is.
+configure({ defaultIgnore: 'script, style, [data-ui-sdk-announcer]' });
 
 // Assign rather than ??=: jsdom has some of these without the parts ui-sdk needs.
 HTMLElement.prototype.showPopover = function () {};

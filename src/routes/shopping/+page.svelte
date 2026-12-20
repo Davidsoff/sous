@@ -106,7 +106,7 @@
 	function recipeServings(path: string | null): number | null {
 		/* v8 ignore next -- the server gives each listed recipe and menu a path */
 		const key = path ?? '';
-		return data.servings[key] ?? null;
+		return data.servings.get(key) ?? null;
 	}
 
 	async function setServings(entry: View.ListEntry, servings: number | null) {
@@ -181,6 +181,12 @@
 	function startMove(item: View.ShoppingItem) {
 		moving = item;
 		isMoveOpen = true;
+	}
+
+	// The dialog stays mounted, and ui-sdk then returns focus to the first item that opened it (sous-f6x).
+	// A move to another aisle makes a new actions button, so find the button when the dialog closes.
+	function actionsButton(key: string) {
+		return document.querySelector<HTMLElement>(`[data-item-key="${CSS.escape(key)}"]`);
 	}
 
 	async function moveTo({ key, name }: View.ShoppingItem, aisle: string) {
@@ -355,6 +361,7 @@
 		current={aisleOf(view.aisles, item.key)}
 		aisles={aisleOptions(data.aisles, view.aisles)}
 		onMove={(aisle: string) => moveTo(item, aisle)}
+		finalFocus={() => actionsButton(item.key)}
 	/>
 {/if}
 

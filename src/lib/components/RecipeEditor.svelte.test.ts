@@ -43,6 +43,7 @@ const meta = {
 	time: { total: null, prep: null, cook: null },
 	image: null,
 	locale: null,
+	yield: [],
 	custom: {}
 };
 
@@ -94,9 +95,10 @@ function summary(path: string, title = path): RecipeSummary {
 type Handler = (init: RequestInit) => Response | Promise<Response>;
 
 function server(routes: Partial<Record<string, Handler>> = {}) {
+	const handlers = new Map(Object.entries(routes));
 	const fetch = vi.fn(async (url: string, init: RequestInit = {}) => {
 		const key = `${init.method ?? 'GET'} ${url}`;
-		const handler = routes[key] ?? (url === '/api/preview' ? () => Response.json(parsed('Preview')) : undefined);
+		const handler = handlers.get(key) ?? (url === '/api/preview' ? () => Response.json(parsed('Preview')) : undefined);
 		if (!handler) throw new Error(`Unexpected ${key}`);
 		return handler(init);
 	});
@@ -132,55 +134,6 @@ const folderInput = () => screen.getByRole<HTMLInputElement>('combobox', { name:
 const save = () => screen.getByRole('button', { name: 'Save recipe' });
 
 describe('RecipeEditor for a new recipe', () => {
-	it('starts from the template, previews it at once and keeps the title field and the front matter title in step', async () => {
-		const { calls } = server({ 'POST /api/preview': () => Response.json(parsed(null)) });
-		const user = userEvent.setup();
-		editNew();
-		expect(screen.getByRole('heading', { level: 1, name: 'New recipe' })).toBeTruthy();
-		expect(source().value).toBe(NEW_RECIPE);
-		expect(titleInput().value).toBe('');
-		expect(folderInput().value).toBe('');
-		expect(screen.getByRole('link', { name: 'Cancel' }).getAttribute('href')).toBe('/');
-		expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
-		const preview = screen.getByRole('region', { name: 'Preview', hidden: true });
-		await waitFor(() => {
-			expect(preview.textContent).toContain('Mix the flour');
-		});
-		expect(body(calls('POST /api/preview')[0])).toEqual({ text: NEW_RECIPE });
-		expect(preview.textContent).toContain('Untitled recipe');
-		await user.type(titleInput(), 'Tea');
-		expect(preview.textContent).toContain('Tea');
-		expect(source().value).toContain('title: Tea\nservings: 2');
-		await user.clear(source());
-		await user.type(source(), '---{enter}title: Chai{enter}---{enter}Brew.');
-		expect(titleInput().value).toBe('Chai');
-	});
-
-	it('saves the recipe with its title and a listed folder, without the skipped photo, says when it got a numbered name, then opens it', async () => {
-		const { calls } = server({ 'POST /api/recipes': () => Response.json(summary('Desserts/Tea 2', 'Tea'), { status: 201 }) });
-		const onSaved = vi.fn();
-		const user = userEvent.setup();
-		editNew({ onSaved, imageUrl: 'https://example.com/tea.jpg' });
-		await user.type(titleInput(), 'Tea');
-		await user.click(folderInput());
-		await user.click(await screen.findByRole('option', { name: 'Desserts' }));
-		await user.click(screen.getByRole('button', { name: 'Skip the imported photo' }));
-		await user.type(screen.getByRole('textbox', { name: 'Commit message' }), 'First tea');
-		await user.click(save());
-		expect(await screen.findByText('Saved Tea')).toBeTruthy();
-		expect(screen.getByText('A recipe called “Tea” already exists, so this one is saved as “Tea 2”.')).toBeTruthy();
-		expect(kit.navigate).toHaveBeenCalledWith('/recipes/Desserts/Tea%202');
-		expect(body(calls('POST /api/recipes')[0])).toEqual({
-			text: NEW_RECIPE.replace('title: ', 'title: Tea'),
-			title: 'Tea',
-			folder: 'Desserts',
-			message: 'First tea'
-		});
-		expect(onSaved).toHaveBeenCalledWith(summary('Desserts/Tea 2', 'Tea'));
-		expect(calls('PUT /api/photos/Desserts/Tea%202')).toHaveLength(0);
-		expect(calls('POST /api/photos/Desserts/Tea%202')).toHaveLength(0);
-	});
-
 	it('mentions the numbered name next to a photo problem', async () => {
 		server({
 			'POST /api/recipes': () => Response.json(summary('Tea 2', 'Tea'), { status: 201 }),

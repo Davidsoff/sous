@@ -168,7 +168,7 @@
 					submit(event, importPage);
 				}}
 			>
-				<Field disabled={busy} invalid={addressError ? true : undefined}>
+				<Field disabled={busy} {...addressError ? { invalid: true } : {}}>
 					<FieldLabel>Web address</FieldLabel>
 					<Input type="url" inputmode="url" placeholder="https://" bind:value={address} onValueChange={() => (addressError = null)} />
 					{#if addressError}
@@ -204,7 +204,7 @@
 						submit(event, importText);
 					}}
 				>
-					<Field disabled={busy} invalid={textError ? true : undefined}>
+					<Field disabled={busy} {...textError ? { invalid: true } : {}}>
 						<FieldLabel>Recipe text</FieldLabel>
 						<Textarea rows={12} bind:value={text} onValueChange={() => (textError = null)} />
 						<FieldDescription>Paste a recipe from an email, a note or a message. AI turns it into Cooklang.</FieldDescription>
@@ -232,7 +232,7 @@
 						submit(event, importPhotos);
 					}}
 				>
-					<Field disabled={busy} invalid={photoProblem ? true : undefined}>
+					<Field disabled={busy} {...photoProblem ? { invalid: true } : {}}>
 						<FieldLabel>Recipe photos</FieldLabel>
 						<FileInput
 							multiple

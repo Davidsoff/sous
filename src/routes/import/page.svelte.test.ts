@@ -37,7 +37,7 @@ function answer(response: () => Response) {
 }
 
 function jsonBody(fetch: ReturnType<typeof answer>): unknown {
-	const body = fetch.mock.calls[0][1]?.body;
+	const body = fetch.mock.calls.at(0)![1]?.body;
 	return JSON.parse(typeof body === 'string' ? body : '');
 }
 
@@ -111,7 +111,7 @@ describe('web page', () => {
 		expect(fetch).toHaveBeenCalledTimes(1);
 
 		await user.click(screen.getByRole('button', { name: 'Cancel import' }));
-		expect(fetch.mock.calls[0][1]?.signal?.aborted).toBe(true);
+		expect(fetch.mock.calls.at(0)![1]?.signal?.aborted).toBe(true);
 		expect(screen.queryByRole('progressbar')).toBeNull();
 		expect(field.disabled).toBe(false);
 		answered.resolve(Response.json(draft));
@@ -184,14 +184,14 @@ describe('photos', () => {
 
 		await expectDraftOpened();
 		expect(resize.resizeImage).toHaveBeenCalledTimes(2);
-		const body = fetch.mock.calls[0][1]?.body as FormData;
+		const body = fetch.mock.calls.at(0)![1]?.body as FormData;
 		expect(body).toBeInstanceOf(FormData);
 		expect((body.getAll('photos') as File[]).map((file) => [file.name, file.type])).toEqual([
 			['photo-1.jpg', 'image/jpeg'],
 			['photo-2.jpg', 'image/jpeg']
 		]);
 		expect(body.get('note')).toBe('serves 4');
-		expect(fetch.mock.calls[0][1]?.headers).not.toHaveProperty('content-type');
+		expect(fetch.mock.calls.at(0)![1]?.headers).not.toHaveProperty('content-type');
 	});
 
 	it('asks for a photo before sending, and lets a chosen photo go again', async () => {

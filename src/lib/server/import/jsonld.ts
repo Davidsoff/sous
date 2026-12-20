@@ -53,7 +53,7 @@ export function findRecipeNode(value: unknown, depth = 0): Node | null {
 	}
 	if (!isNode(value)) return null;
 	if (types(value).some((t) => isRecipeType(t))) return value;
-	for (const key of ['@graph', 'mainEntity', 'mainEntityOfPage', 'itemListElement', 'item']) {
+	for (const key of ['@graph', 'mainEntity', 'mainEntityOfPage', 'itemListElement', 'item'] as const) {
 		const found = findRecipeNode(value[key], depth + 1);
 		if (found) return found;
 	}
