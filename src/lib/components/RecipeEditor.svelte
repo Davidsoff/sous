@@ -35,8 +35,8 @@
 		maxImageBytes: number;
 		parsed?: ParsedRecipe | null;
 		image?: string | null;
-		warnings?: string[];
-		imageUrl?: string | null;
+		warnings?: string[] | undefined;
+		imageUrl?: string | null | undefined;
 		startDirty?: boolean;
 		onSaved?: (summary: RecipeSummary) => void;
 	}

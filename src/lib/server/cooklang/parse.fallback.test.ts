@@ -51,7 +51,7 @@ describe('parser fallbacks', () => {
 		change = (raw) => {
 			const fraction = { type: 'fraction' as const, value: { whole: 2, num: 1, den: 0, err: 0 } };
 			const quantity = { value: { type: 'number' as const, value: fraction }, unit: null, scalable: true };
-			const ingredients = raw.recipe.ingredients.map((ingredient) => ({ ...ingredient, quantity, modifiers: undefined }));
+			const ingredients = raw.recipe.ingredients.map(({ modifiers: _, ...ingredient }) => ({ ...ingredient, quantity }));
 			const timers = raw.recipe.timers.map((timer) => ({ ...timer, quantity: null }));
 			return { ...raw, recipe: { ...raw.recipe, ingredients, timers } };
 		};

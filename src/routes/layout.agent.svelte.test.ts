@@ -1,29 +1,16 @@
 import { render, screen } from '@testing-library/svelte';
 import { createAgent } from '@ui-sdk/svelte/agent';
 import { createRawSnippet } from 'svelte';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import favicon from '#lib/assets/favicon.svg';
 import Layout from './+layout.svelte';
+import { recordFollowedLinks } from '../test/follow';
 
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/shopping') } }));
 
 const agent = createAgent();
 
-// jsdom cannot follow links, so the test records the href of each clicked link.
-let followed: string[] = [];
-function follow(event: MouseEvent) {
-	const link = (event.target as Element).closest('a');
-	if (!link) return;
-	event.preventDefault();
-	followed.push(link.getAttribute('href') ?? '');
-}
-beforeEach(() => {
-	followed = [];
-	document.addEventListener('click', follow);
-});
-afterEach(() => {
-	document.removeEventListener('click', follow);
-});
+const followed = recordFollowedLinks();
 
 test('an agent can read the app shell around the page and go to another section', async () => {
 	const children = createRawSnippet(() => ({ render: () => '<p>Page content</p>' }));

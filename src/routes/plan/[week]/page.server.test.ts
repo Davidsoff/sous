@@ -10,7 +10,10 @@ it('loads the week, the recipes to choose from and today', async () => {
 	});
 	const data = (await call(load, { params: { week: '2026-W49' }, locals: { app: { store, config: { plansDir: 'Plans' } } } })) as PageData;
 	expect(data.view.week).toBe('2026-W49');
-	expect(data.view.days[1].meals[0]).toMatchObject({ label: 'Dinner', entries: [{ path: 'Mains/Pasta', title: 'Pasta', found: true }] });
+	expect(data.view.days.at(1)!.meals.at(0)).toMatchObject({
+		label: 'Dinner',
+		entries: [{ path: 'Mains/Pasta', title: 'Pasta', found: true }]
+	});
 	expect(data.recipes).toEqual([
 		{ path: 'Mains/Pasta', title: 'Pasta', folder: 'Mains', image: null, servings: 2, tags: ['quick'], ingredients: ['spaghetti'] }
 	]);

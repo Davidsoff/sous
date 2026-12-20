@@ -9,16 +9,18 @@ import { errorMessage } from '../errors';
 import { ImportError } from './errors';
 
 // Providers with a default address; any other OpenAI-compatible server works with `LLM_BASE_URL`.
-const COMPATIBLE_DEFAULTS: Record<string, string> = {
-	ollama: 'http://localhost:11434/v1',
-	openrouter: 'https://openrouter.ai/api/v1',
-	mistral: 'https://api.mistral.ai/v1',
-	groq: 'https://api.groq.com/openai/v1',
-	deepseek: 'https://api.deepseek.com/v1',
-	lmstudio: 'http://localhost:1234/v1'
-};
+const COMPATIBLE_DEFAULTS = new Map(
+	Object.entries({
+		ollama: 'http://localhost:11434/v1',
+		openrouter: 'https://openrouter.ai/api/v1',
+		mistral: 'https://api.mistral.ai/v1',
+		groq: 'https://api.groq.com/openai/v1',
+		deepseek: 'https://api.deepseek.com/v1',
+		lmstudio: 'http://localhost:1234/v1'
+	})
+);
 
-const PROVIDERS = ['anthropic', 'openai', 'google', 'openai-compatible', ...Object.keys(COMPATIBLE_DEFAULTS)];
+const PROVIDERS = ['anthropic', 'openai', 'google', 'openai-compatible', ...COMPATIBLE_DEFAULTS.keys()];
 
 export function parseModelSpec(spec: string): { provider: string; modelId: string } {
 	const [head = '', ...rest] = spec.split(':');
@@ -45,7 +47,7 @@ export function createModel(spec: string, config: LlmConfig): LanguageModel {
 			return createGoogle(settings)(modelId);
 		}
 		default: {
-			const url = baseUrl ?? COMPATIBLE_DEFAULTS[provider];
+			const url = baseUrl ?? COMPATIBLE_DEFAULTS.get(provider);
 			if (!url) {
 				throw new ConfigError(
 					`Unknown LLM provider "${provider}". Use one of ${PROVIDERS.join(', ')}, or set LLM_BASE_URL for any OpenAI-compatible server.`

@@ -88,7 +88,7 @@ describe('parseIngredientLine', () => {
 			['2 c. flour', 'c', 'flour'],
 			['2 in. ginger', 'inch', 'ginger'],
 			['2 fluid ounces. milk', 'fluid ounces', 'milk']
-		]) {
+		] as const) {
 			expect(parseIngredientLine(line), line).toEqual({ name, quantity: number_(2, unit), note: null, optional: false });
 		}
 		expectLinear((n) => parseIngredientLine(`flour${'('.repeat(n)}`));

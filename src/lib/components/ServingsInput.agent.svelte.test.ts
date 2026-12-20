@@ -23,7 +23,7 @@ test('an agent can set the servings, and a person can step them between 1 and 10
 
 	const result = await agent.act({ steps: [{ ref: 'Servings for Soup', action: 'setValue', args: [6] }] });
 	expect(result.ok, result.error?.message).toBe(true);
-	expect(agent.snapshot().find((entry) => entry.label === 'Servings for Soup')?.value).toBe(6);
+	expect(agent.snapshot().find((entry) => entry.label === 'Servings for Soup')?.['value']).toBe(6);
 
 	await user.clear(input);
 	await user.type(input, '1');

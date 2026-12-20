@@ -42,13 +42,6 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
-    "domain-modeling": {
-      "commit": "3e16bfae7f8810fc16e49adce5e7fe0773c79762",
-      "computedHash": "0309daaa3e5520b6a1d9c8496bb20284c478748148910730294311ee5690e364",
-      "skillPath": "skills/engineering/domain-modeling/SKILL.md",
-      "source": "mattpocock/skills",
-      "sourceType": "github"
-    },
     "git-guardrails-claude-code": {
       "commit": "3e16bfae7f8810fc16e49adce5e7fe0773c79762",
       "computedHash": "7aa92e9d469c6cd0b24ed8accb2e4be681c44c1524d71604c06b4055b7b56482",
@@ -63,20 +56,6 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
-    "grill-with-docs": {
-      "commit": "3e16bfae7f8810fc16e49adce5e7fe0773c79762",
-      "computedHash": "02e258f41d210f9b2e7cce9faf62b3c59e8fcebe5d2736369c3cd07d471324f8",
-      "skillPath": "skills/engineering/grill-with-docs/SKILL.md",
-      "source": "mattpocock/skills",
-      "sourceType": "github"
-    },
-    "grilling": {
-      "commit": "3e16bfae7f8810fc16e49adce5e7fe0773c79762",
-      "computedHash": "2ec305e94fd9cc7fb73af2d068c70ab9afe7f9a90d5a0dfb982b00a8f8f350a3",
-      "skillPath": "skills/productivity/grilling/SKILL.md",
-      "source": "mattpocock/skills",
-      "sourceType": "github"
-    },
     "handoff": {
       "commit": "3e16bfae7f8810fc16e49adce5e7fe0773c79762",
       "computedHash": "1b0bcb3a4fc86b2fd3ced50146d519ae7a244097b56c9ae5c806e81654fddafb",
@@ -88,13 +67,6 @@
       "commit": "3e16bfae7f8810fc16e49adce5e7fe0773c79762",
       "computedHash": "317f803d6c930c75f90f332c17fa841f6484b1b4e7b533c3a18bb04e4ce488bc",
       "skillPath": "skills/engineering/implement/SKILL.md",
-      "source": "mattpocock/skills",
-      "sourceType": "github"
-    },
-    "implement-spec": {
-      "commit": "3e16bfae7f8810fc16e49adce5e7fe0773c79762",
-      "computedHash": "e7c9931a6b11f437d035be6138870be99e924ff717b5c568e80b4252cf316a2e",
-      "skillPath": "skills/engineering/implement-spec/SKILL.md",
       "source": "mattpocock/skills",
       "sourceType": "github"
     },

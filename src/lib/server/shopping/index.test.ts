@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { ShoppingItem, ShoppingView } from '../../cooklang/shopping-view';
 import { holdRead, seededStore } from '../services/test-store';
 import type { RecipeStore } from '../store';
@@ -528,23 +528,27 @@ describe('amounts', () => {
 		expect(amounts(view, 'spaghetti')).toEqual([grams(200)]);
 	});
 
-	// The parser drops a yield with a unit, so the test adds the yield after the parse.
 	it('scales a recipe by its yield in the same unit, and warns and keeps the amounts without such a yield', async () => {
-		const cases: [string | string[], unknown[], string[]][] = [
-			['1%kg', [grams(200)], []],
-			[['2%jars', '1%kg'], [grams(200)], []],
-			['0%kg', [grams(400)], ['No yield in g to scale a recipe by']]
+		const cases: [string, unknown[], string[]][] = [
+			['yield: 1 kg', [grams(200)], []],
+			['yield:\n  - 2 jars\n  - 1%kg', [grams(200)], []],
+			['yield: 0 kg', [grams(400)], ['No yield in g to scale a recipe by']],
+			['yield: ""', [grams(400)], ['No yield in g to scale a recipe by']]
 		];
 		for (const [recipeYield, tomatoes, warnings] of cases) {
-			const store = await bare({ ...kitchen, '.shopping-list': './sauces/Tomato Sauce{500%g}\n' });
-			const parsed = store.parsed.bind(store);
-			vi.spyOn(store, 'parsed').mockImplementation(async (path) => {
-				const recipe = await parsed(path);
-				return recipe && { ...recipe, meta: { ...recipe.meta, custom: { yield: recipeYield } } };
-			});
-			const view = await shoppingView(store, TODAY);
-			expect(amounts(view, 'tomatoes'), String(recipeYield)).toEqual(tomatoes);
+			const sauce = `---\n${recipeYield}\n---\nSimmer @tomatoes{400%g}.\n`;
+			const view = await viewOf({ 'sauces/Tomato Sauce.cook': sauce, '.shopping-list': './sauces/Tomato Sauce{500%g}\n' });
+			expect(amounts(view, 'tomatoes'), recipeYield).toEqual(tomatoes);
 			expect(view.warnings).toEqual(warnings);
+		}
+		{
+			const view = await viewOf({
+				'Dough.cook': '---\nyield: 500 g\n---\nKnead @flour{300%g}.\n',
+				'Pizza.cook': 'Top @./Dough{500%g} with @cheese{100%g}.\n',
+				'.shopping-list': './Pizza{2}\n'
+			});
+			expect(amounts(view, 'flour')).toEqual([grams(600)]);
+			expect(view.warnings).toEqual([]);
 		}
 		{
 			const cases = [

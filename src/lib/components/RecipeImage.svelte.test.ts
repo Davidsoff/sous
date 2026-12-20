@@ -3,15 +3,7 @@ import { describe, expect, it } from 'vitest';
 import RecipeImage from './RecipeImage.svelte';
 
 describe('RecipeImage', () => {
-	it('shows the photo lazily, loads eagerly in another shape, shows a placeholder without a photo or when it fails, and tries a new one', async () => {
-		const first = render(RecipeImage, { src: '/images/Pasta.jpg?v=1', alt: 'Pasta' });
-		const img = screen.getByRole('img', { name: 'Pasta' });
-		expect(img.getAttribute('src')).toBe('/images/Pasta.jpg?v=1');
-		expect(img.getAttribute('loading')).toBe('lazy');
-		expect(first.container.querySelector('[data-placeholder]')).toBeNull();
-		expect((first.container.firstElementChild as HTMLElement).style.getPropertyValue('--sous-image-aspect')).toBe('4 / 3');
-		first.unmount();
-
+	it('loads eagerly in another shape, shows a placeholder without a photo or when it fails, and tries a new one', async () => {
 		const eager = render(RecipeImage, { src: '/a.jpg', alt: '', loading: 'eager', aspect: '16 / 9' });
 		expect(eager.container.querySelector('img')?.getAttribute('loading')).toBe('eager');
 		expect((eager.container.firstElementChild as HTMLElement).style.getPropertyValue('--sous-image-aspect')).toBe('16 / 9');

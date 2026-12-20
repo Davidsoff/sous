@@ -3,6 +3,8 @@ name: grilling
 description: Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases.
 ---
 
+<!-- Upstream: github.com/mattpocock/skills, skills/productivity/grilling/SKILL.md at commit 3e16bfae7f8810fc16e49adce5e7fe0773c79762. Sous changes this skill and does not lock it in skills-lock.json. Merge upstream changes by hand. -->
+
 Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.
 
 Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round with the `AskUserQuestion` tool, each question carrying your recommended answer. Then wait for the user's answers before the next round.

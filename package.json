@@ -16,7 +16,7 @@
 		"test": "vitest run",
 		"test:mutation": "stryker run",
 		"test:mutation:files": "bash scripts/mutate-files.sh",
-		"report:redundancy": "stryker run stryker.redundancy.config.mjs && npm run report:coverage-per-test && node scripts/redundancy-report.mjs",
+		"report:redundancy": "node scripts/redundancy.mjs",
 		"report:coverage-per-test": "vitest run --config vitest.per-test-coverage.config.ts",
 		"tools:install": "bash scripts/install-tools.sh",
 		"format": "prettier --write .",
@@ -34,7 +34,8 @@
 		"lint:lockfile": "lockfile-lint",
 		"lint:licenses": "node scripts/check-licenses.mjs",
 		"lint:infra": "bash scripts/lint-infra.sh",
-		"verify": "npm run format:check && npm run lint && npm run lint:deps && npm run lint:unused && npm run lint:md && npm run lint:spell && npm run lint:secrets && npm run lint:editorconfig && npm run lint:css && npm run lint:html && npm run lint:manifest && npm run lint:lockfile && npm run lint:licenses && npm run lint:infra && npm run check && vitest run --coverage && npm run build",
+		"lint:skills": "node scripts/check-skills.mjs",
+		"verify": "npm run format:check && npm run lint && npm run lint:deps && npm run lint:unused && npm run lint:md && npm run lint:spell && npm run lint:secrets && npm run lint:editorconfig && npm run lint:css && npm run lint:html && npm run lint:manifest && npm run lint:lockfile && npm run lint:licenses && npm run lint:infra && npm run lint:skills && npm run check && npm run check:strict && vitest run --coverage && npm run build",
 		"check:strict": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.strict.json --fail-on-warnings && tsc -p src/service-worker/tsconfig.strict.json"
 	},
 	"devDependencies": {
@@ -52,6 +53,7 @@
 		"@testing-library/svelte": "^5.4.2",
 		"@testing-library/user-event": "^14.6.14",
 		"@types/node": "^22.20.7",
+		"@typescript-eslint/utils": "^8.74.0",
 		"@vitest/coverage-v8": "^5.1.2",
 		"ajv": "^8.20.0",
 		"ajv-formats": "^3.0.1",

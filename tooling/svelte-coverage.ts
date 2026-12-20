@@ -1,6 +1,24 @@
 import type { CoverageOptions } from 'vitest/node';
 
-type Node = Record<string, unknown>;
+// The fields that this file reads. The walker gives every type of node, so each field is optional.
+type Field =
+	| 'argument'
+	| 'arguments'
+	| 'body'
+	| 'callee'
+	| 'expressions'
+	| 'kind'
+	| 'left'
+	| 'name'
+	| 'object'
+	| 'operator'
+	| 'params'
+	| 'properties'
+	| 'property'
+	| 'right'
+	| 'type'
+	| 'value';
+type Node = Partial<Record<Field, unknown>> & Record<string, unknown>;
 
 function isNode(value: unknown): value is Node {
 	return typeof value === 'object' && value !== null;
@@ -41,12 +59,12 @@ function removePageTitleFallbacks(assignment: Node) {
 
 // In dev mode, Svelte wraps each component call: $.add_svelte_meta(() => Child(anchor, { get label() { return `…` } }), 'component', …).
 function removeGetterFallbacks(meta: Node) {
-	const [render] = meta.arguments as Node[];
-	const [, properties] = (render.body as Node).arguments as Node[];
+	const [render] = meta.arguments as [Node];
+	const [, properties] = (render.body as Node).arguments as [Node, Node];
 	if (properties.type !== 'ObjectExpression') return;
 	for (const property of properties.properties as Node[]) {
 		if (property.kind !== 'get') continue;
-		const [statement] = ((property.value as Node).body as Node).body as Node[];
+		const [statement] = ((property.value as Node).body as Node).body as [Node];
 		removeFallbacks(statement.argument as Node);
 	}
 }

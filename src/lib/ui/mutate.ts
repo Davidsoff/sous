@@ -6,7 +6,7 @@ type SuccessToast = NonNullable<Parameters<typeof toast.success>[1]>;
 
 export interface MutateOptions<T> {
 	failure: string;
-	success?: string | ((result: T) => string);
+	success?: string | ((result: T) => string) | undefined;
 	successToast?: SuccessToast;
 	after?: (result: T) => unknown;
 }

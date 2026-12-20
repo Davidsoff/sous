@@ -10,7 +10,7 @@
 		item: ShoppingItem;
 		onCheckedChange: (item: ShoppingItem, checked: boolean) => void;
 		onMove: (item: ShoppingItem) => void;
-		onRemove?: (item: ShoppingItem) => void;
+		onRemove?: ((item: ShoppingItem) => void) | undefined;
 	}
 
 	let { item, onCheckedChange, onMove, onRemove }: Props = $props();
@@ -43,7 +43,7 @@
 	</Field>
 	<div data-print-hide>
 		<Menu onAction={act}>
-			<MenuTrigger aria-label={`Actions for ${item.name}`} data-variant="ghost" data-size="sm">
+			<MenuTrigger aria-label={`Actions for ${item.name}`} data-item-key={item.key} data-variant="ghost" data-size="sm">
 				<Icon name="more" class="more-icon" />
 			</MenuTrigger>
 			<MenuContent align="end">

@@ -26,7 +26,7 @@ function changes(before: Compiled, after: Compiled) {
 	const lines = before.code.split('\n');
 	const old = decode(before.map.mappings);
 	return decode(after.map.mappings)
-		.map((segments, line) => ({ code: lines[line].trim(), segments, isSame: JSON.stringify(segments) === JSON.stringify(old[line]) }))
+		.map((segments, line) => ({ code: lines.at(line)!.trim(), segments, isSame: JSON.stringify(segments) === JSON.stringify(old[line]) }))
 		.filter((line) => !line.isSame)
 		.map(({ code, segments }) => ({ code, segments }));
 }

@@ -42,9 +42,9 @@ export function splitFrontMatter(text: string): { meta: Record<string, unknown>;
 }
 
 export function joinFrontMatter(meta: Record<string, unknown>, body: string): string {
-	const keys = Object.keys(meta).filter((key) => ![undefined, null, ''].includes(meta[key] as string | null | undefined));
-	if (keys.length === 0) return body;
-	const clean = Object.fromEntries(keys.map((key) => [key, meta[key]]));
+	const entries = Object.entries(meta).filter(([, value]) => ![undefined, null, ''].includes(value as string | null | undefined));
+	if (entries.length === 0) return body;
+	const clean = Object.fromEntries(entries);
 	return `---\n${stringifyYaml(clean).trimEnd()}\n---\n\n${body.replace(/^\n+/v, '')}`;
 }
 

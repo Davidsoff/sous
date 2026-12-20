@@ -15,8 +15,9 @@ function instantiate(): Parser {
 	const require = createRequire(import.meta.url);
 	const module = new WebAssembly.Module(readFileSync(require.resolve('@cooklang/cooklang/pkg/cooklang_wasm_bg.wasm')));
 	const glue = bindings as Bindings;
-	const imports: WebAssembly.Imports = {};
+	const imports = Object.create(null) as WebAssembly.Imports;
 	for (const entry of WebAssembly.Module.imports(module)) {
+		// eslint-disable-next-line sous/no-plain-object-lookup -- glue is a module namespace object, which has no prototype.
 		const value = (glue as unknown as Record<string, unknown>)[entry.name];
 		const moduleImports = imports[entry.module] ?? {};
 		moduleImports[entry.name] = value as WebAssembly.ImportValue;

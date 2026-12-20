@@ -10,9 +10,10 @@
 		current: string | null;
 		aisles: string[];
 		onMove: (aisle: string) => Promise<void>;
+		finalFocus: () => HTMLElement | null;
 	}
 
-	let { open = $bindable(), item, current, aisles, onMove }: Props = $props();
+	let { open = $bindable(), item, current, aisles, onMove, finalFocus }: Props = $props();
 
 	let value = $state<string | null>(null);
 	let query = $state('');
@@ -38,7 +39,7 @@
 
 <Dialog bind:open>
 	<DialogBackdrop />
-	<DialogContent class="move-dialog">
+	<DialogContent class="move-dialog" {finalFocus}>
 		<div class="heading">
 			<DialogTitle>Move {item} to an aisle</DialogTitle>
 			<DialogDescription>Sous remembers the aisle in aisle.conf for every list after this one.</DialogDescription>

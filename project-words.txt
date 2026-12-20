@@ -7,6 +7,7 @@ cookcli
 davidsoff
 deepseek
 emberstack
+gobwas
 groq
 jridgewell
 katex
@@ -16,10 +17,12 @@ lmstudio
 mittwald
 mvdan
 nologin
+nohup
 ollama
 openrouter
 qwen
 rhysd
+setsid
 smol
 stackrox
 thuis
@@ -35,6 +38,7 @@ Descriptionless
 wayfinder
 wayfinding
 mattpocock
+pocock
 selfclosing
 serviceworker
 GOBIN
@@ -46,6 +50,7 @@ NOSYSTEM
 PATHSPECS
 precached
 pushurl
+TSES
 unstub
 venv
 # Image file signatures (magic bytes)

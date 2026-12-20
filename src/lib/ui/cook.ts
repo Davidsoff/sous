@@ -168,7 +168,7 @@ interface WakeLockSentinelLike {
 }
 
 export interface WakeLockEnvironment {
-	wakeLock?: { request(type: 'screen'): Promise<WakeLockSentinelLike> };
+	wakeLock?: { request(type: 'screen'): Promise<WakeLockSentinelLike> } | undefined;
 	document?: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'>;
 }
 

@@ -35,10 +35,12 @@ Run `npm run verify` before handoff. It stops at the first failing step. To run 
 | `npm run lint:lockfile`     | lockfile-lint                                                                                                                   |
 | `npm run lint:licenses`     | the licenses of the dependencies                                                                                                |
 | `npm run lint:infra`        | hadolint, checkov, kubeconform, kube-linter, actionlint, zizmor, yamllint, shellcheck and shfmt (needs `npm run tools:install`) |
+| `npm run lint:skills`       | the skill names in `.prettierignore`, `.editorconfig-checker.json` and `lefthook.yml` agree with `skills-lock.json`             |
+| `npm run check:strict`      | svelte-check and the service-worker `tsc` with the stricter compiler options in `tsconfig.strict.json`                          |
 
 `npm run tools:install` installs the Python lint tools and the prebuilt binary lint tools into `.tools/`. It checks each download against a pinned SHA-256. It needs Python 3.11 or later, Linux or macOS on amd64 or arm64, and network access to PyPI and github.com. Lefthook runs a pre-commit hook (`lefthook.yml`) on the staged files. `npm run prepare` installs the hook. Run `npm run verify` as well.
 
-Each file in the coverage report needs 100% statements, branches, functions and lines. `vite.config.ts` has one per-file rule for the TypeScript files (rune files included) and one for the Svelte files. `tooling/svelte-coverage.ts` removes the branches that the Svelte compiler adds, so the Svelte branches also need 100%. `tooling/svelte-source-map.ts` maps each `{#if}` block whose test is a prop or a call, which the Svelte compiler does not map. `vitest run --coverage` fails below a threshold and names the file and the metric.
+Each file in the coverage report needs 100% statements, branches, functions and lines. This includes the Svelte files and the rune files. `vite.config.ts` holds the thresholds. `vitest run --coverage` fails below a threshold and names the file and the metric.
 
 CI runs the `lint`, `image`, `test` and `mutation` jobs (`.github/workflows/ci.yml`). The workflow sets `LEFTHOOK=0`. The weekly Redundancy report workflow (`.github/workflows/redundancy.yml`) runs `npm run report:redundancy` and uploads the report. It does not gate pull requests. To make the report for a branch, start the workflow by hand and choose the branch in "Use workflow from". The run on GitHub does not stop when an agent session stops.
 
@@ -79,8 +81,7 @@ CI runs the `lint`, `image`, `test` and `mutation` jobs (`.github/workflows/ci.y
   - Give every interface an agent test (`createAgent` from `@ui-sdk/svelte/agent`). In the agent test, `snapshot()` has a label for every non-offPage entry, and `act()` drives the main task. Add a component test (`*.svelte.test.ts`, @testing-library/svelte, jsdom) only where it covers code or kills a mutant that the agent test does not.
   - Mock `fetch` and `#lib/ui/kit.ts` (navigation) rather than the network.
   - Mutation testing is mandatory. Stryker mutates the TypeScript in `src/lib`, `src/routes` and `tooling`, and `src/hooks.server.ts`. It does not mutate Svelte files, rune files, tests, test helpers or fixtures. New logic must keep the Stryker score at or above 80%.
-  - Keep the test suite minimal. A test must kill a mutant or cover a statement, branch or function that no kept test of its module does. `npm run report:redundancy` lists each test that does not as redundant. Merge or delete each one. The report always keeps the agent tests and the server-render tests (`*.ssr.test.ts`).
-  - A coverage ignore comment needs a reason, the same as a disable comment: `/* v8 ignore next -- reason */`. ESLint fails a hint without a `--` reason.
+  - Keep the test suite minimal: follow "Give each new test a mutant kill or coverage of its own" in `CODING_STANDARDS.md`.
 - **Disable comments need a reason.** Write `// eslint-disable-next-line rule -- reason`. ESLint fails on a disable comment without a `--` reason or without an effect.
 - **Layer rules** (`.dependency-cruiser.cjs`, run by `npm run lint:deps`). Every rule is an error:
   - `src/lib/cooklang` does not import `src/lib/server`, `src/lib/ui`, `src/lib/components`, Svelte or `@sveltejs/*`.

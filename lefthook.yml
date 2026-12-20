@@ -32,14 +32,27 @@ pre-commit:
     - name: zizmor
       glob: '.github/workflows/*.{yml,yaml}'
       run: .tools/venv/bin/zizmor --offline --no-progress {staged_files}
+    # The skills CLI installs the skills in skills-lock.json. Sous owns the other skills: the owned-skills glob lints them.
+    # The skills job (scripts/check-skills.mjs) checks that the owned-skills glob names each owned skill.
     - name: shellcheck
-      glob: '*.sh'
-      exclude: '.agents/skills/[!b]*/**'
-      run: .tools/venv/bin/shellcheck {staged_files}
+      group:
+        jobs:
+          - glob: '*.sh'
+            exclude: '.agents/skills/**'
+            run: &shellcheck .tools/venv/bin/shellcheck {staged_files}
+          - glob: &owned-skills '.agents/skills/{domain-modeling,grill-with-docs,grilling,implement-spec}/*.sh'
+            run: *shellcheck
     - name: shfmt
-      glob: '*.sh'
-      exclude: '.agents/skills/[!b]*/**'
-      run: .tools/bin/shfmt --diff {staged_files}
+      group:
+        jobs:
+          - glob: '*.sh'
+            exclude: '.agents/skills/**'
+            run: &shfmt .tools/bin/shfmt --diff {staged_files}
+          - glob: *owned-skills
+            run: *shfmt
+    - name: skills
+      glob: '{skills-lock.json,.prettierignore,.editorconfig-checker.json,lefthook.yml,.agents/skills/**}'
+      run: node scripts/check-skills.mjs
     - name: lint-infra
       glob: '{deploy/**,Dockerfile,.github/**}'
       run: bash scripts/lint-infra.sh

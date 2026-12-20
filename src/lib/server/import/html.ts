@@ -1,34 +1,36 @@
 import { groupsOf } from '../../cooklang/defined';
 import { escapeRegex } from './text';
 
-const NAMED: Record<string, string> = {
-	amp: '&',
-	lt: '<',
-	gt: '>',
-	quot: '"',
-	apos: "'",
-	nbsp: ' ',
-	ndash: '–',
-	mdash: '—',
-	hellip: '…',
-	deg: '°',
-	frac12: '½',
-	frac14: '¼',
-	frac34: '¾',
-	rsquo: '’',
-	lsquo: '‘',
-	rdquo: '”',
-	ldquo: '“',
-	eacute: 'é',
-	egrave: 'è',
-	euml: 'ë',
-	iuml: 'ï',
-	ouml: 'ö',
-	uuml: 'ü',
-	auml: 'ä',
-	szlig: 'ß',
-	times: '×'
-};
+const NAMED = new Map(
+	Object.entries({
+		amp: '&',
+		lt: '<',
+		gt: '>',
+		quot: '"',
+		apos: "'",
+		nbsp: ' ',
+		ndash: '–',
+		mdash: '—',
+		hellip: '…',
+		deg: '°',
+		frac12: '½',
+		frac14: '¼',
+		frac34: '¾',
+		rsquo: '’',
+		lsquo: '‘',
+		rdquo: '”',
+		ldquo: '“',
+		eacute: 'é',
+		egrave: 'è',
+		euml: 'ë',
+		iuml: 'ï',
+		ouml: 'ö',
+		uuml: 'ü',
+		auml: 'ä',
+		szlig: 'ß',
+		times: '×'
+	})
+);
 
 export function decodeEntities(text: string): string {
 	return text.replaceAll(/&(?<code>#x[0-9a-f]+|#\d+|[a-z][0-9a-z]*);/giv, (match, code: string) => {
@@ -36,7 +38,7 @@ export function decodeEntities(text: string): string {
 			const point = code[1] === 'x' || code[1] === 'X' ? Number.parseInt(code.slice(2), 16) : Number(code.slice(1));
 			return point > 0 && point <= 0x10_ff_ff ? String.fromCodePoint(point) : match;
 		}
-		return NAMED[code.toLowerCase()] ?? match;
+		return NAMED.get(code.toLowerCase()) ?? match;
 	});
 }
 

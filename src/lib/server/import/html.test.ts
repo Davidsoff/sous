@@ -9,6 +9,7 @@ describe('html helpers', () => {
 			'Mac & cheese – 1½ cups / 180°C &bogus; &#0; &#xFFFFFFF;'
 		);
 		expect(decodeEntities('&AMP; &#X41;')).toBe('& A');
+		expect(decodeEntities('&constructor; &toString;')).toBe('&constructor; &toString;');
 		expect(decodeEntities('&#x10FFFF; &#x110000;')).toBe('\u{10FFFF} &#x110000;');
 	});
 

@@ -1,7 +1,16 @@
-import { decode, encode } from '@jridgewell/sourcemap-codec';
+import { decode, encode, type SourceMapLine } from '@jridgewell/sourcemap-codec';
 import { parseSync, type Plugin } from 'vite';
 
-type Node = Record<string, unknown> & { type: string; start: number };
+type Node = Record<string, unknown> & {
+	type: string;
+	start: number;
+	arguments?: unknown;
+	body?: unknown;
+	callee?: unknown;
+	name?: unknown;
+	property?: unknown;
+	value?: unknown;
+};
 
 export interface Compiled {
 	code: string;
@@ -21,14 +30,15 @@ function* walk(node: Node): Generator<Node> {
 function position(code: string, offset: number) {
 	const before = code.slice(0, offset).split('\n');
 	const line = before.length - 1;
-	return { line, column: before[line].length };
+	const [last] = before.slice(line) as [string];
+	return { line, column: last.length };
 }
 
 // $.add_svelte_meta(() => $.if(anchor, ($$render) => { if (…) … }), 'if', Component, line, column)
 function ifBlock(node: Node) {
-	const [wrapper, kind, , line, column] = node.arguments as Node[];
+	const [wrapper, kind, , line, column] = node.arguments as [Node, Node, Node, Node, Node];
 	if (kind.value !== 'if') return;
-	const [, render] = (wrapper.body as Node).arguments as Node[];
+	const [, render] = (wrapper.body as Node).arguments as [Node, Node];
 	return { render, line: line.value as number, column: column.value as number };
 }
 
@@ -53,7 +63,8 @@ export function mapIfBlocks(compiled: Compiled): Compiled {
 		for (const node of walk(block.render)) {
 			if (node.type !== 'IfStatement') continue;
 			const { line, column } = position(compiled.code, node.start);
-			if (lines[line].length === 0) lines[line] = [[column, 0, block.line - 1, block.column]];
+			const [segments] = lines.slice(line, line + 1) as [SourceMapLine];
+			if (segments.length === 0) lines[line] = [[column, 0, block.line - 1, block.column]];
 		}
 	}
 	return { ...compiled, map: { ...compiled.map, mappings: encode(lines) } };

@@ -1,4 +1,4 @@
-import type { ShoppingItem, ShoppingView } from '#lib/cooklang/shopping-view.ts';
+import type { AisleGroup, ShoppingItem, ShoppingView } from '#lib/cooklang/shopping-view.ts';
 
 function shoppingItem(name: string, extra: Partial<ShoppingItem> = {}): ShoppingItem {
 	return {
@@ -64,14 +64,16 @@ export function pageData(view: ShoppingView = shoppingView()) {
 		sync: { remote: true, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
 		view,
 		aisles: ['Produce', 'Dairy', 'Bakery'],
-		servings: { 'Mains/Stew': 4 }
+		servings: new Map([['Mains/Stew', 4]])
 	};
 }
 
 // Potatoes for the stew, and more potatoes that the user typed.
 export function partlyLooseView(): ShoppingView {
 	const view = shoppingView();
-	view.aisles[0].items[1] = { ...view.aisles[0].items[1], loose: true };
+	const [produce] = view.aisles as [AisleGroup];
+	const [, potatoes] = produce.items as [ShoppingItem, ShoppingItem];
+	produce.items[1] = { ...potatoes, loose: true };
 	return view;
 }
 

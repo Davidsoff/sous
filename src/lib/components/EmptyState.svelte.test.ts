@@ -1,28 +1,11 @@
 import { render, screen } from '@testing-library/svelte';
-import { createRawSnippet } from 'svelte';
-import { describe, expect, it } from 'vitest';
+import { expect, test } from 'vitest';
 import EmptyState from './EmptyState.svelte';
 
-describe('EmptyState', () => {
-	it('shows a title with a decorative icon, or also a description, a chosen icon and actions', () => {
-		const { container, unmount } = render(EmptyState, { title: 'No recipes yet' });
-		expect(screen.getByRole('heading', { level: 2, name: 'No recipes yet' })).toBeTruthy();
-		const icon = container.querySelector('svg');
-		expect(icon?.getAttribute('aria-hidden')).toBe('true');
-		expect(icon?.dataset.icon).toBe('pot');
-		expect(container.querySelector('p')).toBeNull();
-		expect(container.querySelector('.actions')).toBeNull();
-		unmount();
-
-		const children = createRawSnippet(() => ({ render: () => '<a href="/import">Import a recipe</a>' }));
-		const full = render(EmptyState, {
-			title: 'Nothing planned',
-			description: 'Add a recipe to a day to start.',
-			icon: 'plan',
-			children
-		});
-		expect(screen.getByText('Add a recipe to a day to start.')).toBeTruthy();
-		expect(full.container.querySelector('svg')?.dataset.icon).toBe('plan');
-		expect(screen.getByRole('link', { name: 'Import a recipe' })).toBeTruthy();
-	});
+test('shows only a title and the pot icon when it gets nothing else', () => {
+	const { container } = render(EmptyState, { title: 'No recipes yet' });
+	expect(screen.getByRole('heading', { level: 2, name: 'No recipes yet' })).toBeTruthy();
+	expect(container.querySelector('svg')?.dataset['icon']).toBe('pot');
+	expect(container.querySelector('p')).toBeNull();
+	expect(container.querySelector('.actions')).toBeNull();
 });

@@ -34,7 +34,7 @@ const HINTS = ['v8', 'c8', 'istanbul', 'node:coverage'].flatMap((prefix) =>
 
 test('lint finds each coverage ignore hint in any comment, also in a Svelte component, and needs " -- " and text after it', async () => {
 	// The config of the repository must use this plugin module, or the mutants of Stryker do not reach ESLint.
-	expect(config.filter(({ plugins }) => plugins?.sous === plugin)).toHaveLength(1);
+	expect(config.filter(({ plugins }) => Object.is(plugins?.['sous'], plugin))).toHaveLength(1);
 	expect(await lintComments(HINTS.map((hint) => `/* ${hint} */`))).toEqual(
 		HINTS.map((hint) => ({ ruleId: RULE, comment: `/* ${hint} */`, message: message(hint) }))
 	);
@@ -66,3 +66,98 @@ test('lint finds each coverage ignore hint in any comment, also in a Svelte comp
 	const code = '<script lang="ts">\n\t/* v8 ignore next */\n\tconst one = 1;\n</script>\n\n<p>{one}</p>\n';
 	expect(await lint(code, 'src/lib/components/Fixture.svelte')).toEqual([{ ruleId: RULE, line: 2, message: message('v8 ignore next') }]);
 });
+
+// The lookup rule needs type information. The default project of the project service gives it to the fixture path.
+const LOOKUP_RULE = 'sous/no-plain-object-lookup';
+const LOOKUP_FIXTURE = 'tooling/lookup-fixture.ts';
+const typedEslint = new ESLint({
+	overrideConfigFile: true,
+	overrideConfig: [...config, { languageOptions: { parserOptions: { projectService: { allowDefaultProject: [LOOKUP_FIXTURE] } } } }],
+	ruleFilter: ({ ruleId }) => ruleId === LOOKUP_RULE
+});
+
+// Each case is one line of the fixture, after the declarations.
+async function lintLookups(declarations: string, cases: string[]) {
+	const header = declarations.split('\n').length;
+	const results = await typedEslint.lintText(`${declarations}\n${cases.join('\n')}\n`, { filePath: LOOKUP_FIXTURE });
+	return results.flatMap(({ messages }) =>
+		messages.map(({ ruleId, line, message: text }) => ({ ruleId, lookup: cases[line - header - 1], message: text }))
+	);
+}
+
+const LOOKUP_MESSAGE =
+	'A lookup by a string key on a plain object also finds the members of Object.prototype, for example "toString". Use a Map, or check the key with Object.hasOwn.';
+
+test('lint reports a lookup by a string key on a plain object, but not on a Map or a null-prototype object, by a literal key, for a write or after Object.hasOwn', async () => {
+	const declarations = [
+		'declare const record: Record<string, number>;',
+		'declare const key: string;',
+		"declare const known: 'a' | 'b';",
+		'declare function defined<T>(value: T | undefined): T;',
+		'declare const map: Map<string, number>;',
+		'const bare: Record<string, number> = Object.create(null);',
+		'const cast = Object.create(null) as Record<string, number>;',
+		'let copy: number | undefined;',
+		'declare const holder: { record: Record<string, number> };',
+		'declare const loose: any;',
+		'declare const mixedKey: string | number;',
+		'const literal: Record<string, number> = {};',
+		'const spaced: Record<string, number> = Object.create( null );',
+		"const quoted = Object['create'](null) as Record<string, number>;",
+		'const zero: Record<string, number> = Object.create(0);',
+		'const assigned: Record<string, number> = Object.assign(null);',
+		'declare const Factory: { create(prototype: null): Record<string, number>; hasOwn(object: object, key: string): boolean };',
+		'const made = Factory.create(null);',
+		'declare function make(prototype: null): Record<string, number>;',
+		'const called = make(null);'
+	].join('\n');
+	const reported = [
+		'record[key];',
+		'defined(record[key]);',
+		'record[key] += 1;',
+		'copy = record[key];',
+		'holder.record[key];',
+		'record[mixedKey];',
+		'literal[key];',
+		'localStorage[key];',
+		'(function lookup(parameter: Record<string, number>) { return parameter[key]; });',
+		'Object.hasOwn(record, key) ? 0 : record[key];',
+		'Object.hasOwn(record, known) ? record[key] : 0;',
+		'Object.hasOwn(bare, key) ? record[key] : 0;',
+		'Object.hasOwn(record, key) || record[key];',
+		'if (Object.hasOwn(record, key)) 0; else record[key];',
+		'zero[key];',
+		'assigned[key];',
+		'made[key];',
+		'Factory.hasOwn(record, key) ? record[key] : 0;',
+		"Object['keys'](record, key) ? record[key] : 0;",
+		'Object.hasOwn(record) ? record[key] : 0;',
+		'Object.hasOwn() ? record[key] : 0;',
+		'called[key];',
+		'defined(record) ? record[key] : 0;',
+		'key in record ? record[key] : 0;'
+	];
+	const passing = [
+		'map.get(key);',
+		'bare[key];',
+		'cast[key];',
+		'record[known];',
+		"record['a'];",
+		'record[0];',
+		'loose[key];',
+		'record[key] = 1;',
+		'Object.hasOwn(record, key) ? record[key] : 0;',
+		'Object.hasOwn(record, key) && defined(record[key]);',
+		'if (Object.hasOwn(record, key)) { record[key]; }',
+		'spaced[key];',
+		'quoted[key];',
+		'Object.hasOwn( record ,key ) ? record[ key ] : 0;',
+		"Object['hasOwn'](record, key) ? record[key] : 0;",
+		'Object.hasOwn(holder.record, key) ? holder . record[key] : 0;',
+		'Object.hasOwn(record, /* the key */ key) && defined(record[key]);'
+	];
+	expect(await lintLookups(declarations, [...passing, ...reported])).toEqual(
+		reported.map((lookup) => ({ ruleId: LOOKUP_RULE, lookup, message: LOOKUP_MESSAGE }))
+	);
+	// The project service builds the default project on the first typed lint, which takes seconds.
+}, 30_000);

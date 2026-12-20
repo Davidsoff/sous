@@ -67,7 +67,7 @@ it.each([
 	form.append('photos', 'not a file');
 	const models = importer();
 	expect(await jsonOf(POST, event(form, models))).toMatchObject({ title: 'Gran soup', method: 'ai' });
-	const message = models.visionModel.doGenerateCalls[0].prompt.find((part) => part.role === 'user');
+	const message = models.visionModel.doGenerateCalls.at(0)!.prompt.find((part) => part.role === 'user');
 	const photo = expect.objectContaining({ type: 'file', mediaType: 'image/jpeg' }) as unknown;
 	expect(message?.content).toEqual([{ type: 'text', text: intro }, ...Array.from({ length: 8 }, () => photo)]);
 });

@@ -31,7 +31,7 @@ type CoverageMap = Awaited<ReturnType<V8CoverageProvider['generateCoverage']>>;
 type Covered = PerTestCoverage['tests'][number]['covered'];
 
 interface Recorder {
-	session?: inspector.Session;
+	session?: inspector.Session | undefined;
 	tests: TestResult[];
 	reset(): Promise<void>;
 	record(task: TestTask): Promise<void>;

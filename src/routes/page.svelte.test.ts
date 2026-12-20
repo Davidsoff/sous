@@ -76,7 +76,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('recipe library', () => {
-	it('keeps the search and the URL in step, replacing the history entry as you type', async () => {
+	it('keeps the search and the URL in step, replacing the history entry as you type, and follows back and forward after a search', async () => {
 		nav.url = new URL('http://localhost/?q=stew');
 		render(Page, { data: pageData(), params: {}, form: undefined });
 		const search = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search recipes' });
@@ -92,6 +92,12 @@ describe('recipe library', () => {
 		await fireEvent.input(search, { target: { value: 'creme' } });
 		expect(shownTitles()).toEqual(['Crème brûlée']);
 		expect(kit.navigate).toHaveBeenLastCalledWith('/?q=creme&tag=dessert', { replace: true, reset: false });
+
+		// Back or forward after the search.
+		nav.url = new URL('http://localhost/?tag=winter');
+		flushSync();
+		expect(search.value).toBe('');
+		expect(shownTitles()).toEqual(['Beef stew']);
 	});
 
 	it('filters by folder, with subfolders and nested folders shown as paths, and by tag', async () => {

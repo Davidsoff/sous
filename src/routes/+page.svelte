@@ -35,14 +35,18 @@
 	// Our own navigations are in flight: skip adopting the URL until they land, so typing isn't undone.
 	let ownNavigations = 0;
 
+	// Read the URL on each run, also when adoptFilter skips it, so the effect runs again on a later back or forward navigation.
 	$effect(() => {
+		adoptFilter(parseLibraryParams(page.url.searchParams));
+	});
+
+	function adoptFilter(next: LibraryFilter) {
 		if (ownNavigations > 0) return;
-		const next = parseLibraryParams(page.url.searchParams);
 		query = next.query;
 		folder = next.folder ?? '';
 		tag = next.tag ?? '';
 		sort = next.sort;
-	});
+	}
 
 	async function show(next: LibraryFilter, shouldReplace: boolean) {
 		const href = libraryHref(next);

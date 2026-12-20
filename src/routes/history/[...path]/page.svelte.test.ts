@@ -36,14 +36,14 @@ describe('history page', () => {
 		expect(screen.getByRole('heading', { level: 1, name: 'History of Pancakes' })).toBeTruthy();
 		expect(screen.getByRole('link', { name: 'Back to recipe' }).getAttribute('href')).toBe('/recipes/Breakfast/Pancakes');
 		const options = within(screen.getByRole('listbox', { name: 'Versions' })).getAllByRole('option');
-		expect(options[0].textContent).toMatch(/^More milk\s*Ada · 2 days ago\s*· .*2026.* · latest$/v);
-		expect(options[1].textContent).toMatch(/^No message\s*Bob · 2 weeks ago\s*· .*2026/v);
-		expect(options[1].textContent).not.toMatch(/latest/v);
-		expect(options[0].querySelector('time')?.getAttribute('datetime')).toBe(history[0].date);
+		expect(options.at(0)!.textContent).toMatch(/^More milk\s*Ada · 2 days ago\s*· .*2026.* · latest$/v);
+		expect(options.at(1)!.textContent).toMatch(/^No message\s*Bob · 2 weeks ago\s*· .*2026/v);
+		expect(options.at(1)!.textContent).not.toMatch(/latest/v);
+		expect(options.at(0)!.querySelector('time')?.getAttribute('datetime')).toBe(history[0].date);
 		expect(screen.getByText('Choose a version to see it and what has changed since.')).toBeTruthy();
 		expect(fetch).not.toHaveBeenCalled();
 
-		await user.click(options[1]);
+		await user.click(options.at(1)!);
 		expect(fetch).toHaveBeenCalledWith(
 			`/api/history/Breakfast/Pancakes?rev=${history[1].hash}`,
 			expect.objectContaining({ method: 'GET' })
@@ -53,8 +53,8 @@ describe('history page', () => {
 		const changes = within(screen.getByRole('list', { name: 'Changes since version bbbbbbb' })).getAllByRole('listitem');
 		expect(
 			changes
-				.filter((li) => li.dataset.kind !== 'same')
-				.map((li) => `${li.dataset.kind ?? ''} ${li.querySelector('code')?.textContent ?? ''}`)
+				.filter((li) => li.dataset['kind'] !== 'same')
+				.map((li) => `${li.dataset['kind'] ?? ''} ${li.querySelector('code')?.textContent ?? ''}`)
 		).toEqual(['removed Whisk @flour{200%g} with @milk{250%ml}.', 'added Whisk @flour{200%g} with @milk{300%ml}.']);
 		const ingredients = within(screen.getByRole('region', { name: 'Ingredients' })).getAllByRole('listitem');
 		expect(ingredients.map((li) => li.textContent.replaceAll(/\s+/gv, ' ').trim())).toContain('250 ml milk');

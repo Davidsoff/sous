@@ -28,7 +28,8 @@ function lastBody(): unknown {
 	return JSON.parse(typeof init.body === 'string' ? init.body : '');
 }
 
-test('an agent can plan a recipe for a day', async () => {
+// The first test renders the page cold and runs 5 agent steps: about 1.3 s alone, over 5 s on a loaded machine.
+test('an agent can plan a recipe for a day', { timeout: 20_000 }, async () => {
 	render(OverlayHost);
 	render(Page, pageProps());
 

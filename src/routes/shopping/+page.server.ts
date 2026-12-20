@@ -6,9 +6,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const { store } = locals.app;
 	const [view, aisles] = await Promise.all([shoppingView(store), readAisles(store)]);
 	const listed = new Set(view.entries.filter((entry) => entry.kind === 'recipe').map((entry) => entry.path));
-	const servings: Record<string, number | null> = {};
+	// A Map: in a plain object, the path "__proto__" sets the prototype and stores no entry.
+	const servings = new Map<string, number | null>();
 	for (const summary of store.list()) {
-		if (listed.has(summary.path)) servings[summary.path] = summary.servings;
+		if (listed.has(summary.path)) servings.set(summary.path, summary.servings);
 	}
 	return { view, aisles: aisles.categories.map((category) => category.name), servings };
 };

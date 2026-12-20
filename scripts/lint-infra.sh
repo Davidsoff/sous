@@ -42,8 +42,12 @@ unset BC_API_KEY PRISMA_API_URL
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-# Skip the skills that the skills CLI installs (skills-lock.json).
-mapfile -t shell_files < <(git ls-files --cached --others --exclude-standard -- '*.sh' | grep -v '^\.agents/skills/')
+# The skills CLI installs the skills in skills-lock.json. Sous owns and lints each other skill in .agents/skills.
+locked="$(node -e 'for (const skill of Object.keys(require("./skills-lock.json").skills)) console.log(skill)')"
+mapfile -t locked_skills <<<"$locked"
+mapfile -t shell_files < <(
+	git ls-files --cached --others --exclude-standard -- '*.sh' "${locked_skills[@]/#/:(exclude).agents/skills/}"
+)
 
 names=()
 results=()

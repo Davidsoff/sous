@@ -63,6 +63,7 @@ describe('dinner servings', () => {
 		const settings = { week: 3, days: { '2026-12-11': 6 } };
 		expect(resolveDinner(settings, '2026-12-11')).toBe(6);
 		expect(resolveDinner(settings, '2026-12-10')).toBe(3);
+		expect(resolveDinner(settings, 'toString')).toBe(3);
 		expect(resolveDinner({ week: null, days: {} }, '2026-12-10')).toBeNull();
 	});
 

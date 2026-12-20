@@ -22,6 +22,7 @@ const meta = {
 	time: { total: null, prep: null, cook: null },
 	image: null,
 	locale: null,
+	yield: [],
 	custom: {}
 };
 

@@ -11,7 +11,9 @@ import { HOUSEHOLD_SETTINGS_FILE } from '../paths';
 import { StoreError, type RecipeStore } from '../store';
 
 function firstLine(error: unknown): string {
-	return errorMessage(error).split('\n', 1)[0];
+	// A split with a limit of 1 always gives one string.
+	const [line] = errorMessage(error).split('\n', 1) as [string];
+	return line;
 }
 
 interface HouseholdSettingsView {

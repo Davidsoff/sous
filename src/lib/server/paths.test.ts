@@ -27,7 +27,7 @@ describe('cleanPath', () => {
 			['a\nb', 'not allowed'],
 			['a\u{7F}b', 'not allowed'],
 			['x'.repeat(201), 'too long']
-		];
+		] as const;
 		for (const [input, message] of cases) {
 			expect(() => cleanPath(input), input).toThrow(PathError);
 			expect(() => cleanPath(input), input).toThrow(message);
