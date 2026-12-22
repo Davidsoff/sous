@@ -4,20 +4,8 @@ import nodePath from 'node:path';
 import type { ParsedRecipe, RecipeSummary } from '../cooklang/types';
 import { parseRecipe } from './cooklang/parse';
 import { errorMessage, messageFor } from './errors';
-import { GitRepository, type Author, type LogEntry } from './git';
-import {
-	AISLE_FILE,
-	baseName,
-	folderOf,
-	HOUSEHOLD_SETTINGS_FILE,
-	IMAGE_EXTENSIONS,
-	PANTRY_FILE,
-	recipeFile,
-	recipePath,
-	SHOPPING_CHECKED,
-	SHOPPING_LIST,
-	type ImageExtension
-} from './paths';
+import { GitRepository, type Author, type Commit, type LogEntry } from './git';
+import { baseName, folderOf, IMAGE_EXTENSIONS, isDataFile, recipeFile, recipePath, SHOPPING_CHECKED, type ImageExtension } from './paths';
 import { encodePath, summarize } from './summary';
 
 async function runAfter<T>(previous: Promise<unknown>, function_: () => Promise<T>): Promise<T> {
@@ -59,6 +47,7 @@ export interface StoreOptions {
 	syncDelayMs: number;
 	syncIntervalMs: number;
 	appAuthor: Author;
+	plansDir: string;
 }
 
 export interface SyncStatus {
@@ -84,12 +73,7 @@ interface Pending {
 	author: Author;
 }
 
-const DATA_FILES = new Set(['.gitattributes', SHOPPING_LIST, SHOPPING_CHECKED, AISLE_FILE, PANTRY_FILE, HOUSEHOLD_SETTINGS_FILE]);
-
-// Sous writes week menus only in the plans folder, and the store does not know its name.
-function isDataFile(path: string): boolean {
-	return DATA_FILES.has(path) || path.endsWith('.menu');
-}
+const GIT_ATTRIBUTES = '.gitattributes';
 
 function isSameAuthor(a: Author, b: Author): boolean {
 	return a.name === b.name && a.email === b.email;
@@ -134,19 +118,20 @@ export class RecipeStore {
 	}
 
 	private async ensureAttributes(): Promise<void> {
-		const file = nodePath.join(this.root, '.gitattributes');
+		const file = nodePath.join(this.root, GIT_ATTRIBUTES);
 		const line = `${SHOPPING_CHECKED} merge=union`;
 		const current = existsSync(file) ? await readFile(file, 'utf8') : '';
 		if (current.split(/\r?\n/v).some((l) => l.trim() === line)) return;
 		const prefix = current && !current.endsWith('\n') ? '\n' : '';
 		await writeFile(file, `${current}${prefix}${line}\n`);
-		await this.repo.commit('Merge shopping check-offs from every device', this.options.appAuthor, ['.gitattributes']);
+		await this.repo.commit('Merge shopping check-offs from every device', this.options.appAuthor, [GIT_ATTRIBUTES]);
 	}
 
 	// A crash leaves the data-file edits of the commit delay uncommitted, and Git refuses to rebase over them.
-	private async commitLeftoversLocked(): Promise<void> {
+	// A crash in ensureAttributes() can also leave .gitattributes uncommitted.
+	private async commitUncommittedDataLocked(): Promise<void> {
 		const uncommitted = await this.repo.uncommittedPaths();
-		const paths = uncommitted.filter((path) => isDataFile(path));
+		const paths = uncommitted.filter((path) => path === GIT_ATTRIBUTES || isDataFile(path, this.options.plansDir));
 		if (paths.length === 0) return;
 		this.addPending(this.options.appAuthor, paths, ['Commit the changes that Sous did not commit before it stopped']);
 		await this.commitNow();
@@ -255,9 +240,9 @@ export class RecipeStore {
 	}
 
 	// Without a remote, a commit puts the change into the recipe repository.
-	private noteCommitted(paths: Iterable<string>, hash: string | null): void {
-		if (!hash || !this.status.remote) return;
-		for (const path of paths) this.unpushed.add(path);
+	private noteCommitted(commit: Commit | null): void {
+		if (!commit || !this.status.remote) return;
+		for (const path of commit.paths) this.unpushed.add(path);
 	}
 
 	private recordCommitError(paths: Iterable<string>, error: unknown): void {
@@ -267,16 +252,16 @@ export class RecipeStore {
 
 	// A recipe or photo commit that fails stays pending like a data edit, so the next flush or sync tries it again.
 	private async commitChange(message: string, author: Author, paths: string[]): Promise<void> {
-		let hash;
+		let commit;
 		try {
-			hash = await this.repo.commit(message, author, paths);
+			commit = await this.repo.commit(message, author, paths);
 		} catch (error) {
 			this.addPending(author, paths, [message]);
 			this.recordCommitError(paths, error);
 			this.scheduleCommit();
 			return;
 		}
-		this.noteCommitted(paths, hash);
+		this.noteCommitted(commit);
 		this.scheduleSync();
 	}
 
@@ -312,14 +297,14 @@ export class RecipeStore {
 	private async flushLocked(): Promise<void> {
 		if (!this.pending) return;
 		const { paths, messages, author } = this.pending;
-		let hash;
+		let commit;
 		try {
-			hash = await this.repo.commit([...messages].join('; '), author, [...paths]);
+			commit = await this.repo.commit([...messages].join('; '), author, [...paths]);
 		} catch (error) {
 			this.recordCommitError(paths, error);
 			throw error;
 		}
-		this.noteCommitted(paths, hash);
+		this.noteCommitted(commit);
 		this.pending = null;
 		this.commitError = null;
 	}
@@ -342,6 +327,10 @@ export class RecipeStore {
 		}
 	}
 
+	private async countUnpushed(): Promise<void> {
+		this.unpushed = new Set(await this.repo.unpushedPaths());
+	}
+
 	get root(): string {
 		return this.repo.dir;
 	}
@@ -350,7 +339,7 @@ export class RecipeStore {
 		await this.repo.init();
 		await this.lock.run(async () => {
 			await this.ensureAttributes();
-			await this.commitLeftoversLocked();
+			await this.commitUncommittedDataLocked();
 		});
 		await this.syncNow();
 		await this.reindex();
@@ -574,10 +563,17 @@ export class RecipeStore {
 			await this.lock.run(async () => {
 				try {
 					await this.syncLocked();
-				} finally {
+				} catch (error) {
 					// Also after a failed flush, so the commits that start() made count before the first push.
-					this.unpushed = new Set(await this.repo.unpushedPaths());
+					// The sync error stays the error that syncStatus() shows.
+					try {
+						await this.countUnpushed();
+					} catch (countError) {
+						console.error(`Sous could not count the changes that it did not push: ${messageFor(countError)}`);
+					}
+					throw error;
 				}
+				await this.countUnpushed();
 			});
 			const now = new Date();
 			this.status.lastSync = now.toISOString();

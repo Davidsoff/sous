@@ -29,6 +29,11 @@ export interface LogEntry {
 	message: string;
 }
 
+export interface Commit {
+	hash: string;
+	paths: string[];
+}
+
 export class GitError extends Error {
 	readonly args: string[];
 
@@ -184,7 +189,8 @@ export class GitRepository {
 		return output?.trim() ?? null;
 	}
 
-	async commit(message: string, author: Author, paths: string[] | null = null): Promise<string | null> {
+	// Returns null when nothing changed. `paths` are the paths that the commit holds.
+	async commit(message: string, author: Author, paths: string[] | null = null): Promise<Commit | null> {
 		const ownPaths = paths ? [...new Set(paths)] : ['.'];
 		const targets = paths ? await this.existingOrTracked(ownPaths) : ownPaths;
 		if (targets.length > 0) await this.run(['add', '--all', '--', ...targets]);
@@ -192,11 +198,13 @@ export class GitRepository {
 		// A path that an earlier failed commit staged as deleted is in neither the index nor the work tree.
 		const staged = await this.run(['diff', '--cached', '--name-only', '--no-renames', '-z', '--', ...ownPaths]);
 		if (!staged) return null;
-		await this.run(['commit', '--quiet', '--no-verify', '-m', message, '--', ...staged.split('\0').filter(Boolean)], {
+		const committed = staged.split('\0').filter(Boolean);
+		await this.run(['commit', '--quiet', '--no-verify', '-m', message, '--', ...committed], {
 			GIT_AUTHOR_NAME: author.name,
 			GIT_AUTHOR_EMAIL: author.email
 		});
-		return this.head();
+		const hash = await this.run(['rev-parse', 'HEAD']);
+		return { hash: hash.trim(), paths: committed };
 	}
 
 	// The paths that differ from HEAD in the index or the work tree, and the untracked files.

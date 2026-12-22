@@ -19,7 +19,7 @@ import {
 let root: { dir: string; cleanup: () => void };
 const stores: RecipeStore[] = [];
 
-const options = { commitDelayMs: 10_000, syncDelayMs: 10_000, syncIntervalMs: 0, appAuthor: committer };
+const options = { commitDelayMs: 10_000, syncDelayMs: 10_000, syncIntervalMs: 0, appAuthor: committer, plansDir: 'Plans' };
 
 function storeAt(directory: string, remote: string | null): RecipeStore {
 	const store = new RecipeStore(repositoryAt(directory, remote), options);
@@ -464,6 +464,15 @@ describe('RecipeStore details', () => {
 		expect(await store.syncNow()).toMatchObject({ pendingChanges: 0, lastError: null });
 		await writeData(store, '.shopping-list', 'milk\neggs\n', alice, 'Update shopping list', 'now');
 		expect(store.syncStatus().pendingChanges).toBe(0);
+		await store.update(
+			alice,
+			async (tx) => {
+				await tx.write('.shopping-list', 'milk\neggs\n', 'Update shopping list');
+				await tx.write('config/aisle.conf', '[produce]\n', 'Update aisles');
+			},
+			'now'
+		);
+		expect(store.syncStatus().pendingChanges).toBe(1);
 	});
 
 	it('counts every committed file as pending until the first push to an empty remote', async () => {
@@ -479,6 +488,20 @@ describe('RecipeStore details', () => {
 		expect(store.syncStatus().pendingChanges).toBe(2);
 		rmSync(hook);
 		expect(await store.syncNow()).toMatchObject({ pendingChanges: 0, lastError: null });
+	});
+
+	it('shows the push error when it also cannot count the unpushed changes after the failed push', async () => {
+		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'Boil @water.\n' });
+		const store = storeAt(nodePath.join(root.dir, 'local'), remote);
+		await store.start();
+		const hook = nodePath.join(remote, 'hooks', 'pre-receive');
+		writeFileSync(hook, '#!/bin/sh\nexit 1\n');
+		chmodSync(hook, 0o755);
+		await store.save('Bread', 'Bake @flour.', alice);
+		const errors = quietErrors();
+		vi.spyOn(store.repo, 'unpushedPaths').mockRejectedValueOnce(new Error('git log failed'));
+		expect(await store.syncNow()).toMatchObject({ pendingChanges: 1, lastError: expect.stringMatching(/git push failed/v) as string });
+		expect(errors).toHaveBeenCalledWith('Sous could not count the changes that it did not push: git log failed');
 	});
 
 	it('marks a sync in progress', async () => {
@@ -668,14 +691,22 @@ describe('RecipeStore data commits', () => {
 			expect(git(directory, 'status', '--porcelain')).toBe('A  Soup.cook\n?? Bread.cook\n');
 
 			writeFileSync(nodePath.join(directory, '.shopping-list'), 'milk\n');
-			const store = storeAt(directory, null);
+			for (const folder of ['Menus', 'Plans', 'Menus/Old']) {
+				mkdirSync(nodePath.join(directory, folder), { recursive: true });
+				writeFileSync(nodePath.join(directory, folder, '2026-W01.menu'), '== Monday ==\n');
+			}
+			const store = new RecipeStore(repositoryAt(directory, null), { ...options, plansDir: 'Menus/' });
+			stores.push(store);
 			await store.start();
 			expect(git(directory, 'log', '-1', '--format=%an|%s', '--name-only').trim().split('\n')).toEqual([
 				'Sous|Commit the changes that Sous did not commit before it stopped',
 				'',
-				'.shopping-list'
+				'.shopping-list',
+				'Menus/2026-W01.menu'
 			]);
-			expect(git(directory, 'status', '--porcelain')).toBe('A  Soup.cook\n?? Bread.cook\n');
+			expect(git(directory, 'status', '--porcelain', '--untracked-files=all')).toBe(
+				'A  Soup.cook\n?? Bread.cook\n?? Menus/Old/2026-W01.menu\n?? Plans/2026-W01.menu\n'
+			);
 			expect(store.syncStatus().pendingChanges).toBe(0);
 		}
 	});

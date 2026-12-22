@@ -1,4 +1,5 @@
 import { aisleHeader, aisleNames, normalizeName, stripComment } from '../cooklang/aisle';
+import { pendingStep } from './shell';
 
 interface AisleState {
 	problems: string[];
@@ -55,7 +56,7 @@ export function aisleProblems(text: string): string[] {
 
 // With a remote, the count includes the files of commits that are not pushed yet.
 export function pendingText(count: number, hasRemote: boolean): string {
-	const step = hasRemote ? 'pushed' : 'committed';
+	const step = pendingStep(hasRemote);
 	if (count === 0) return `None, everything is ${step}`;
 	return count === 1 ? `1 file waiting to be ${step}` : `${String(count)} files waiting to be ${step}`;
 }
