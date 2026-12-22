@@ -1,3 +1,4 @@
+import { matchRanges } from '@ui-sdk/core/text-match';
 import { addDays, isoWeek, parseIsoDate, weekStart } from '../cooklang/calendar';
 import { defined } from '../cooklang/defined';
 import { isServingsUnit, servingsAmount, servingsLabel } from '../cooklang/dinner';
@@ -86,6 +87,17 @@ export function recipeOptions(recipes: PlanRecipe[]): { value: string; label: st
 			};
 		})
 		.toSorted((a, b) => a.label.localeCompare(b.label));
+}
+
+type RecipeOption = ReturnType<typeof recipeOptions>[number];
+
+// The agent snapshot lists the items that the combobox gets, not the ones that it shows, so give the combobox only the matches.
+// After a choice, the search holds the chosen label, and the combobox shows every option again.
+export function recipeMatches(options: RecipeOption[], query: string, value: string | null): RecipeOption[] {
+	const search = query.trim();
+	if (!search || search === options.find((option) => option.value === value)?.label) return options;
+	const hasSearch = (text: string) => matchRanges(text, search, 'contains').length > 0;
+	return options.filter((option) => [option.label, ...option.keywords].some((text) => hasSearch(text)));
 }
 
 // A recipe without its own servings (base null or 0) cannot scale to a number of servings.

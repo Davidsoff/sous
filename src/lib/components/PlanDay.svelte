@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Button } from '@ui-sdk/svelte/button';
 	import type { DialogController } from '@ui-sdk/svelte/dialog';
 	import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/svelte/menu';
 	import AddMealDialog from './AddMealDialog.svelte';
@@ -73,7 +74,16 @@
 						{/if}
 						<div class="text">
 							{#if entry.kind === 'recipe' && entry.found && entry.path}
-								<a class="title" href={recipeUrl(entry.path)}>{entry.title}</a>
+								{@const href = recipeUrl(entry.path)}
+								<Button>
+									{#snippet render({ props })}
+										<a {...props} class="title link" {href}>
+											<span class="visually-hidden">Open</span>
+											{entry.title}
+											<span class="visually-hidden">on {day.name}</span>
+										</a>
+									{/snippet}
+								</Button>
 							{:else}
 								<span class="title">{entry.title}</span>
 							{/if}
@@ -215,6 +225,28 @@
 		min-width: 0;
 	}
 
+	/* Reset web.css's button look: the title stays a plain link, as app.css styles one. */
+	.link {
+		display: inline;
+		height: auto;
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		background: none;
+		color: var(--ui-primary);
+		font: inherit;
+		white-space: normal;
+		text-align: start;
+		user-select: auto;
+		text-decoration: underline;
+		text-decoration-color: color-mix(in oklab, currentcolor 45%, transparent);
+		text-underline-offset: 0.2em;
+	}
+
+	.link:hover {
+		text-decoration-color: currentcolor;
+	}
+
 	.title {
 		overflow-wrap: anywhere;
 		font-weight: 600;
@@ -262,6 +294,11 @@
 	@media print {
 		.day {
 			break-inside: avoid;
+		}
+
+		.link {
+			color: inherit;
+			text-decoration: none;
 		}
 	}
 </style>
