@@ -458,6 +458,7 @@ describe('RecipeStore details', () => {
 		expect(store.syncStatus().pendingChanges).toBe(0);
 		await store.save('Bread', 'Bake @flour.', alice);
 		await writeData(store, '.shopping-list', 'milk\n', alice, 'Update shopping list', 'now');
+		expect(store.syncStatus().pendingChanges).toBe(2);
 		await writeData(store, '.shopping-list', 'milk\neggs\n', alice, 'Update shopping list');
 		expect(store.syncStatus()).toMatchObject({ pendingChanges: 2, lastError: null });
 		expect(await store.syncNow()).toMatchObject({ pendingChanges: 0, lastError: null });

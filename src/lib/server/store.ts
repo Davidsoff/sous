@@ -140,8 +140,7 @@ export class RecipeStore {
 		if (current.split(/\r?\n/v).some((l) => l.trim() === line)) return;
 		const prefix = current && !current.endsWith('\n') ? '\n' : '';
 		await writeFile(file, `${current}${prefix}${line}\n`);
-		const hash = await this.repo.commit('Merge shopping check-offs from every device', this.options.appAuthor, ['.gitattributes']);
-		this.noteCommitted(['.gitattributes'], hash);
+		await this.repo.commit('Merge shopping check-offs from every device', this.options.appAuthor, ['.gitattributes']);
 	}
 
 	// A crash leaves the data-file edits of the commit delay uncommitted, and Git refuses to rebase over them.
@@ -330,6 +329,17 @@ export class RecipeStore {
 		// eslint-disable-next-line @typescript-eslint/no-floating-promises -- syncNow() records every failure in syncStatus().lastError
 		this.syncTimer = setTimeout(() => void this.syncNow(), this.options.syncDelayMs);
 		this.syncTimer.unref();
+	}
+
+	private async syncLocked(): Promise<void> {
+		await this.flushLocked();
+		const before = await this.repo.head();
+		try {
+			await this.repo.sync();
+		} finally {
+			// A failed push comes after the rebase, so HEAD can hold pulled recipes.
+			if ((await this.repo.head()) !== before) await this.reindexLocked();
+		}
 	}
 
 	get root(): string {
@@ -562,13 +572,10 @@ export class RecipeStore {
 		this.status.syncing = true;
 		try {
 			await this.lock.run(async () => {
-				await this.flushLocked();
-				const before = await this.repo.head();
 				try {
-					await this.repo.sync();
+					await this.syncLocked();
 				} finally {
-					// A failed push comes after the rebase, so HEAD can hold pulled recipes.
-					if ((await this.repo.head()) !== before) await this.reindexLocked();
+					// Also after a failed flush, so the commits that start() made count before the first push.
 					this.unpushed = new Set(await this.repo.unpushedPaths());
 				}
 			});
