@@ -237,9 +237,11 @@ describe('list entries', () => {
 			['x.menu-2', true]
 		]);
 		expect(item(view, 'bread')?.sources).toEqual(['Plans/x.menu-2']);
+		await store.flush();
+		expect(lastCommit(store)).toBe('Add x.menu-2 to the shopping list');
 		await removeEntry(store, alice, 1);
 		await store.flush();
-		expect(lastCommit(store)).toBe('Add x.menu-2 to the shopping list; Remove x.menu-2 from the shopping list');
+		expect(lastCommit(store)).toBe('Remove x.menu-2 from the shopping list');
 	});
 
 	it('removes the loose items of a shopping item under every synonym and keeps its recipe part, also for a synonym the user typed', async () => {

@@ -594,6 +594,62 @@ describe('RecipeStore data commits', () => {
 		expect(git(remote, 'log', '-2', '--format=%an|%s').trim().split('\n')).toEqual(['Bob|Add Pie', `Alice|${message}`]);
 	});
 
+	it('commits the data-file edits that a crashed store left, and leaves other changes as they are', async () => {
+		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'Boil @water.\n', '.shopping-list': 'salt\n' });
+		const directory = nodePath.join(root.dir, 'local');
+		// Not in `stores`: the test drops this store, as a crash does, before its commit delay ends.
+		const crashed = new RecipeStore(repositoryAt(directory, remote), { ...options, commitDelayMs: 3_600_000 });
+		await crashed.start();
+		await crashed.update(alice, async (tx) => {
+			await tx.write('Plans/2026-W52.menu', '== Monday ==\n- @Soup\n', 'Plan Soup');
+			await tx.write('config/aisle.conf', '[produce]\n', 'Update aisles');
+			await tx.write('config/pantry.conf', '[pantry]\n', 'Update pantry');
+			await tx.write('config/sous.toml', 'pantry_subtraction = "subtract"\n', 'Update settings');
+			await tx.append('.shopping-checked', '+ salt\n', 'Check off salt');
+			await tx.remove('.shopping-list', 'Clear shopping list');
+		});
+		writeFileSync(nodePath.join(directory, '.gitattributes'), `${SHOPPING_CHECKED} merge=union\n*.menu text\n`);
+		git(directory, 'add', 'config/sous.toml');
+		const store = storeAt(directory, remote);
+		await store.start();
+		expect(store.syncStatus()).toMatchObject({ pendingChanges: 0, lastError: null });
+		expect(git(remote, 'log', '-1', '--format=%an|%s', '--name-only').trim().split('\n')).toEqual([
+			'Sous|Commit the changes that Sous did not commit before it stopped',
+			'',
+			'.gitattributes',
+			'.shopping-checked',
+			'.shopping-list',
+			'Plans/2026-W52.menu',
+			'config/aisle.conf',
+			'config/pantry.conf',
+			'config/sous.toml'
+		]);
+		expect(git(directory, 'status', '--porcelain')).toBe('');
+		{
+			await nextCase();
+			const directory = nodePath.join(root.dir, 'local');
+			await storeAt(directory, null).start();
+			writeFileSync(nodePath.join(directory, 'Soup.cook'), 'Boil @water.\n');
+			git(directory, 'add', 'Soup.cook');
+			writeFileSync(nodePath.join(directory, 'Bread.cook'), 'Bake @flour.\n');
+			const subjectsBefore = subjects(directory);
+			await storeAt(directory, null).start();
+			expect(subjects(directory)).toEqual(subjectsBefore);
+			expect(git(directory, 'status', '--porcelain')).toBe('A  Soup.cook\n?? Bread.cook\n');
+
+			writeFileSync(nodePath.join(directory, '.shopping-list'), 'milk\n');
+			const store = storeAt(directory, null);
+			await store.start();
+			expect(git(directory, 'log', '-1', '--format=%an|%s', '--name-only').trim().split('\n')).toEqual([
+				'Sous|Commit the changes that Sous did not commit before it stopped',
+				'',
+				'.shopping-list'
+			]);
+			expect(git(directory, 'status', '--porcelain')).toBe('A  Soup.cook\n?? Bread.cook\n');
+			expect(store.syncStatus().pendingChanges).toBe(0);
+		}
+	});
+
 	it('tries a failed timer commit again', async () => {
 		const store = new RecipeStore(repositoryAt(nodePath.join(root.dir, 'local'), null), { ...options, commitDelayMs: 20 });
 		stores.push(store);
