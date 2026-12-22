@@ -181,7 +181,7 @@ describe('plan service', () => {
 		await expect(addToPlan(store, alice, 'Plans', '2026-12-04', null, { kind: 'ingredient', name: ' ', quantity: null })).rejects.toThrow(
 			'Name what to add'
 		);
-		await expect(removeFromPlan(store, alice, 'Plans', '2026-12-04', 0, 0)).rejects.toThrow('That meal is no longer planned');
+		await expect(removeFromPlan(store, alice, 'Plans', '2026-12-04', 0, 0)).rejects.toThrow('That dish is no longer planned');
 	});
 
 	it('refuses unknown recipes and empty names', async () => {

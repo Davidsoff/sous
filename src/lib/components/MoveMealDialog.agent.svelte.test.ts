@@ -27,11 +27,11 @@ function dialogText() {
 }
 
 function pressMove(dialog: string) {
-	return agent.act({ steps: [{ ref: dialog, action: 'press', args: ['Move meal'] }] });
+	return agent.act({ steps: [{ ref: dialog, action: 'press', args: ['Move dish'] }] });
 }
 
 test('an agent can move a meal to another day, and reads why a move failed', async () => {
-	const fetch = vi.fn(async () => Response.json({ message: 'That meal is no longer planned' }, { status: 404 }));
+	const fetch = vi.fn(async () => Response.json({ message: 'That dish is no longer planned' }, { status: 404 }));
 	vi.stubGlobal('fetch', fetch);
 	render(OverlayHost);
 	const controller = createDialogController<MovePayload>();
@@ -51,7 +51,7 @@ test('an agent can move a meal to another day, and reads why a move failed', asy
 	const noDate = await agent.act({
 		steps: [
 			{ ref: 'New date', action: 'clear' },
-			{ ref: 'Move Leftovers', action: 'press', args: ['Move meal'] }
+			{ ref: 'Move Leftovers', action: 'press', args: ['Move dish'] }
 		]
 	});
 	expect(noDate.ok, noDate.error?.message).toBe(true);
@@ -60,7 +60,7 @@ test('an agent can move a meal to another day, and reads why a move failed', asy
 		steps: [
 			{ ref: 'New date', action: 'setValue', args: ['2026-12-04'] },
 			{ ref: 'Meal name', action: 'setValue', args: ['-- late'] },
-			{ ref: 'Move Leftovers', action: 'press', args: ['Move meal'] }
+			{ ref: 'Move Leftovers', action: 'press', args: ['Move dish'] }
 		]
 	});
 	expect(badName.ok, badName.error?.message).toBe(true);
@@ -71,12 +71,12 @@ test('an agent can move a meal to another day, and reads why a move failed', asy
 	const gone = await agent.act({
 		steps: [
 			{ ref: 'Meal name', action: 'setValue', args: ['Picnic'] },
-			{ ref: 'Move Leftovers', action: 'press', args: ['Move meal'] }
+			{ ref: 'Move Leftovers', action: 'press', args: ['Move dish'] }
 		]
 	});
 	expect(gone.ok, gone.error?.message).toBe(true);
 	await waitFor(() => {
-		expect(dialogText()).toBe('New date Meal Meal name That meal is no longer planned');
+		expect(dialogText()).toBe('New date Meal Meal name That dish is no longer planned');
 	});
 	expect(kit.refresh).not.toHaveBeenCalled();
 
@@ -103,15 +103,15 @@ test('an agent moves nothing when the dialog opens without a meal', async () => 
 	const controller = createDialogController<MovePayload>();
 	render(MoveMealDialog, { controller, labels: ['Dinner'] });
 	const closed = controller.open();
-	const dialog = await screen.findByRole('dialog', { name: 'Move meal' });
+	const dialog = await screen.findByRole('dialog', { name: 'Move dish' });
 	expect(dialog.getAttribute('aria-describedby')).toBeNull();
 	expect(entries().map((entry) => [entry.label, entry['value']])).toEqual([
-		['Move meal', undefined],
+		['Move dish', undefined],
 		['New date', null],
 		['Meal', 'Dinner']
 	]);
 
-	const result = await pressMove('Move meal');
+	const result = await pressMove('Move dish');
 	expect(result.ok, result.error?.message).toBe(true);
 	expect(await closed).toMatchObject({ reason: 'action' });
 	expect(fetch).not.toHaveBeenCalled();

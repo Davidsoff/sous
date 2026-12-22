@@ -99,7 +99,7 @@ test('an agent can read a day, cook or open a planned recipe, and move an entry 
 		['menu', 'Actions for Bread on Saturday', 'Bread × 2'],
 		['menu', 'Actions for Cheese on Saturday', 'Cheese 200 g'],
 		['menu', 'Actions for Gone on Saturday', 'Gone Recipe not found'],
-		['dialog', 'Add meal on Saturday', undefined]
+		['dialog', 'Add dish on Saturday', undefined]
 	]);
 	const region = screen.getByRole('region', { name: 'Saturday 5 Dec Today' });
 	const day = within(region);
@@ -126,16 +126,16 @@ test('an agent can read a day, cook or open a planned recipe, and move an entry 
 	expect(mover.getPayload()).toEqual({ ref: { date: '2026-12-05', meal: 0, entry: 2 }, title: 'Cheese', label: 'Lunch' });
 });
 
-test('an agent can open the add meal dialog of an empty day that is not today', async () => {
+test('an agent can open the add dish dialog of an empty day that is not today', async () => {
 	show({ ...saturday, meals: [], dinner: { servings: 3, changed: false } }, false);
 	const day = screen.getByRole('region', { name: 'Saturday 5 Dec' });
 	expect(day.hasAttribute('aria-current')).toBe(false);
 	expect(within(day).getByText('Nothing planned')).toBeTruthy();
-	expect(entries().map((entry) => entry.label)).toEqual(['Change dinner on Saturday', 'Add meal on Saturday']);
+	expect(entries().map((entry) => entry.label)).toEqual(['Change dinner on Saturday', 'Add dish on Saturday']);
 
-	await act('Add meal on Saturday', 'press');
+	await act('Add dish on Saturday', 'press');
 	const dialog = entries().find((entry) => entry.component === 'dialog');
-	expect(dialog?.label).toBe('Add a meal on Saturday');
+	expect(dialog?.label).toBe('Add a dish on Saturday');
 	expect(dialog?.text?.at(1)).toBe('Saturday 5 Dec');
 });
 
