@@ -89,7 +89,7 @@
 				</Field>
 			{/if}
 		</div>
-		<DialogActions bind:error confirmLabel="Plan meal" action={add} />
+		<DialogActions bind:error confirmLabel="Plan dish" action={add} />
 	</DialogContent>
 </Dialog>
 

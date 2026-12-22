@@ -215,7 +215,7 @@ function withoutEntry(menu: Menu, date: string, mealIndex: number, entryIndex: n
 	const meals = menu.days.filter((d) => d.date === date).flatMap((d) => d.meals);
 	const meal = itemAt(meals, mealIndex);
 	const entry = meal && itemAt(meal.entries, entryIndex);
-	if (!entry) throw new StoreError('That meal is no longer planned', 404);
+	if (!entry) throw new StoreError('That dish is no longer planned', 404);
 	// Several sections can share a date; merge them so the indexes line up with the view.
 	const merged: Menu = {
 		...menu,

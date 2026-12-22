@@ -47,8 +47,8 @@ async function act(...steps: Step[]) {
 	expect(result.ok, result.error?.message).toBe(true);
 }
 
-const ADD: Step = { ref: 'Add a meal on Tuesday', action: 'press', args: ['Add to plan'] };
-const OPEN: Step = { ref: 'Add meal on Tuesday', action: 'press' };
+const ADD: Step = { ref: 'Add a dish on Tuesday', action: 'press', args: ['Add to plan'] };
+const OPEN: Step = { ref: 'Add dish on Tuesday', action: 'press' };
 
 function show(list: PlanRecipe[], dinnerServings?: number) {
 	render(OverlayHost);
@@ -64,17 +64,17 @@ function sent(): unknown {
 
 test("an agent can plan a recipe on the day's dinner servings, or on its own servings for another meal", async () => {
 	show(recipes, 6);
-	expect(entries().map((each) => [each.component, each.label])).toEqual([['dialog', 'Add meal on Tuesday']]);
+	expect(entries().map((each) => [each.component, each.label])).toEqual([['dialog', 'Add dish on Tuesday']]);
 	await act(OPEN);
 	for (const each of entries()) expect(each.label, `${each.component} ${each.ref} has no name`).toBeTruthy();
 	expect(entries().map((each) => [each.component, each.label, each['value']])).toEqual([
-		['dialog', 'Add a meal on Tuesday', undefined],
+		['dialog', 'Add a dish on Tuesday', undefined],
 		['segmented-control', 'What to add', 'recipe'],
 		['combobox', 'Recipe', null],
 		['number-input', 'Servings to cook', null],
 		['select', 'Meal', 'Dinner']
 	]);
-	expect(entries().at(0)?.text?.slice(0, 2)).toEqual(['Add a meal on Tuesday', 'Tuesday 1 Dec']);
+	expect(entries().at(0)?.text?.slice(0, 2)).toEqual(['Add a dish on Tuesday', 'Tuesday 1 Dec']);
 	expect(entry('Servings to cook')?.['disabled']).toBe(true);
 
 	expect(entry('Recipe')?.items).toEqual([
