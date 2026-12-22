@@ -38,7 +38,7 @@ async function act(...steps: Step[]) {
 	expect(result.ok, result.error?.message).toBe(true);
 }
 
-const PLAN: Step = { ref: 'Plan Pancakes', action: 'press', args: ['Plan meal'] };
+const PLAN: Step = { ref: 'Plan Pancakes', action: 'press', args: ['Plan dish'] };
 
 function show(baseServings: number | null, servings: number | null) {
 	render(OverlayHost);

@@ -63,7 +63,7 @@
 	<DialogBackdrop />
 	<DialogContent class="move-meal-dialog">
 		<div class="heading">
-			<DialogTitle>Move {payload?.title ?? 'meal'}</DialogTitle>
+			<DialogTitle>Move {payload?.title ?? 'dish'}</DialogTitle>
 			{#if payload}
 				<DialogDescription>Planned on {weekdayName(payload.ref.date)} {shortDate(payload.ref.date)}.</DialogDescription>
 			{/if}
@@ -73,7 +73,7 @@
 			<DateInput bind:value={date} />
 		</Field>
 		<MealLabelField {labels} bind:choice bind:custom />
-		<DialogActions bind:error confirmLabel="Move meal" action={move} />
+		<DialogActions bind:error confirmLabel="Move dish" action={move} />
 	</DialogContent>
 </Dialog>
 

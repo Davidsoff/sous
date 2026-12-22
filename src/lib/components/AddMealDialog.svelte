@@ -96,12 +96,12 @@
 <Dialog onOpenChange={reset}>
 	<DialogTrigger data-print-hide class="add-meal">
 		<Icon name="plus" />
-		<span>Add meal <span class="visually-hidden">on {dayName}</span></span>
+		<span>Add dish <span class="visually-hidden">on {dayName}</span></span>
 	</DialogTrigger>
 	<DialogBackdrop />
 	<DialogContent class="add-meal-dialog">
 		<div class="heading">
-			<DialogTitle>Add a meal on {dayName}</DialogTitle>
+			<DialogTitle>Add a dish on {dayName}</DialogTitle>
 			<DialogDescription>{dayName} {shortDate(date)}</DialogDescription>
 		</div>
 
