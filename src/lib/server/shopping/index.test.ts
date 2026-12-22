@@ -430,7 +430,7 @@ describe('amounts', () => {
 		expect(items(view).map((each) => [each.name, each.quantities, each.sources])).toEqual([
 			['garlic', [{ value: { kind: 'number', value: 4 }, unit: 'cloves', scalable: true }], ['Tomato Sauce']],
 			['olive oil', [{ value: { kind: 'number', value: 1 }, unit: 'l', scalable: true }], []],
-			['salt', [{ value: { kind: 'number', value: 1 }, unit: 'tsp', scalable: true }], ['Pasta']],
+			['salt', [{ value: { kind: 'number', value: 1 }, unit: 'tsp', scalable: false }], ['Pasta']],
 			['spaghetti', [grams(400)], ['Pasta']],
 			['tomatoes', [grams(800)], ['Tomato Sauce']]
 		]);
@@ -621,6 +621,18 @@ describe('aisles', () => {
 				'.shopping-list': './Pesto\n'
 			});
 			expect(items(view)).toMatchObject([{ name: 'basil', sources: ['Pesto'], loose: false }]);
+		}
+		{
+			const view = await viewOf({
+				'A.cook': '---\ntitle: A\n---\n@salt{=1%tsp} @eggs{=2} @sugar{=1%tsp}\n',
+				'B.cook': '---\ntitle: B\n---\n@salt{=2%tsp} @eggs{=1} @sugar{1%tsp}\n',
+				'.shopping-list': './A\n./B\n'
+			});
+			expect(items(view).map((each) => [each.name, each.quantities])).toEqual([
+				['eggs', [{ value: { kind: 'number', value: 3 }, unit: null, scalable: false }]],
+				['salt', [{ value: { kind: 'number', value: 3 }, unit: 'tsp', scalable: false }]],
+				['sugar', [{ value: { kind: 'number', value: 2 }, unit: 'tsp', scalable: true }]]
+			]);
 		}
 		{
 			const view = await viewOf({ '.shopping-list': 'basil\n basil \n' });
