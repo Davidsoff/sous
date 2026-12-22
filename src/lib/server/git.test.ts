@@ -173,6 +173,21 @@ describe('GitRepo without a remote', () => {
 		expect(git(directory, 'status', '--porcelain')).toBe('A  Soup.cook\n');
 	});
 
+	it('lists the uncommitted paths: staged, not staged and untracked, with both names of a rename', async () => {
+		const directory = nodePath.join(root.dir, 'local');
+		const repository = repositoryAt(directory, null);
+		await repository.init();
+		expect(await repository.uncommittedPaths()).toEqual([]);
+		writeFileSync(nodePath.join(directory, 'Soup.cook'), 'Boil @water.');
+		writeFileSync(nodePath.join(directory, 'Stew.cook'), 'Stir.');
+		await repository.commit('Add soup and stew', alice);
+		git(directory, 'mv', 'Soup.cook', 'Broth.cook');
+		writeFileSync(nodePath.join(directory, 'Stew.cook'), 'Stir @carrots.');
+		mkdirSync(nodePath.join(directory, 'Plans'));
+		writeFileSync(nodePath.join(directory, 'Plans', '2026-W52.menu'), '== Monday ==');
+		expect(await repository.uncommittedPaths()).toEqual(['Broth.cook', 'Soup.cook', 'Stew.cook', 'Plans/2026-W52.menu']);
+	});
+
 	it('shows old versions, following renames, and refuses a hash git does not know', async () => {
 		const directory = nodePath.join(root.dir, 'local');
 		const repository = repositoryAt(directory, null);

@@ -5,7 +5,19 @@ import type { ParsedRecipe, RecipeSummary } from '../cooklang/types';
 import { parseRecipe } from './cooklang/parse';
 import { errorMessage, messageFor } from './errors';
 import { GitRepository, type Author, type LogEntry } from './git';
-import { baseName, folderOf, IMAGE_EXTENSIONS, recipeFile, recipePath, SHOPPING_CHECKED, type ImageExtension } from './paths';
+import {
+	AISLE_FILE,
+	baseName,
+	folderOf,
+	HOUSEHOLD_SETTINGS_FILE,
+	IMAGE_EXTENSIONS,
+	PANTRY_FILE,
+	recipeFile,
+	recipePath,
+	SHOPPING_CHECKED,
+	SHOPPING_LIST,
+	type ImageExtension
+} from './paths';
 import { encodePath, summarize } from './summary';
 
 async function runAfter<T>(previous: Promise<unknown>, function_: () => Promise<T>): Promise<T> {
@@ -72,6 +84,13 @@ interface Pending {
 	author: Author;
 }
 
+const DATA_FILES = new Set(['.gitattributes', SHOPPING_LIST, SHOPPING_CHECKED, AISLE_FILE, PANTRY_FILE, HOUSEHOLD_SETTINGS_FILE]);
+
+// Sous writes week menus only in the plans folder, and the store does not know its name.
+function isDataFile(path: string): boolean {
+	return DATA_FILES.has(path) || path.endsWith('.menu');
+}
+
 function isSameAuthor(a: Author, b: Author): boolean {
 	return a.name === b.name && a.email === b.email;
 }
@@ -119,6 +138,15 @@ export class RecipeStore {
 		const prefix = current && !current.endsWith('\n') ? '\n' : '';
 		await writeFile(file, `${current}${prefix}${line}\n`);
 		await this.repo.commit('Merge shopping check-offs from every device', this.options.appAuthor, ['.gitattributes']);
+	}
+
+	// A crash leaves the data-file edits of the commit delay uncommitted, and Git refuses to rebase over them.
+	private async commitLeftoversLocked(): Promise<void> {
+		const uncommitted = await this.repo.uncommittedPaths();
+		const paths = uncommitted.filter((path) => isDataFile(path));
+		if (paths.length === 0) return;
+		this.addPending(this.options.appAuthor, paths, ['Commit the changes that Sous did not commit before it stopped']);
+		await this.commitNow();
 	}
 
 	// Runs under the lock, so a save or delete cannot fall between the walk and the clean-up.
@@ -298,6 +326,7 @@ export class RecipeStore {
 		await this.repo.init();
 		await this.lock.run(async () => {
 			await this.ensureAttributes();
+			await this.commitLeftoversLocked();
 		});
 		await this.syncNow();
 		await this.reindex();

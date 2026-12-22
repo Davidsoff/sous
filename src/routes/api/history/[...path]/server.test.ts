@@ -3,8 +3,8 @@ import { jsonOf, storeWith, user } from '../../../test-route';
 import { GET } from './+server';
 
 it('lists the history of a recipe and reads an old version', async () => {
-	const store = await storeWith({ 'Pasta.cook': 'Boil @water{1%l}.\n' });
-	await store.repo.commit('Pasta', user);
+	const store = await storeWith({});
+	await store.save('Pasta', 'Boil @water{1%l}.', user);
 	const head = await store.repo.head();
 	const locals = { app: { store } };
 	const history = { params: { path: 'Pasta' }, url: new URL('http://sous.test/api/history/Pasta'), locals };

@@ -199,6 +199,15 @@ export class GitRepository {
 		return this.head();
 	}
 
+	// The paths that differ from HEAD in the index or the work tree, and the untracked files.
+	async uncommittedPaths(): Promise<string[]> {
+		const output = await this.run(['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all']);
+		return output
+			.split('\0')
+			.filter(Boolean)
+			.map((entry) => entry.slice(3));
+	}
+
 	// On conflicting lines the local change wins; the remote version stays in history.
 	async sync(): Promise<{ pushed: boolean }> {
 		if (!this.options.remote) return { pushed: false };
