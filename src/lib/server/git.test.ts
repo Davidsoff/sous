@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import nodePath from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	gitConfigEnvironment,
 	GitError,
@@ -153,6 +153,24 @@ describe('GitRepo without a remote', () => {
 			expect(await repository.commit('Star', alice, ['*.cook'])).not.toBeNull();
 			expect(git(directory, 'ls-files').trim()).toBe('*.cook');
 		}
+	});
+
+	it('commits only its own paths when the index holds a file of a failed commit by another author', async () => {
+		const directory = nodePath.join(root.dir, 'local');
+		const repository = repositoryAt(directory, null);
+		await repository.init();
+		const bob = { name: 'Bob', email: 'bob@test' };
+		const run = repository.run.bind(repository);
+		vi.spyOn(repository, 'run').mockImplementation(async (arguments_, ...rest) => {
+			if (arguments_[0] === 'commit' && arguments_.includes('Add soup')) throw new Error('disk full');
+			return run(arguments_, ...rest);
+		});
+		writeFileSync(nodePath.join(directory, 'Soup.cook'), 'Boil @water.');
+		await expect(repository.commit('Add soup', alice, ['Soup.cook'])).rejects.toThrow('disk full');
+		writeFileSync(nodePath.join(directory, 'Bread.cook'), 'Bake @flour.');
+		expect(await repository.commit('Add bread', bob, ['Bread.cook'])).not.toBeNull();
+		expect(git(directory, 'show', '--name-only', '--format=%an', 'HEAD').trim().split('\n')).toEqual(['Bob', '', 'Bread.cook']);
+		expect(git(directory, 'status', '--porcelain')).toBe('A  Soup.cook\n');
 	});
 
 	it('shows old versions, following renames, and refuses a hash git does not know', async () => {
