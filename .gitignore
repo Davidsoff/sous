@@ -37,3 +37,6 @@ vite.config.ts.timestamp-*
 # Pinned lint tools (npm run tools:install)
 .tools
 /coverage
+
+# Agent worktrees (Claude Code worktree isolation)
+.claude/worktrees/
