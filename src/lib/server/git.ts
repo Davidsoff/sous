@@ -208,6 +208,19 @@ export class GitRepository {
 			.map((entry) => entry.slice(3));
 	}
 
+	// The paths that the commits on HEAD change and the remote branch does not have. Before the first push, all commits count.
+	async unpushedPaths(): Promise<string[]> {
+		const [head, remoteHash] = await Promise.all([
+			this.head(),
+			this.tryRun(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${this.options.branch}`])
+		]);
+		if (!head) return [];
+		const arguments_ = ['log', '--format=', '--name-only', '--no-renames', '-z', head];
+		if (remoteHash) arguments_.push('--not', remoteHash.trim());
+		const output = await this.run(arguments_);
+		return [...new Set(output.split('\0').filter(Boolean))];
+	}
+
 	// On conflicting lines the local change wins; the remote version stays in history.
 	async sync(): Promise<{ pushed: boolean }> {
 		if (!this.options.remote) return { pushed: false };

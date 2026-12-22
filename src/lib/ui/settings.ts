@@ -53,9 +53,11 @@ export function aisleProblems(text: string): string[] {
 	return state.problems;
 }
 
-export function pendingText(count: number): string {
-	if (count === 0) return 'None, everything is committed';
-	return count === 1 ? '1 file waiting to be committed' : `${String(count)} files waiting to be committed`;
+// With a remote, the count includes the files of commits that are not pushed yet.
+export function pendingText(count: number, hasRemote: boolean): string {
+	const step = hasRemote ? 'pushed' : 'committed';
+	if (count === 0) return `None, everything is ${step}`;
+	return count === 1 ? `1 file waiting to be ${step}` : `${String(count)} files waiting to be ${step}`;
 }
 
 export function aiModelText(model: string | null): string {

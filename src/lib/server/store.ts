@@ -115,6 +115,9 @@ export class RecipeStore {
 	private readonly lock = new Mutex();
 	private readonly index = new Map<string, Entry>();
 	private pending: Pending | null = null;
+	// The paths of the commits that are not pushed yet. A commit adds its paths and each sync reads them from Git,
+	// so syncStatus() runs no Git command.
+	private unpushed = new Set<string>();
 	private commitError: string | null = null;
 	private commitTimer?: ReturnType<typeof setTimeout>;
 	private syncTimer?: ReturnType<typeof setTimeout>;
@@ -251,6 +254,12 @@ export class RecipeStore {
 		for (const message of messages) this.pending.messages.add(message);
 	}
 
+	// Without a remote, a commit puts the change into the recipe repository.
+	private noteCommitted(paths: Iterable<string>, hash: string | null): void {
+		if (!hash || !this.status.remote) return;
+		for (const path of paths) this.unpushed.add(path);
+	}
+
 	private recordCommitError(paths: Iterable<string>, error: unknown): void {
 		this.commitError = `Sous could not commit ${[...paths].join(', ')}: ${messageFor(error)}`;
 		console.error(this.commitError);
@@ -258,14 +267,16 @@ export class RecipeStore {
 
 	// A recipe or photo commit that fails stays pending like a data edit, so the next flush or sync tries it again.
 	private async commitChange(message: string, author: Author, paths: string[]): Promise<void> {
+		let hash;
 		try {
-			await this.repo.commit(message, author, paths);
+			hash = await this.repo.commit(message, author, paths);
 		} catch (error) {
 			this.addPending(author, paths, [message]);
 			this.recordCommitError(paths, error);
 			this.scheduleCommit();
 			return;
 		}
+		this.noteCommitted(paths, hash);
 		this.scheduleSync();
 	}
 
@@ -301,12 +312,14 @@ export class RecipeStore {
 	private async flushLocked(): Promise<void> {
 		if (!this.pending) return;
 		const { paths, messages, author } = this.pending;
+		let hash;
 		try {
-			await this.repo.commit([...messages].join('; '), author, [...paths]);
+			hash = await this.repo.commit([...messages].join('; '), author, [...paths]);
 		} catch (error) {
 			this.recordCommitError(paths, error);
 			throw error;
 		}
+		this.noteCommitted(paths, hash);
 		this.pending = null;
 		this.commitError = null;
 	}
@@ -316,6 +329,17 @@ export class RecipeStore {
 		// eslint-disable-next-line @typescript-eslint/no-floating-promises -- syncNow() records every failure in syncStatus().lastError
 		this.syncTimer = setTimeout(() => void this.syncNow(), this.options.syncDelayMs);
 		this.syncTimer.unref();
+	}
+
+	private async syncLocked(): Promise<void> {
+		await this.flushLocked();
+		const before = await this.repo.head();
+		try {
+			await this.repo.sync();
+		} finally {
+			// A failed push comes after the rebase, so HEAD can hold pulled recipes.
+			if ((await this.repo.head()) !== before) await this.reindexLocked();
+		}
 	}
 
 	get root(): string {
@@ -348,7 +372,8 @@ export class RecipeStore {
 	}
 
 	syncStatus(): SyncStatus {
-		return { ...this.status, lastError: this.commitError ?? this.status.lastError, pendingChanges: this.pending?.paths.size ?? 0 };
+		const pending = new Set([...this.unpushed, ...(this.pending?.paths ?? [])]);
+		return { ...this.status, lastError: this.commitError ?? this.status.lastError, pendingChanges: pending.size };
 	}
 
 	// Cheap enough to run after every pull.
@@ -547,13 +572,11 @@ export class RecipeStore {
 		this.status.syncing = true;
 		try {
 			await this.lock.run(async () => {
-				await this.flushLocked();
-				const before = await this.repo.head();
 				try {
-					await this.repo.sync();
+					await this.syncLocked();
 				} finally {
-					// A failed push comes after the rebase, so HEAD can hold pulled recipes.
-					if ((await this.repo.head()) !== before) await this.reindexLocked();
+					// Also after a failed flush, so the commits that start() made count before the first push.
+					this.unpushed = new Set(await this.repo.unpushedPaths());
 				}
 			});
 			const now = new Date();

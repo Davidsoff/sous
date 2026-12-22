@@ -57,7 +57,7 @@ export function syncIndicator(sync: SyncState, online = true): SyncIndicator | n
 		return {
 			tone: 'pending',
 			text: `${String(count)} ${count === 1 ? 'change' : 'changes'} pending`,
-			detail: sync.remote ? 'Your latest edits will be committed and pushed shortly.' : 'Your latest edits will be committed shortly.'
+			detail: sync.remote ? 'Your latest edits will be pushed shortly.' : 'Your latest edits will be committed shortly.'
 		};
 	}
 	return sync.remote ? { tone: 'done', text: 'Synced', detail: null } : null;
