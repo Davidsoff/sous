@@ -77,9 +77,13 @@ test("an agent can plan a recipe on the day's dinner servings, or on its own ser
 	expect(entries().at(0)?.text?.slice(0, 2)).toEqual(['Add a dish on Tuesday', 'Tuesday 1 Dec']);
 	expect(entry('Servings to cook')?.['disabled']).toBe(true);
 
+	expect(entry('Recipe')?.items).toEqual([
+		{ value: 'Bread', label: 'Bread' },
+		{ value: 'Soup', label: 'Tomato soup' }
+	]);
 	await act({ ref: 'Recipe', action: 'setQuery', args: ['tomato'] }, { ref: 'Recipe', action: 'setOpen', args: [true] });
-	expect(screen.getByRole('option', { name: 'Tomato soup' })).toBeTruthy();
-	expect(screen.queryByRole('option', { name: 'Bread' })).toBeNull();
+	expect(entry('Recipe')?.items).toEqual([{ value: 'Soup', label: 'Tomato soup' }]);
+	expect(screen.getAllByRole('option').map((option) => option.textContent.trim())).toEqual(['Tomato soup']);
 	await act({ ref: 'Recipe', action: 'setValue', args: ['Soup'] });
 	expect([entry('Servings to cook')?.['value'], entry('Servings to cook')?.['disabled']]).toEqual([6, true]);
 	expect(dialogText()).toContain('Dinner on Tuesday is for 6 servings. Change it on the day.');
@@ -97,6 +101,7 @@ test("an agent can plan a recipe on the day's dinner servings, or on its own ser
 	expect(sent()).toEqual({ action: 'add', date: '2026-12-01', label: 'Lunch', path: 'Soup', quantity: '5%servings' });
 
 	await act(OPEN);
+	expect(entry('Recipe')?.items).toHaveLength(2);
 	expect(Object.fromEntries(entries().map((each) => [each.label, each['value']]))).toMatchObject({
 		Recipe: null,
 		'Servings to cook': null,
