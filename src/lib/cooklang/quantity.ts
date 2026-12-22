@@ -229,7 +229,7 @@ interface Bucket {
 	sum: Bounds;
 	unit: string | null;
 	definitions: UnitDefinition[];
-	// A sum of fixed amounts is fixed. A sum with one scalable amount is scalable.
+	// A sum of fixed amounts is fixed.
 	scalable: boolean;
 }
 

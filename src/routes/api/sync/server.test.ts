@@ -10,7 +10,7 @@ it('reads the sync status, and pulls new recipes when it syncs now', async () =>
 	const root = temporaryDirectory();
 	onTestFinished(root.cleanup);
 	const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'Boil @water.\n' });
-	const options = { commitDelayMs: 60_000, syncDelayMs: 60_000, syncIntervalMs: 0, appAuthor: committer };
+	const options = { commitDelayMs: 60_000, syncDelayMs: 60_000, syncIntervalMs: 0, appAuthor: committer, plansDir: 'Plans' };
 	const store = new RecipeStore(repositoryAt(path.join(root.dir, 'clone'), remote), options);
 	await store.start();
 	onTestFinished(() => store.stop());

@@ -47,6 +47,11 @@ export interface SyncIndicator {
 	detail: string | null;
 }
 
+// What happens next to a pending change: with a remote, Sous pushes it; without one, Sous commits it.
+export function pendingStep(hasRemote: boolean): 'pushed' | 'committed' {
+	return hasRemote ? 'pushed' : 'committed';
+}
+
 // What the header says about committing and syncing; null when there's nothing worth saying.
 export function syncIndicator(sync: SyncState, online = true): SyncIndicator | null {
 	if (!online) return { tone: 'offline', text: 'Offline', detail: 'Changes can’t be saved until you’re back online.' };
@@ -57,7 +62,7 @@ export function syncIndicator(sync: SyncState, online = true): SyncIndicator | n
 		return {
 			tone: 'pending',
 			text: `${String(count)} ${count === 1 ? 'change' : 'changes'} pending`,
-			detail: sync.remote ? 'Your latest edits will be pushed shortly.' : 'Your latest edits will be committed shortly.'
+			detail: `Your latest edits will be ${pendingStep(sync.remote)} shortly.`
 		};
 	}
 	return sync.remote ? { tone: 'done', text: 'Synced', detail: null } : null;

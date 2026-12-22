@@ -10,7 +10,8 @@ export async function seededStore(files: Record<string, string>): Promise<{ stor
 		commitDelayMs: 60_000,
 		syncDelayMs: 60_000,
 		syncIntervalMs: 0,
-		appAuthor: committer
+		appAuthor: committer,
+		plansDir: 'Plans'
 	});
 	await store.repo.init();
 	for (const [file, content] of Object.entries(files)) {

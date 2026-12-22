@@ -14,7 +14,16 @@ import {
 import type { ListEntry, ShoppingView } from '../../cooklang/shopping-view';
 import type { Quantity } from '../../cooklang/types';
 import type { Author } from '../git';
-import { AISLE_FILE, baseName, cleanPath, HOUSEHOLD_SETTINGS_FILE, PANTRY_FILE, SHOPPING_CHECKED, SHOPPING_LIST } from '../paths';
+import {
+	AISLE_FILE,
+	baseName,
+	cleanPath,
+	HOUSEHOLD_SETTINGS_FILE,
+	isWeekMenuFile,
+	PANTRY_FILE,
+	SHOPPING_CHECKED,
+	SHOPPING_LIST
+} from '../paths';
 import { householdSettingsFrom } from '../services/household';
 import { putInAisle } from '../services/pantry';
 import { itemAt } from '../services/item-at';
@@ -30,10 +39,6 @@ function entryLabel(path: string): string {
 	return baseName(path).replace(/\.menu$/v, '');
 }
 
-function isMenuPath(path: string): boolean {
-	return path.endsWith('.menu');
-}
-
 async function readMenu(files: Files, path: string): Promise<Menu | null> {
 	let file: string;
 	try {
@@ -41,7 +46,7 @@ async function readMenu(files: Files, path: string): Promise<Menu | null> {
 	} catch {
 		return null;
 	}
-	return isMenuPath(file) && files.exists(file) ? parseMenu(await files.read(file)) : null;
+	return isWeekMenuFile(file) && files.exists(file) ? parseMenu(await files.read(file)) : null;
 }
 
 function loader(store: RecipeStore, files: Files): ShoppingLoader {
@@ -75,7 +80,7 @@ async function listEntries(store: RecipeStore, files: Files, entries: ShoppingEn
 	for (const [index, entry] of entries.entries()) {
 		if (entry.kind === 'item') {
 			view.push({ index, kind: 'item', path: null, label: entry.name, quantity: entry.quantity, found: true });
-		} else if (isMenuPath(entry.path)) {
+		} else if (isWeekMenuFile(entry.path)) {
 			const isFound = (await readMenu(files, entry.path)) !== null;
 			view.push({ index, kind: 'menu', path: entry.path, label: entryLabel(entry.path), quantity: entry.quantity, found: isFound });
 		} else {
@@ -148,7 +153,7 @@ export async function addRecipes(
 		const added: string[] = [];
 		for (const ref of refs) {
 			const path = cleanPath(ref.path);
-			if (isMenuPath(path)) {
+			if (isWeekMenuFile(path)) {
 				if ((await readMenu(tx, path)) === null) throw new StoreError(`${path} does not exist`, 404);
 				if (entries.some((e) => e.kind === 'ref' && e.path === path)) continue;
 			} else if (!store.exists(path)) {

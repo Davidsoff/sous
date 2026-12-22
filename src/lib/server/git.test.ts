@@ -98,12 +98,12 @@ describe('GitRepo without a remote', () => {
 		expect(await repository.head()).toBeNull();
 		expect(await repository.log(null)).toEqual([]);
 		writeFileSync(nodePath.join(directory, 'Soup [v2].cook'), 'Boil @water.');
-		const hash = await repository.commit('Add soup', alice, ['Soup [v2].cook']);
-		expect(hash).toMatch(/^[0-9a-f]{40}$/v);
+		const commit = await repository.commit('Add soup', alice, ['Soup [v2].cook']);
+		expect(commit?.hash).toMatch(/^[0-9a-f]{40}$/v);
 		expect(await repository.commit('Nothing', alice, ['Soup [v2].cook'])).toBeNull();
 		const soupLog = await repository.log('Soup [v2].cook');
 		const entry = soupLog.at(0);
-		expect(entry).toMatchObject({ hash, author: 'Alice', email: 'alice@test', message: 'Add soup' });
+		expect(entry).toMatchObject({ hash: commit?.hash, author: 'Alice', email: 'alice@test', message: 'Add soup' });
 		expect(entry?.date).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:[+\-]\d{2}:\d{2}|Z)$/v);
 		expect(git(directory, 'remote').trim()).toBe('');
 		expect(git(directory, 'log', '-1', '--format=%cn <%ce>').trim()).toBe('Sous <sous@test>');
@@ -142,7 +142,7 @@ describe('GitRepo without a remote', () => {
 		const entries = await repository.log(null);
 		expect(entries.map((e) => e.message)).toEqual(['All']);
 		rmSync(nodePath.join(directory, 'a.cook'));
-		expect(await repository.commit('Delete', alice, ['a.cook', 'ghost.cook'])).not.toBeNull();
+		expect(await repository.commit('Delete', alice, ['a.cook', 'ghost.cook'])).toMatchObject({ paths: ['a.cook'] });
 		{
 			nextCase();
 			const directory = nodePath.join(root.dir, 'local');
@@ -194,10 +194,10 @@ describe('GitRepo without a remote', () => {
 		await repository.init();
 		const body = 'Boil @water{1%l}.\n\nAdd @salt{1%tsp}.\n\nAdd @pasta{500%g} and cook ~{10%minutes}.\n';
 		writeFileSync(nodePath.join(directory, 'old.cook'), `${body}v1\n`);
-		const first = (await repository.commit('v1', alice))!;
+		const first = (await repository.commit('v1', alice))!.hash;
 		git(directory, 'mv', 'old.cook', 'new.cook');
 		writeFileSync(nodePath.join(directory, 'new.cook'), `${body}v2\n`);
-		const second = (await repository.commit('v2', alice))!;
+		const second = (await repository.commit('v2', alice))!.hash;
 		expect(await repository.show(second, 'new.cook')).toBe(`${body}v2\n`);
 		expect(await repository.show(first, 'new.cook')).toBe(`${body}v1\n`);
 		expect(await repository.show(first.slice(0, 8), 'new.cook')).toBe(`${body}v1\n`);
@@ -210,9 +210,9 @@ describe('GitRepo without a remote', () => {
 			const repository = repositoryAt(directory, null);
 			await repository.init();
 			writeFileSync(nodePath.join(directory, 'a.cook'), 'A');
-			const first = (await repository.commit('A', alice))!;
+			const first = (await repository.commit('A', alice))!.hash;
 			writeFileSync(nodePath.join(directory, 'b.cook'), 'B');
-			const second = (await repository.commit('B', alice))!;
+			const second = (await repository.commit('B', alice))!.hash;
 			const tree = git(directory, 'rev-parse', `${second}${TREE}`).trim();
 			const missing = { name: 'InputError', message: 'This version of the recipe does not exist', status: 400 };
 			await expect(repository.show('0'.repeat(40), 'a.cook')).rejects.toMatchObject(missing);
@@ -230,7 +230,7 @@ describe('GitRepo without a remote', () => {
 		writeFileSync(nodePath.join(directory, 'a.cook'), 'A');
 		await repository.commit('A', alice);
 		writeFileSync(nodePath.join(directory, 'b.cook'), 'B');
-		const later = (await repository.commit('B', alice))!;
+		const later = (await repository.commit('B', alice))!.hash;
 		expect(await repository.show(later, 'a.cook')).toBe('A');
 	});
 
@@ -239,7 +239,7 @@ describe('GitRepo without a remote', () => {
 		const repository = repositoryAt(directory, null);
 		await repository.init();
 		writeFileSync(nodePath.join(directory, 'a.cook'), 'A');
-		const hash = (await repository.commit('A', alice))!;
+		const hash = (await repository.commit('A', alice))!.hash;
 		for (const bad of ['HEAD~1', `x${hash}`, `${hash}^`, `--output=/tmp/${hash}`, hash.slice(0, 6)]) {
 			await expect(repository.show(bad, 'a.cook')).rejects.toMatchObject({
 				name: 'InputError',
