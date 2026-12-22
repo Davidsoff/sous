@@ -123,10 +123,9 @@ export class GitRepository {
 
 	// `git add` refuses paths that are neither on disk nor in the index, like a never-committed file that was deleted.
 	private async existingOrTracked(paths: string[]): Promise<string[]> {
-		const unique = [...new Set(paths)];
-		const listed = await this.run(['ls-files', '-z', '--', ...unique]);
+		const listed = await this.run(['ls-files', '-z', '--', ...paths]);
 		const tracked = new Set(listed.split('\0'));
-		return unique.filter((path) => tracked.has(path) || existsSync(nodePath.join(this.dir, path)));
+		return paths.filter((path) => tracked.has(path) || existsSync(nodePath.join(this.dir, path)));
 	}
 
 	get dir(): string {
@@ -186,12 +185,14 @@ export class GitRepository {
 	}
 
 	async commit(message: string, author: Author, paths: string[] | null = null): Promise<string | null> {
-		const targets = paths ? await this.existingOrTracked(paths) : ['.'];
-		if (targets.length === 0) return null;
-		await this.run(['add', '--all', '--', ...targets]);
-		const staged = await this.run(['diff', '--cached', '--name-only']);
+		const ownPaths = paths ? [...new Set(paths)] : ['.'];
+		const targets = paths ? await this.existingOrTracked(ownPaths) : ownPaths;
+		if (targets.length > 0) await this.run(['add', '--all', '--', ...targets]);
+		// The index can hold the files of a failed commit by another author, so the commit names its own paths.
+		// A path that an earlier failed commit staged as deleted is in neither the index nor the work tree.
+		const staged = await this.run(['diff', '--cached', '--name-only', '--no-renames', '-z', '--', ...ownPaths]);
 		if (!staged) return null;
-		await this.run(['commit', '--quiet', '--no-verify', '-m', message], {
+		await this.run(['commit', '--quiet', '--no-verify', '-m', message, '--', ...staged.split('\0').filter(Boolean)], {
 			GIT_AUTHOR_NAME: author.name,
 			GIT_AUTHOR_EMAIL: author.email
 		});

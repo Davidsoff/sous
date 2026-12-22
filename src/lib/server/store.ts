@@ -217,6 +217,30 @@ export class RecipeStore {
 		}
 	}
 
+	private addPending(author: Author, paths: Iterable<string>, messages: Iterable<string>): void {
+		this.pending ??= { paths: new Set(), messages: new Set(), author };
+		for (const path of paths) this.pending.paths.add(path);
+		for (const message of messages) this.pending.messages.add(message);
+	}
+
+	private recordCommitError(paths: Iterable<string>, error: unknown): void {
+		this.commitError = `Sous could not commit ${[...paths].join(', ')}: ${messageFor(error)}`;
+		console.error(this.commitError);
+	}
+
+	// A recipe or photo commit that fails stays pending like a data edit, so the next flush or sync tries it again.
+	private async commitChange(message: string, author: Author, paths: string[]): Promise<void> {
+		try {
+			await this.repo.commit(message, author, paths);
+		} catch (error) {
+			this.addPending(author, paths, [message]);
+			this.recordCommitError(paths, error);
+			this.scheduleCommit();
+			return;
+		}
+		this.scheduleSync();
+	}
+
 	private async flushOrRetry(): Promise<void> {
 		try {
 			await this.flush();
@@ -252,8 +276,7 @@ export class RecipeStore {
 		try {
 			await this.repo.commit([...messages].join('; '), author, [...paths]);
 		} catch (error) {
-			this.commitError = `Sous could not commit ${[...paths].join(', ')}: ${messageFor(error)}`;
-			console.error(this.commitError);
+			this.recordCommitError(paths, error);
 			throw error;
 		}
 		this.pending = null;
@@ -377,13 +400,13 @@ export class RecipeStore {
 			const isRenaming = previous !== null && previous !== target;
 			if ((previous === null || isRenaming) && this.exists(target)) throw new StoreError(`A recipe called ${target} already exists`, 409);
 			if (previous !== null && !this.exists(previous)) throw new StoreError(`${previous} does not exist`, 404);
+			await this.authorBoundary(author);
 			await mkdir(nodePath.dirname(nodePath.join(this.root, targetFile)), { recursive: true });
 			const paths = [targetFile];
 			if (isRenaming) paths.push(...(await this.moveRecipe(previous, target)));
 			await writeFile(nodePath.join(this.root, targetFile), text.endsWith('\n') ? text : `${text}\n`);
 			const verb = saveVerb(previous === null, isRenaming);
-			await this.repo.commit(options.message ?? `${verb} ${target}`, author, paths);
-			this.scheduleSync();
+			await this.commitChange(options.message ?? `${verb} ${target}`, author, paths);
 			return this.summaryOf(target);
 		});
 	}
@@ -392,6 +415,7 @@ export class RecipeStore {
 		const clean = recipePath(path);
 		await this.lock.run(async () => {
 			if (!this.exists(clean)) throw new StoreError(`${clean} does not exist`, 404);
+			await this.authorBoundary(author);
 			const paths = [recipeFile(clean)];
 			await rm(nodePath.join(this.root, recipeFile(clean)));
 			const image = await this.findImage(clean);
@@ -400,8 +424,7 @@ export class RecipeStore {
 				paths.push(image.path);
 			}
 			this.index.delete(clean);
-			await this.repo.commit(`Delete ${clean}`, author, paths);
-			this.scheduleSync();
+			await this.commitChange(`Delete ${clean}`, author, paths);
 		});
 	}
 
@@ -409,12 +432,12 @@ export class RecipeStore {
 		const clean = recipePath(path);
 		return this.lock.run(async () => {
 			if (!this.exists(clean)) throw new StoreError(`${clean} does not exist`, 404);
+			await this.authorBoundary(author);
 			const existing = await this.findImage(clean);
 			if (existing) await rm(existing.file);
 			const file = `${clean}.${extension}`;
 			await writeFile(nodePath.join(this.root, file), data);
-			await this.repo.commit(`Update photo of ${clean}`, author, existing ? [existing.path, file] : [file]);
-			this.scheduleSync();
+			await this.commitChange(`Update photo of ${clean}`, author, existing ? [existing.path, file] : [file]);
 			return this.summaryOf(clean);
 		});
 	}
@@ -475,9 +498,7 @@ export class RecipeStore {
 				throw error;
 			}
 			if (originals.size === 0) return { result };
-			this.pending ??= { paths: new Set(), messages: new Set(), author };
-			for (const file of originals.keys()) this.pending.paths.add(file);
-			for (const message of messages) this.pending.messages.add(message);
+			this.addPending(author, originals.keys(), messages);
 			const next = mode === 'now' ? await this.commitNow() : 'commit';
 			return { result, next };
 		});
