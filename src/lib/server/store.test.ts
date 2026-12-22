@@ -564,6 +564,36 @@ describe('RecipeStore data commits', () => {
 		}
 	});
 
+	it.each([
+		{ change: (store: RecipeStore) => store.save('Bread', 'Bake @flour.', alice), message: 'Add Bread', files: 'Bread.cook' },
+		{ change: (store: RecipeStore) => store.delete('Soup', alice), message: 'Delete Soup', files: 'Soup.cook, Soup.png' },
+		{
+			change: (store: RecipeStore) => store.saveImage('Soup', new Uint8Array([1]), 'jpg', alice),
+			message: 'Update photo of Soup',
+			files: 'Soup.png, Soup.jpg'
+		}
+	])('keeps the change pending when the commit of $message fails, and syncs it later', async ({ change, message, files }) => {
+		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'Boil @water.\n', 'Soup.png': 'png' });
+		const store = storeAt(nodePath.join(root.dir, 'local'), remote);
+		await store.start();
+		quietErrors();
+		const run = store.repo.run.bind(store.repo);
+		let hasFailed = false;
+		vi.spyOn(store.repo, 'run').mockImplementation(async (arguments_, ...rest) => {
+			if (hasFailed || arguments_[0] !== 'commit') return run(arguments_, ...rest);
+			hasFailed = true;
+			throw new Error('disk full');
+		});
+		await change(store);
+		expect(store.syncStatus()).toMatchObject({
+			pendingChanges: files.split(', ').length,
+			lastError: `Sous could not commit ${files}: disk full`
+		});
+		await store.save('Pie', 'Bake @apples.', bob);
+		expect(await store.syncNow()).toMatchObject({ pendingChanges: 0, lastError: null });
+		expect(git(remote, 'log', '-2', '--format=%an|%s').trim().split('\n')).toEqual(['Bob|Add Pie', `Alice|${message}`]);
+	});
+
 	it('tries a failed timer commit again', async () => {
 		const store = new RecipeStore(repositoryAt(nodePath.join(root.dir, 'local'), null), { ...options, commitDelayMs: 20 });
 		stores.push(store);
@@ -735,16 +765,22 @@ describe('RecipeStore data commits', () => {
 		expect(store.dataExists('config/new.conf')).toBe(false);
 	});
 
-	it('tries a failed commit of a change that must be committed now again after the delay', async () => {
+	it.each([
+		{
+			change: (store: RecipeStore) => writeData(store, 'config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now'),
+			message: 'Update aisles'
+		},
+		{ change: (store: RecipeStore) => store.save('Bread', 'Bake @flour.', alice), message: 'Add Bread' }
+	])('tries a failed commit of a change that must be committed now ($message) again after the delay', async ({ change, message }) => {
 		const store = new RecipeStore(repositoryAt(nodePath.join(root.dir, 'local'), null), { ...options, commitDelayMs: 20 });
 		stores.push(store);
 		await store.start();
 		quietErrors();
 		vi.spyOn(store.repo, 'commit').mockRejectedValueOnce(new Error('disk full'));
-		await writeData(store, 'config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now');
+		await change(store);
 		expect(store.syncStatus().pendingChanges).toBe(1);
 		await waitFor(() => store.syncStatus().pendingChanges === 0, 'the store has no pending change');
-		expect(subjects(store.root)[0]).toBe('Update aisles');
+		expect(subjects(store.root)[0]).toBe(message);
 	});
 
 	it('waits for a quiet moment before it commits grouped edits, one commit for each person', async () => {
