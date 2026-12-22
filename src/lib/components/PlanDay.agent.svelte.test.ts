@@ -94,9 +94,11 @@ test('an agent can read a day, cook or open a planned recipe, and move an entry 
 
 	for (const entry of entries()) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
 	expect(entries().map((entry) => [entry.component, entry.label, entry.row])).toEqual([
-		['popover', 'Change dinner on Saturday', undefined],
-		['menu', 'Actions for Tomato soup on Saturday', 'Tomato soup 8 servings'],
-		['menu', 'Actions for Bread on Saturday', 'Bread × 2'],
+		['popover', 'Change dinner on Saturday', 'Dinner as each recipe serves'],
+		['button', 'Open Tomato soup on Saturday', '8 servings'],
+		['menu', 'Actions for Tomato soup on Saturday', 'Open Tomato soup on Saturday 8 servings'],
+		['button', 'Open Bread on Saturday', '× 2'],
+		['menu', 'Actions for Bread on Saturday', 'Open Bread on Saturday × 2'],
 		['menu', 'Actions for Cheese on Saturday', 'Cheese 200 g'],
 		['menu', 'Actions for Gone on Saturday', 'Gone Recipe not found'],
 		['dialog', 'Add meal on Saturday', undefined]
@@ -104,14 +106,12 @@ test('an agent can read a day, cook or open a planned recipe, and move an entry 
 	const region = screen.getByRole('region', { name: 'Saturday 5 Dec Today' });
 	const day = within(region);
 	expect(region.getAttribute('aria-current')).toBe('date');
-	expect(day.getByRole('link', { name: 'Tomato soup' }).getAttribute('href')).toBe('/recipes/Soup');
-	expect(day.queryByRole('link', { name: 'Gone' })).toBeNull();
 	expect(day.queryByText('Nothing planned')).toBeNull();
-	expect(day.getByText('Dinner as each recipe serves')).toBeTruthy();
 
+	await act('Open Tomato soup on Saturday', 'press');
 	await act('Actions for Tomato soup on Saturday', 'press', ['Cook']);
 	await act('Actions for Tomato soup on Saturday', 'press', ['Open recipe']);
-	expect(followed).toEqual(['/cook/Soup?servings=8', '/recipes/Soup']);
+	expect(followed).toEqual(['/recipes/Soup', '/cook/Soup?servings=8', '/recipes/Soup']);
 	for (const title of ['Cheese', 'Gone']) {
 		await act(`Actions for ${title} on Saturday`, 'setOpen', [true]);
 		expect(entries().find((entry) => entry.label === `Actions for ${title} on Saturday`)?.buttons).toEqual([

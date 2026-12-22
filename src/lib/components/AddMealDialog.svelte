@@ -21,7 +21,7 @@
 	import { refresh } from '../ui/kit';
 	import { isDinner, servingsLabel } from '../cooklang/dinner';
 	import { mealLabelProblem } from '../cooklang/menu';
-	import { addMealBody, chosenLabel, recipeOptions, shortDate, type PlanRecipe } from '../ui/plan';
+	import { addMealBody, chosenLabel, recipeMatches, recipeOptions, shortDate, type PlanRecipe } from '../ui/plan';
 
 	interface Props {
 		date: string;
@@ -38,6 +38,7 @@
 
 	let kind = $state<'recipe' | 'item'>('recipe');
 	let recipe = $state<string | null>(null);
+	let query = $state('');
 	let name = $state('');
 	let servings = $state<number | null>(null);
 	let choice = $state('Dinner');
@@ -55,6 +56,7 @@
 		if (!open) return;
 		kind = recipes.length > 0 ? 'recipe' : 'item';
 		recipe = null;
+		query = '';
 		name = '';
 		servings = null;
 		choice = 'Dinner';
@@ -115,7 +117,7 @@
 		{#if kind === 'recipe'}
 			<Field>
 				<FieldLabel>Recipe</FieldLabel>
-				<Combobox items={options} bind:value={() => recipe, chooseRecipe}>
+				<Combobox items={recipeMatches(options, query, recipe)} bind:value={() => recipe, chooseRecipe} bind:query>
 					<div class="combo">
 						<ComboboxInput placeholder="Search by title, tag or ingredient" />
 						<ComboboxTrigger aria-label="Show recipes" />
