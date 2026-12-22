@@ -40,9 +40,12 @@ describe('aisleProblems', () => {
 
 describe('texts', () => {
 	it('describes pending changes', () => {
-		expect(pendingText(0)).toBe('None, everything is committed');
-		expect(pendingText(1)).toBe('1 file waiting to be committed');
-		expect(pendingText(3)).toBe('3 files waiting to be committed');
+		expect(pendingText(0, false)).toBe('None, everything is committed');
+		expect(pendingText(1, false)).toBe('1 file waiting to be committed');
+		expect(pendingText(3, false)).toBe('3 files waiting to be committed');
+		expect(pendingText(0, true)).toBe('None, everything is pushed');
+		expect(pendingText(1, true)).toBe('1 file waiting to be pushed');
+		expect(pendingText(3, true)).toBe('3 files waiting to be pushed');
 	});
 
 	it('shows the AI model or how to turn AI import on', () => {

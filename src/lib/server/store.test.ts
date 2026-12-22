@@ -451,6 +451,35 @@ describe('RecipeStore details', () => {
 		expect(await store.syncNow()).toMatchObject({ remote: false, lastSync: null, lastError: null, syncing: false });
 	});
 
+	it('counts the files of commits that are not pushed as pending changes, each file once', async () => {
+		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'Boil @water.\n' });
+		const store = storeAt(nodePath.join(root.dir, 'local'), remote);
+		await store.start();
+		expect(store.syncStatus().pendingChanges).toBe(0);
+		await store.save('Bread', 'Bake @flour.', alice);
+		await writeData(store, '.shopping-list', 'milk\n', alice, 'Update shopping list', 'now');
+		await writeData(store, '.shopping-list', 'milk\neggs\n', alice, 'Update shopping list');
+		expect(store.syncStatus()).toMatchObject({ pendingChanges: 2, lastError: null });
+		expect(await store.syncNow()).toMatchObject({ pendingChanges: 0, lastError: null });
+		await writeData(store, '.shopping-list', 'milk\neggs\n', alice, 'Update shopping list', 'now');
+		expect(store.syncStatus().pendingChanges).toBe(0);
+	});
+
+	it('counts every committed file as pending until the first push to an empty remote', async () => {
+		const remote = nodePath.join(root.dir, 'remote.git');
+		git(root.dir, 'init', '--bare', '--initial-branch', 'main', remote);
+		const hook = nodePath.join(remote, 'hooks', 'pre-receive');
+		writeFileSync(hook, '#!/bin/sh\nexit 1\n');
+		chmodSync(hook, 0o755);
+		const store = storeAt(nodePath.join(root.dir, 'local'), remote);
+		await store.start();
+		expect(store.syncStatus()).toMatchObject({ pendingChanges: 1, lastError: expect.stringMatching(/git push failed/v) as string });
+		await store.save('Bread', 'Bake @flour.', alice);
+		expect(store.syncStatus().pendingChanges).toBe(2);
+		rmSync(hook);
+		expect(await store.syncNow()).toMatchObject({ pendingChanges: 0, lastError: null });
+	});
+
 	it('marks a sync in progress', async () => {
 		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'x\n' });
 		const store = storeAt(nodePath.join(root.dir, 'a'), remote);

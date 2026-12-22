@@ -61,7 +61,7 @@ describe('household', () => {
 		const view = show();
 		const sync = screen.getByRole('region', { name: 'Sync' });
 		expect(sync.querySelector('time')?.getAttribute('datetime')).toBe('2026-12-05T08:00:00.000Z');
-		expect(within(sync).getByText('2 files waiting to be committed')).toBeTruthy();
+		expect(within(sync).getByText('2 files waiting to be pushed')).toBeTruthy();
 		expect(within(sync).getByText('None')).toBeTruthy();
 		refreshTo(view, householdView('subtract'));
 		const user = userEvent.setup();
@@ -121,7 +121,7 @@ describe('sync', () => {
 			expect(section.getByText('Push rejected').classList.contains('error')).toBe(true);
 		});
 		expect(section.getByText('Not yet')).toBeTruthy();
-		expect(section.getByText('1 file waiting to be committed')).toBeTruthy();
+		expect(section.getByText('1 file waiting to be pushed')).toBeTruthy();
 		expect(section.getByRole<HTMLButtonElement>('button', { name: 'Sync now' }).disabled).toBe(true);
 		expect(field.value).toBe('[Produce]\ntomato\nbasil');
 		expect(kit.refresh).toHaveBeenCalled();

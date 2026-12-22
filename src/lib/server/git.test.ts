@@ -359,6 +359,24 @@ describe('GitRepo with a remote', () => {
 		expect(await repository.sync()).toEqual({ pushed: false });
 	});
 
+	it('lists the paths of the commits that the remote branch does not have, each path once, with both names of a rename', async () => {
+		const remote = nodePath.join(root.dir, 'empty.git');
+		git(root.dir, 'init', '--bare', '--initial-branch', 'main', remote);
+		const repository = repositoryAt(nodePath.join(root.dir, 'a'), remote);
+		await repository.init();
+		expect(await repository.unpushedPaths()).toEqual([]);
+		writeFileSync(nodePath.join(repository.dir, 'Soup.cook'), 'Boil @water.');
+		await repository.commit('Add soup', alice);
+		expect(await repository.unpushedPaths()).toEqual(['Soup.cook']);
+		await repository.sync();
+		expect(await repository.unpushedPaths()).toEqual([]);
+		writeFileSync(nodePath.join(repository.dir, 'Soup.cook'), 'Boil @water and @salt.');
+		await repository.commit('Salt soup', alice);
+		git(repository.dir, 'mv', 'Soup.cook', 'Broth.cook');
+		await repository.commit('Rename soup', alice);
+		expect(await repository.unpushedPaths()).toEqual(['Broth.cook', 'Soup.cook']);
+	});
+
 	it('aborts a rebase that cannot be resolved', async () => {
 		const remote = remoteWithRecipes(root.dir, { 'Pasta.cook': 'x\n' });
 		const a = repositoryAt(nodePath.join(root.dir, 'a'), remote);
