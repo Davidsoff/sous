@@ -5,6 +5,7 @@
 	import { OverlayHost } from '@ui-sdk/svelte/overlays';
 	import favicon from '#lib/assets/favicon.svg';
 	import AppShell from '#lib/components/AppShell.svelte';
+	import ProtoShell from '#lib/prototype/ProtoShell.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children, data }: LayoutProps = $props();
@@ -14,7 +15,13 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-<AppShell pathname={page.url.pathname} user={data.user} sync={data.sync}>
-	{@render children()}
-</AppShell>
+{#if data.proto}
+	<ProtoShell pathname={page.url.pathname} user={data.user} sync={data.sync} proto={data.proto}>
+		{@render children()}
+	</ProtoShell>
+{:else}
+	<AppShell pathname={page.url.pathname} user={data.user} sync={data.sync}>
+		{@render children()}
+	</AppShell>
+{/if}
 <OverlayHost />

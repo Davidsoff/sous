@@ -20,6 +20,8 @@
 	import { copyText, shareLink, shoppingBody } from '#lib/ui/recipe-page.ts';
 	import { servingsFactor } from '#lib/ui/recipe-view.ts';
 	import PlanDialog from './PlanDialog.svelte';
+	import { plannedOn } from '#lib/prototype/days.ts';
+	import DayTag from '#lib/prototype/DayTag.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -102,6 +104,7 @@
 	}
 </script>
 
+{#each plannedOn({ path }) as date (date)}<p class="p-planned"><DayTag {date} withDate /><span>On this week’s plan</span></p>{/each}
 <PageHeader {title} description={data.parsed.meta.description ?? undefined}>
 	{#snippet actions()}
 		<Button data-variant="solid">

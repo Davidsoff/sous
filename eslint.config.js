@@ -266,5 +266,18 @@ export default defineConfig(
 			'unicorn/no-process-exit': 'off'
 		}
 	},
-	prettier
+	prettier,
+	{
+		// PROTOTYPE (sous-69f): throwaway code. Remove this block with the folder.
+		files: ['src/lib/prototype/**'],
+		rules: {
+			'@typescript-eslint/no-unnecessary-condition': 'off',
+			'svelte/no-restricted-html-elements': 'off',
+			'svelte/no-unused-props': 'off',
+			'unicorn/name-replacements': 'off',
+			'unicorn/no-unreadable-new-expression': 'off',
+			'unicorn/no-unused-properties': 'off',
+			'unicorn/prefer-else-if': 'off'
+		}
+	}
 );

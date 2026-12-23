@@ -12,9 +12,14 @@
 	import { navigate } from '#lib/ui/kit.ts';
 	import { countLabel, folderOptions, isFiltered, libraryHref, parseLibraryParams, SORT_OPTIONS, withCurrent } from '#lib/ui/library.ts';
 	import { allTags, filterRecipes, searchIndex, type LibraryFilter } from '#lib/ui/search.ts';
+	import { proto } from '#lib/prototype/days.ts';
+	import LabelWall from '#lib/prototype/LabelWall.svelte';
+	import ProtoLibrary from '#lib/prototype/Library.svelte';
+	import Tonight from '#lib/prototype/Tonight.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+	const variant = $derived(proto()?.variant);
 
 	const initial = parseLibraryParams(page.url.searchParams);
 	let query = $state(initial.query);
@@ -67,6 +72,7 @@
 	}
 </script>
 
+{#if variant === 'A'}<Tonight />{/if}
 <PageHeader title="Recipes" />
 
 {#if data.recipes.length === 0}
@@ -82,6 +88,8 @@
 			{/snippet}
 		</Button>
 	</EmptyState>
+{:else if variant === 'C'}
+	<LabelWall recipes={data.recipes} {results} bind:query />
 {:else}
 	<div class="filters" role="search" aria-label="Filter recipes">
 		<Field class="search">
@@ -165,7 +173,9 @@
 		{/if}
 	</div>
 
-	{#if results.length > 0}
+	{#if variant && results.length > 0}
+		<ProtoLibrary recipes={results} {variant} />
+	{:else if results.length > 0}
 		<ul class="grid">
 			{#each results as recipe (recipe.path)}
 				<li><RecipeCard {recipe} /></li>

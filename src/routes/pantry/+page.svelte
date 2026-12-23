@@ -19,6 +19,8 @@
 	import { mutate } from '#lib/ui/mutate.ts';
 	import { actionLabel, groupPantry, itemId, pantryBadges, pantryDetails, sectionNames, type PantryItemBody } from '#lib/ui/pantry.ts';
 	import { localIsoDate } from '#lib/ui/plan.ts';
+	import { daysBetween, proto } from '#lib/prototype/days.ts';
+	import DayTag from '#lib/prototype/DayTag.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -145,6 +147,9 @@
 								<p class="details">{details.join(' · ')}</p>
 							{/if}
 						</div>
+						{#if proto() && item.expire && daysBetween(data.today, item.expire) >= 0 && daysBetween(data.today, item.expire) < 7}
+							<DayTag date={item.expire} what="Use by" />
+						{/if}
 						<Menu
 							onAction={(action) => {
 								run(action as PantryAction, item);

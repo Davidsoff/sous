@@ -4,6 +4,8 @@
 	import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/svelte/menu';
 	import type { ShoppingItem } from '../cooklang/shopping-view';
 	import { itemNotes } from '../ui/shopping';
+	import { plannedOn } from '../prototype/days';
+	import DayTag from '../prototype/DayTag.svelte';
 	import Icon from './Icon.svelte';
 
 	interface Props {
@@ -41,6 +43,7 @@
 			{/if}
 		</div>
 	</Field>
+	{#each plannedOn({ titles: item.sources }).slice(0, 1) as date (date)}<DayTag {date} what="Needed on" />{/each}
 	<div data-print-hide>
 		<Menu onAction={act}>
 			<MenuTrigger aria-label={`Actions for ${item.name}`} data-item-key={item.key} data-variant="ghost" data-size="sm">
