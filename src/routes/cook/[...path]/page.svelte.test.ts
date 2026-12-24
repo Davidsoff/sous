@@ -181,6 +181,19 @@ describe('cook page', () => {
 		expect(stepLabel()).toBe('Step 1 of 4');
 	});
 
+	it('goes back to the top of the step when a long step left the page scrolled down', async () => {
+		show();
+		const region = screen.getByRole('region', { name: 'Current step' });
+		const scroll = vi.spyOn(region, 'scrollIntoView');
+		const top = vi.spyOn(region, 'getBoundingClientRect');
+		top.mockReturnValue(new DOMRect(0, 90, 358, 400));
+		await fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+		expect(scroll).not.toHaveBeenCalled();
+		top.mockReturnValue(new DOMRect(0, -400, 358, 900));
+		await fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+		expect(scroll).toHaveBeenCalledTimes(1);
+	});
+
 	it('jumps to a step from the overview', async () => {
 		const user = userEvent.setup();
 		show();
@@ -248,8 +261,9 @@ describe('cook page', () => {
 		expect(screen.getByText('No ingredients listed.')).toBeTruthy();
 	});
 
-	it('says so when the recipe has no steps', () => {
+	it('says so when the recipe has no steps, and ignores the arrow keys', async () => {
 		show(pageData('---\ntitle: Empty\n---\n'));
+		await fireEvent.keyDown(document, { key: 'ArrowRight' });
 		expect(screen.getByRole('heading', { name: 'This recipe has no steps yet' })).toBeTruthy();
 		expect(screen.queryByRole('button', { name: 'All steps' })).toBeNull();
 		expect(screen.getByRole('link', { name: 'Exit cook mode' })).toBeTruthy();
