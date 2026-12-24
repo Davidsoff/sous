@@ -66,7 +66,9 @@
 	});
 
 	function go(to: number) {
-		index = clampStep(to, steps.length);
+		const target = clampStep(to, steps.length);
+		if (target === current) return;
+		index = target;
 		// Next is below the screen on a long step, so the page can be scrolled past the top of the new step.
 		if (stage && stage.getBoundingClientRect().top < 0) stage.scrollIntoView();
 	}

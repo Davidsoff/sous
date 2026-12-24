@@ -194,6 +194,18 @@ describe('cook page', () => {
 		expect(scroll).toHaveBeenCalledTimes(1);
 	});
 
+	it('does not scroll when an arrow key on the last step leaves the step the same', async () => {
+		show();
+		for (let press = 0; press < 3; press++) await fireEvent.keyDown(document, { key: 'ArrowRight' });
+		expect(stepLabel()).toBe('Step 4 of 4');
+		const region = screen.getByRole('region', { name: 'Current step' });
+		const scroll = vi.spyOn(region, 'scrollIntoView');
+		vi.spyOn(region, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -400, 358, 900));
+		await fireEvent.keyDown(document, { key: 'ArrowRight' });
+		expect(stepLabel()).toBe('Step 4 of 4');
+		expect(scroll).not.toHaveBeenCalled();
+	});
+
 	it('jumps to a step from the overview', async () => {
 		const user = userEvent.setup();
 		show();
