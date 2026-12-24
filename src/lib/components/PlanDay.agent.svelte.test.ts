@@ -107,6 +107,7 @@ test('an agent can read a day, cook or open a planned recipe, and move an entry 
 	const day = within(region);
 	expect(region.getAttribute('aria-current')).toBe('date');
 	expect(day.queryByText('Nothing planned')).toBeNull();
+	expect(day.getByText('Recipe not found').querySelector('svg')).toBeTruthy();
 
 	await act('Open Tomato soup on Saturday', 'press');
 	await act('Actions for Tomato soup on Saturday', 'press', ['Cook']);

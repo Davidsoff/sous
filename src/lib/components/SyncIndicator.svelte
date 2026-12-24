@@ -34,7 +34,7 @@
 			(next) => (current = next)
 		);
 	});
-	const icons: Record<SyncTone, IconName> = { offline: 'offline', error: 'alert', busy: 'sync', pending: 'sync', done: 'check' };
+	const icons: Record<SyncTone, IconName> = { offline: 'offline', error: 'alert', busy: 'sync', pending: 'timer', done: 'check' };
 </script>
 
 {#if status}
@@ -55,7 +55,7 @@
 		padding-inline: calc(var(--ui-spacing) * 2.5);
 		border-color: transparent;
 		background: transparent;
-		color: var(--ui-muted-foreground);
+		color: var(--sous-success);
 		font-weight: 500;
 	}
 
@@ -68,23 +68,17 @@
 		color: var(--ui-destructive);
 	}
 
-	.sync[data-tone='offline'],
-	.sync[data-tone='pending'],
-	.sync[data-tone='busy'] {
+	.sync[data-tone='offline'] {
 		color: var(--sous-warning);
 	}
 
-	.sync[data-tone='done'] {
-		color: var(--sous-success);
-	}
-
 	@media (width <= 40rem) {
-		.sync {
+		.sync:not([data-tone='error']) {
 			width: calc(var(--ui-spacing) * 9);
 			padding: 0;
 		}
 
-		.text {
+		.sync:not([data-tone='error']) .text {
 			position: absolute;
 			width: 1px;
 			height: 1px;

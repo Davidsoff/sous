@@ -15,7 +15,7 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
 - Import each component from its own entry (`@ui-sdk/svelte/button`).
 - Make every control a ui-sdk part. Use `Button`, never a bare `<button>` or `<input>`.
 - Build forms with `Field` + `FieldLabel` + `Input`/`Textarea`/`Select`.
-- Use `toast()` from `@ui-sdk/svelte/toast`. The layout renders `OverlayHost` once.
+- Use `toast()` from `@ui-sdk/svelte/toast`. The layout renders `ToastHost` once.
 - Before anything destructive, ask with `ConfirmDialog` (see "Shared components" below). Do not use the shared `confirm()` from `@ui-sdk/svelte/alert-dialog`. Only `ConfirmDialog` puts `data-agent-confirm` on the confirm button. As a result, an agent needs a person to press that button, and it stays harmless when an agent opens the dialog.
 - Give per-row actions their own `Menu`, with a trigger like `aria-label="Actions for Pasta"`.
 - Style with `data-slot`/state attributes and the `--ui-*` tokens in `src/app.css`.
@@ -55,6 +55,9 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
 - **`DialogActions`** `{ error (bindable), confirmLabel, action }`: the footer of a form dialog. It shows `error` as an alert, a Cancel button and the confirm button. If `action` throws, the dialog stays open and the error message shows. Throw an `Error` with a plain message for a validation problem.
 - **`ServingsInput`** `{ value (bindable), label?, disabled?, placeholder?, onCommit?, class? }`: a number input for servings (1 to 100) with the "Fewer servings" and "More servings" buttons. Put it in a `Field` with a `FieldLabel`, or give it a `label`. `onCommit` gets the value when the edit ends. `class` goes on the input group.
 - **`UnitsField`** `{ units? (bindable), label? = 'Units', description? }`: the Original, Metric and Imperial choice. It loads the choice from the browser storage and saves each change. If the browser does not keep the choice, it shows a toast.
+- **`Notice`** `{ role, title, messages, tone? = 'warning' }`: a panel for warnings (`tone="warning"`) or for a failure (`tone="error"`). It shows an icon, a title and one or more messages. `role` is `note`, `status`, `alert` or `region`. The title is the accessible name.
+- **`WarningText`** `{ text }`: a short warning in a line of text, with an icon ("Recipe not found").
+- **`ToastHost`** `{}`: the `OverlayHost` of ui-sdk with toasts that show an icon for their type. Only the root layout uses it.
 - **`Logo`** `{ size?, wordmark? = true }`: the pot mark and the word "Sous" as text, both in the text color. The mark is decorative (`aria-hidden`). `size` is the CSS height of the mark (default `1.75rem`, or the inherited `--logo-size`). The component sets `--logo-mark-size` on the mark. The header uses it in the home link. `static/logo.svg` and `static/logo-dark.svg` are standalone copies with the text as paths. The app icon stays `src/lib/assets/favicon.svg`.
 - **`Icon`** `{ name: IconName, class? }`: decorative 24px stroke icons (`aria-hidden`). The names and paths are in `icon-paths.ts`. `Icon.svelte` re-exports `IconName`. To add an icon, append a path to `icon-paths.ts`.
 
@@ -68,7 +71,8 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
   | `--ui-*`                                                    | the ui-sdk tokens                                                                                                              |
   | `--sous-surface`                                            | the fill of panels, cards and fields                                                                                           |
   | `--sous-accent-soft`                                        | the fill of a soft highlight (the same gray as `--ui-muted`)                                                                   |
-  | `--sous-success`, `--sous-warning`                          | text of a state. They are gray: also show an icon or a word                                                                    |
+  | `--sous-success`                                            | text of a success. It is gray: also show an icon or a word                                                                     |
+  | `--sous-warning`                                            | text and edge of a warning. It is the text color: also show an icon and words, or use `Notice` or `WarningText`                |
   | `--sous-day-mon` to `--sous-day-sun`                        | the fill of a day label: `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`                                                       |
   | `--sous-day-mon-text` to `--sous-day-sun-text`              | the text on the fill of the same day                                                                                           |
   | `--sous-label`, `--sous-label-text`, `--sous-label-muted`   | the fill, the text and the secondary text of a label. A label stays light in the dark theme, so do not use `--ui-*` text on it |

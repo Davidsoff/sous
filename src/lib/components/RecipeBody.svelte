@@ -183,7 +183,7 @@
 	.note {
 		grid-column: 1 / -1;
 		padding: 0.5rem 0.75rem;
-		border-inline-start: 3px solid var(--sous-warning);
+		border-inline-start: 3px solid var(--ui-input);
 		background: var(--ui-muted);
 		color: var(--ui-foreground);
 		font-size: 0.9375rem;

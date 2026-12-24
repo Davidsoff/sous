@@ -14,8 +14,8 @@
 
 {#if hasChanges(lines)}
 	<p class="stats">
-		<span class="added">{stats.added} {stats.added === 1 ? 'line' : 'lines'} added</span>,
-		<span class="removed">{stats.removed} {stats.removed === 1 ? 'line' : 'lines'} removed</span>
+		<span>{stats.added} {stats.added === 1 ? 'line' : 'lines'} added</span>,
+		<span>{stats.removed} {stats.removed === 1 ? 'line' : 'lines'} removed</span>
 	</p>
 	<ol class="diff" aria-label={label}>
 		{#each lines as line (`${String(line.before)}-${String(line.after)}`)}
@@ -41,9 +41,10 @@
 		margin: 0;
 		padding: 0.5rem 0;
 		border: 1px solid var(--ui-border);
-		border-radius: var(--ui-radius);
+		border-radius: var(--sous-radius-panel);
 		background: var(--sous-surface);
 		overflow-x: auto;
+		font-family: ui-monospace, monospace;
 		font-size: 0.875rem;
 	}
 
@@ -55,30 +56,24 @@
 		overflow-wrap: anywhere;
 	}
 
-	li[data-kind='added'] {
-		background: color-mix(in oklab, var(--sous-success) 14%, transparent);
+	/* A sign and the weight mark a change. A color always means a day, and an error is red. */
+	li:not([data-kind='same']) {
+		font-weight: 700;
 	}
 
-	li[data-kind='removed'] {
-		background: color-mix(in oklab, var(--ui-destructive) 12%, transparent);
+	li[data-kind='same'] {
+		color: var(--ui-muted-foreground);
 	}
 
 	.sign {
 		flex: none;
 		width: 1ch;
-		font-family: ui-monospace, monospace;
-		color: var(--ui-muted-foreground);
 	}
 
-	.added {
-		color: var(--sous-success);
-	}
-
-	.removed {
-		color: var(--ui-destructive);
-	}
-
+	/* Reset web.css's gray box: here each line is code. */
 	code {
-		font-family: ui-monospace, monospace;
+		padding: 0;
+		background: none;
+		font: inherit;
 	}
 </style>

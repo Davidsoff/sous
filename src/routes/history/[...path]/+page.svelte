@@ -171,6 +171,14 @@
 	.layout :global([data-slot='listbox-item']) {
 		display: grid;
 		gap: 0.125rem;
+		padding-block: 0.375rem;
+		border-inline-start: 4px solid transparent;
+		border-radius: 0;
+	}
+
+	/* The gray of the chosen version is close to the page color, so a thick line marks it too, as in the nav. */
+	.layout :global([data-slot='listbox-item'][aria-selected='true']) {
+		border-color: currentcolor;
 	}
 
 	.message {

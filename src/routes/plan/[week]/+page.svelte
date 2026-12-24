@@ -8,6 +8,7 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import PlanDay from '#lib/components/PlanDay.svelte';
 	import ServingsInput from '#lib/components/ServingsInput.svelte';
+	import WarningText from '#lib/components/WarningText.svelte';
 	import { servingsLabel } from '#lib/cooklang/dinner.ts';
 	import { api, recipeUrl } from '#lib/ui/api.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
@@ -143,7 +144,7 @@
 									{entry.title}
 								{/if}
 								{#if amount}<span class="amount">({amount})</span>{/if}
-								{#if !entry.found}<span class="missing">(recipe not found)</span>{/if}
+								{#if !entry.found}<WarningText text="Recipe not found" />{/if}
 							{/each}
 						</p>
 					{/each}
@@ -224,11 +225,6 @@
 	}
 
 	.label {
-		font-weight: 600;
-	}
-
-	.missing {
-		color: var(--sous-warning);
 		font-weight: 600;
 	}
 </style>
