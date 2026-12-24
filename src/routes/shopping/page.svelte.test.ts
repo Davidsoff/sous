@@ -117,6 +117,9 @@ describe('shopping list page', () => {
 				date,
 				quantities: [],
 				optionalQuantities: [],
+				atHome: [],
+				optionalAtHome: [],
+				covered: false,
 				sources: ['Beef stew'],
 				loose: false,
 				optionalOnly: false
@@ -128,13 +131,12 @@ describe('shopping list page', () => {
 		view.atHome.at(0)!.uses = uses;
 		show(view);
 		await userEvent.setup().click(screen.getByRole('button', { name: 'Already at home' }));
-		const labels = screen
-			.getAllByText(/^\w{3} \d+ \w{3}$/v)
-			.map((label) => [label.closest('li')?.querySelector('label')?.textContent, label.textContent]);
-		expect(labels).toEqual([
-			['Potatoes', 'Wed 23 Dec'],
-			['Rice', 'Wed 23 Dec']
-		]);
+		const labels = screen.getAllByText(/^\w{3} \d+ \w{3}$/v).map((label) => {
+			const name = label.closest('li')?.querySelector('label')?.textContent;
+			return `${name ?? 'line'}: ${label.textContent}${label.closest('[data-gray]') ? ', gray' : ''}`;
+		});
+		const lines = ['line: Tue 22 Dec, gray', 'line: Wed 23 Dec'];
+		expect(labels).toEqual(['Potatoes: Wed 23 Dec', ...lines, 'Rice: Wed 23 Dec', ...lines]);
 	});
 
 	it('unchecks an item, and puts it back when saving fails', async () => {

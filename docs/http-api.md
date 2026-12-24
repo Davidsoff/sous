@@ -24,14 +24,27 @@ All routes use JSON. An error response is `{ message }` with the correct HTTP st
 
 `ShoppingItem.uses` in the `ShoppingView` says when the household needs the shopping item. It holds one use for each date, in the order of the dates. The use without a date is the last one. Dates before today stay in the list.
 
-| Field                | Content                                                                                               |
-| -------------------- | ----------------------------------------------------------------------------------------------------- |
-| `date`               | An ISO date, or `null`                                                                                |
-| `quantities`         | The required amounts of that date, added up. They are the amounts before pantry subtraction           |
-| `optionalQuantities` | The optional amounts of that date, added up, also before pantry subtraction                           |
-| `sources`            | The titles of the recipes. For a loose item in a week menu, the path of the week menu without `.menu` |
-| `loose`              | `true` if the use contains a loose item of the shopping list                                          |
-| `optionalOnly`       | `true` if the use has only optional amounts. It also marks an optional ingredient without an amount   |
+| Field                | Content                                                                                                     |
+| -------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `date`               | An ISO date, or `null`                                                                                      |
+| `quantities`         | The required amounts to buy for that date, added up                                                         |
+| `optionalQuantities` | The optional amounts to buy for that date, added up                                                         |
+| `atHome`             | The part of the required amounts that the pantry covers. Always empty in the mode `show`                    |
+| `optionalAtHome`     | The part of the optional amounts that the pantry covers. Always empty in the mode `show`                    |
+| `covered`            | `true` if the pantry covers the whole use, also if the use has no amount. Always `false` in the mode `show` |
+| `sources`            | The titles of the recipes. For a loose item in a week menu, the path of the week menu without `.menu`       |
+| `loose`              | `true` if the use contains a loose item of the shopping list                                                |
+| `optionalOnly`       | `true` if the use has only optional amounts. It also marks an optional ingredient without an amount         |
+
+In the mode `subtract`, Sous splits the pantry quantity between the uses. The amounts to buy of the uses add up to the amounts to buy of the shopping item.
+
+1. The required amounts get the pantry quantity first, in this order:
+   1. The dates from today, from the earliest to the last. "Today" is the UTC date of the server, as for the expiry date in pantry subtraction.
+   2. The use without a date.
+   3. The dates before today, from the earliest to the last.
+2. The optional amounts get the rest of the pantry quantity, in the same order.
+
+The rules of pantry subtraction stay the same. If Sous cannot compare the units, it subtracts nothing. It does not reduce a loose item. An expired pantry item or a pantry item that runs low covers nothing. A pantry item without a quantity covers each use.
 
 Sous finds the dates each time that it builds the view, because `.shopping-list` holds no dates:
 

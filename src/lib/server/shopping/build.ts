@@ -1,9 +1,8 @@
 import { OTHER_AISLE, type AisleIndex, type AisleMatch } from '../../cooklang/aisle';
+import { defined } from '../../cooklang/defined';
 import { findPantryItem, type PantryItem } from '../../cooklang/pantry';
-import { subtractPantry, type SubtractionModeAndDate } from '../../cooklang/pantry-subtraction';
-import { addQuantities } from '../../cooklang/quantity';
+import { splitPantry, subtractPantry, type ShoppingAmounts, type SubtractionModeAndDate } from '../../cooklang/pantry-subtraction';
 import type { AisleGroup, ShoppingItem, ShoppingUse } from '../../cooklang/shopping-view';
-import type { Quantity } from '../../cooklang/types';
 import { isChecked, mergeNeeds, type MergedItem } from './items';
 import type { Need } from './needs';
 
@@ -27,23 +26,24 @@ function originOf(needs: Need[]): Pick<ShoppingUse, 'sources' | 'loose' | 'optio
 	};
 }
 
-function amountsOf(needs: Need[], isOptional: boolean): Quantity[] {
-	return addQuantities(needs.filter((need) => need.optional === isOptional).map((need) => need.quantity));
+function amountsOf(needs: Need[]): ShoppingAmounts {
+	return {
+		required: needs.filter((need) => !need.optional).map((need) => ({ quantity: need.quantity, isLoose: need.loose })),
+		optional: needs.filter((need) => need.optional).map((need) => need.quantity)
+	};
 }
 
-function usesOf(needs: Need[]): ShoppingUse[] {
+function usesOf(needs: Need[], inPantry: PantryItem | null, subtraction: SubtractionModeAndDate): ShoppingUse[] {
 	const dates = [...new Set(needs.flatMap((need) => need.date ?? []))].toSorted((a, b) => a.localeCompare(b));
-	return [...dates, null]
+	const uses = [...dates, null]
 		.map((date) => ({ date, onDate: needs.filter((need) => need.date === date) }))
 		.filter(({ onDate }) => onDate.length > 0)
-		.map(({ date, onDate }) => {
-			return {
-				date,
-				quantities: amountsOf(onDate, false),
-				optionalQuantities: amountsOf(onDate, true),
-				...originOf(onDate)
-			};
-		});
+		.map(({ date, onDate }) => ({ date, ...amountsOf(onDate), origin: originOf(onDate) }));
+	const split = splitPantry(uses, inPantry, subtraction);
+	return uses.map(({ date, origin }, index) => {
+		const { isAtHome: covered, ...amounts } = defined(split[index]);
+		return { date, ...amounts, covered, ...origin };
+	});
 }
 
 function toItem(
@@ -53,12 +53,8 @@ function toItem(
 	subtraction: SubtractionModeAndDate
 ): { item: ShoppingItem; isAtHome: boolean } {
 	const { key, name, names, needs } = merged;
-	const amounts = {
-		required: needs.filter((need) => !need.optional).map((need) => ({ quantity: need.quantity, isLoose: need.loose })),
-		optional: needs.filter((need) => need.optional).map((need) => need.quantity)
-	};
 	const inPantry = [name, ...names].map((n) => findPantryItem(pantry, n)).find(Boolean) ?? null;
-	const { quantities, optionalQuantities, isAtHome, note } = subtractPantry(amounts, inPantry, subtraction);
+	const { quantities, optionalQuantities, isAtHome, note } = subtractPantry(amountsOf(needs), inPantry, subtraction);
 	const item = {
 		key,
 		name,
@@ -67,7 +63,7 @@ function toItem(
 		...originOf(needs),
 		checked: isChecked(merged, checked),
 		pantry: note,
-		uses: usesOf(needs)
+		uses: usesOf(needs, inPantry, subtraction)
 	};
 	return { item, isAtHome };
 }
