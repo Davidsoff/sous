@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { createAgent } from '@ui-sdk/svelte/agent';
 import { expect, test, vi } from 'vitest';
@@ -16,25 +16,41 @@ const potatoes: View.ShoppingItem = {
 	loose: false,
 	optionalOnly: false,
 	checked: false,
-	pantry: '500 g'
+	pantry: '500 g',
+	uses: ['2026-12-21', '2026-12-23'].map((date) => {
+		return {
+			date,
+			quantities: [{ value: { kind: 'number', value: 1 }, unit: 'kg', scalable: true }],
+			optionalQuantities: [],
+			sources: ['Stew'],
+			loose: false,
+			optionalOnly: false
+		};
+	})
 };
 
-test('an agent can check off an item and move it to another aisle', async () => {
+test('an agent reads the last day on which the item is needed, and can check off the item and move it to another aisle', async () => {
 	const user = userEvent.setup();
 	const onCheckedChange = vi.fn();
 	const onMove = vi.fn();
-	const { container, rerender } = render(ShoppingItem, { item: potatoes, onCheckedChange, onMove, onRemove: vi.fn() });
+	const { container, rerender } = render(ShoppingItem, { item: potatoes, today: '2026-12-22', onCheckedChange, onMove, onRemove: vi.fn() });
 
 	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more' && entry.component !== 'closed');
 	for (const entry of entries) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
 	expect(entries.map((entry) => [entry.component, entry.label, entry.row])).toEqual([
-		['checkbox', 'Potatoes', '2 kg · For Stew · In pantry: 500 g'],
-		['menu', 'Actions for Potatoes', 'Potatoes 2 kg · For Stew · In pantry: 500 g']
+		['checkbox', 'Potatoes', 'Needed on Wednesday 23 December Wed 23 Dec 2 kg · For Stew · In pantry: 500 g'],
+		['menu', 'Actions for Potatoes', 'Potatoes Needed on Wednesday 23 December Wed 23 Dec 2 kg · For Stew · In pantry:']
 	]);
 	const box = () => screen.getByRole('checkbox', { name: 'Potatoes' });
 	expect(box().getAttribute('aria-checked')).toBe('false');
-	expect(box().getAttribute('aria-describedby')).toBeTruthy();
-	expect(screen.getByText('2 kg · For Stew · In pantry: 500 g').id).toBe(box().getAttribute('aria-describedby'));
+	await waitFor(() => {
+		const ids = box().getAttribute('aria-describedby')?.split(' ') ?? [];
+		expect(ids.map((id) => document.querySelector(`#${CSS.escape(id)}`)?.textContent)).toEqual([
+			expect.stringMatching(/^Needed on Wednesday 23 December/v),
+			'2 kg · For Stew · In pantry: 500 g'
+		]);
+	});
+	expect(screen.getByText('Wed 23 Dec').closest<HTMLElement>('[data-day]')?.dataset['day']).toBe('Wed');
 	expect(screen.getByRole('button', { name: 'Actions for Potatoes' }).querySelector('[data-icon="more"]')).toBeTruthy();
 	expect(container.querySelector('li')?.hasAttribute('data-done')).toBe(false);
 
@@ -50,6 +66,7 @@ test('an agent can check off an item and move it to another aisle', async () => 
 
 	await rerender({ item: { ...potatoes, checked: true } });
 	expect(container.querySelector('li')?.hasAttribute('data-done')).toBe(true);
+	expect(screen.getByText('Wed 23 Dec').closest('[data-gray]')).toBeTruthy();
 	expect(box().getAttribute('aria-checked')).toBe('true');
 	await user.click(screen.getByText('Potatoes'));
 	expect(onCheckedChange).toHaveBeenLastCalledWith(expect.objectContaining({ key: 'potatoes' }), false);

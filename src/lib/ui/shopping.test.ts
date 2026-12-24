@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AisleGroup, ShoppingItem } from '../cooklang/shopping-view';
+import type { AisleGroup, ShoppingItem, ShoppingUse } from '../cooklang/shopping-view';
 import type { Quantity } from '../cooklang/types';
 import {
 	aisleOf,
@@ -12,6 +12,7 @@ import {
 	menuWeek,
 	quantitiesText,
 	itemNotes,
+	neededOn,
 	splitItems,
 	startAutoRefresh
 } from './shopping';
@@ -29,6 +30,7 @@ function shoppingItem(name: string, extra: Partial<ShoppingItem> = {}): Shopping
 		optionalOnly: false,
 		checked: false,
 		pantry: null,
+		uses: [],
 		...extra
 	};
 }
@@ -41,6 +43,26 @@ describe('splitItems', () => {
 	it('keeps decimal commas and drops blank parts', () => {
 		expect(splitItems('  1,5 kg flour ;; , \n  ')).toEqual(['1,5 kg flour']);
 		expect(splitItems('')).toEqual([]);
+	});
+});
+
+function use(date: string | null): ShoppingUse {
+	return { date, quantities: [], optionalQuantities: [], sources: [], loose: false, optionalOnly: false };
+}
+
+describe('neededOn', () => {
+	it('gives the last date on which the shopping item is needed, and no date when that day is in the past', () => {
+		const cases: [(string | null)[], string | null][] = [
+			[['2026-12-21', '2026-12-23', null], '2026-12-23'],
+			[['2026-12-21', '2027-01-01'], '2027-01-01'],
+			[['2026-12-22'], '2026-12-22'],
+			[['2026-12-20', '2026-12-21', null], null],
+			[[null], null]
+		];
+		for (const [dates, expected] of cases) {
+			const item = shoppingItem('Cream', { uses: dates.map((date) => use(date)) });
+			expect(neededOn(item, '2026-12-22'), dates.join(',')).toBe(expected);
+		}
 	});
 });
 
