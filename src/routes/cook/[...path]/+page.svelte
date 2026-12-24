@@ -45,6 +45,7 @@
 	const step = $derived(steps.at(current));
 	const rows = $derived(ingredientRows(data.parsed, factor, units));
 	const ready = new SvelteMap<string, boolean>();
+	let stage = $state<HTMLElement>();
 
 	let isAskedPermission = false;
 	const timers = new CookTimers({
@@ -65,7 +66,11 @@
 	});
 
 	function go(to: number) {
-		index = clampStep(to, steps.length);
+		const target = clampStep(to, steps.length);
+		if (target === current) return;
+		index = target;
+		// Next is below the screen on a long step, so the page can be scrolled past the top of the new step.
+		if (stage && stage.getBoundingClientRect().top < 0) stage.scrollIntoView();
 	}
 
 	function onKeydown(event: KeyboardEvent) {
@@ -141,7 +146,7 @@
 		{@const pieces = stepPieces(data.parsed, step.step, factor, units)}
 		{@const highlighted = stepIngredientKeys(data.parsed, step.step)}
 		<div class="layout">
-			<section class="stage" aria-label="Current step">
+			<section class="stage" bind:this={stage} aria-label="Current step">
 				<Progress
 					value={current + 1}
 					min={0}
@@ -164,6 +169,7 @@
 								{@const seconds = piece.seconds}
 								<Button
 									class="timer-button"
+									data-variant="solid"
 									onclick={() => {
 										startTimer(piece, seconds);
 									}}
@@ -242,6 +248,12 @@
 		font-size: 1.125rem;
 	}
 
+	/* The step is the largest text on the page, not the title. */
+	.cook :global(h1) {
+		font-size: 1.625rem;
+		font-stretch: var(--sous-heading-width);
+	}
+
 	.layout {
 		display: grid;
 		grid-template-columns: 2fr minmax(15rem, 1fr);
@@ -257,7 +269,8 @@
 
 	.stage {
 		display: grid;
-		gap: 1rem;
+		gap: 1.25rem;
+		scroll-margin-top: 1rem;
 	}
 
 	.stage :global([data-slot='progress']) {
@@ -266,13 +279,15 @@
 	}
 
 	.stage :global([data-slot='progress-label']) {
-		color: var(--ui-muted-foreground);
-		font-weight: 600;
+		font-size: 1.375rem;
+		font-stretch: var(--sous-heading-width);
+		font-weight: var(--sous-heading-weight);
+		line-height: 1.2;
 	}
 
 	.stage :global([data-slot='progress-track']) {
-		height: 0.5rem;
-		border-radius: 999px;
+		height: 0.75rem;
+		border-radius: var(--sous-radius-label);
 		background: var(--ui-muted);
 		overflow: hidden;
 	}
@@ -284,10 +299,7 @@
 
 	.section {
 		margin: 0;
-		color: var(--ui-primary);
 		font-weight: 700;
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
 	}
 
 	.note {
@@ -298,31 +310,35 @@
 
 	.step-text {
 		margin: 0;
-		font-family: var(--sous-font-display);
-		font-size: clamp(1.5rem, 4vw, 2.25rem);
-		line-height: 1.4;
+		font-size: clamp(1.875rem, 3.6vw, 3.25rem);
+		line-height: 1.3;
+	}
+
+	.step-text :global(:is([data-ingredient], [data-ingredient] .amount, .quantity)),
+	.timer-label {
+		font-weight: 800;
 	}
 
 	.step-text :global(.timer-button) {
-		font-family: inherit;
-		font-size: 0.8em;
+		height: auto;
+		margin-block: 0.1em;
+		padding: 0.15em 0.5em;
+		font-size: 0.86em;
+		font-weight: 700;
+		line-height: 1.25;
 		vertical-align: baseline;
 	}
 
-	.timer-label {
-		font-weight: 700;
-	}
-
 	.step-nav {
-		display: flex;
-		justify-content: space-between;
+		display: grid;
+		grid-template-columns: 1fr 1fr;
 		gap: 1rem;
 	}
 
 	.step-nav :global([data-slot='button']) {
-		min-width: 8rem;
-		min-height: 3rem;
-		font-size: 1.125rem;
+		height: 4.5rem;
+		font-size: 1.5rem;
+		font-weight: 700;
 	}
 
 	.ingredients {
@@ -352,7 +368,10 @@
 		border-radius: var(--ui-radius);
 	}
 
+	/* In the dark theme the fill is close to the panel color, so the edge shows it too. */
 	.ingredients li[data-current] {
+		outline: 1px solid var(--ui-border);
+		outline-offset: -1px;
 		background: var(--sous-accent-soft);
 	}
 
@@ -376,7 +395,6 @@
 	}
 
 	.amount {
-		color: var(--ui-primary);
 		font-weight: 700;
 	}
 
@@ -387,8 +405,7 @@
 
 	.in-step {
 		flex: none;
-		color: var(--ui-primary);
-		font-size: 0.8125rem;
+		font-size: 0.9375rem;
 		font-weight: 700;
 	}
 
