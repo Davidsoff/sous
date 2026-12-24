@@ -123,9 +123,9 @@ describe('shopping list page', () => {
 			};
 		});
 		const view = atHomeView();
-		view.aisles[0].items[0].uses = uses.slice(0, 1);
-		view.aisles[0].items[1].uses = uses;
-		view.atHome[0].uses = uses;
+		view.aisles.at(0)!.items.at(0)!.uses = uses.slice(0, 1);
+		view.aisles.at(0)!.items.at(1)!.uses = uses;
+		view.atHome.at(0)!.uses = uses;
 		show(view);
 		await userEvent.setup().click(screen.getByRole('button', { name: 'Already at home' }));
 		const labels = screen
