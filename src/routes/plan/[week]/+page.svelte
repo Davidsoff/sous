@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { createDialogController } from '@ui-sdk/svelte/dialog';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
@@ -17,7 +16,6 @@
 		currentWeek,
 		dinnerServingsBody,
 		entryAmount,
-		localIsoDate,
 		mealHeading,
 		mealLabels,
 		planUrl,
@@ -25,20 +23,16 @@
 		shortDate,
 		weekRange
 	} from '#lib/ui/plan.ts';
+	import { createToday } from '#lib/ui/today.svelte.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	// The server's clock may be in another time zone than the browser's.
-	let browserToday = $state<string | null>(null);
-	onMount(() => {
-		browserToday = localIsoDate();
-	});
-	const today = $derived(browserToday ?? data.today);
+	const today = createToday(() => data.today);
 
 	const view = $derived(data.view);
 	const title = $derived(weekTitle(view.week));
-	const thisWeek = $derived(currentWeek(new Date(`${today}T12:00:00`)));
+	const thisWeek = $derived(currentWeek(new Date(`${today.date}T12:00:00`)));
 	const labels = $derived(mealLabels([...view.days, ...view.other].flatMap((day) => day.meals.map((meal) => meal.label))));
 	const planned = $derived(plannedCount(view.days) + plannedCount(view.other));
 	const servingsOf = $derived(new Map(data.recipes.map((recipe) => [recipe.path, recipe.servings])));
@@ -119,7 +113,7 @@
 			week={view.week}
 			weekServings={view.dinnerServings}
 			{day}
-			today={day.date === today}
+			today={day.date === today.date}
 			recipes={data.recipes}
 			{servingsOf}
 			{labels}

@@ -1,6 +1,16 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { addDays, isCalendarDate, isIsoWeek, isoWeek, weekDates, weekdayName, weekStart, weekTitle } from '../../cooklang/calendar';
+import {
+	addDays,
+	isCalendarDate,
+	isIsoWeek,
+	isoWeek,
+	toIsoDate,
+	weekDates,
+	weekdayName,
+	weekStart,
+	weekTitle
+} from '../../cooklang/calendar';
 import {
 	applyDinnerServings,
 	dinnerEntry,
@@ -13,6 +23,7 @@ import {
 } from '../../cooklang/dinner';
 import { addToMenu, parseMenu, removeFromMenu, serializeMenu, splitFrontMatter, type Menu, type MenuEntry } from '../../cooklang/menu';
 import type { Quantity } from '../../cooklang/types';
+import { errorMessage } from '../errors';
 import type { Author } from '../git';
 import { InputError } from '../input';
 import { baseName, cleanPath } from '../paths';
@@ -187,6 +198,25 @@ export async function readWeek(store: RecipeStore, plansDirectory: string, week:
 		days,
 		other
 	};
+}
+
+interface CurrentWeeks {
+	weeks: WeekView[];
+	error: string | null;
+}
+
+const HOUR_MS = 3_600_000;
+
+// The browser picks its current week, because its time zone can differ from the server's. It is UTC-12 to UTC+14.
+export async function readCurrentWeeks(store: RecipeStore, plansDirectory: string, now = new Date()): Promise<CurrentWeeks> {
+	const dates = [-12, 14].map((hours) => toIsoDate(new Date(now.getTime() + hours * HOUR_MS)));
+	const current = [...new Set(dates.map((date) => isoWeek(date)))];
+	try {
+		const weeks = await Promise.all(current.map((week) => readWeek(store, plansDirectory, week)));
+		return { weeks, error: null };
+	} catch (error) {
+		return { weeks: [], error: `The week menu cannot be read: ${errorMessage(error)}` };
+	}
 }
 
 function checkEntry(store: RecipeStore, entry: MenuEntry): MenuEntry {

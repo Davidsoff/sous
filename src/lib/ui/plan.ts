@@ -1,5 +1,5 @@
 import { matchRanges } from '@ui-sdk/core/text-match';
-import { addDays, isoWeek, parseIsoDate, weekStart } from '../cooklang/calendar';
+import { addDays, isoWeek, parseIsoDate, weekdayName, weekStart } from '../cooklang/calendar';
 import { defined } from '../cooklang/defined';
 import { isServingsUnit, servingsAmount, servingsLabel } from '../cooklang/dinner';
 import { firstNumber, quantityText, quantityToCooklang } from '../cooklang/quantity';
@@ -10,7 +10,7 @@ export type PlanRecipe = Pick<RecipeSummary, 'path' | 'title' | 'folder' | 'imag
 const MEAL_LABELS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
 export const CUSTOM_LABEL = 'custom';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 function pad(n: number): string {
 	return String(n).padStart(2, '0');
@@ -28,14 +28,32 @@ export function planUrl(week: string): string {
 	return `/plan/${week}`;
 }
 
-function parts(date: string): { day: string; month: string; year: string } {
+function parts(date: string): { day: string; month: string; monthName: string; year: string } {
 	const d = parseIsoDate(date);
-	return { day: String(d.getUTCDate()), month: defined(MONTHS.at(d.getUTCMonth())), year: String(d.getUTCFullYear()) };
+	const monthName = defined(MONTHS.at(d.getUTCMonth()));
+	return { day: String(d.getUTCDate()), month: monthName.slice(0, 3), monthName, year: String(d.getUTCFullYear()) };
 }
 
 export function shortDate(date: string): string {
 	const { day, month } = parts(date);
 	return `${day} ${month}`;
+}
+
+export function shortDay(date: string): string {
+	return weekdayName(date).slice(0, 3);
+}
+
+export function longDay(date: string): string {
+	const { day, monthName } = parts(date);
+	return `${weekdayName(date)} ${day} ${monthName}`;
+}
+
+export type DayForm = 'day' | 'date' | 'month';
+
+export function dayText(date: string, form: DayForm): string {
+	const weekday = shortDay(date);
+	const { day, month } = parts(date);
+	return { day: weekday, date: `${weekday} ${day}`, month: `${weekday} ${day} ${month}` }[form];
 }
 
 export function weekRange(week: string): string {
@@ -165,6 +183,18 @@ export function labelChoice(label: string | null, labels: string[]): { choice: s
 
 export function plannedCount(days: { meals: { entries: unknown[] }[] }[]): number {
 	return days.reduce((sum, day) => sum + day.meals.reduce((n, meal) => n + meal.entries.length, 0), 0);
+}
+
+interface PlannedWeek {
+	week: string;
+	days: { date: string; meals: { entries: { path: string | null }[] }[] }[];
+}
+
+// The days of the week of `today` on which the recipe is planned.
+export function plannedDates(weeks: PlannedWeek[], today: string, path: string): string[] {
+	const current = weeks.find(({ week }) => week === isoWeek(today));
+	const days = current?.days ?? [];
+	return days.filter((day) => day.meals.some((meal) => meal.entries.some((entry) => entry.path === path))).map((day) => day.date);
 }
 
 export function dinnerText(dinner: { servings: number | null; changed: boolean }): string {

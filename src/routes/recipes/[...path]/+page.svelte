@@ -3,8 +3,10 @@
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/svelte/menu';
 	import { toast } from '@ui-sdk/svelte/toast';
+	import AgentText from '#lib/components/AgentText.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import { createConfirmDialog } from '#lib/components/confirm-dialog.svelte.ts';
+	import DayLabel from '#lib/components/DayLabel.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import RecipeBody from '#lib/components/RecipeBody.svelte';
 	import RecipeImage from '#lib/components/RecipeImage.svelte';
@@ -17,8 +19,10 @@
 	import { navigate } from '#lib/ui/kit.ts';
 	import { cookUrl } from '#lib/ui/links.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
+	import { plannedDates } from '#lib/ui/plan.ts';
 	import { copyText, shareLink, shoppingBody } from '#lib/ui/recipe-page.ts';
 	import { servingsFactor } from '#lib/ui/recipe-view.ts';
+	import { createToday } from '#lib/ui/today.svelte.ts';
 	import PlanDialog from './PlanDialog.svelte';
 	import type { PageProps } from './$types';
 
@@ -32,6 +36,8 @@
 	let servings = $derived<number | null>(base && path ? (linked ?? base) : null);
 	let units = $state<UnitSystem>('original');
 	const factor = $derived(servingsFactor(base, servings));
+	const today = createToday(() => data.today);
+	const planned = $derived(plannedDates(data.currentWeeks.weeks, today.date, path));
 	const confirmDelete = createConfirmDialog();
 
 	async function addToShoppingList() {
@@ -102,6 +108,19 @@
 	}
 </script>
 
+{#if planned.length > 0}
+	<ul class="planned" data-print-hide>
+		{#each planned as date (date)}
+			<li>
+				<AgentText><DayLabel {date} form="date" meaning="Planned for" /> <span class="when">On this week’s plan</span></AgentText>
+			</li>
+		{/each}
+	</ul>
+{/if}
+{#if data.currentWeeks.error}
+	<p class="plan-error" data-print-hide>{data.currentWeeks.error}</p>
+{/if}
+
 <PageHeader {title} description={data.parsed.meta.description ?? undefined}>
 	{#snippet actions()}
 		<Button data-variant="solid">
@@ -161,17 +180,50 @@
 <ConfirmDialog ask={confirmDelete} />
 
 <style>
+	.planned {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin: 0 0 0.75rem;
+		padding: 0;
+		list-style: none;
+	}
+
+	/* The day label is the colored end of one strip of label stock. */
+	.planned li {
+		overflow: hidden;
+		border-radius: var(--sous-radius-label);
+		background: var(--sous-label);
+		color: var(--sous-label-text);
+		font-size: 1.25rem;
+		line-height: 1.05;
+	}
+
+	.when {
+		padding: 0 0.625rem 0 0.375rem;
+		font-family: var(--sous-font-display);
+		font-size: 1.125rem;
+		font-stretch: var(--sous-heading-width);
+		font-weight: 600;
+	}
+
+	.plan-error {
+		margin-bottom: 0.75rem;
+		color: var(--ui-destructive);
+	}
+
 	.overview {
 		display: grid;
-		grid-template-columns: minmax(0, 22rem) 1fr;
-		gap: 1.5rem;
+		grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+		gap: 2rem;
 		align-items: start;
 		margin-bottom: 2rem;
 	}
 
-	@media (width <= 40rem) {
+	@media (width <= 48rem) {
 		.overview {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 1fr);
+			gap: 1.25rem;
 		}
 	}
 

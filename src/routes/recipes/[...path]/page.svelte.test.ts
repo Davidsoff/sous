@@ -44,7 +44,9 @@ function pageData(source = text, servings: number | null = null): PageProps['dat
 			ingredients: [],
 			hasErrors: false
 		},
-		servings
+		servings,
+		currentWeeks: { weeks: [], error: null },
+		today: '2026-12-05'
 	};
 }
 
