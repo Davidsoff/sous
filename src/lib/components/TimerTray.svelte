@@ -137,7 +137,7 @@
 
 	.timer :global([data-slot='progress-track']) {
 		height: 0.375rem;
-		border-radius: 999px;
+		border-radius: var(--sous-radius-label);
 		background: var(--ui-muted);
 		overflow: hidden;
 	}
