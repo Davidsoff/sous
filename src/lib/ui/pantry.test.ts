@@ -1,19 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PantryItem } from '../cooklang/pantry';
 import type { Quantity } from '../cooklang/types';
 import {
 	actionLabel,
 	displayDate,
 	EXPIRING_DAYS,
-	expiryBadge,
+	expiryWarning,
 	formProblem,
 	groupPantry,
 	itemId,
-	pantryBadges,
+	pantryWarnings,
 	pantryBody,
 	pantryDetails,
 	pantryForm,
-	sectionNames
+	sectionNames,
+	useByDate
 } from './pantry';
 
 const q = (value: number, unit: string | null = null): Quantity => ({ value: { kind: 'number', value }, unit, scalable: true });
@@ -23,6 +24,10 @@ function item(name: string, section: string, extra: Partial<PantryItem> = {}): P
 }
 
 const today = new Date(Date.UTC(2026, 11, 5, 18));
+
+afterEach(() => {
+	vi.unstubAllEnvs();
+});
 
 describe('itemId', () => {
 	it('keys an item by its section and normalised name', () => {
@@ -51,32 +56,53 @@ describe('groupPantry', () => {
 	});
 });
 
-describe('expiryBadge', () => {
+describe('expiryWarning', () => {
 	it('flags expired and soon-expiring items', () => {
-		expect(expiryBadge(null)).toBeNull();
-		expect(expiryBadge(EXPIRING_DAYS + 1)).toBeNull();
-		expect(expiryBadge(3)).toEqual({ tone: 'warning', text: 'Expires in 3 days' });
-		expect(expiryBadge(2)).toEqual({ tone: 'warning', text: 'Expires in 2 days' });
-		expect(expiryBadge(1)).toEqual({ tone: 'warning', text: 'Expires tomorrow' });
-		expect(expiryBadge(0)).toEqual({ tone: 'warning', text: 'Expires today' });
-		expect(expiryBadge(-1)).toEqual({ tone: 'danger', text: 'Expired' });
+		expect(expiryWarning(null)).toBeNull();
+		expect(expiryWarning(EXPIRING_DAYS + 1)).toBeNull();
+		expect(expiryWarning(3)).toEqual({ tone: 'warning', text: 'Expires in 3 days' });
+		expect(expiryWarning(2)).toEqual({ tone: 'warning', text: 'Expires in 2 days' });
+		expect(expiryWarning(1)).toEqual({ tone: 'warning', text: 'Expires tomorrow' });
+		expect(expiryWarning(0)).toEqual({ tone: 'warning', text: 'Expires today' });
+		expect(expiryWarning(-1)).toEqual({ tone: 'error', text: 'Expired' });
 	});
 });
 
-describe('pantryBadges', () => {
+describe('pantryWarnings', () => {
 	it('flags low stock and expiry, expiry first', () => {
 		const fresh = item('Rice', 'cupboard', { quantity: q(2, 'kg'), low: q(500, 'g'), expire: '2027-01-01' });
-		expect(pantryBadges(fresh, today)).toEqual([]);
+		expect(pantryWarnings(fresh, today)).toEqual([]);
 		const atThreshold = item('Rice', 'cupboard', { quantity: q(500, 'g'), low: q(0.5, 'kg') });
-		expect(pantryBadges(atThreshold, today)).toEqual([{ tone: 'warning', text: 'Running low' }]);
-		expect(pantryBadges(item('Rice', 'cupboard', { expire: '2026-12-08' }), today)).toEqual([
+		expect(pantryWarnings(atThreshold, today)).toEqual([{ tone: 'warning', text: 'Running low' }]);
+		expect(pantryWarnings(item('Rice', 'cupboard', { expire: '2026-12-08' }), today)).toEqual([
 			{ tone: 'warning', text: 'Expires in 3 days' }
 		]);
 		const milk = item('Milk', 'fridge', { quantity: q(0, 'l'), expire: '04.12.2026' });
-		expect(pantryBadges(milk, today)).toEqual([
-			{ tone: 'danger', text: 'Expired' },
+		expect(pantryWarnings(milk, today)).toEqual([
+			{ tone: 'error', text: 'Expired' },
 			{ tone: 'warning', text: 'Running low' }
 		]);
+	});
+});
+
+describe('useByDate', () => {
+	it('gives the expiry date from today up to 6 days from today, also over a change of month and of daylight saving time', () => {
+		vi.stubEnv('TZ', 'Europe/Amsterdam');
+		const rows: [today: string, expire: string | null, date: string | null][] = [
+			['2026-03-27', '2026-03-26', null],
+			['2026-03-27', '2026-03-27', '2026-03-27'],
+			['2026-03-27', '29.03.2026', '2026-03-29'],
+			['2026-03-27', '02.04.2026', '2026-04-02'],
+			['2026-03-27', '2026-04-03', null],
+			['2027-10-29', '2027-10-29', '2027-10-29'],
+			['2027-10-29', '2027-11-04', '2027-11-04'],
+			['2027-10-29', '2027-11-05', null],
+			['2026-03-27', null, null],
+			['2026-03-27', 'soon', null]
+		];
+		for (const [day, expire, date] of rows) {
+			expect(useByDate(item('Milk', 'fridge', { expire }), new Date(`${day}T00:00:00Z`)), `${String(expire)} on ${day}`).toBe(date);
+		}
 	});
 });
 
