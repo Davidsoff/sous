@@ -18,6 +18,7 @@ import {
 	plannedCount,
 	planUrl,
 	recipeOptions,
+	recipeMatches,
 	removeBody,
 	shortDate,
 	weekRange,
@@ -97,6 +98,21 @@ describe('recipe options', () => {
 			recipe('Soup', 'Soup')
 		]);
 		expect(options.map((o) => o.label)).toEqual(['pasta (Italian)', 'Pasta (top folder)', 'Soup']);
+	});
+
+	it('keeps the options that match a search in the title or a keyword', () => {
+		const options = recipeOptions([
+			recipe('Soup', 'Tomato soup', { tags: ['Vegetarian'] }),
+			recipe('Pasta', 'Pasta', { ingredients: ['crème fraîche'] }),
+			recipe('Bread', 'Bread')
+		]);
+		const labels = (query: string, value: string | null = null) => recipeMatches(options, query, value).map((o) => o.label);
+		expect(labels(' TOMATO ')).toEqual(['Tomato soup']);
+		expect(labels('creme')).toEqual(['Pasta']);
+		expect(labels('vegetarian', 'Bread')).toEqual(['Tomato soup']);
+		expect(labels('rice')).toEqual([]);
+		expect(labels(' ')).toEqual(['Bread', 'Pasta', 'Tomato soup']);
+		expect(labels('Tomato soup', 'Soup')).toEqual(['Bread', 'Pasta', 'Tomato soup']);
 	});
 });
 

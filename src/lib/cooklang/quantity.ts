@@ -229,6 +229,8 @@ interface Bucket {
 	sum: Bounds;
 	unit: string | null;
 	definitions: UnitDefinition[];
+	// A sum of fixed amounts is fixed.
+	scalable: boolean;
 }
 
 const SPOONS = new Set(['tsp', 'tbsp']);
@@ -251,20 +253,21 @@ function addToBuckets(buckets: Map<string, Bucket>, quantity: Quantity, range: B
 	const base: Bounds = definition ? [toBase(range[0], definition), toBase(range[1], definition)] : range;
 	const existing = buckets.get(key);
 	if (!existing) {
-		buckets.set(key, { sum: base, unit: quantity.unit, definitions: definition ? [definition] : [] });
+		buckets.set(key, { sum: base, unit: quantity.unit, definitions: definition ? [definition] : [], scalable: quantity.scalable });
 		return;
 	}
 	existing.sum = [existing.sum[0] + base[0], existing.sum[1] + base[1]];
+	existing.scalable ||= quantity.scalable;
 	if (definition && !existing.definitions.includes(definition)) existing.definitions.push(definition);
 }
 
 function bucketQuantity(bucket: Bucket): Quantity {
-	if (bucket.definitions.length === 0) return { value: fromBounds(bucket.sum), unit: bucket.unit, scalable: true };
+	if (bucket.definitions.length === 0) return { value: fromBounds(bucket.sum), unit: bucket.unit, scalable: bucket.scalable };
 	const target = sumUnit(bucket.definitions, bucket.sum[0]);
 	return {
 		value: fromBounds([fromBase(bucket.sum[0], target), fromBase(bucket.sum[1], target)]),
 		unit: target === bucket.definitions[0] ? bucket.unit : target.id,
-		scalable: true
+		scalable: bucket.scalable
 	};
 }
 

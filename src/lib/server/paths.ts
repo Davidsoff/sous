@@ -50,6 +50,18 @@ export const AISLE_FILE = 'config/aisle.conf';
 export const PANTRY_FILE = 'config/pantry.conf';
 export const HOUSEHOLD_SETTINGS_FILE = 'config/sous.toml';
 
+// The data files other than the week menus. Add each new data file here.
+const DATA_FILES = new Set([SHOPPING_LIST, SHOPPING_CHECKED, AISLE_FILE, PANTRY_FILE, HOUSEHOLD_SETTINGS_FILE]);
+
+export function isWeekMenuFile(path: string): boolean {
+	return path.endsWith('.menu');
+}
+
+// Sous writes the week menus directly in the plans folder.
+export function isDataFile(path: string, plansDirectory: string): boolean {
+	return DATA_FILES.has(path) || (isWeekMenuFile(path) && folderOf(path) === cleanPath(plansDirectory));
+}
+
 export { fileNameFor } from '../cooklang/file-name';
 
 export const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'heic'] as const;

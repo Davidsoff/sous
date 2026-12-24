@@ -21,7 +21,7 @@
 	import { refresh } from '../ui/kit';
 	import { isDinner, servingsLabel } from '../cooklang/dinner';
 	import { mealLabelProblem } from '../cooklang/menu';
-	import { addMealBody, chosenLabel, recipeOptions, shortDate, type PlanRecipe } from '../ui/plan';
+	import { addMealBody, chosenLabel, recipeMatches, recipeOptions, shortDate, type PlanRecipe } from '../ui/plan';
 
 	interface Props {
 		date: string;
@@ -38,6 +38,7 @@
 
 	let kind = $state<'recipe' | 'item'>('recipe');
 	let recipe = $state<string | null>(null);
+	let query = $state('');
 	let name = $state('');
 	let servings = $state<number | null>(null);
 	let choice = $state('Dinner');
@@ -55,6 +56,7 @@
 		if (!open) return;
 		kind = recipes.length > 0 ? 'recipe' : 'item';
 		recipe = null;
+		query = '';
 		name = '';
 		servings = null;
 		choice = 'Dinner';
@@ -94,12 +96,12 @@
 <Dialog onOpenChange={reset}>
 	<DialogTrigger data-print-hide class="add-meal">
 		<Icon name="plus" />
-		<span>Add meal <span class="visually-hidden">on {dayName}</span></span>
+		<span>Add dish <span class="visually-hidden">on {dayName}</span></span>
 	</DialogTrigger>
 	<DialogBackdrop />
 	<DialogContent class="add-meal-dialog">
 		<div class="heading">
-			<DialogTitle>Add a meal on {dayName}</DialogTitle>
+			<DialogTitle>Add a dish on {dayName}</DialogTitle>
 			<DialogDescription>{dayName} {shortDate(date)}</DialogDescription>
 		</div>
 
@@ -115,7 +117,7 @@
 		{#if kind === 'recipe'}
 			<Field>
 				<FieldLabel>Recipe</FieldLabel>
-				<Combobox items={options} bind:value={() => recipe, chooseRecipe}>
+				<Combobox items={recipeMatches(options, query, recipe)} bind:value={() => recipe, chooseRecipe} bind:query>
 					<div class="combo">
 						<ComboboxInput placeholder="Search by title, tag or ingredient" />
 						<ComboboxTrigger aria-label="Show recipes" />

@@ -124,7 +124,7 @@
 					{/if}
 				</dd>
 				<dt>Pending changes</dt>
-				<dd>{pendingText(sync.pendingChanges)}</dd>
+				<dd>{pendingText(sync.pendingChanges, sync.remote)}</dd>
 				<dt>Last error</dt>
 				<dd class:error={sync.lastError !== null}>{sync.lastError ?? 'None'}</dd>
 			</dl>
@@ -138,7 +138,7 @@
 			</p>
 			<dl>
 				<dt>Pending changes</dt>
-				<dd>{pendingText(sync.pendingChanges)}</dd>
+				<dd>{pendingText(sync.pendingChanges, sync.remote)}</dd>
 			</dl>
 		{/if}
 	</section>

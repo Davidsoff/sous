@@ -107,6 +107,8 @@ At start, Sous prepares the working copy in `RECIPES_DIR`:
 - If `RECIPES_DIR` is empty and `GIT_REMOTE_URL` is set, Sous clones `GIT_REMOTE_URL` into it.
 - If `RECIPES_DIR` is not a git repository yet in other conditions, Sous runs `git init`. If
   `GIT_REMOTE_URL` is set, Sous also adds the remote.
+- If a crash left uncommitted edits to data files, Sous commits them as `GIT_COMMITTER_NAME`
+  before the first sync. Sous does not commit other uncommitted files.
 
 If a remote is set, Sous syncs at these times:
 

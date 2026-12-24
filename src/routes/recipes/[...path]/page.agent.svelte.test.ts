@@ -89,7 +89,7 @@ test('an agent can scale the recipe and add it to the shopping list and the plan
 	const planned = await agent.act({
 		steps: [
 			{ ref: 'Add to plan', action: 'press' },
-			{ ref: 'Plan Pancakes', action: 'press', args: ['Plan meal'] }
+			{ ref: 'Plan Pancakes', action: 'press', args: ['Plan dish'] }
 		]
 	});
 	expect(planned.ok, planned.error?.message).toBe(true);

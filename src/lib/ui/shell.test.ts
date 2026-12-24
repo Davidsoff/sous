@@ -75,7 +75,7 @@ describe('syncIndicator', () => {
 		expect(syncIndicator({ ...base, pendingChanges: 1 })).toEqual({
 			tone: 'pending',
 			text: '1 change pending',
-			detail: 'Your latest edits will be committed and pushed shortly.'
+			detail: 'Your latest edits will be pushed shortly.'
 		});
 		expect(syncIndicator({ ...base, pendingChanges: 3 })?.text).toBe('3 changes pending');
 	});

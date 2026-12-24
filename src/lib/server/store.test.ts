@@ -19,7 +19,7 @@ import {
 let root: { dir: string; cleanup: () => void };
 const stores: RecipeStore[] = [];
 
-const options = { commitDelayMs: 10_000, syncDelayMs: 10_000, syncIntervalMs: 0, appAuthor: committer };
+const options = { commitDelayMs: 10_000, syncDelayMs: 10_000, syncIntervalMs: 0, appAuthor: committer, plansDir: 'Plans' };
 
 function storeAt(directory: string, remote: string | null): RecipeStore {
 	const store = new RecipeStore(repositoryAt(directory, remote), options);
@@ -451,6 +451,59 @@ describe('RecipeStore details', () => {
 		expect(await store.syncNow()).toMatchObject({ remote: false, lastSync: null, lastError: null, syncing: false });
 	});
 
+	it('counts the files of commits that are not pushed as pending changes, each file once', async () => {
+		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'Boil @water.\n' });
+		const store = storeAt(nodePath.join(root.dir, 'local'), remote);
+		await store.start();
+		expect(store.syncStatus().pendingChanges).toBe(0);
+		await store.save('Bread', 'Bake @flour.', alice);
+		await writeData(store, '.shopping-list', 'milk\n', alice, 'Update shopping list', 'now');
+		expect(store.syncStatus().pendingChanges).toBe(2);
+		await writeData(store, '.shopping-list', 'milk\neggs\n', alice, 'Update shopping list');
+		expect(store.syncStatus()).toMatchObject({ pendingChanges: 2, lastError: null });
+		expect(await store.syncNow()).toMatchObject({ pendingChanges: 0, lastError: null });
+		await writeData(store, '.shopping-list', 'milk\neggs\n', alice, 'Update shopping list', 'now');
+		expect(store.syncStatus().pendingChanges).toBe(0);
+		await store.update(
+			alice,
+			async (tx) => {
+				await tx.write('.shopping-list', 'milk\neggs\n', 'Update shopping list');
+				await tx.write('config/aisle.conf', '[produce]\n', 'Update aisles');
+			},
+			'now'
+		);
+		expect(store.syncStatus().pendingChanges).toBe(1);
+	});
+
+	it('counts every committed file as pending until the first push to an empty remote', async () => {
+		const remote = nodePath.join(root.dir, 'remote.git');
+		git(root.dir, 'init', '--bare', '--initial-branch', 'main', remote);
+		const hook = nodePath.join(remote, 'hooks', 'pre-receive');
+		writeFileSync(hook, '#!/bin/sh\nexit 1\n');
+		chmodSync(hook, 0o755);
+		const store = storeAt(nodePath.join(root.dir, 'local'), remote);
+		await store.start();
+		expect(store.syncStatus()).toMatchObject({ pendingChanges: 1, lastError: expect.stringMatching(/git push failed/v) as string });
+		await store.save('Bread', 'Bake @flour.', alice);
+		expect(store.syncStatus().pendingChanges).toBe(2);
+		rmSync(hook);
+		expect(await store.syncNow()).toMatchObject({ pendingChanges: 0, lastError: null });
+	});
+
+	it('shows the push error when it also cannot count the unpushed changes after the failed push', async () => {
+		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'Boil @water.\n' });
+		const store = storeAt(nodePath.join(root.dir, 'local'), remote);
+		await store.start();
+		const hook = nodePath.join(remote, 'hooks', 'pre-receive');
+		writeFileSync(hook, '#!/bin/sh\nexit 1\n');
+		chmodSync(hook, 0o755);
+		await store.save('Bread', 'Bake @flour.', alice);
+		const errors = quietErrors();
+		vi.spyOn(store.repo, 'unpushedPaths').mockRejectedValueOnce(new Error('git log failed'));
+		expect(await store.syncNow()).toMatchObject({ pendingChanges: 1, lastError: expect.stringMatching(/git push failed/v) as string });
+		expect(errors).toHaveBeenCalledWith('Sous could not count the changes that it did not push: git log failed');
+	});
+
 	it('marks a sync in progress', async () => {
 		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'x\n' });
 		const store = storeAt(nodePath.join(root.dir, 'a'), remote);
@@ -561,6 +614,100 @@ describe('RecipeStore data commits', () => {
 			expect(store.syncStatus()).toMatchObject({ pendingChanges: 1, lastError: 'Sous could not commit config/aisle.conf: disk full' });
 			await store.flush();
 			expect(subjects(store.root)[0]).toBe('Update aisles');
+		}
+	});
+
+	it.each([
+		{ change: (store: RecipeStore) => store.save('Bread', 'Bake @flour.', alice), message: 'Add Bread', files: 'Bread.cook' },
+		{ change: (store: RecipeStore) => store.delete('Soup', alice), message: 'Delete Soup', files: 'Soup.cook, Soup.png' },
+		{
+			change: (store: RecipeStore) => store.saveImage('Soup', new Uint8Array([1]), 'jpg', alice),
+			message: 'Update photo of Soup',
+			files: 'Soup.png, Soup.jpg'
+		}
+	])('keeps the change pending when the commit of $message fails, and syncs it later', async ({ change, message, files }) => {
+		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'Boil @water.\n', 'Soup.png': 'png' });
+		const store = storeAt(nodePath.join(root.dir, 'local'), remote);
+		await store.start();
+		quietErrors();
+		const run = store.repo.run.bind(store.repo);
+		let hasFailed = false;
+		vi.spyOn(store.repo, 'run').mockImplementation(async (arguments_, ...rest) => {
+			if (hasFailed || arguments_[0] !== 'commit') return run(arguments_, ...rest);
+			hasFailed = true;
+			throw new Error('disk full');
+		});
+		await change(store);
+		expect(store.syncStatus()).toMatchObject({
+			pendingChanges: files.split(', ').length,
+			lastError: `Sous could not commit ${files}: disk full`
+		});
+		await store.save('Pie', 'Bake @apples.', bob);
+		expect(await store.syncNow()).toMatchObject({ pendingChanges: 0, lastError: null });
+		expect(git(remote, 'log', '-2', '--format=%an|%s').trim().split('\n')).toEqual(['Bob|Add Pie', `Alice|${message}`]);
+	});
+
+	it('commits the data-file edits that a crashed store left, and leaves other changes as they are', async () => {
+		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'Boil @water.\n', '.shopping-list': 'salt\n' });
+		const directory = nodePath.join(root.dir, 'local');
+		// Not in `stores`: the test drops this store, as a crash does, before its commit delay ends.
+		const crashed = new RecipeStore(repositoryAt(directory, remote), { ...options, commitDelayMs: 3_600_000 });
+		await crashed.start();
+		await crashed.update(alice, async (tx) => {
+			await tx.write('Plans/2026-W52.menu', '== Monday ==\n- @Soup\n', 'Plan Soup');
+			await tx.write('config/aisle.conf', '[produce]\n', 'Update aisles');
+			await tx.write('config/pantry.conf', '[pantry]\n', 'Update pantry');
+			await tx.write('config/sous.toml', 'pantry_subtraction = "subtract"\n', 'Update settings');
+			await tx.append('.shopping-checked', '+ salt\n', 'Check off salt');
+			await tx.remove('.shopping-list', 'Clear shopping list');
+		});
+		writeFileSync(nodePath.join(directory, '.gitattributes'), `${SHOPPING_CHECKED} merge=union\n*.menu text\n`);
+		git(directory, 'add', 'config/sous.toml');
+		const store = storeAt(directory, remote);
+		await store.start();
+		expect(store.syncStatus()).toMatchObject({ pendingChanges: 0, lastError: null });
+		expect(git(remote, 'log', '-1', '--format=%an|%s', '--name-only').trim().split('\n')).toEqual([
+			'Sous|Commit the changes that Sous did not commit before it stopped',
+			'',
+			'.gitattributes',
+			'.shopping-checked',
+			'.shopping-list',
+			'Plans/2026-W52.menu',
+			'config/aisle.conf',
+			'config/pantry.conf',
+			'config/sous.toml'
+		]);
+		expect(git(directory, 'status', '--porcelain')).toBe('');
+		{
+			await nextCase();
+			const directory = nodePath.join(root.dir, 'local');
+			await storeAt(directory, null).start();
+			writeFileSync(nodePath.join(directory, 'Soup.cook'), 'Boil @water.\n');
+			git(directory, 'add', 'Soup.cook');
+			writeFileSync(nodePath.join(directory, 'Bread.cook'), 'Bake @flour.\n');
+			const subjectsBefore = subjects(directory);
+			await storeAt(directory, null).start();
+			expect(subjects(directory)).toEqual(subjectsBefore);
+			expect(git(directory, 'status', '--porcelain')).toBe('A  Soup.cook\n?? Bread.cook\n');
+
+			writeFileSync(nodePath.join(directory, '.shopping-list'), 'milk\n');
+			for (const folder of ['Menus', 'Plans', 'Menus/Old']) {
+				mkdirSync(nodePath.join(directory, folder), { recursive: true });
+				writeFileSync(nodePath.join(directory, folder, '2026-W01.menu'), '== Monday ==\n');
+			}
+			const store = new RecipeStore(repositoryAt(directory, null), { ...options, plansDir: 'Menus/' });
+			stores.push(store);
+			await store.start();
+			expect(git(directory, 'log', '-1', '--format=%an|%s', '--name-only').trim().split('\n')).toEqual([
+				'Sous|Commit the changes that Sous did not commit before it stopped',
+				'',
+				'.shopping-list',
+				'Menus/2026-W01.menu'
+			]);
+			expect(git(directory, 'status', '--porcelain', '--untracked-files=all')).toBe(
+				'A  Soup.cook\n?? Bread.cook\n?? Menus/Old/2026-W01.menu\n?? Plans/2026-W01.menu\n'
+			);
+			expect(store.syncStatus().pendingChanges).toBe(0);
 		}
 	});
 
@@ -735,16 +882,22 @@ describe('RecipeStore data commits', () => {
 		expect(store.dataExists('config/new.conf')).toBe(false);
 	});
 
-	it('tries a failed commit of a change that must be committed now again after the delay', async () => {
+	it.each([
+		{
+			change: (store: RecipeStore) => writeData(store, 'config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now'),
+			message: 'Update aisles'
+		},
+		{ change: (store: RecipeStore) => store.save('Bread', 'Bake @flour.', alice), message: 'Add Bread' }
+	])('tries a failed commit of a change that must be committed now ($message) again after the delay', async ({ change, message }) => {
 		const store = new RecipeStore(repositoryAt(nodePath.join(root.dir, 'local'), null), { ...options, commitDelayMs: 20 });
 		stores.push(store);
 		await store.start();
 		quietErrors();
 		vi.spyOn(store.repo, 'commit').mockRejectedValueOnce(new Error('disk full'));
-		await writeData(store, 'config/aisle.conf', '[produce]\n', alice, 'Update aisles', 'now');
+		await change(store);
 		expect(store.syncStatus().pendingChanges).toBe(1);
 		await waitFor(() => store.syncStatus().pendingChanges === 0, 'the store has no pending change');
-		expect(subjects(store.root)[0]).toBe('Update aisles');
+		expect(subjects(store.root)[0]).toBe(message);
 	});
 
 	it('waits for a quiet moment before it commits grouped edits, one commit for each person', async () => {
