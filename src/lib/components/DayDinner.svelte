@@ -40,7 +40,7 @@
 	<li class="dinner" data-changed={day.dinner.changed || undefined}>
 		<span class="text">{dinnerText(day.dinner)}</span>
 		<Popover presentation="auto">
-			<PopoverTrigger class="dinner-change" data-size="sm" data-variant="ghost" data-print-hide>
+			<PopoverTrigger class="dinner-change" data-print-hide>
 				Change <span class="visually-hidden">dinner on {day.name}</span>
 			</PopoverTrigger>
 			<PopoverContent class="dinner-popover" align="start">
@@ -83,11 +83,25 @@
 	}
 
 	.dinner[data-changed] .text {
-		padding: 0 0.5rem;
-		border-radius: 999px;
-		background: var(--sous-accent-soft);
 		color: var(--ui-foreground);
-		font-weight: 600;
+		font-weight: 700;
+	}
+
+	/* It looks like a link in the text. On a touch screen, ui-sdk makes its target 44px high. */
+	:global(.dinner-change) {
+		height: 1.5rem;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font-size: inherit;
+		font-weight: inherit;
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+
+	:global(.dinner-change:hover) {
+		color: var(--ui-foreground);
 	}
 
 	:global(.dinner-popover) {
