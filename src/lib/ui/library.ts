@@ -38,7 +38,7 @@ export function isFiltered(filter: LibraryFilter): boolean {
 	return filter.query.trim() !== '' || filter.folder !== null || filter.tag !== null;
 }
 
-export function folderLabel(path: string): string {
+function folderLabel(path: string): string {
 	return path.replaceAll('/', ' / ');
 }
 
