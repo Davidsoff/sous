@@ -94,6 +94,10 @@ _Avoid_: Free item, free text, plain ingredient, manual item
 One line to buy, made from the ingredients of one or more **list entries**, for example "Onions, 3".
 _Avoid_: Item (alone), row, need
 
+**Use**:
+The part of a **shopping item** that the **household** needs on one date, with its amounts and its **recipes**. One use of a **shopping item** can have no date.
+_Avoid_: Need, occurrence, planned day
+
 **Aisle**:
 The part of the shop where the **household** buys an ingredient. Sous groups **shopping items** by aisle.
 _Avoid_: Category, section

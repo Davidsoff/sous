@@ -38,6 +38,7 @@
 		startAutoRefresh
 	} from '#lib/ui/shopping.ts';
 	import { ShoppingClient, type ShoppingChange } from '#lib/ui/shopping-client.ts';
+	import { createToday } from '#lib/ui/today.svelte.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -58,6 +59,7 @@
 	let moving = $state<View.ShoppingItem | null>(null);
 	let isMoveOpen = $state(false);
 	const ask = createConfirmDialog();
+	const today = createToday(() => data.today);
 
 	const groups = $derived(arrangeGroups(view.aisles, overrides, isHideChecked));
 	const atHomeGroup = $derived({ name: AT_HOME, items: view.atHome });
@@ -269,7 +271,7 @@
 					<h2 id={`aisle-${String(index)}`}>{group.name}</h2>
 					<ul>
 						{#each group.items as item (item.key)}
-							<ShoppingItem {item} onCheckedChange={check} onMove={startMove} onRemove={removeItem} />
+							<ShoppingItem {item} today={today.date} onCheckedChange={check} onMove={startMove} onRemove={removeItem} />
 						{/each}
 					</ul>
 				</section>
@@ -289,7 +291,7 @@
 						<CollapsiblePanel>
 							<ul>
 								{#each atHome as item (item.key)}
-									<ShoppingItem {item} onCheckedChange={check} onMove={startMove} onRemove={removeItem} />
+									<ShoppingItem {item} today={today.date} onCheckedChange={check} onMove={startMove} onRemove={removeItem} />
 								{/each}
 							</ul>
 						</CollapsiblePanel>
@@ -422,15 +424,20 @@
 
 	.group,
 	.listed {
-		padding: 0.75rem 1rem;
-		border: 1px solid var(--ui-border);
-		border-radius: calc(var(--ui-radius) * 2);
+		padding: 1rem 1.25rem;
+		border-radius: var(--sous-radius-panel);
 		background: var(--sous-surface);
+	}
+
+	@media print {
+		.group,
+		.listed {
+			padding: 0;
+		}
 	}
 
 	.group h2,
 	.listed h2 {
-		font-size: 1.125rem;
 		margin-bottom: 0.25rem;
 	}
 

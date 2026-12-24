@@ -11,6 +11,7 @@ function shoppingItem(name: string, extra: Partial<ShoppingItem> = {}): Shopping
 		optionalOnly: false,
 		checked: false,
 		pantry: null,
+		uses: [],
 		...extra
 	};
 }
@@ -64,7 +65,8 @@ export function pageData(view: ShoppingView = shoppingView()) {
 		sync: { remote: true, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
 		view,
 		aisles: ['Produce', 'Dairy', 'Bakery'],
-		servings: new Map([['Mains/Stew', 4]])
+		servings: new Map([['Mains/Stew', 4]]),
+		today: '2026-12-22'
 	};
 }
 

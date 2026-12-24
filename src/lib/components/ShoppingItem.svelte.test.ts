@@ -15,6 +15,7 @@ function shoppingItem(extra: Partial<View.ShoppingItem> = {}): View.ShoppingItem
 		optionalOnly: false,
 		checked: false,
 		pantry: '500 g',
+		uses: [],
 		...extra
 	};
 }
@@ -23,7 +24,7 @@ function setup(extra: Partial<View.ShoppingItem> = {}) {
 	const onCheckedChange = vi.fn();
 	const onMove = vi.fn();
 	const onRemove = vi.fn();
-	const view = render(ShoppingItem, { item: shoppingItem(extra), onCheckedChange, onMove, onRemove });
+	const view = render(ShoppingItem, { item: shoppingItem(extra), today: '2026-12-22', onCheckedChange, onMove, onRemove });
 	return { ...view, onCheckedChange, onMove, onRemove };
 }
 

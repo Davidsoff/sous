@@ -49,6 +49,12 @@ export function quantitiesText(quantities: Quantity[]): string {
 		.join(' + ');
 }
 
+// The last date covers each use, so the shopper can compare it with a best-before date. A past date does not help in the shop.
+export function neededOn(item: ShoppingItem, today: string): string | null {
+	const last = item.uses.findLast((use) => use.date !== null)?.date ?? null;
+	return last !== null && last >= today ? last : null;
+}
+
 export function itemNotes(item: ShoppingItem): string[] {
 	const notes: string[] = [];
 	const amount = quantitiesText(item.quantities);
