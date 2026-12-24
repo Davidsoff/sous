@@ -20,7 +20,7 @@
 	const current = $derived(railWeek(currentWeeks.weeks, today.date));
 </script>
 
-{#if current ?? currentWeeks.error}
+{#if current !== null || currentWeeks.error !== null}
 	<aside class="week-rail" aria-label="This week" data-place={place} data-print-hide>
 		{#if current}
 			<ol>
@@ -77,7 +77,8 @@
 					</li>
 				{/each}
 			</ol>
-		{:else if currentWeeks.error}
+		{/if}
+		{#if currentWeeks.error !== null}
 			<Notice role="note" tone="error" title="Couldn’t read this week’s plan" messages={[currentWeeks.error]} />
 		{/if}
 	</aside>
