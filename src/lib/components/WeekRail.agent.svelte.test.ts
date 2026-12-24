@@ -76,6 +76,11 @@ test('an agent can read the week, open a dish and start to cook', async () => {
 		expect(labels()).toContain('Cook: Baked Ziti');
 	});
 
+	// New page data from the server also makes the rail read the clock of the browser again.
+	vi.setSystemTime(new Date(2026, 11, 24, 12));
+	await view.rerender({ today: '2026-12-25' });
+	expect(labels()).toContain('Cook for 3: Spaghetti');
+
 	await view.rerender({ currentWeeks: { weeks: [], error: 'The week menu cannot be read: EISDIR' } });
 	expect(labels()).toEqual(['The week menu cannot be read: EISDIR']);
 
