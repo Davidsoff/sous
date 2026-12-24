@@ -87,6 +87,7 @@ Phones are `(width <= 40rem)`. `data-print-hide` removes an element from print. 
 - "Today" is the date of the browser. The clock of the server can be in a different time zone. Give the page the date of the server as `data.today`, and read `createToday(() => data.today).date` (from `#lib/ui/today.svelte.ts`). It gives the date of the server until the page mounts, and then the date of the browser.
 - For the current week, the page load gives `currentWeeks: await readCurrentWeeks(store, plansDir)`. It holds each week that is the current week in some time zone: one week, or two weeks near a Monday. If Sous cannot read a week menu, `currentWeeks.error` says why, and `currentWeeks.weeks` is empty.
 - `plannedDates(data.currentWeeks.weeks, today.date, path)` (from `#lib/ui/plan.ts`) gives the days of the current week on which a recipe is planned. It compares the path of the recipe.
+- The shopping view gives each date on which a shopping item is needed (`ShoppingItem.uses`, see `docs/http-api.md`). `neededOn(item, today.date)` (from `#lib/ui/shopping.ts`) gives the last one, or `null` if that date is before today.
 
 ## Mutations
 

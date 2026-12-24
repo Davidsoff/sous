@@ -11,6 +11,7 @@ const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(
 vi.mock('#lib/ui/kit.ts', () => kit);
 
 afterEach(() => {
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	vi.clearAllMocks();
 	toast.dismiss();
@@ -107,6 +108,33 @@ describe('shopping list page', () => {
 		expect(screen.getByText('Second view')).toBeTruthy();
 		await page.rerender({ data: pageData(shoppingView()) });
 		expect(screen.queryByText('Second view')).toBeNull();
+	});
+
+	it('compares the date of a label with the date of the browser, also when the server is a day behind', async () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 23, 0, 30) });
+		const uses = ['2026-12-22', '2026-12-23'].map((date) => {
+			return {
+				date,
+				quantities: [],
+				optionalQuantities: [],
+				sources: ['Beef stew'],
+				loose: false,
+				optionalOnly: false
+			};
+		});
+		const view = atHomeView();
+		view.aisles[0].items[0].uses = uses.slice(0, 1);
+		view.aisles[0].items[1].uses = uses;
+		view.atHome[0].uses = uses;
+		show(view);
+		await userEvent.setup().click(screen.getByRole('button', { name: 'Already at home' }));
+		const labels = screen
+			.getAllByText(/^\w{3} \d+ \w{3}$/v)
+			.map((label) => [label.closest('li')?.querySelector('label')?.textContent, label.textContent]);
+		expect(labels).toEqual([
+			['Potatoes', 'Wed 23 Dec'],
+			['Rice', 'Wed 23 Dec']
+		]);
 	});
 
 	it('unchecks an item, and puts it back when saving fails', async () => {

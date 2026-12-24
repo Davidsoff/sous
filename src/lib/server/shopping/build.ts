@@ -1,7 +1,9 @@
 import { OTHER_AISLE, type AisleIndex, type AisleMatch } from '../../cooklang/aisle';
 import { findPantryItem, type PantryItem } from '../../cooklang/pantry';
 import { subtractPantry, type SubtractionModeAndDate } from '../../cooklang/pantry-subtraction';
-import type { AisleGroup, ShoppingItem } from '../../cooklang/shopping-view';
+import { addQuantities } from '../../cooklang/quantity';
+import type { AisleGroup, ShoppingItem, ShoppingUse } from '../../cooklang/shopping-view';
+import type { Quantity } from '../../cooklang/types';
 import { isChecked, mergeNeeds, type MergedItem } from './items';
 import type { Need } from './needs';
 
@@ -15,6 +17,33 @@ const UNLISTED: Pick<AisleMatch, 'category' | 'categoryIndex' | 'itemIndex'> = {
 interface ShoppingList {
 	aisles: AisleGroup[];
 	atHome: ShoppingItem[];
+}
+
+function originOf(needs: Need[]): Pick<ShoppingUse, 'sources' | 'loose' | 'optionalOnly'> {
+	return {
+		sources: [...new Set(needs.filter((need) => !need.loose).map((need) => need.source))],
+		loose: needs.some((need) => need.loose),
+		optionalOnly: needs.every((need) => need.optional)
+	};
+}
+
+function amountsOf(needs: Need[], isOptional: boolean): Quantity[] {
+	return addQuantities(needs.filter((need) => need.optional === isOptional).map((need) => need.quantity));
+}
+
+function usesOf(needs: Need[]): ShoppingUse[] {
+	const dates = [...new Set(needs.flatMap((need) => need.date ?? []))].toSorted((a, b) => a.localeCompare(b));
+	return [...dates, null]
+		.map((date) => ({ date, onDate: needs.filter((need) => need.date === date) }))
+		.filter(({ onDate }) => onDate.length > 0)
+		.map(({ date, onDate }) => {
+			return {
+				date,
+				quantities: amountsOf(onDate, false),
+				optionalQuantities: amountsOf(onDate, true),
+				...originOf(onDate)
+			};
+		});
 }
 
 function toItem(
@@ -35,11 +64,10 @@ function toItem(
 		name,
 		quantities,
 		optionalQuantities,
-		sources: [...new Set(needs.filter((need) => !need.loose).map((need) => need.source))],
-		loose: needs.some((need) => need.loose),
-		optionalOnly: needs.every((need) => need.optional),
+		...originOf(needs),
 		checked: isChecked(merged, checked),
-		pantry: note
+		pantry: note,
+		uses: usesOf(needs)
 	};
 	return { item, isAtHome };
 }

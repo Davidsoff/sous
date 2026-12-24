@@ -3,19 +3,22 @@
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/svelte/menu';
 	import type { ShoppingItem } from '../cooklang/shopping-view';
-	import { itemNotes } from '../ui/shopping';
+	import { itemNotes, neededOn } from '../ui/shopping';
+	import DayLabel from './DayLabel.svelte';
 	import Icon from './Icon.svelte';
 
 	interface Props {
 		item: ShoppingItem;
+		today: string;
 		onCheckedChange: (item: ShoppingItem, checked: boolean) => void;
 		onMove: (item: ShoppingItem) => void;
 		onRemove?: ((item: ShoppingItem) => void) | undefined;
 	}
 
-	let { item, onCheckedChange, onMove, onRemove }: Props = $props();
+	let { item, today, onCheckedChange, onMove, onRemove }: Props = $props();
 
 	const notes = $derived(itemNotes(item));
+	const date = $derived(neededOn(item, today));
 	const isRemovable = $derived(onRemove !== undefined && item.loose);
 
 	function act(value: string) {
@@ -35,7 +38,14 @@
 			<CheckboxIndicator />
 		</Checkbox>
 		<div class="text">
-			<FieldLabel class="name">{item.name}</FieldLabel>
+			<div class="heading">
+				<FieldLabel class="name">{item.name}</FieldLabel>
+				{#if date}
+					<FieldDescription class="needed-on">
+						<DayLabel {date} meaning="Needed on" form="month" gray={item.checked} />
+					</FieldDescription>
+				{/if}
+			</div>
 			{#if notes.length > 0}
 				<FieldDescription class="notes">{notes.join(' · ')}</FieldDescription>
 			{/if}
@@ -90,13 +100,32 @@
 
 	.text {
 		display: grid;
+		flex: 1;
 		gap: 0.125rem;
 		min-width: 0;
 	}
 
+	/* The day label goes below a long name on a narrow screen. */
+	.heading {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: 0.125rem 0.75rem;
+	}
+
 	.item :global(.name) {
-		font-weight: 500;
+		flex: 1 1 8rem;
+		min-width: 0;
+		font-size: 1.125rem;
+		font-weight: 600;
+		line-height: 1.35;
 		overflow-wrap: anywhere;
+	}
+
+	.item :global(.needed-on) {
+		flex: none;
+		font-size: 1.125rem;
+		line-height: 1.35;
 	}
 
 	.item :global(.notes) {
@@ -109,5 +138,12 @@
 		color: var(--ui-muted-foreground);
 		font-weight: 400;
 		text-decoration: line-through;
+	}
+
+	@media print {
+		.item :global(.name),
+		.item :global(.needed-on) {
+			font-size: inherit;
+		}
 	}
 </style>
