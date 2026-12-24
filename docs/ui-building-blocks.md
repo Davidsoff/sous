@@ -49,7 +49,7 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
 - **`ServingsInput`** `{ value (bindable), label?, disabled?, placeholder?, onCommit?, class? }`: a number input for servings (1 to 100) with the "Fewer servings" and "More servings" buttons. Put it in a `Field` with a `FieldLabel`, or give it a `label`. `onCommit` gets the value when the edit ends. `class` goes on the input group.
 - **`UnitsField`** `{ units? (bindable), label? = 'Units', description? }`: the Original, Metric and Imperial choice. It loads the choice from the browser storage and saves each change. If the browser does not keep the choice, it shows a toast.
 - **`Notice`** `{ role, title, messages, tone? = 'warning' }`: a panel for warnings (`tone="warning"`) or for a failure (`tone="error"`). It shows an icon, a title and one or more messages. `role` is `note`, `status`, `alert` or `region`. The title is the accessible name.
-- **`WarningText`** `{ text }`: a short warning in a line of text, with an icon ("Recipe not found").
+- **`WarningText`** `{ text, tone? = 'warning' }`: a short warning in a line of text, with an icon ("Recipe not found"). `tone="error"` makes it red ("Expired").
 - **`ToastHost`** `{}`: the `OverlayHost` of ui-sdk with toasts that show an icon for their type. Only the root layout uses it.
 - **`Logo`** `{ size?, wordmark? = true }`: the pot mark and the word "Sous" as text, both in the text color. The mark is decorative (`aria-hidden`). `size` is the CSS height of the mark (default `1.75rem`, or the inherited `--logo-size`). The component sets `--logo-mark-size` on the mark. The header uses it in the home link. `static/logo.svg` and `static/logo-dark.svg` are standalone copies with the text as paths. The app icon stays `src/lib/assets/favicon.svg`.
 - **`Icon`** `{ name: IconName, class? }`: decorative 24px stroke icons (`aria-hidden`). The names and paths are in `icon-paths.ts`. `Icon.svelte` re-exports `IconName`. To add an icon, append a path to `icon-paths.ts`.
@@ -78,7 +78,7 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
 
 - **Colors**: a color always means a day of the week ([ADR 0014](adr/0014-a-color-always-means-a-day.md)).
   - Use a day color only for the day that it stands for, and always show the short name of the day with it.
-  - `src/app.css` is the one source of the color of a day. Set `data-day={shortDay(date)}` (from `src/lib/ui/plan.ts`) on an element. Then use `--sous-day` for the fill and `--sous-day-text` for the text on it, in that element and in the elements in it. In print, both are black on white. `DayLabel` does this.
+  - `src/app.css` is the one source of the color of a day. Set `data-day={shortDay(date)}` (from `src/lib/ui/plan.ts`) on an element. Then use `--sous-day` for the fill and `--sous-day-text` for the text on it, in that element and in the elements in it. In print, both are black on white. `DayLabel` and `PlanDay` do this.
   - Use `--ui-destructive` for the text and the edge of an error, never as a fill.
   - Use the text color for the main button, the current nav item, the progress bar and the focus ring. `--ui-primary` and `--ui-ring` hold it.
 - **Shape**: do not use shadows, gradients or uppercase labels. `--ui-shadow` is a thin edge that separates a popup from the page.

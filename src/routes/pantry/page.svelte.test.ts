@@ -34,6 +34,10 @@ function posted() {
 	return { url, method: init?.method, body: JSON.parse(body) as unknown };
 }
 
+function item(name: string, section: string, expire: string | null) {
+	return { name, section, quantity: null, low: null, expire, bought: null };
+}
+
 const rowText = (region: HTMLElement) => {
 	return within(region)
 		.getAllByRole('listitem')
@@ -41,20 +45,31 @@ const rowText = (region: HTMLElement) => {
 };
 
 describe('pantry page', () => {
-	it('groups items by section with badges from the browser date, and filters by item or section', async () => {
+	it('groups items by section with warnings and day labels from the browser date, and filters by item or section', async () => {
 		vi.setSystemTime(new Date(2026, 11, 6, 0, 30));
 		const user = userEvent.setup();
-		show(pantryData([...pantryItems, { name: 'Salt', section: 'cupboard', quantity: null, low: null, expire: null, bought: null }]));
+		show(
+			pantryData([
+				...pantryItems,
+				item('Ham', 'fridge', '2026-12-06'),
+				item('Eggs', 'fridge', '2026-12-12'),
+				item('Feta', 'fridge', '2026-12-13'),
+				item('Salt', 'cupboard', null)
+			])
+		);
 		expect(screen.getByRole('heading', { level: 1, name: 'Pantry' })).toBeTruthy();
 		const fridge = screen.getByRole('region', { name: 'fridge' });
 		await waitFor(() => {
 			expect(rowText(fridge)).toEqual([
 				'Milk 1 l Expired Expires 4 Dec 2026 · Bought 1 Dec 2026',
-				'Butter 250 g Expires tomorrow Expires 7 Dec 2026'
+				'Butter 250 g Expires tomorrow Expires 7 Dec 2026 Use by Monday 7 December Mon',
+				'Ham Expires today Expires 6 Dec 2026 Use by Sunday 6 December Sun',
+				'Eggs Expires 12 Dec 2026 Use by Saturday 12 December Sat',
+				'Feta Expires 13 Dec 2026'
 			]);
 		});
 		expect(rowText(screen.getByRole('region', { name: 'cupboard' }))).toEqual(['Rice 400 g Running low Low at 500 g', 'Salt']);
-		expect(within(fridge).getByText('Expired').dataset['tone']).toBe('danger');
+		expect(within(fridge).getByText('Expired').dataset['tone']).toBe('error');
 		expect(within(fridge).getByText('Expires tomorrow').dataset['tone']).toBe('warning');
 		expect(within(fridge).getByText('Expires tomorrow').querySelector('svg')).toBeTruthy();
 		expect(screen.getByRole('button', { name: 'Add item' }).hasAttribute('disabled')).toBe(false);
@@ -66,7 +81,7 @@ describe('pantry page', () => {
 		expect(rowText(screen.getByRole('region', { name: 'cupboard' }))).toEqual(['Rice 400 g Running low Low at 500 g']);
 		await user.clear(filter);
 		await user.type(filter, 'FRIDGE');
-		expect(rowText(screen.getByRole('region', { name: 'fridge' }))).toHaveLength(2);
+		expect(rowText(screen.getByRole('region', { name: 'fridge' }))).toHaveLength(5);
 		await user.type(filter, 'x');
 		expect(screen.getByRole('heading', { name: 'Nothing matches “FRIDGEx”' })).toBeTruthy();
 	});
