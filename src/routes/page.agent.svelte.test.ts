@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, waitFor, within } from '@testing-library/svelte';
 import { createAgent } from '@ui-sdk/svelte/agent';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { RecipeSummary } from '#lib/cooklang/types.ts';
 import Page from './+page.svelte';
 import type { PageProps } from './$types';
@@ -25,6 +25,9 @@ beforeEach(() => {
 		nav.url = new URL(href, 'http://localhost');
 	});
 });
+afterEach(() => {
+	vi.useRealTimers();
+});
 
 function recipe(path: string, title: string, extra: Partial<RecipeSummary> = {}): RecipeSummary {
 	const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
@@ -46,7 +49,7 @@ function recipe(path: string, title: string, extra: Partial<RecipeSummary> = {})
 	};
 }
 
-function pageData(recipes: RecipeSummary[], folders: string[]): PageProps['data'] {
+function pageData(recipes: RecipeSummary[], folders: string[], extra: Partial<PageProps['data']> = {}): PageProps['data'] {
 	return {
 		user: { name: 'Ada Lovelace', email: 'ada@example.com' },
 		aiEnabled: false,
@@ -54,7 +57,10 @@ function pageData(recipes: RecipeSummary[], folders: string[]): PageProps['data'
 		currentWeeks: { weeks: [], error: null },
 		today: '2026-12-24',
 		recipes,
-		folders
+		folders,
+		currentWeeks: { weeks: [], error: null },
+		today: '2026-12-24',
+		...extra
 	};
 }
 
@@ -73,8 +79,12 @@ function names() {
 	return entries.map((entry) => entry.label);
 }
 
+function folderHeadings() {
+	return screen.queryAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+}
+
 function shownTitles() {
-	return screen.queryAllByRole('article').map((card) => card.querySelector('h2')?.textContent.trim());
+	return screen.queryAllByRole('listitem').map((item) => within(item).getByRole('link').textContent);
 }
 
 test('an agent can search, filter, sort and open a recipe', async () => {
@@ -112,13 +122,38 @@ test('an agent can clear filters that match nothing, and the sort order', async 
 	const result = await agent.act({ steps: [{ ref: 'Clear filters', action: 'press' }] });
 	expect(result.ok, result.error?.message).toBe(true);
 	expect(shownTitles()).toEqual(['Omelette', 'Gazpacho', 'Carbonara', 'Lasagne']);
+	expect(folderHeadings()).toEqual([]);
 	expect(nav.url.search).toBe('?sort=time');
 	expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
 
 	const sort = await agent.act({ steps: [{ ref: 'Sort by', action: 'clear' }] });
 	expect(sort.ok, sort.error?.message).toBe(true);
-	expect(shownTitles()).toEqual(['Carbonara', 'Gazpacho', 'Lasagne', 'Omelette']);
+	expect(folderHeadings()).toEqual(['Mains', 'Mains / Pasta', 'Soups']);
+	expect(shownTitles()).toEqual(['Lasagne', 'Omelette', 'Carbonara', 'Gazpacho']);
 	expect(nav.url.search).toBe('');
+});
+
+test('an agent reads the days of the current week on which a recipe is planned', async () => {
+	// Sunday 6 December in the browser, but already Monday on the server.
+	vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 6, 23, 30) });
+	const days = [
+		{ date: '2026-12-02', path: 'Mains/Omelette' },
+		{ date: '2026-12-04', path: 'Mains/Omelette' },
+		{ date: '2026-12-05', path: 'Mains/Pasta/Omelette' }
+	].map(({ date, path }) => ({ date, meals: [{ label: 'Dinner', entries: [{ path }] }] }));
+	const currentWeeks = { weeks: [{ week: '2026-W49', days }], error: null } as unknown as PageProps['data']['currentWeeks'];
+	const data = pageData(library, ['Mains', 'Mains/Pasta', 'Soups'], { currentWeeks, today: '2026-12-07' });
+	const view = render(Page, { data, params: {}, form: undefined });
+
+	await waitFor(() => {
+		const entry = agent.snapshot().find(({ label, offPage }) => !offPage && label === 'Omelette');
+		expect(entry?.row).toBe('Planned for Wednesday 2 December Wed Planned for Friday 4 December Fri 10 min');
+	});
+
+	await view.rerender({ data: { ...data, currentWeeks: { weeks: [], error: 'The week menu cannot be read: EACCES' } } });
+	expect(screen.queryByText(/Planned for/v)).toBeNull();
+	const problem = screen.getByRole('note', { name: 'Couldn’t read this week’s plan' });
+	expect(problem.textContent).toContain('The week menu cannot be read: EACCES');
 });
 
 test('an agent can start a library from the empty state', async () => {
