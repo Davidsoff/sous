@@ -62,6 +62,14 @@ test.each(themes)('each text pair has a contrast of 4.5:1 and each control edge 
 	expect(measured.filter(({ ratio, need }) => ratio < need || Number.isNaN(ratio))).toEqual([]);
 });
 
+test('data-day gives an element the color of its day', () => {
+	const pairs = DAYS.map((day) => {
+		const start = css.indexOf(`[data-day='${day.charAt(0).toUpperCase()}${day.slice(1)}']`);
+		return css.slice(start, css.indexOf('}', start)).match(/--[\-a-z]+/gv);
+	});
+	expect(pairs).toEqual(DAYS.map((day) => ['--sous-day', `--sous-day-${day}`, '--sous-day-text', `--sous-day-${day}-text`]));
+});
+
 test('a printed page is black on white in both themes', () => {
 	for (const [, tokens] of themes.slice(2)) {
 		expect(SURFACES.map((name) => color(tokens, name))).toEqual(SURFACES.map(() => '#fff'));

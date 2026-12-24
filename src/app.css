@@ -231,6 +231,50 @@ a[data-slot='button'] {
 	color: var(--ui-foreground);
 }
 
+/* The one source of the color of a day: an element with data-day, and the elements in it, read --sous-day and --sous-day-text. */
+[data-day='Mon'] {
+	--sous-day: var(--sous-day-mon);
+	--sous-day-text: var(--sous-day-mon-text);
+}
+
+[data-day='Tue'] {
+	--sous-day: var(--sous-day-tue);
+	--sous-day-text: var(--sous-day-tue-text);
+}
+
+[data-day='Wed'] {
+	--sous-day: var(--sous-day-wed);
+	--sous-day-text: var(--sous-day-wed-text);
+}
+
+[data-day='Thu'] {
+	--sous-day: var(--sous-day-thu);
+	--sous-day-text: var(--sous-day-thu-text);
+}
+
+[data-day='Fri'] {
+	--sous-day: var(--sous-day-fri);
+	--sous-day-text: var(--sous-day-fri-text);
+}
+
+[data-day='Sat'] {
+	--sous-day: var(--sous-day-sat);
+	--sous-day-text: var(--sous-day-sat-text);
+}
+
+[data-day='Sun'] {
+	--sous-day: var(--sous-day-sun);
+	--sous-day-text: var(--sous-day-sun-text);
+}
+
+@media print {
+	/* Many browsers do not print a fill, and then white text on it disappears. */
+	[data-day] {
+		--sous-day: #fff;
+		--sous-day-text: #000;
+	}
+}
+
 /* A Field that puts its label and its Switch on one line. */
 .switch-field {
 	display: flex;

@@ -4,12 +4,14 @@ import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, expect, test, vi } from 'vitest';
 import { parseRecipe } from '#lib/server/cooklang/parse.ts';
+import { weekView } from '../../plan/[week]/test-data';
 import Page from './+page.svelte';
 import type { PageProps } from './$types';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);
 afterEach(() => {
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	vi.clearAllMocks();
 	toast.dismiss();
@@ -47,12 +49,14 @@ const data = {
 		ingredients: [],
 		hasErrors: false
 	},
-	servings: null
+	servings: null,
+	currentWeeks: { weeks: [], error: null },
+	today: '2026-12-07'
 } as PageProps['data'];
 
-function show() {
+function show(props: Partial<PageProps['data']> = {}) {
 	render(OverlayHost);
-	render(Page, { data, params: { path: 'Pancakes' }, form: undefined });
+	return render(Page, { data: { ...data, ...props }, params: { path: 'Pancakes' }, form: undefined });
 }
 
 test('an agent can scale the recipe and add it to the shopping list and the plan', async () => {
@@ -127,4 +131,46 @@ test('an agent needs a person to delete the recipe', async () => {
 	});
 	expect(fetch).toHaveBeenCalledWith('/api/recipes/Pancakes', expect.objectContaining({ method: 'DELETE' }));
 	expect(await screen.findByText('Deleted Pancakes')).toBeTruthy();
+});
+
+function weekWith(planned: Map<string, string>) {
+	const view = weekView();
+	const entry = { kind: 'recipe' as const, name: 'Pancakes', title: 'Pancakes', image: null, quantity: null, found: true };
+	const days = view.days.map((day) => {
+		const path = planned.get(day.date);
+		return { ...day, meals: path === undefined ? [] : [{ label: 'Lunch', entries: [{ ...entry, path }] }] };
+	});
+	return { ...view, days };
+}
+
+function textLabels() {
+	const texts = agent.snapshot().filter((entry) => entry.component === 'text');
+	return texts.map((entry) => entry.label);
+}
+
+test('an agent reads each day of the current week on which the recipe is planned', async () => {
+	// Sunday 6 December in the browser, but already Monday on the server.
+	vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 6, 23, 30) });
+	const planned = new Map([
+		['2026-11-30', 'Pancakes'],
+		['2026-12-02', 'Breakfast/Pancakes'],
+		['2026-12-04', 'Pancakes']
+	]);
+	const weeks = [weekWith(planned)];
+	const view = show({ currentWeeks: { weeks, error: null } });
+	await waitFor(() => {
+		expect(textLabels()).toEqual([
+			'Planned for Monday 30 November On this week’s plan',
+			'Planned for Friday 4 December On this week’s plan'
+		]);
+	});
+	expect(screen.getByText('Mon 30').closest('[data-print-hide]')).toBeTruthy();
+
+	await view.rerender({ data: { ...data, path: 'Waffles', currentWeeks: { weeks, error: null } } });
+	expect(textLabels()).toEqual([]);
+	expect(screen.queryByText(/week’s plan/v)).toBeNull();
+
+	await view.rerender({ data: { ...data, currentWeeks: { weeks: [], error: 'The week menu cannot be read: EACCES' } } });
+	expect(textLabels()).toEqual([]);
+	expect(screen.getByText('The week menu cannot be read: EACCES')).toBeTruthy();
 });

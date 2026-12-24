@@ -68,6 +68,14 @@ _Avoid_: Meal, plan entry, entry
 The number of servings to cook for the dinner of one day in a **week menu**. The week default applies to each day, and a day override replaces it for one date.
 _Avoid_: Portions, people count, guests
 
+**Day label**:
+A label that shows one date in the color of its day of the week, always with the short name of the day, for example "Thu 24". It looks the same on each page.
+_Avoid_: Day tag, date badge, chip, pill
+
+**Week rail**:
+The view of the current week next to a page. It has one label for each day, with the **planned dishes** of that day.
+_Avoid_: Sidebar, week strip, week overview
+
 ## Shopping
 
 **Shopping list**:

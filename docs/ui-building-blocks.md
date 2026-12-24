@@ -27,6 +27,12 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
 - **`PageHeader`** `{ title, description?, actions?: Snippet }`: the only `<h1>` of the page. It sets `<title>` to "`<title>` · Sous". Use it on every page.
 - **`EmptyState`** `{ title, description?, icon?: IconName, children?: Snippet }`: a panel with an `<h2>` for empty lists and placeholders. Put its actions in `children`.
 - **`RecipeImage`** `{ src: string | null | undefined, alt, aspect? = '4 / 3', loading? = 'lazy' }`: a recipe photo (`summary.image`) or a flat gray placeholder with the pot icon. It also shows the placeholder when the photo fails to load. Pass `alt=""` when the title is next to the image. The component sets `--sous-image-aspect` from `aspect`.
+- **`DayLabel`** `{ date, meaning, form? = 'day', gray? = false }`: a date as a label in the color of its day.
+  - `date` is an ISO date. `form` sets the text: `day` shows "Thu", `date` shows "Thu 24" and `month` shows "Thu 24 Dec".
+  - `meaning` is the first part of the text for screen readers and agents. `meaning="Planned for"` gives "Planned for Thursday 24 December".
+  - `gray` shows the label without its day color, for example for a checked item or a day in the past.
+  - The label takes its size from the `font-size` around it.
+- **`AgentText`** `{ children }`: text that the agent snapshot lists as an entry of its own, with no actions. The label of the entry is the first 80 characters of the text. The snapshot lists only ui-sdk parts, so an agent does not see other plain text. Do not use `AgentText` for text in a link, a button, or a list item or table row with a control. The snapshot already gives that text in the label or the `row` of the control, and it lists 100 entries at most.
 - **`RecipeBody`**, **`RecipeMeta`** and **`StepText`**: reuse these components for previews, history and cook mode.
   - **`RecipeBody`** `{ recipe, factor? = 1, units? = 'original' }`: ingredients + steps.
   - **`RecipeMeta`** `{ recipe, factor? = 1, showServings? = true }`: facts, source, tags, parser warnings.
@@ -72,12 +78,19 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
 
 - **Colors**: a color always means a day of the week ([ADR 0014](adr/0014-a-color-always-means-a-day.md)).
   - Use a day color only for the day that it stands for, and always show the short name of the day with it.
+  - `src/app.css` is the one source of the color of a day. Set `data-day={shortDay(date)}` (from `src/lib/ui/plan.ts`) on an element. Then use `--sous-day` for the fill and `--sous-day-text` for the text on it, in that element and in the elements in it. In print, both are black on white. `DayLabel` does this.
   - Use `--ui-destructive` for the text and the edge of an error, never as a fill.
   - Use the text color for the main button, the current nav item, the progress bar and the focus ring. `--ui-primary` and `--ui-ring` hold it.
 - **Shape**: do not use shadows, gradients or uppercase labels. `--ui-shadow` is a thin edge that separates a popup from the page.
 - **Type**: Archivo is the only typeface. `src/routes/+layout.svelte` imports it from `@fontsource-variable/archivo`. The service worker saves the font files, so they also load offline. The global styles already make `<h1>` to `<h4>` condensed and heavy.
 
 Phones are `(width <= 40rem)`. `data-print-hide` removes an element from print. `.visually-hidden` hides text but keeps it for screen readers.
+
+## Today and the current week
+
+- "Today" is the date of the browser. The clock of the server can be in a different time zone. Give the page the date of the server as `data.today`, and read `createToday(() => data.today).date` (from `#lib/ui/today.svelte.ts`). It gives the date of the server until the page mounts, and then the date of the browser.
+- For the current week, the page load gives `currentWeeks: await readCurrentWeeks(store, plansDir)`. It holds each week that is the current week in some time zone: one week, or two weeks near a Monday. If Sous cannot read a week menu, `currentWeeks.error` says why, and `currentWeeks.weeks` is empty.
+- `plannedDates(data.currentWeeks.weeks, today.date, path)` (from `#lib/ui/plan.ts`) gives the days of the current week on which a recipe is planned. It compares the path of the recipe.
 
 ## Mutations
 

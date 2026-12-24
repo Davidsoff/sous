@@ -11,6 +11,7 @@ import {
 	dateDays,
 	inheritedDinnerServings,
 	moveInPlan,
+	readCurrentWeeks,
 	readWeek,
 	removeFromPlan,
 	setDinnerServings,
@@ -105,6 +106,34 @@ describe('plan service', () => {
 		]);
 		const week2 = await readWeek(store, 'Plans', '2027-W01');
 		expect(week2.previous).toBe('2026-W53');
+	});
+
+	it('reads each week that is the current week in some time zone', async () => {
+		const store = await setup({
+			'Plans/2026-W52.menu': '== Thursday ==\n\nDinner: @./Soup{}\n',
+			'Plans/2026-W53.menu': '== Monday ==\n\n@./Mains/Pasta{}\n'
+		});
+		const planned = async (now: string) => {
+			const { weeks, error } = await readCurrentWeeks(store, 'Plans', new Date(now));
+			return { error, weeks: weeks.map(({ week, days }) => [week, days.filter((day) => day.meals.length > 0).map((day) => day.date)]) };
+		};
+		const [week52, week53] = [
+			['2026-W52', ['2026-12-24']],
+			['2026-W53', ['2026-12-28']]
+		];
+		expect(await planned('2026-12-24T12:00:00Z')).toEqual({ error: null, weeks: [week52] });
+		// Monday starts first at UTC+14 and last at UTC-12.
+		expect(await planned('2026-12-27T09:59:00Z')).toEqual({ error: null, weeks: [week52] });
+		expect(await planned('2026-12-27T10:00:00Z')).toEqual({ error: null, weeks: [week52, week53] });
+		expect(await planned('2026-12-28T11:59:00Z')).toEqual({ error: null, weeks: [week52, week53] });
+		expect(await planned('2026-12-28T12:00:00Z')).toEqual({ error: null, weeks: [week53] });
+	});
+
+	it('says why it cannot read the current week', async () => {
+		const store = await setup({ Plans: 'a file, not a folder' });
+		const { weeks, error } = await readCurrentWeeks(store, 'Plans');
+		expect(weeks).toEqual([]);
+		expect(error).toMatch(/^The week menu cannot be read: ENOTDIR/v);
 	});
 
 	it('plans, moves and removes meals', async () => {
