@@ -216,9 +216,15 @@ a[data-slot='button'] {
 }
 
 /* Date and time segments show focus with web.css's primary fill; a ring and selection color would cover it. */
-:focus-visible:not([data-slot$='input-segment']) {
+:focus-visible:not([data-slot$='input-segment'], [data-slot='input-group'] > [data-slot='input']),
+[data-slot='input-group']:has(> [data-slot='input']:focus-visible) {
 	outline: 3px solid var(--ui-ring);
 	outline-offset: 2px;
+}
+
+/* web.css also gives the group a ring for the clear button, which has its own. */
+[data-slot='input-group']:has([data-slot='input-clear']:focus-visible) {
+	outline: none;
 }
 
 :not([data-slot$='input-segment'])::selection {

@@ -7,14 +7,26 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import RecipeCard from '#lib/components/RecipeCard.svelte';
-	import type { SortOrder } from '#lib/ui/search.ts';
+	import RecipeLabel from '#lib/components/RecipeLabel.svelte';
 	import { navigate } from '#lib/ui/kit.ts';
-	import { countLabel, folderOptions, isFiltered, libraryHref, parseLibraryParams, SORT_OPTIONS, withCurrent } from '#lib/ui/library.ts';
-	import { allTags, filterRecipes, searchIndex, type LibraryFilter } from '#lib/ui/search.ts';
+	import {
+		countLabel,
+		folderOptions,
+		groupByFolder,
+		isFiltered,
+		libraryHref,
+		parseLibraryParams,
+		SORT_OPTIONS,
+		withCurrent
+	} from '#lib/ui/library.ts';
+	import { plannedDates } from '#lib/ui/plan.ts';
+	import { allTags, filterRecipes, searchIndex, type LibraryFilter, type SortOrder } from '#lib/ui/search.ts';
+	import { createToday } from '#lib/ui/today.svelte.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+
+	const id = $props.id();
 
 	const initial = parseLibraryParams(page.url.searchParams);
 	let query = $state(initial.query);
@@ -25,6 +37,9 @@
 	const filter = $derived<LibraryFilter>({ query, folder: folder || null, tag: tag || null, sort: sort ?? 'title' });
 	const index = $derived(searchIndex(data.recipes));
 	const results = $derived(filterRecipes(index, filter));
+	const isGrouped = $derived(filter.sort === 'title' && data.folders.length > 0);
+	const groups = $derived(isGrouped ? groupByFolder(results) : [{ folder: '', label: '', recipes: results }]);
+	const today = createToday(() => data.today);
 	const space = ' ';
 	const hasFilter = $derived(isFiltered(filter));
 	const folders = $derived(folderOptions(data.folders, filter.folder));
@@ -67,7 +82,10 @@
 	}
 </script>
 
-<PageHeader title="Recipes" />
+<!-- The search field comes first: only an empty library shows its title. -->
+<div class={{ 'visually-hidden': data.recipes.length > 0 }}>
+	<PageHeader title="Recipes" />
+</div>
 
 {#if data.recipes.length === 0}
 	<EmptyState icon="recipes" title="No recipes yet" description="Write your first recipe in Cooklang, or import one from a website.">
@@ -95,7 +113,7 @@
 					bind:value={query}
 					onValueChange={(value) => show({ ...filter, query: value }, true)}
 				/>
-				<InputClear aria-label="Clear search" />
+				<InputClear aria-label="Clear search"><Icon name="close" /></InputClear>
 			</InputGroup>
 		</Field>
 
@@ -166,11 +184,19 @@
 	</div>
 
 	{#if results.length > 0}
-		<ul class="grid">
-			{#each results as recipe (recipe.path)}
-				<li><RecipeCard {recipe} /></li>
-			{/each}
-		</ul>
+		{#if data.currentWeeks.error}
+			<p class="plan-error">{data.currentWeeks.error}</p>
+		{/if}
+		{#each groups as group, groupIndex (group.folder)}
+			<section class={{ folder: group.label }} aria-labelledby={group.label ? `${id}-${String(groupIndex)}` : undefined}>
+				{#if group.label}<h2 id="{id}-{groupIndex}">{group.label}</h2>{/if}
+				<ul class="wall">
+					{#each group.recipes as recipe (recipe.path)}
+						<li><RecipeLabel {recipe} planned={plannedDates(data.currentWeeks.weeks, today.date, recipe.path)} /></li>
+					{/each}
+				</ul>
+			</section>
+		{/each}
 	{:else}
 		<EmptyState icon="search" title="No recipes match" description="Try other words, or clear the filters to see all your recipes.">
 			<Button onclick={clearFilters}>Clear filters</Button>
@@ -181,20 +207,42 @@
 <style>
 	.filters {
 		display: grid;
-		grid-template-columns: minmax(0, 2fr) repeat(auto-fit, minmax(10rem, 1fr));
-		gap: 0.75rem 1rem;
+		grid-template-columns: repeat(3, minmax(0, 14rem)) minmax(0, 1fr);
+		gap: 1rem;
 		align-items: end;
 	}
 
+	.filters :global(.search) {
+		grid-column: 1 / -1;
+	}
+
 	.filters :global(.search [data-slot='input-group']) {
+		gap: 0.5rem;
 		width: 100%;
+		height: auto;
+		padding-inline: 0.75rem;
+	}
+
+	.filters :global(.search [data-slot='input']) {
+		min-width: 0;
+		padding-block: 0.375rem 0.5rem;
+		font-family: var(--sous-font-display);
+		font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem);
+		font-stretch: var(--sous-title-width);
+		font-weight: 700;
+		line-height: 1.1;
 	}
 
 	.filters :global(.search [data-slot='input-group'] > svg) {
 		flex-shrink: 0;
-		width: 1.125rem;
-		height: 1.125rem;
+		width: clamp(1.5rem, 1.2rem + 1.2vw, 2.25rem);
+		height: auto;
 		color: var(--ui-muted-foreground);
+	}
+
+	.filters :global(.search [data-slot='input-clear']) {
+		width: 2.25rem;
+		height: 2.25rem;
 	}
 
 	.parent {
@@ -213,25 +261,55 @@
 
 	.count {
 		color: var(--ui-muted-foreground);
-		font-size: 0.9375rem;
 	}
 
-	.grid {
+	.plan-error {
+		margin-bottom: 1rem;
+		color: var(--ui-destructive);
+	}
+
+	.folder {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+		grid-template-columns: 8rem minmax(0, 1fr);
 		gap: 1rem;
+		padding: 1.125rem 0 1.375rem;
+		border-top: 1px solid var(--ui-border);
+	}
+
+	/* On the line of the first row of names. */
+	.folder h2 {
+		padding-top: 0.75rem;
+		text-wrap: wrap;
+	}
+
+	.wall {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.625rem;
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 
+	.wall li {
+		max-width: 100%;
+	}
+
+	@media (width <= 48rem) {
+		.folder {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0.5rem;
+		}
+
+		.folder h2 {
+			padding-top: 0;
+		}
+	}
+
 	@media (width <= 40rem) {
 		.filters {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-
-		.filters :global(.search) {
-			grid-column: 1 / -1;
+			gap: 0.75rem;
 		}
 	}
 </style>
