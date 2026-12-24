@@ -106,6 +106,7 @@ test('an agent can read a day, cook or open a planned recipe, and move an entry 
 	const region = screen.getByRole('region', { name: 'Saturday 5 Dec Today' });
 	const day = within(region);
 	expect(region.getAttribute('aria-current')).toBe('date');
+	expect(region.dataset['day']).toBe('Sat');
 	expect(day.queryByText('Nothing planned')).toBeNull();
 	expect(day.getByText('Recipe not found').querySelector('svg')).toBeTruthy();
 
@@ -131,6 +132,7 @@ test('an agent can open the add dish dialog of an empty day that is not today', 
 	show({ ...saturday, meals: [], dinner: { servings: 3, changed: false } }, false);
 	const day = screen.getByRole('region', { name: 'Saturday 5 Dec' });
 	expect(day.hasAttribute('aria-current')).toBe(false);
+	expect(day.dataset['day']).toBe('Sat');
 	expect(within(day).getByText('Nothing planned')).toBeTruthy();
 	expect(entries().map((entry) => entry.label)).toEqual(['Change dinner on Saturday', 'Add dish on Saturday']);
 
