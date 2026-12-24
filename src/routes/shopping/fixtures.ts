@@ -62,6 +62,8 @@ export function pageData(view: ShoppingView = shoppingView()) {
 		user: { name: 'Ada Lovelace', email: 'ada@example.com' },
 		aiEnabled: false,
 		sync: { remote: true, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
+		currentWeeks: { weeks: [], error: null },
+		today: '2026-12-24',
 		view,
 		aisles: ['Produce', 'Dairy', 'Bakery'],
 		servings: new Map([['Mains/Stew', 4]])

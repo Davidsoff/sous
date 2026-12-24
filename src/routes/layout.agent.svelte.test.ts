@@ -17,14 +17,17 @@ test('an agent can read the app shell around the page and go to another section'
 	const data = {
 		user: { name: 'Ada Lovelace', email: 'ada@example.com' },
 		aiEnabled: false,
-		sync: { remote: true, lastSync: null, lastError: 'Push failed', pendingChanges: 0, syncing: false }
+		sync: { remote: true, lastSync: null, lastError: 'Push failed', pendingChanges: 0, syncing: false },
+		today: '2026-12-24',
+		currentWeeks: { weeks: [], error: 'The week menu cannot be read: EISDIR' }
 	};
 	render(Layout, { data, params: {}, children });
 
 	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more');
 	for (const entry of entries) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
 	const labels = entries.map((entry) => entry.label);
-	for (const label of ['Recipes', 'Plan', 'Shopping', 'Pantry', 'New recipe']) expect(labels).toContain(label);
+	for (const label of ['Recipes', 'Plan', 'Shopping', 'Pantry', 'New recipe', 'The week menu cannot be read: EISDIR'])
+		expect(labels).toContain(label);
 
 	expect(screen.getByRole('main').textContent).toContain('Page content');
 	expect(screen.getByRole('link', { name: 'Shopping' }).getAttribute('aria-current')).toBe('page');

@@ -8,6 +8,8 @@ export function pageData(overrides: Partial<Data> = {}): Data {
 		user: { name: 'Ada Lovelace', email: 'ada@example.com' },
 		aiEnabled: true,
 		sync: { remote: true, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
+		currentWeeks: { weeks: [], error: null },
+		today: '2026-12-24',
 		sharedUrl: null,
 		origin: 'https://sous.example',
 		...overrides

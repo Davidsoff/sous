@@ -129,11 +129,15 @@ describe('plan service', () => {
 		expect(await planned('2026-12-28T12:00:00Z')).toEqual({ error: null, weeks: [week53] });
 	});
 
-	it('says why it cannot read the current week', async () => {
-		const store = await setup({ Plans: 'a file, not a folder' });
-		const { weeks, error } = await readCurrentWeeks(store, 'Plans');
+	it.each([
+		['the Plans folder', { Plans: 'a file, not a folder' }, 'ENOTDIR'],
+		// Sous finds a folder with the name of the week file, and it cannot read that.
+		['the week file', { 'Plans/2026-W52.menu/note.txt': 'a folder, not a file' }, 'EISDIR']
+	])('says why it cannot read the current week: %s', async (_case, files, code) => {
+		const store = await setup(files);
+		const { weeks, error } = await readCurrentWeeks(store, 'Plans', new Date('2026-12-24T12:00:00Z'));
 		expect(weeks).toEqual([]);
-		expect(error).toMatch(/^The week menu cannot be read: ENOTDIR/v);
+		expect(error).toContain(`The week menu cannot be read: ${code}`);
 	});
 
 	it('plans, moves and removes meals', async () => {
