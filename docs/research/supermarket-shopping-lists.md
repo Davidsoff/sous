@@ -10,7 +10,7 @@ Date of the research: 2026-12-24. This document gives facts and constraints. It 
 ## Short answer
 
 - **No supermarket has a public API for this.** No source that we found names a developer portal at AH, Picnic or Jumbo.
-- **AH and Jumbo have a web link that adds products.** The Jumbo link fills the basket. The AH link probably does the same, but the sources conflict. The links are undocumented. They need product ids, so an item such as "Onions, 3" needs a product match first. The Jumbo link has little evidence.
+- **AH and Jumbo have a web link that adds products.** Both fill the basket. The links are undocumented. They need product ids, so an item such as "Onions, 3" needs a product match first. The Jumbo link has little evidence.
 - **Picnic has no such link.** It sells only through its app.
 - **All three have unofficial clients.** Each has evidence of use in November or December 2026. The clients act as the supermarket's own app, with the login of a household member.
 - **Only AH and Jumbo accept free text through that route.** Both have a shopping list with free-text items. Picnic clients fill only the cart, with product ids.
@@ -66,7 +66,7 @@ Format: `https://www.ah.nl/mijnlijst/add-multiple?p=<product id>:<quantity>&p=<p
 
 - **Who opens it:** the user's browser, with the user's own AH login. The app holds no AH secret. One client says that a [logged-in browser session must open the link](https://github.com/LoyVanBeek/groceries-assistant/blob/master/src/groceries_assistant/ah/deeplink.py).
 - **Input:** product ids and whole packs only. No free text and no units. The id is the number in the product URL (`wi58169` gives `58169`).
-- **Destination:** probably the basket, but the sources conflict. No source tested it.
+- **Destination:** the basket. A household member tested one link with one product on a phone on 2026-12-24, and the product arrived in the basket. The earlier sources conflict:
   - For the basket: [one client](https://github.com/LuukLoohuis/grosync/blob/main/src/services/ahApi.ts) says that the products arrive there after login. The page title in an archived copy is "Je winkelmandje" (your basket) (secondary: [study of 2026-10-12](https://github.com/beninhos/weekmenu-docker/blob/main/docs/superpowers/specs/2026-10-12-winkelmodules-onderzoek.md)).
   - For the shopping list: [another client](https://github.com/LoyVanBeek/groceries-assistant/blob/master/src/groceries_assistant/ah/deeplink.py) says that the link adds to the list. The path `mijnlijst` means "my list".
   - The study itself names the destination as an open question.
@@ -227,7 +227,7 @@ The first release of `aiojumbo` was one week before this research. Its long-term
 
 ### Product data without a supermarket API
 
-[Checkjebon](https://github.com/supermarkt/checkjebon) publishes one JSON file each day, under the MIT licence. It has the name, link or id, price and pack size of about 16,000 AH and 17,000 Jumbo products. It has no Picnic data in the [description that we read](https://github.com/LuukLoohuis/grosync/blob/main/docs/supermarkt-koppeling.md) (secondary, October 2026).
+[Checkjebon](https://github.com/supermarkt/checkjebon) publishes one JSON file each day, under the MIT licence. It has the name, link or id, price and pack size of each product. The [data file](https://github.com/supermarkt/checkjebon/blob/main/data/supermarkets.json) of 2026-12-24 has 16,173 AH and 15,443 Jumbo products and no Picnic products, although the README names Picnic. The link of an AH product starts with its id (`wi58169`). The file is about 10 MB.
 
 ## What a web page alone can do
 
@@ -237,7 +237,7 @@ The first release of `aiojumbo` was one week before this research. Its long-term
 | Copy (`clipboard.writeText`) | It copies text. It needs [HTTPS](https://github.com/mdn/content/blob/main/files/en-us/web/api/clipboard/writetext/index.md) and a user action. Chrome, Firefox and Safari [support it](https://github.com/mdn/browser-compat-data/blob/main/api/Clipboard.json).                                                                                                                                                                                   |
 | Open a link                  | It can open the AH and Jumbo links above. On a phone, the supermarket's app can take over the link.                                                                                                                                                                                                                                                                                                                                                |
 
-- Share and copy are useful only if the supermarket's app accepts the text. We found no proof that the AH, Picnic or Jumbo app accepts a pasted or shared list of several items.
+- Share and copy are useful only if the supermarket's app accepts the text. In a test of 2026-12-24, a household member pasted a list of three lines into the apps. No app made separate items from it.
 - A page cannot receive the `appie://` or `jumbo://` login address (inference from the clients, which all use a workaround).
 
 ## Constraints from Sous
@@ -260,14 +260,12 @@ The source is the [study of 2026-11-08](https://github.com/helmerzNL/MealieShopp
 
 ## Not verified
 
-| Unknown                                                                              | What settles it                                                                                        |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| Do the AH and Jumbo links work today, on a computer, an iPhone and an Android phone? | Open one link with two products, with a real account, on each device.                                  |
-| Does the AH link add to the basket, to the shopping list, or to both?                | Look at both in the app after the same test.                                                           |
-| How many products does each link accept?                                             | Open a link with 30 products and count them.                                                           |
-| Do the apps accept shared or pasted text with several lines?                         | Share and paste a list of three items into each app.                                                   |
-| Does the network of the Sous server get blocks?                                      | Know if the server uses a home or a datacenter address. Then a test with one account and few requests. |
-| Is the AH check-off reliable in both directions?                                     | Check off an item in the app, then read the list with a client.                                        |
-| Can a private app join the AH partner programme or FIU?                              | Ask AH (`partnerprogramma@ah.nl`) and FIU.                                                             |
-| What do the full current terms say?                                                  | Read the terms of all three in a browser.                                                              |
-| How long does a Picnic session key stay valid?                                       | A test with a real account over some weeks.                                                            |
+| Unknown                                                                         | What settles it                                                                                        |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Do the AH and Jumbo links work on each device? One AH link worked on one phone. | Open one link with two products, with a real account, on each device.                                  |
+| How many products does each link accept?                                        | Open a link with 30 products and count them.                                                           |
+| Does the network of the Sous server get blocks?                                 | Know if the server uses a home or a datacenter address. Then a test with one account and few requests. |
+| Is the AH check-off reliable in both directions?                                | Check off an item in the app, then read the list with a client.                                        |
+| Can a private app join the AH partner programme or FIU?                         | Ask AH (`partnerprogramma@ah.nl`) and FIU.                                                             |
+| What do the full current terms say?                                             | Read the terms of all three in a browser.                                                              |
+| How long does a Picnic session key stay valid?                                  | A test with a real account over some weeks.                                                            |
