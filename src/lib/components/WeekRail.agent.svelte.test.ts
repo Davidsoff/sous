@@ -82,7 +82,10 @@ test('an agent can read the week, open a dish and start to cook', async () => {
 	expect(labels()).toContain('Cook for 3: Spaghetti');
 
 	await view.rerender({ currentWeeks: { weeks: [], error: 'The week menu cannot be read: EISDIR' } });
-	expect(labels()).toEqual(['The week menu cannot be read: EISDIR']);
+	expect(screen.getByRole('note', { name: 'Couldn’t read this week’s plan' }).textContent).toContain(
+		'The week menu cannot be read: EISDIR'
+	);
+	expect(labels()).toEqual([]);
 
 	await view.rerender({ currentWeeks: { weeks: [], error: null } });
 	expect(screen.queryByRole('complementary')).toBeNull();

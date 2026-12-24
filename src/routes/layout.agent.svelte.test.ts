@@ -26,11 +26,11 @@ test('an agent can read the app shell around the page and go to another section'
 	const entries = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more');
 	for (const entry of entries) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
 	const labels = entries.map((entry) => entry.label);
-	for (const label of ['Recipes', 'Plan', 'Shopping', 'Pantry', 'New recipe', 'The week menu cannot be read: EISDIR'])
-		expect(labels).toContain(label);
+	for (const label of ['Recipes', 'Plan', 'Shopping', 'Pantry', 'New recipe']) expect(labels).toContain(label);
 
 	expect(screen.getByRole('main').textContent).toContain('Page content');
 	expect(screen.getByRole('link', { name: 'Shopping' }).getAttribute('aria-current')).toBe('page');
+	expect(screen.getByText('The week menu cannot be read: EISDIR')).toBeTruthy();
 	expect(screen.getByText('Ada Lovelace')).toBeTruthy();
 	expect(screen.getByTitle('Push failed').getAttribute('href')).toBe('/settings');
 	expect(document.head.querySelector('link[rel="icon"]')?.getAttribute('href')).toBe(favicon);

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Button } from '@ui-sdk/svelte/button';
-	import AgentText from './AgentText.svelte';
+	import Notice from './Notice.svelte';
 	import RecipeImage from './RecipeImage.svelte';
 	import { weekdayName } from '../cooklang/calendar';
 	import { longDay, planUrl, shortDay } from '../ui/plan';
@@ -77,8 +77,8 @@
 					</li>
 				{/each}
 			</ol>
-		{:else}
-			<p class="error"><AgentText>{currentWeeks.error}</AgentText></p>
+		{:else if currentWeeks.error}
+			<Notice role="note" tone="error" title="Couldn’t read this week’s plan" messages={[currentWeeks.error]} />
 		{/if}
 	</aside>
 {/if}
@@ -210,11 +210,6 @@
 	.dish:focus-visible,
 	.cook:focus-visible {
 		outline-color: var(--sous-label-text);
-	}
-
-	.error {
-		color: var(--ui-destructive);
-		overflow-wrap: anywhere;
 	}
 
 	@media (width > 68rem) {
