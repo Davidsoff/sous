@@ -78,7 +78,7 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
 
 - **Colors**: a color always means a day of the week ([ADR 0014](adr/0014-a-color-always-means-a-day.md)).
   - Use a day color only for the day that it stands for, and always show the short name of the day with it.
-  - `src/app.css` is the one source of the color of a day. Set `data-day={shortDay(date)}` (from `src/lib/ui/plan.ts`) on an element. Then use `--sous-day` for the fill and `--sous-day-text` for the text on it, in that element and in the elements in it. In print, both are black on white. `DayLabel` does this.
+  - `src/app.css` is the one source of the color of a day. Set `data-day={shortDay(date)}` (from `src/lib/ui/plan.ts`) on an element. Then use `--sous-day` for the fill and `--sous-day-text` for the text on it, in that element and in the elements in it. In print, both are black on white. `DayLabel` and `PlanDay` do this.
   - Use `--ui-destructive` for the text and the edge of an error, never as a fill.
   - Use the text color for the main button, the current nav item, the progress bar and the focus ring. `--ui-primary` and `--ui-ring` hold it.
 - **Shape**: do not use shadows, gradients or uppercase labels. `--ui-shadow` is a thin edge that separates a popup from the page.

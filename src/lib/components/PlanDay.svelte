@@ -14,7 +14,7 @@
 	import { inBackground } from '../ui/background';
 	import { cookUrl } from '../ui/links';
 	import { mutate } from '../ui/mutate';
-	import { entryAmount, entryServings, mealHeading, removeBody, shortDate, type PlanRecipe } from '../ui/plan';
+	import { entryAmount, entryServings, mealHeading, removeBody, shortDate, shortDay, type PlanRecipe } from '../ui/plan';
 
 	interface Props {
 		week: string;
@@ -50,11 +50,11 @@
 	}
 </script>
 
-<section class="day" aria-labelledby="day-{day.date}" aria-current={today ? 'date' : undefined} data-today={today || undefined}>
+<section class="day" aria-labelledby="day-{day.date}" aria-current={today ? 'date' : undefined} data-day={shortDay(day.date)}>
 	<h2 id="day-{day.date}">
 		<span class="name">{day.name}</span>
 		<span class="date">{shortDate(day.date)}</span>
-		{#if today}<span class="badge">Today</span>{/if}
+		{#if today}<span class="today">Today</span>{/if}
 	</h2>
 
 	<DayDinner {week} {day} {weekServings} />
@@ -146,41 +146,38 @@
 		gap: 0.75rem;
 		min-width: 0;
 		padding: 0.875rem;
-		border: 1px solid var(--ui-border);
-		border-radius: calc(var(--ui-radius) * 1.5);
+		border-radius: var(--sous-radius-label) var(--sous-radius-label) var(--sous-radius-panel) var(--sous-radius-panel);
 		background: var(--sous-surface);
 		container-type: inline-size;
 	}
 
-	.day[data-today] {
-		border-color: var(--ui-primary);
-		box-shadow: inset 0 0 0 1px var(--ui-primary);
+	.day[aria-current='date'] {
+		outline: 3px solid var(--sous-day);
 	}
 
+	/* The name has a line of its own, so that each header has the same height, with or without "Today". */
 	h2 {
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: auto 1fr;
 		align-items: baseline;
-		gap: 0.25rem 0.5rem;
-		font-size: 1.125rem;
+		column-gap: 0.5rem;
+		margin: -0.875rem -0.875rem 0;
+		padding: 0.5rem 0.875rem;
+		border-radius: var(--sous-radius-label);
+		background: var(--sous-day);
+		color: var(--sous-day-text);
+		font-size: 1rem;
+		line-height: 1.2;
 	}
 
-	.date {
-		color: var(--ui-muted-foreground);
-		font-family: var(--ui-font-sans);
-		font-size: 0.875rem;
-		font-weight: 400;
+	.name {
+		grid-column: 1 / -1;
+		font-size: 1.3125rem;
+		font-weight: 800;
 	}
 
-	.badge {
-		padding: 0 0.5rem;
-		border-radius: 999px;
-		background: var(--ui-primary);
-		color: var(--ui-primary-foreground);
-		font-family: var(--ui-font-sans);
-		font-size: 0.75rem;
-		font-weight: 600;
-		line-height: 1.5rem;
+	.today {
+		justify-self: end;
 	}
 
 	.empty {
@@ -195,14 +192,12 @@
 
 	h3 {
 		color: var(--ui-muted-foreground);
-		font-size: 0.75rem;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
+		font-size: 0.9375rem;
 	}
 
 	ul {
 		display: grid;
-		gap: 0.375rem;
+		gap: 0.75rem;
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -210,7 +205,7 @@
 
 	.entry {
 		display: flex;
-		align-items: center;
+		align-items: start;
 		gap: 0.5rem;
 		min-width: 0;
 	}
@@ -235,12 +230,12 @@
 		border-radius: 0;
 		background: none;
 		color: var(--ui-primary);
-		font: inherit;
 		white-space: normal;
 		text-align: start;
 		user-select: auto;
 		text-decoration: underline;
 		text-decoration-color: color-mix(in oklab, currentcolor 45%, transparent);
+		text-decoration-thickness: 1px;
 		text-underline-offset: 0.2em;
 	}
 
@@ -250,7 +245,11 @@
 
 	.title {
 		overflow-wrap: anywhere;
-		font-weight: 600;
+		font-family: var(--sous-font-display);
+		font-size: 1.25rem;
+		font-stretch: var(--sous-heading-width);
+		font-weight: var(--sous-heading-weight);
+		line-height: 1.1;
 	}
 
 	.amount {
@@ -258,8 +257,19 @@
 		font-size: 0.8125rem;
 	}
 
+	/* The button is as high as the first line of the title, and its icon ends at the edge of the column. */
 	:global(.entry-actions) {
 		flex: none;
+		width: 1.75rem;
+		height: 1.5rem;
+		margin-inline-end: -0.375rem;
+		padding: 0;
+		border-color: transparent;
+		background: none;
+	}
+
+	:global(.entry-actions:hover) {
+		background: var(--ui-muted);
 	}
 
 	:global(.entry-actions svg) {
@@ -267,28 +277,49 @@
 		height: 1.125rem;
 	}
 
-	/* The seven-column week leaves too little room beside a photo and a menu. */
+	/* A finger needs 44px. The negative margin keeps the icon next to the first line of the title. */
+	@media (pointer: coarse) {
+		:global(.entry-actions) {
+			width: 2.75rem;
+			height: 2.75rem;
+			margin-block-start: -0.625rem;
+			margin-inline-end: -0.875rem;
+		}
+	}
+
+	/* The seven-column week leaves too little room beside a photo. */
 	@container (max-width: 11rem) {
 		.thumb {
 			display: none;
 		}
 
 		.entry {
-			flex-wrap: wrap;
+			gap: 0.25rem;
+		}
+	}
+
+	@container (min-width: 15rem) {
+		h2 {
+			grid-template-columns: auto auto 1fr;
 		}
 
-		.text {
-			flex-basis: 100%;
-		}
-
-		:global(.entry-actions) {
-			margin-inline-start: auto;
+		.name {
+			grid-column: auto;
 		}
 	}
 
 	@media print {
 		.day {
+			border: 1px solid currentcolor;
 			break-inside: avoid;
+		}
+
+		.day[aria-current='date'] {
+			outline-color: currentcolor;
+		}
+
+		h2 {
+			border-bottom: 1px solid currentcolor;
 		}
 
 		.link {
