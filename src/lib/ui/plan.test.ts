@@ -5,6 +5,7 @@ import {
 	chosenLabel,
 	currentWeek,
 	CUSTOM_LABEL,
+	dayText,
 	dinnerServingsBody,
 	dinnerText,
 	entryAmount,
@@ -12,21 +13,28 @@ import {
 	isPlanWeek,
 	labelChoice,
 	localIsoDate,
+	longDay,
 	mealHeading,
 	mealLabels,
 	moveBody,
 	plannedCount,
+	plannedDates,
 	planUrl,
 	recipeOptions,
 	recipeMatches,
 	removeBody,
 	shortDate,
+	shortDay,
 	weekRange,
 	type PlanRecipe
 } from './plan';
 
 function recipe(path: string, title: string, extra: Partial<PlanRecipe> = {}): PlanRecipe {
 	return { path, title, folder: '', image: null, servings: null, tags: [], ingredients: [], ...extra };
+}
+
+function planned(...paths: (string | null)[]) {
+	return { meals: [{ entries: [] }, { entries: paths.map((path) => ({ path })) }] };
 }
 
 describe('dates and weeks', () => {
@@ -43,6 +51,13 @@ describe('dates and weeks', () => {
 		expect(planUrl('2026-W49')).toBe('/plan/2026-W49');
 		expect(shortDate('2026-12-04')).toBe('4 Dec');
 		expect(shortDate('2026-01-31')).toBe('31 Jan');
+		expect(shortDay('2026-12-24')).toBe('Thu');
+		expect([dayText('2026-12-24', 'day'), dayText('2026-12-24', 'date'), dayText('2026-12-24', 'month')]).toEqual([
+			'Thu',
+			'Thu 24',
+			'Thu 24 Dec'
+		]);
+		expect(longDay('2026-12-24')).toBe('Thursday 24 December');
 		expect(weekRange('2026-W50')).toBe('7–13 Dec 2026');
 		expect(weekRange('2026-W49')).toBe('30 Nov – 6 Dec 2026');
 		expect(weekRange('2026-W53')).toBe('28 Dec 2026 – 3 Jan 2027');
@@ -189,6 +204,29 @@ describe('request bodies', () => {
 	it('counts planned entries', () => {
 		expect(plannedCount([])).toBe(0);
 		expect(plannedCount([{ meals: [{ entries: [1, 2] }, { entries: [] }] }, { meals: [{ entries: [3] }] }])).toBe(3);
+	});
+});
+
+describe('planned dates', () => {
+	const weeks = [
+		{
+			week: '2026-W52',
+			days: [
+				{ date: '2026-12-21', ...planned('Mains/Potato Gratin') },
+				{ date: '2026-12-22', ...planned('Sides/Potato Gratin', null) },
+				{ date: '2026-12-24', ...planned(null, 'Mains/Potato Gratin') }
+			]
+		},
+		{ week: '2026-W53', days: [{ date: '2026-12-28', ...planned('Mains/Potato Gratin') }] }
+	];
+
+	it.each([
+		['2026-12-27', 'Mains/Potato Gratin', ['2026-12-21', '2026-12-24']],
+		['2026-12-27', 'Sides/Potato Gratin', ['2026-12-22']],
+		['2026-12-28', 'Mains/Potato Gratin', ['2026-12-28']],
+		['2027-01-04', 'Mains/Potato Gratin', []]
+	])('on %s, gives the days of the current week on which %s is planned', (today, path, dates) => {
+		expect(plannedDates(weeks, today, path)).toEqual(dates);
 	});
 });
 

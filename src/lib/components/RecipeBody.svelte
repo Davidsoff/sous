@@ -116,30 +116,24 @@
 	}
 
 	.ingredients {
-		padding: 1rem 1.25rem;
-		border: 1px solid var(--ui-border);
-		border-radius: calc(var(--ui-radius) * 2);
+		padding: 1.25rem 1.375rem;
+		border-radius: var(--sous-radius-panel);
 		background: var(--sous-surface);
 	}
 
-	.cookware-list {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.375rem;
+	.cookware-list li {
+		display: inline;
 	}
 
-	.cookware-list li {
-		padding: 0.125rem 0.625rem;
-		border-radius: 999px;
-		background: var(--ui-muted);
-		font-size: 0.875rem;
+	.cookware-list li:not(:last-child)::after {
+		content: ', ';
 	}
 
 	.ingredient-list li {
 		display: grid;
 		grid-template-columns: minmax(4.5rem, auto) 1fr;
 		gap: 0.75rem;
-		padding: 0.375rem 0;
+		padding: 0.5rem 0;
 		border-bottom: 1px solid var(--ui-border);
 	}
 
@@ -148,7 +142,6 @@
 	}
 
 	.amount {
-		color: var(--ui-primary);
 		font-weight: 700;
 		font-variant-numeric: tabular-nums;
 	}
@@ -182,9 +175,9 @@
 
 	.step {
 		display: grid;
-		grid-template-columns: 2rem 1fr;
+		grid-template-columns: 2.5rem minmax(0, 60ch);
 		gap: 0.25rem 0.75rem;
-		padding: 0.75rem 0;
+		padding: 0.875rem 0;
 	}
 
 	.note {
@@ -197,18 +190,16 @@
 	}
 
 	.number {
-		display: grid;
-		place-items: center;
-		width: 2rem;
-		height: 2rem;
-		border-radius: 50%;
-		background: var(--ui-primary);
-		color: var(--ui-primary-foreground);
-		font-weight: 700;
+		font-family: var(--sous-font-display);
+		font-size: 2.25rem;
+		font-stretch: var(--sous-title-width);
+		font-weight: var(--sous-title-weight);
+		line-height: 0.8;
 	}
 
 	.text {
-		line-height: 1.65;
+		font-size: 1.125rem;
+		line-height: 1.55;
 	}
 
 	.empty {
@@ -222,14 +213,16 @@
 		}
 
 		.ingredients {
-			border: 0;
 			padding: 0;
 		}
 
 		.number {
-			background: none;
-			color: inherit;
-			border: 1px solid currentcolor;
+			font-size: 1.5rem;
+			line-height: 1;
+		}
+
+		.text {
+			font-size: inherit;
 		}
 	}
 </style>
