@@ -73,12 +73,10 @@ describe('week plan page', () => {
 
 		const other = within(screen.getByRole('region', { name: 'Other days in this plan' }));
 		const days = other.getAllByRole('listitem').map((day) => day.textContent.replaceAll(/\s+/gv, ' ').trim());
-		expect(days).toEqual([
-			'Feast day 24 Dec Meal: Tomato soup (4 servings) , Gone (recipe not found), Bread',
-			'No day given Brunch: Bread'
-		]);
+		expect(days).toEqual(['Feast day 24 Dec Meal: Tomato soup (4 servings) , Gone Recipe not found, Bread', 'No day given Brunch: Bread']);
 		expect(other.getByRole('link', { name: 'Tomato soup' }).getAttribute('href')).toBe('/recipes/Soup');
 		expect(other.getAllByRole('link')).toHaveLength(2);
+		expect(other.getByText('Recipe not found').querySelector('svg')).toBeTruthy();
 	});
 	it('links back to this week from another week, and has nothing to shop for in an empty week', () => {
 		show(weekView({ week: '2026-W51', exists: false, days: weekView().days.map((day) => ({ ...day, meals: [] })), other: [] }));

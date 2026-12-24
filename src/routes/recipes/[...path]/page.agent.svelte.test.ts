@@ -172,5 +172,6 @@ test('an agent reads each day of the current week on which the recipe is planned
 
 	await view.rerender({ data: { ...data, currentWeeks: { weeks: [], error: 'The week menu cannot be read: EACCES' } } });
 	expect(textLabels()).toEqual([]);
-	expect(screen.getByText('The week menu cannot be read: EACCES')).toBeTruthy();
+	const problem = screen.getByRole('note', { name: 'Couldn’t read this week’s plan' });
+	expect(problem.textContent).toContain('The week menu cannot be read: EACCES');
 });
