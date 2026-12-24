@@ -38,7 +38,7 @@ export function isFiltered(filter: LibraryFilter): boolean {
 	return filter.query.trim() !== '' || filter.folder !== null || filter.tag !== null;
 }
 
-export function folderLabel(path: string): string {
+function folderLabel(path: string): string {
 	return path.replaceAll('/', ' / ');
 }
 
@@ -67,8 +67,16 @@ export function countLabel(shown: number, total: number): string {
 	return shown === total ? `${String(total)} ${noun}` : `${String(shown)} of ${String(total)} ${noun}`;
 }
 
-export function cardTags(tags: string[], max = 3): { shown: string[]; more: number } {
-	return { shown: tags.slice(0, max), more: Math.max(0, tags.length - max) };
+export interface FolderGroup<T> {
+	folder: string;
+	label: string;
+	recipes: T[];
+}
+
+export function groupByFolder<T extends { folder: string }>(recipes: T[]): FolderGroup<T>[] {
+	return [...Map.groupBy(recipes, ({ folder }) => folder)]
+		.toSorted(([a], [b]) => a.localeCompare(b))
+		.map(([folder, list]) => ({ folder, label: folderLabel(folder) || 'Top folder', recipes: list }));
 }
 
 export { parseLibraryParameters as parseLibraryParams };

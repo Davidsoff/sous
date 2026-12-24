@@ -52,12 +52,14 @@ function pageData(overrides: Partial<PageProps['data']> = {}): PageProps['data']
 		sync: { remote: true, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
 		recipes,
 		folders: ['Mains', 'Mains/Pasta', 'Soups'],
+		currentWeeks: { weeks: [], error: null },
+		today: '2026-12-24',
 		...overrides
 	};
 }
 
 function shownTitles() {
-	return screen.queryAllByRole('article').map((card) => within(card).getByRole('heading', { level: 2 }).textContent.trim());
+	return screen.queryAllByRole('listitem').map((item) => within(item).getByRole('link').textContent);
 }
 
 async function choose(label: string, option: string) {
@@ -121,6 +123,8 @@ describe('recipe library', () => {
 		render(Page, { data: pageData({ recipes: [recipe('Toast')], folders: [] }), params: {}, form: undefined });
 		expect(screen.queryByRole('combobox', { name: 'Folder' })).toBeNull();
 		expect(screen.queryByRole('combobox', { name: 'Tag' })).toBeNull();
+		expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+		expect(shownTitles()).toEqual(['Toast']);
 		expect(screen.getByRole('combobox', { name: 'Sort by' })).toBeTruthy();
 		expect(screen.getByText('1 recipe')).toBeTruthy();
 	});

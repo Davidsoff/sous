@@ -15,7 +15,7 @@ memory, not from the Crouton documentation. Thus, it is not an accurate descript
 ## Features
 
 - **Recipe library**: Search by title, ingredient or tag. Filter by folder. Sort the list. A folder
-  is a directory in the recipe repository.
+  is a directory in the recipe repository. A recipe that you planned for this week shows its days.
 - **Recipe page**: Scale the servings up or down. Show amounts in the original, metric or imperial
   units (each browser keeps its own default). Copy the Cooklang source. Add the ingredients to the
   shopping list. Delete the recipe. The page shows the parser warnings.
