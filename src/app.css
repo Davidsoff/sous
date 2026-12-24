@@ -29,7 +29,7 @@
 	--sous-surface: #fff;
 	--sous-accent-soft: var(--ui-muted);
 	--sous-success: var(--ui-muted-foreground);
-	--sous-warning: var(--ui-muted-foreground);
+	--sous-warning: var(--ui-foreground);
 	--sous-font-display: 'Archivo Variable', 'Arial Narrow', arial, sans-serif;
 	--sous-title-width: 70%;
 	--sous-title-weight: 800;
@@ -213,6 +213,11 @@ a[data-slot='button'] {
 [data-slot][data-variant='destructive']:hover:not([data-disabled]) {
 	text-decoration: underline;
 	text-underline-offset: 0.2em;
+}
+
+/* A long name wraps in the list, so that the list keeps the width of its field and stays on the screen. */
+[data-slot='combobox-content'] {
+	max-width: max(var(--anchor-width), 10rem);
 }
 
 /* Date and time segments show focus with web.css's primary fill; a ring and selection color would cover it. */

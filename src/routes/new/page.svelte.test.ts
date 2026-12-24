@@ -67,7 +67,7 @@ describe('new recipe page', () => {
 			expect(source().value).toBe('---\ntitle: Tea\n---\n\nBrew @tea{1%bag}.');
 		});
 		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe('Tea');
-		expect(screen.getByRole('note', { name: 'Import warnings' }).textContent).toContain('No servings found');
+		expect(screen.getByRole('note', { name: 'Check these parts of the imported recipe' }).textContent).toContain('No servings found');
 		await user.type(screen.getByRole('combobox', { name: 'Folder' }), 'Drinks');
 		await user.click(screen.getByRole('button', { name: 'Save recipe' }));
 		await waitFor(() => {

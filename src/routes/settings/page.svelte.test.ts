@@ -42,7 +42,7 @@ describe('aisles', () => {
 		);
 		refreshTo(show(), { aisles: saved.aisles });
 		await userEvent.setup().click(screen.getByRole('button', { name: 'Save aisles' }));
-		const notice = await screen.findByRole('status', { name: 'Problems in the aisle list' });
+		const notice = await screen.findByRole('status', { name: 'Some lines in the saved aisle list don’t work as intended' });
 		const items = within(notice)
 			.getAllByRole('listitem')
 			.map((li) => li.textContent);
@@ -99,7 +99,8 @@ describe('household', () => {
 	it('shows why the settings file cannot be read', () => {
 		const error = 'config/sous.toml cannot be read, so pantry subtraction is off: pantry_subtraction is "hide"';
 		show(pageData({ household: { settings: { pantrySubtraction: 'show' }, error } }));
-		expect(screen.getByRole('status', { name: 'Problem in the household settings' }).textContent).toContain(error);
+		expect(screen.getByRole('status', { name: 'Problem in the household settings' }).querySelector('svg')).toBeTruthy();
+		expect(screen.getByText(error)).toBeTruthy();
 	});
 });
 
@@ -137,7 +138,7 @@ describe('sync', () => {
 		expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
 		expect(screen.getByLabelText<HTMLTextAreaElement>('Aisle list').value).toBe('[Produce]\ntomato\n');
 		expect(screen.getByText(/one ingredient per line/v)).toBeTruthy();
-		expect(screen.queryByRole('status', { name: 'Problems in the aisle list' })).toBeNull();
+		expect(screen.queryByRole('status', { name: 'Some lines in the saved aisle list don’t work as intended' })).toBeNull();
 		expect(within(screen.getByRole('region', { name: 'For the whole household' })).getByText(/every device/v)).toBeTruthy();
 		expect(pantrySwitch().getAttribute('aria-checked')).toBe('false');
 		await waitFor(() => {
