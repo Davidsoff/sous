@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ShoppingItem, ShoppingView } from '../../cooklang/shopping-view';
+import { quantityText } from '../../cooklang/quantity';
+import type { ShoppingItem, ShoppingUse, ShoppingView } from '../../cooklang/shopping-view';
 import { holdRead, seededStore } from '../services/test-store';
 import type { RecipeStore } from '../store';
 import { alice, git } from '../test-helpers';
@@ -584,6 +585,128 @@ describe('amounts', () => {
 	});
 });
 
+const useText = ({ date, quantities, optionalQuantities, sources, loose, optionalOnly }: ShoppingUse) => {
+	return [
+		date ?? 'no date',
+		...quantities.map((quantity) => quantityText(quantity)),
+		...optionalQuantities.map((quantity) => `${quantityText(quantity)} optional`),
+		...(optionalOnly ? ['only optional'] : []),
+		...sources.map((source) => `for ${source}`),
+		...(loose ? ['by hand'] : [])
+	].join(', ');
+};
+
+describe('uses', () => {
+	// 12 December 2026 is the Saturday of W50.
+	it('gives each date on which a shopping item is needed, with the amounts and the recipes of that date', async () => {
+		const cases: { rule: string; files: Record<string, string>; today?: string; uses: Record<string, string[]> }[] = [
+			{
+				rule: 'a planned dish has its date, also on two days, without a date in the file, and in a recipe inside a recipe',
+				files: {
+					'Salad.cook': '---\ntitle: Salad\n---\nToss @Garlic{1%cloves}.\n',
+					'Plans/2026-W50.menu':
+						'== Friday (2026-12-11) ==\n@./Pasta{1%servings}\n\n== wednesday ==\nDinner: @./Pasta{}, @./Salad{}, @bread{1}\n',
+					'.shopping-list': './Plans/2026-W50.menu\n'
+				},
+				uses: {
+					spaghetti: ['2026-12-09, 200 g, for Pasta', '2026-12-11, 100 g, for Pasta'],
+					garlic: ['2026-12-09, 3 cloves, for Tomato Sauce, for Salad', '2026-12-11, 1 cloves, for Tomato Sauce'],
+					bread: ['2026-12-09, 1, for Plans/2026-W50']
+				}
+			},
+			{
+				rule: 'a recipe on its own has the last date in this week and the next week, by its path and not by its title',
+				files: {
+					'Mains/Gratin.cook': '---\ntitle: Potato Gratin\n---\n@cream{1%l}\n',
+					'Sides/Gratin.cook': '---\ntitle: Potato Gratin\n---\n@leek{1}\n',
+					'Plans/2026-W50.menu': '== Monday ==\n@./Pasta{}, @./Sides/Gratin{}\n',
+					'Plans/2026-W51.menu': '== Thursday ==\n@./Pasta{}\n\n== Tuesday ==\n@./Pasta{}, @./Mains/Gratin{}\n',
+					'Plans/2026-W52.menu': '== Monday ==\n@./Pasta{}, @./Salad{}\n',
+					'.shopping-list': './Pasta\n./Sides/Gratin\n./Mains/Gratin\n./Salad\n'
+				},
+				uses: {
+					spaghetti: ['2026-12-17, 200 g, for Pasta'],
+					tomatoes: ['2026-12-17, 400 g, for Tomato Sauce'],
+					leek: ['2026-12-07, 1, for Potato Gratin'],
+					cream: ['2026-12-15, 1 l, for Potato Gratin'],
+					lettuce: ['no date, 1, for Salad']
+				}
+			},
+			{
+				rule: 'a loose item has no date, and the use without a date is the last one',
+				files: {
+					'Plans/2026-W51.menu': '== Monday ==\n@./Pasta{}\n',
+					'.shopping-list': 'spaghetti{1%kg}\n./Salad\nLettuce\n./Pasta\n'
+				},
+				uses: {
+					spaghetti: ['2026-12-14, 200 g, for Pasta', 'no date, 1 kg, by hand'],
+					lettuce: ['no date, 1, for Salad, by hand']
+				}
+			},
+			{
+				rule: 'an accepted option has the date of the recipe that it belongs to, and stays optional',
+				files: {
+					'Plans/2026-W50.menu': '== Monday ==\n@./Pasta{}\n\n== Sunday ==\n@./Salad{}\n',
+					'.shopping-list': './Pasta\n  ? parmesan{50%g}\n  ? basil\n  ? ./Salad{1}\n./Plans/2026-W50.menu\n  ? jam\n  ? ./Salad{1}\n'
+				},
+				uses: {
+					parmesan: ['2026-12-07, 50 g optional, only optional, for Pasta'],
+					basil: ['2026-12-07, only optional, for Pasta'],
+					lettuce: [
+						'2026-12-07, 1 optional, only optional, for Salad',
+						'2026-12-13, 1, for Salad',
+						'no date, 1 optional, only optional, for Salad'
+					],
+					garlic: [
+						'2026-12-07, 4 cloves, 1 clove optional, for Tomato Sauce, for Salad',
+						'2026-12-13, 1 clove, for Salad',
+						'no date, 1 clove optional, only optional, for Salad'
+					],
+					jam: ['no date, only optional, for 2026-W50.menu']
+				}
+			},
+			{
+				rule: 'the last week of a year has days in the next year',
+				today: '2026-12-26',
+				files: {
+					'Plans/2026-W53.menu': '== Friday ==\n@./Pasta{}, @bread{1}\n',
+					'.shopping-list': './Plans/2026-W53.menu\n./Pasta\n'
+				},
+				uses: { spaghetti: ['2027-01-01, 400 g, for Pasta'], bread: ['2027-01-01, 1, for Plans/2026-W53'] }
+			},
+			{
+				rule: 'a day without a real date has no date, and a recipe on its own ignores a date outside the week of the file',
+				files: {
+					'Plans/Party.menu': '== Monday ==\n@jam{1}\n\n== Eve (2026-12-31) ==\n@bread{1}\n',
+					'Plans/2026-W50.menu': '== Monday (2026-02-31) ==\n@butter{1}\n\n== May (2027-05-03) ==\n@./Salad{}\n',
+					'.shopping-list': './Plans/Party.menu\n./Plans/2026-W50.menu\n./Salad\n'
+				},
+				uses: {
+					jam: ['no date, 1, for Plans/Party'],
+					bread: ['2026-12-31, 1, for Plans/Party'],
+					butter: ['no date, 1, for Plans/2026-W50'],
+					lettuce: ['2027-05-03, 1, for Salad', 'no date, 1, for Salad']
+				}
+			},
+			{
+				rule: 'the pantry does not reduce the amounts of the uses',
+				files: {
+					'config/sous.toml': 'pantry_subtraction = "subtract"\n',
+					'config/pantry.conf': '[pantry]\nspaghetti = "150%g"\n',
+					'Plans/2026-W50.menu': '== Monday ==\n@./Pasta{}\n',
+					'.shopping-list': './Plans/2026-W50.menu\n'
+				},
+				uses: { spaghetti: ['2026-12-07, 200 g, for Pasta'] }
+			}
+		];
+		for (const { rule, files, today = '2026-12-12', uses } of cases) {
+			const view = await viewOf(files, new Date(`${today}T00:00:00Z`));
+			const actual = Object.keys(uses).map((name) => [name, item(view, name)?.uses.map((use) => useText(use))]);
+			expect(Object.fromEntries(actual), rule).toEqual(uses);
+		}
+	});
+});
+
 describe('aisles', () => {
 	const aisleFile = '[produce]\ntomatoes|tomato\ngarlic\n[dairy]\nmilk\n';
 
@@ -698,7 +821,17 @@ describe('the pantry', () => {
 				loose: false,
 				optionalOnly: false,
 				checked: false,
-				pantry: '1 l'
+				pantry: '1 l',
+				uses: [
+					{
+						date: null,
+						quantities: [{ value: { kind: 'number', value: 1 }, unit: 'l', scalable: true }],
+						optionalQuantities: [],
+						sources: ['Risotto'],
+						loose: false,
+						optionalOnly: false
+					}
+				]
 			},
 			{
 				key: 'rice',
@@ -709,7 +842,17 @@ describe('the pantry', () => {
 				loose: false,
 				optionalOnly: false,
 				checked: true,
-				pantry: '1000 g'
+				pantry: '1000 g',
+				uses: [
+					{
+						date: null,
+						quantities: [{ value: { kind: 'number', value: 500 }, unit: 'g', scalable: true }],
+						optionalQuantities: [],
+						sources: ['Risotto'],
+						loose: false,
+						optionalOnly: false
+					}
+				]
 			}
 		]);
 		{

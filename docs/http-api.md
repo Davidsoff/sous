@@ -20,4 +20,29 @@ All routes use JSON. An error response is `{ message }` with the correct HTTP st
 | `/api/sync`              | GET `{remote, lastSync, lastError, pendingChanges, syncing}`; POST syncs now and returns the same status. `pendingChanges` is the number of files with a pending change. Without a remote, a pending change is not committed yet. With a remote, it is not committed yet or it is in a commit that Sous did not push yet. Each file counts once.                                                                     |
 | `/api/import`            | POST `{url, ai?}` or `{text}` or multipart `photos` + `note` → `Draft {text, title, imageUrl, warnings, method: 'structured'\|'ai'}` (not saved)                                                                                                                                                                                                                                                                     |
 
+## The uses of a shopping item
+
+`ShoppingItem.uses` in the `ShoppingView` says when the household needs the shopping item. It holds one use for each date, in the order of the dates. The use without a date is the last one. Dates before today stay in the list.
+
+| Field                | Content                                                                                               |
+| -------------------- | ----------------------------------------------------------------------------------------------------- |
+| `date`               | An ISO date, or `null`                                                                                |
+| `quantities`         | The required amounts of that date, added up. They are the amounts before pantry subtraction           |
+| `optionalQuantities` | The optional amounts of that date, added up, also before pantry subtraction                           |
+| `sources`            | The titles of the recipes. For a loose item in a week menu, the path of the week menu without `.menu` |
+| `loose`              | `true` if the use contains a loose item of the shopping list                                          |
+| `optionalOnly`       | `true` if the use has only optional amounts. It also marks an optional ingredient without an amount   |
+
+Sous finds the dates each time that it builds the view, because `.shopping-list` holds no dates:
+
+- An ingredient from a week menu has the date of its planned dish. A day that a user wrote without a date gets its date from the week in the file name. In a file without a week in its name, that day has no date.
+- An ingredient of a recipe that is on the list on its own has the last date on which that recipe is planned, in this week or the next week. Sous compares the path of the recipe. It does not look for the recipe inside other planned recipes.
+- "This week" comes from the UTC date of the server, as in pantry subtraction. Near midnight between Sunday and Monday, it can thus differ from the week in the time zone of the household.
+- An ingredient of a recipe inside another recipe has the date of the outer recipe.
+- A loose item of the shopping list has no date.
+
+If a user moves a planned dish, the next view has the new date. If a user removes a planned dish, a recipe on the list on its own has no date.
+
+## Request bodies
+
 Before you call an action, read the request validation in `src/lib/server/api/actions.ts`. It gives the exact body shapes.
