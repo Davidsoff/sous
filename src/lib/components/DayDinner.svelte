@@ -96,6 +96,12 @@
 		width: min(20rem, calc(100vw - 2rem));
 	}
 
+	/* On a phone the popover is a sheet at the bottom, as wide as the screen. */
+	:global(.dinner-popover[data-presentation='sheet']) {
+		width: 100%;
+		max-width: none;
+	}
+
 	.buttons {
 		display: flex;
 		flex-wrap: wrap;

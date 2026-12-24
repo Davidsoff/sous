@@ -138,7 +138,7 @@
 									<span class="quantity">{quantityText(item.quantity)}</span>
 								{/if}
 								{#each badges as badge (badge.text)}
-									<span class="badge" data-tone={badge.tone}>{badge.text}</span>
+									<span class="badge" data-tone={badge.tone}><Icon name="alert" />{badge.text}</span>
 								{/each}
 							</div>
 							{#if details.length > 0}
@@ -259,12 +259,20 @@
 	}
 
 	.badge {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
 		padding: 0.0625rem 0.5rem;
 		border: 1px solid currentcolor;
 		border-radius: 999px;
 		font-size: 0.75rem;
 		font-weight: 600;
 		color: var(--sous-warning);
+	}
+
+	.badge :global(svg) {
+		width: 0.875rem;
+		height: 0.875rem;
 	}
 
 	.badge[data-tone='danger'] {

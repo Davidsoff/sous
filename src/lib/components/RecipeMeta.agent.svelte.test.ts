@@ -54,7 +54,7 @@ test('an agent reads a source without a web address as text, and the parser warn
 	expect(document.querySelector('dl')).toBeNull();
 
 	await view.rerender({ recipe: { ...parseRecipe('Stir.\n'), warnings: ['Unknown unit "glugs"'] } });
-	const note = screen.getByRole('note', { name: 'Problems in this recipe' });
+	const note = screen.getByRole('note', { name: 'Some lines of this recipe couldn’t be read' });
 	expect(note.textContent).toContain('Unknown unit "glugs"');
 	expect(screen.queryByText(/Source/v)).toBeNull();
 	expect(agent.snapshot().filter((entry) => !entry.offPage)).toEqual([]);

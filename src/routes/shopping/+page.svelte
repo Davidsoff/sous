@@ -12,9 +12,11 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import MoveToAisleDialog from '#lib/components/MoveToAisleDialog.svelte';
+	import Notice from '#lib/components/Notice.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import ServingsInput from '#lib/components/ServingsInput.svelte';
 	import ShoppingItem from '#lib/components/ShoppingItem.svelte';
+	import WarningText from '#lib/components/WarningText.svelte';
 	import { quantityText } from '#lib/cooklang/quantity.ts';
 	import type * as View from '#lib/cooklang/shopping-view.ts';
 	import { recipeUrl } from '#lib/ui/api.ts';
@@ -72,6 +74,10 @@
 		return view.atHome.length > 0 ? 'The pantry covers the whole list.' : 'Nothing to buy yet.';
 	});
 	const listed = $derived(view.entries.filter((entry) => entry.kind !== 'item'));
+	const problems = $derived([
+		...view.missing.map((path) => `Can’t find the recipe ${path}. Remove it from the list, or restore the recipe.`),
+		...view.warnings
+	]);
 	const isEmpty = $derived(view.entries.length === 0);
 	const description = $derived(isEmpty ? undefined : `${String(counts.total - counts.checked)} of ${String(counts.total)} left to buy`);
 
@@ -228,17 +234,10 @@
 	<Button type="submit" data-variant="solid">Add to list</Button>
 </form>
 
-{#if view.missing.length > 0 || view.warnings.length > 0}
-	<section class="notice" aria-label="Problems with this list">
-		<ul>
-			{#each view.missing as path (path)}
-				<li>Can’t find the recipe {path}. Remove it from the list, or restore the recipe.</li>
-			{/each}
-			{#each view.warnings as warning (warning)}
-				<li>{warning}</li>
-			{/each}
-		</ul>
-	</section>
+{#if problems.length > 0}
+	<div class="problems">
+		<Notice role="region" title="Problems with this list" messages={problems} />
+	</div>
 {/if}
 
 {#if isEmpty}
@@ -314,7 +313,7 @@
 									<span>{entry.label}</span>
 								{/if}
 								{#if !entry.found}
-									<span class="warning">Not found</span>
+									<WarningText text="Not found" />
 								{:else if entry.kind === 'menu'}
 									<span class="hint">{menuHint(entry.quantity)}</span>
 								{:else if servings === null}
@@ -384,24 +383,14 @@
 		margin-top: 1.75rem;
 	}
 
-	.notice {
+	.problems {
 		margin-bottom: 1.5rem;
-		padding: 0.75rem 1rem;
-		border: 1px solid var(--ui-border);
-		border-radius: var(--ui-radius);
-		background: var(--sous-surface);
-		color: var(--sous-warning);
 	}
 
 	ul {
 		margin: 0;
 		padding: 0;
 		list-style: none;
-	}
-
-	.notice ul {
-		margin: 0;
-		padding-inline-start: 1.25rem;
 	}
 
 	.layout {
@@ -493,11 +482,6 @@
 
 	.hint {
 		color: var(--ui-muted-foreground);
-		font-size: 0.875rem;
-	}
-
-	.warning {
-		color: var(--sous-warning);
 		font-size: 0.875rem;
 	}
 

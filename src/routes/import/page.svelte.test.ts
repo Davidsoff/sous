@@ -87,6 +87,7 @@ describe('web page', () => {
 		const alert = await screen.findByRole('alert');
 		expect(alert.textContent).toContain('That doesn’t look like a recipe');
 		expect(alert.textContent).toContain('No recipe was found in that');
+		expect(alert.querySelector('svg')).toBeTruthy();
 		expect(kit.navigate).not.toHaveBeenCalled();
 		expect(sessionStorage.getItem('sous:import-draft')).toBeNull();
 	});
