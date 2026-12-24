@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '@ui-sdk/core/web.css';
+	import '@fontsource-variable/archivo/standard.css';
 	import '../app.css';
 	import { page } from '$app/state';
 	import { OverlayHost } from '@ui-sdk/svelte/overlays';

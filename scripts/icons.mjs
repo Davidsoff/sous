@@ -17,7 +17,7 @@ const playwright = (() => {
 })();
 
 const svg = readFileSync(path.join(root, 'src/lib/assets/favicon.svg'), 'utf8');
-const background = '#fbf6ee';
+const background = '#dce1e2';
 // Maskable icons keep the logo inside the 80% safe zone; plain icons fill more of the square.
 const icons = [
 	{ file: 'icon-192.png', size: 192, logo: 0.7 },

@@ -47,11 +47,8 @@
 	.wordmark {
 		color: var(--ui-foreground);
 		font-family: var(--sous-font-display);
-		font-size: calc(var(--logo-mark-size) * 0.86);
-		font-weight: 700;
-		letter-spacing: 0.01em;
-
-		/* Optical nudge: serif caps sit high next to the mark. */
-		translate: 0 0.04em;
+		font-size: calc(var(--logo-mark-size) * 0.95);
+		font-stretch: var(--sous-heading-width);
+		font-weight: var(--sous-title-weight);
 	}
 </style>

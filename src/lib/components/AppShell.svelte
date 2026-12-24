@@ -90,9 +90,13 @@
 		z-index: 20;
 		display: flex;
 		align-items: center;
-		gap: 1rem;
-		min-height: 3.5rem;
-		padding: 0.5rem max(var(--sous-gutter), env(safe-area-inset-right)) 0.5rem max(var(--sous-gutter), env(safe-area-inset-left));
+		gap: 1.5rem;
+		min-height: 3.75rem;
+		padding-block: 0.5rem;
+
+		/* The header lines up with the page below it. */
+		padding-inline: max(var(--sous-gutter), env(safe-area-inset-left), (100% - var(--sous-page-width)) / 2 + var(--sous-gutter))
+			max(var(--sous-gutter), env(safe-area-inset-right), (100% - var(--sous-page-width)) / 2 + var(--sous-gutter));
 		border-bottom: 1px solid var(--ui-border);
 		background: var(--ui-background);
 	}
@@ -109,26 +113,34 @@
 
 	.nav ul {
 		display: flex;
-		gap: 0.25rem;
+		gap: 1.375rem;
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 
 	.nav-link {
-		border-color: transparent;
+		padding: 0.25rem 0 0;
+		border: 0;
+		border-bottom: 4px solid transparent;
+		border-radius: 0;
+		background: transparent;
+		color: var(--ui-muted-foreground);
+		font-weight: 600;
+	}
+
+	.nav-link:hover {
 		background: transparent;
 		color: var(--ui-foreground);
 	}
 
-	.nav-link:hover {
-		background: var(--ui-muted);
+	.nav-link[aria-current] {
+		border-color: currentcolor;
+		color: var(--ui-foreground);
 	}
 
-	.nav-link[aria-current] {
-		background: var(--sous-accent-soft);
-		color: var(--ui-primary);
-		font-weight: 700;
+	.nav-link :global(svg) {
+		display: none;
 	}
 
 	.tools {
@@ -233,25 +245,16 @@
 			gap: 0.125rem;
 			width: 100%;
 			height: 100%;
-			padding: 0.25rem 0;
-			border-radius: 0;
-			font-size: 0.6875rem;
+			padding: 0 0 0.25rem;
+			border-top: 4px solid transparent;
+			border-bottom: 0;
+			font-size: 0.75rem;
 		}
 
 		.nav-link :global(svg) {
+			display: block;
 			width: 1.375rem;
 			height: 1.375rem;
-			padding: 0.125rem 0.75rem;
-			box-sizing: content-box;
-			border-radius: 999px;
-		}
-
-		.nav-link[aria-current] {
-			background: transparent;
-		}
-
-		.nav-link[aria-current] :global(svg) {
-			background: var(--sous-accent-soft);
 		}
 
 		.new {
