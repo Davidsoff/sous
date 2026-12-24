@@ -7,6 +7,7 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import { createConfirmDialog } from '#lib/components/confirm-dialog.svelte.ts';
 	import DayLabel from '#lib/components/DayLabel.svelte';
+	import Notice from '#lib/components/Notice.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import RecipeBody from '#lib/components/RecipeBody.svelte';
 	import RecipeImage from '#lib/components/RecipeImage.svelte';
@@ -118,7 +119,9 @@
 	</ul>
 {/if}
 {#if data.currentWeeks.error}
-	<p class="plan-error" data-print-hide>{data.currentWeeks.error}</p>
+	<div class="plan-error" data-print-hide>
+		<Notice role="note" tone="error" title="Couldn’t read this week’s plan" messages={[data.currentWeeks.error]} />
+	</div>
 {/if}
 
 <PageHeader {title} description={data.parsed.meta.description ?? undefined}>
@@ -209,7 +212,6 @@
 
 	.plan-error {
 		margin-bottom: 0.75rem;
-		color: var(--ui-destructive);
 	}
 
 	.overview {
