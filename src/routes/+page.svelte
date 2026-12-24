@@ -6,7 +6,6 @@
 	import { Select, SelectContent, SelectItem, SelectItemIndicator, SelectTrigger, SelectValue } from '@ui-sdk/svelte/select';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import Notice from '#lib/components/Notice.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import RecipeLabel from '#lib/components/RecipeLabel.svelte';
 	import { navigate } from '#lib/ui/kit.ts';
@@ -185,11 +184,6 @@
 	</div>
 
 	{#if results.length > 0}
-		{#if data.currentWeeks.error}
-			<div class="plan-error" data-print-hide>
-				<Notice role="note" tone="error" title="Couldn’t read this week’s plan" messages={[data.currentWeeks.error]} />
-			</div>
-		{/if}
 		{#each groups as group, groupIndex (group.folder)}
 			<section class={{ folder: group.label }} aria-labelledby={group.label ? `${id}-${String(groupIndex)}` : undefined}>
 				{#if group.label}<h2 id="{id}-{groupIndex}">{group.label}</h2>{/if}
@@ -264,10 +258,6 @@
 
 	.count {
 		color: var(--ui-muted-foreground);
-	}
-
-	.plan-error {
-		margin-bottom: 1rem;
 	}
 
 	.folder {

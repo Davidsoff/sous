@@ -54,8 +54,6 @@ function pageData(recipes: RecipeSummary[], folders: string[], extra: Partial<Pa
 		user: { name: 'Ada Lovelace', email: 'ada@example.com' },
 		aiEnabled: false,
 		sync: { remote: true, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
-		currentWeeks: { weeks: [], error: null },
-		today: '2026-12-24',
 		recipes,
 		folders,
 		currentWeeks: { weeks: [], error: null },
@@ -143,17 +141,12 @@ test('an agent reads the days of the current week on which a recipe is planned',
 	].map(({ date, path }) => ({ date, meals: [{ label: 'Dinner', entries: [{ path }] }] }));
 	const currentWeeks = { weeks: [{ week: '2026-W49', days }], error: null } as unknown as PageProps['data']['currentWeeks'];
 	const data = pageData(library, ['Mains', 'Mains/Pasta', 'Soups'], { currentWeeks, today: '2026-12-07' });
-	const view = render(Page, { data, params: {}, form: undefined });
+	render(Page, { data, params: {}, form: undefined });
 
 	await waitFor(() => {
 		const entry = agent.snapshot().find(({ label, offPage }) => !offPage && label === 'Omelette');
 		expect(entry?.row).toBe('Planned for Wednesday 2 December Wed Planned for Friday 4 December Fri 10 min');
 	});
-
-	await view.rerender({ data: { ...data, currentWeeks: { weeks: [], error: 'The week menu cannot be read: EACCES' } } });
-	expect(screen.queryByText(/Planned for/v)).toBeNull();
-	const problem = screen.getByRole('note', { name: 'Couldn’t read this week’s plan' });
-	expect(problem.textContent).toContain('The week menu cannot be read: EACCES');
 });
 
 test('an agent can start a library from the empty state', async () => {
