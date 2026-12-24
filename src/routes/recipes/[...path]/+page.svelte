@@ -214,6 +214,13 @@
 		margin-bottom: 0.75rem;
 	}
 
+	/* On a wide screen, the week rail next to the page shows this problem. */
+	@media (width > 68rem) {
+		.plan-error {
+			display: none;
+		}
+	}
+
 	.overview {
 		display: grid;
 		grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
