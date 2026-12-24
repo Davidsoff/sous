@@ -4,6 +4,7 @@
 	import { Switch, SwitchThumb } from '@ui-sdk/svelte/switch';
 	import { Textarea } from '@ui-sdk/svelte/textarea';
 	import { toast } from '@ui-sdk/svelte/toast';
+	import Notice from '#lib/components/Notice.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import UnitsField from '#lib/components/UnitsField.svelte';
 	import { api } from '#lib/ui/api.ts';
@@ -70,13 +71,8 @@
 			<FieldDescription>Saved to config/aisle.conf in the recipe repository.</FieldDescription>
 		</Field>
 		{#if problems.length > 0}
-			<div class="notice" role="status" aria-label="Problems in the aisle list">
-				<p>Some lines in the saved aisle list don’t work as intended:</p>
-				<ul>
-					{#each problems as problem (problem)}
-						<li>{problem}</li>
-					{/each}
-				</ul>
+			<div class="problems">
+				<Notice role="status" title="Some lines in the saved aisle list don’t work as intended" messages={problems} />
 			</div>
 		{/if}
 		<div class="actions">
@@ -107,7 +103,9 @@
 			</Switch>
 		</Field>
 		{#if household.error}
-			<p class="notice" role="status" aria-label="Problem in the household settings">{household.error}</p>
+			<div class="problems">
+				<Notice role="status" title="Problem in the household settings" messages={[household.error]} />
+			</div>
 		{/if}
 	</section>
 
@@ -173,7 +171,7 @@
 	section {
 		padding: 1.25rem;
 		border: 1px solid var(--ui-border);
-		border-radius: var(--ui-radius);
+		border-radius: var(--sous-radius-panel);
 		background: var(--sous-surface);
 	}
 
@@ -191,21 +189,8 @@
 		font-family: ui-monospace, monospace;
 	}
 
-	.notice {
+	.problems {
 		margin-top: 1rem;
-		padding: 0.75rem 1rem;
-		border: 1px solid var(--ui-border);
-		border-radius: var(--ui-radius);
-		color: var(--sous-warning);
-	}
-
-	.notice p {
-		margin: 0 0 0.5rem;
-	}
-
-	.notice ul {
-		margin: 0;
-		padding-inline-start: 1.25rem;
 	}
 
 	.actions {

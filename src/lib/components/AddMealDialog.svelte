@@ -118,7 +118,7 @@
 			<Field>
 				<FieldLabel>Recipe</FieldLabel>
 				<Combobox items={recipeMatches(options, query, recipe)} bind:value={() => recipe, chooseRecipe} bind:query>
-					<div class="combo">
+					<div>
 						<ComboboxInput placeholder="Search by title, tag or ingredient" />
 						<ComboboxTrigger aria-label="Show recipes" />
 					</div>
@@ -171,16 +171,6 @@
 	.heading {
 		display: grid;
 		gap: 0.25rem;
-	}
-
-	.combo {
-		display: flex;
-		gap: 0.25rem;
-	}
-
-	.combo :global([data-slot='combobox-input']) {
-		flex: 1;
-		min-width: 0;
 	}
 
 	:global(.recipe-list) {

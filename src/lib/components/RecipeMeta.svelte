@@ -2,7 +2,7 @@
 	import { Button } from '@ui-sdk/svelte/button';
 	import type { ParsedRecipe } from '../cooklang/types';
 	import { metaFacts, sourceInfo } from '../ui/recipe-page';
-	import Icon from './Icon.svelte';
+	import Notice from './Notice.svelte';
 
 	interface Props {
 		recipe: ParsedRecipe;
@@ -54,16 +54,8 @@
 	{/if}
 
 	{#if recipe.warnings.length > 0}
-		<div class="warnings" role="note" aria-label="Problems in this recipe" data-print-hide>
-			<Icon name="alert" class="warning-icon" />
-			<div>
-				<p class="warnings-title">Some lines of this recipe couldn’t be read</p>
-				<ul>
-					{#each recipe.warnings as warning, index (index)}
-						<li>{warning}</li>
-					{/each}
-				</ul>
-			</div>
+		<div data-print-hide>
+			<Notice role="note" title="Some lines of this recipe couldn’t be read" messages={recipe.warnings} />
 		</div>
 	{/if}
 </div>
@@ -137,32 +129,6 @@
 
 	.tags li:not(:last-child)::after {
 		content: ', ';
-	}
-
-	.warnings {
-		display: flex;
-		gap: 0.75rem;
-		padding: 0.75rem 1rem;
-		border: 1px solid var(--sous-warning);
-		border-radius: var(--ui-radius);
-		background: var(--ui-muted);
-		color: var(--ui-foreground);
-	}
-
-	.warnings :global(.warning-icon) {
-		flex: none;
-		color: var(--sous-warning);
-	}
-
-	.warnings-title {
-		color: var(--sous-warning);
-		font-weight: 700;
-	}
-
-	.warnings ul {
-		margin: 0.25rem 0 0;
-		padding-inline-start: 1.25rem;
-		font-size: 0.9375rem;
 	}
 
 	/* With nothing left to print, the empty box would still take a gap in the page's layout. */

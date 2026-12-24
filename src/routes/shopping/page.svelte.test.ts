@@ -379,7 +379,8 @@ describe('shopping list page', () => {
 		const notice = screen.getByRole('region', { name: 'Problems with this list' });
 		expect(within(notice).getByText('Can’t find the recipe Old/Gone. Remove it from the list, or restore the recipe.')).toBeTruthy();
 		expect(within(notice).getByText('No yield in loaf to scale Bread by')).toBeTruthy();
-		expect(screen.getByText('Not found')).toBeTruthy();
+		expect(notice.querySelector('svg')).toBeTruthy();
+		expect(screen.getByText('Not found').querySelector('svg')).toBeTruthy();
 		expect(screen.queryByRole('link', { name: 'Beef stew' })).toBeNull();
 		expect(screen.queryByRole('textbox', { name: 'Servings for Beef stew' })).toBeNull();
 	});

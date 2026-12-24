@@ -8,6 +8,7 @@
 	import Icon from './Icon.svelte';
 	import type { MovePayload } from './MoveMealDialog.svelte';
 	import RecipeImage from './RecipeImage.svelte';
+	import WarningText from './WarningText.svelte';
 	import type { PlanDay, PlanEntry } from '../server/services/plan';
 	import { api, recipeUrl } from '../ui/api';
 	import { inBackground } from '../ui/background';
@@ -88,7 +89,7 @@
 								<span class="title">{entry.title}</span>
 							{/if}
 							{#if amount}<span class="amount">{amount}</span>{/if}
-							{#if !entry.found}<span class="missing">Recipe not found</span>{/if}
+							{#if !entry.found}<WarningText text="Recipe not found" />{/if}
 						</div>
 						<Menu>
 							<MenuTrigger class="entry-actions" aria-label="Actions for {entry.title} on {day.name}" data-print-hide>
@@ -255,12 +256,6 @@
 	.amount {
 		color: var(--ui-muted-foreground);
 		font-size: 0.8125rem;
-	}
-
-	.missing {
-		color: var(--sous-warning);
-		font-size: 0.8125rem;
-		font-weight: 600;
 	}
 
 	:global(.entry-actions) {
