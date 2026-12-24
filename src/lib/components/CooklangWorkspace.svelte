@@ -166,8 +166,9 @@
 
 	.preview-title {
 		font-family: var(--sous-font-display);
-		font-size: 1.5rem;
-		font-weight: 600;
+		font-size: 1.625rem;
+		font-stretch: var(--sous-heading-width);
+		font-weight: var(--sous-heading-weight);
 	}
 
 	@media (width >= 40.0625rem) {

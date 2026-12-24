@@ -87,3 +87,4 @@ tbsps
 teelöffel
 tsps
 proxieddb
+archivo

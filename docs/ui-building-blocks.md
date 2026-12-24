@@ -23,9 +23,10 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
 
 ## Shared components
 
+- **`AppShell`** `{ pathname, user, sync, children }`: the header, the main nav and `<main>`. Only the root layout uses it. On a wide screen the nav is a row of text links, with a thick line below the link of the current page. On a phone the nav is a tab bar with icons at the bottom, with the thick line at the top of the current tab. In cook mode it shows only the page.
 - **`PageHeader`** `{ title, description?, actions?: Snippet }`: the only `<h1>` of the page. It sets `<title>` to "`<title>` · Sous". Use it on every page.
-- **`EmptyState`** `{ title, description?, icon?: IconName, children?: Snippet }`: an `<h2>` box for empty lists and placeholders. Put its actions in `children`.
-- **`RecipeImage`** `{ src: string | null | undefined, alt, aspect? = '4 / 3', loading? = 'lazy' }`: a recipe photo (`summary.image`) or a warm placeholder. It also shows the placeholder when the photo fails to load. Pass `alt=""` when the title is next to the image. The component sets `--sous-image-aspect` from `aspect`.
+- **`EmptyState`** `{ title, description?, icon?: IconName, children?: Snippet }`: a panel with an `<h2>` for empty lists and placeholders. Put its actions in `children`.
+- **`RecipeImage`** `{ src: string | null | undefined, alt, aspect? = '4 / 3', loading? = 'lazy' }`: a recipe photo (`summary.image`) or a flat gray placeholder with the pot icon. It also shows the placeholder when the photo fails to load. Pass `alt=""` when the title is next to the image. The component sets `--sous-image-aspect` from `aspect`.
 - **`RecipeBody`**, **`RecipeMeta`** and **`StepText`**: reuse these components for previews, history and cook mode.
   - **`RecipeBody`** `{ recipe, factor? = 1, units? = 'original' }`: ingredients + steps.
   - **`RecipeMeta`** `{ recipe, factor? = 1, showServings? = true }`: facts, source, tags, parser warnings.
@@ -41,22 +42,38 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
 - **`DialogActions`** `{ error (bindable), confirmLabel, action }`: the footer of a form dialog. It shows `error` as an alert, a Cancel button and the confirm button. If `action` throws, the dialog stays open and the error message shows. Throw an `Error` with a plain message for a validation problem.
 - **`ServingsInput`** `{ value (bindable), label?, disabled?, placeholder?, onCommit?, class? }`: a number input for servings (1 to 100) with the "Fewer servings" and "More servings" buttons. Put it in a `Field` with a `FieldLabel`, or give it a `label`. `onCommit` gets the value when the edit ends. `class` goes on the input group.
 - **`UnitsField`** `{ units? (bindable), label? = 'Units', description? }`: the Original, Metric and Imperial choice. It loads the choice from the browser storage and saves each change. If the browser does not keep the choice, it shows a toast.
-- **`Logo`** `{ size?, wordmark? = true }`: the pot mark in `--ui-primary` and the word "Sous" as text. The mark is decorative (`aria-hidden`). `size` is the CSS height of the mark (default `1.75rem`, or the inherited `--logo-size`). The component sets `--logo-mark-size` on the mark. The header uses it in the home link. `static/logo.svg` and `static/logo-dark.svg` are standalone copies with the text as paths. The app icon stays `src/lib/assets/favicon.svg`.
+- **`Logo`** `{ size?, wordmark? = true }`: the pot mark and the word "Sous" as text, both in the text color. The mark is decorative (`aria-hidden`). `size` is the CSS height of the mark (default `1.75rem`, or the inherited `--logo-size`). The component sets `--logo-mark-size` on the mark. The header uses it in the home link. `static/logo.svg` and `static/logo-dark.svg` are standalone copies with the text as paths. The app icon stays `src/lib/assets/favicon.svg`.
 - **`Icon`** `{ name: IconName, class? }`: decorative 24px stroke icons (`aria-hidden`). The names and paths are in `icon-paths.ts`. `Icon.svelte` re-exports `IconName`. To add an icon, append a path to `icon-paths.ts`.
 
 ## Links and theme
 
 - **Links an agent should follow**: make each one a `Button` that renders as a link: `<Button>{#snippet render({ props })}<a {...props} href="/new">New recipe</a>{/snippet}</Button>`. `createAgent` cannot see a plain `<a>`. `data-variant="solid"` on the `Button` marks the main action of the page.
-- **Theme** (`src/app.css`): these tokens are available:
-  - the `--ui-*` tokens
-  - `--sous-surface`: cards
-  - `--sous-accent-soft`: soft highlight fill
-  - `--sous-success` and `--sous-warning`: text-safe on the background and on `--ui-muted`
-  - `--sous-font-display`: headings
-  - `--sous-page-width` and `--sous-gutter`
-  - `--sous-tabbar-height`: keep fixed or sticky UI at the bottom above the phone tab bar
+- **Theme** (`src/app.css`): `src/theme.test.ts` checks the contrast of the color tokens. If you add a color token, add it to the test. These tokens are available:
 
-  Phones are `(width <= 40rem)`. `data-print-hide` removes an element from print. `.visually-hidden` hides text but keeps it for screen readers.
+  | Token                                                       | Use                                                                                                                            |
+  | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+  | `--ui-*`                                                    | the ui-sdk tokens                                                                                                              |
+  | `--sous-surface`                                            | the fill of panels, cards and fields                                                                                           |
+  | `--sous-accent-soft`                                        | the fill of a soft highlight (the same gray as `--ui-muted`)                                                                   |
+  | `--sous-success`, `--sous-warning`                          | text of a state. They are gray: also show an icon or a word                                                                    |
+  | `--sous-day-mon` to `--sous-day-sun`                        | the fill of a day label: `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`                                                       |
+  | `--sous-day-mon-text` to `--sous-day-sun-text`              | the text on the fill of the same day                                                                                           |
+  | `--sous-label`, `--sous-label-text`, `--sous-label-muted`   | the fill, the text and the secondary text of a label. A label stays light in the dark theme, so do not use `--ui-*` text on it |
+  | `--sous-font-display`                                       | the font of headings and dish names. Always use it with a width and a weight from the next two rows                            |
+  | `--sous-title-width`, `--sous-title-weight`                 | `font-stretch` (70%) and `font-weight` (800) of an `<h1>`                                                                      |
+  | `--sous-heading-width`, `--sous-heading-weight`             | `font-stretch` (75%) and `font-weight` (700) of the other headings and of dish names                                           |
+  | `--sous-radius-label`, `--ui-radius`, `--sous-radius-panel` | the corners of labels (2px), controls (6px) and panels (12px)                                                                  |
+  | `--sous-page-width`, `--sous-gutter`                        | the width of the page and the space at its sides                                                                               |
+  | `--sous-tabbar-height`                                      | the height of the phone tab bar. Keep fixed or sticky UI at the bottom above it                                                |
+
+- **Colors**: a color always means a day of the week ([ADR 0014](adr/0014-a-color-always-means-a-day.md)).
+  - Use a day color only for the day that it stands for, and always show the short name of the day with it.
+  - Use `--ui-destructive` for the text and the edge of an error, never as a fill.
+  - Use the text color for the main button, the current nav item, the progress bar and the focus ring. `--ui-primary` and `--ui-ring` hold it.
+- **Shape**: do not use shadows, gradients or uppercase labels. `--ui-shadow` is a thin edge that separates a popup from the page.
+- **Type**: Archivo is the only typeface. `src/routes/+layout.svelte` imports it from `@fontsource-variable/archivo`. The service worker saves the font files, so they also load offline. The global styles already make `<h1>` to `<h4>` condensed and heavy.
+
+Phones are `(width <= 40rem)`. `data-print-hide` removes an element from print. `.visually-hidden` hides text but keeps it for screen readers.
 
 ## Mutations
 

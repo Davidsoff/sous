@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import { offlinePage } from './lib/ui/offline';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 interface Manifest {
@@ -17,11 +18,18 @@ test('the manifest makes Sous installable', () => {
 	expect(manifest.background_color).toBe(manifest.theme_color);
 });
 
-test('the manifest colours match the light theme', () => {
-	expect(read('./app.css')).toContain(`--ui-background: ${manifest.background_color};`);
-	expect(read('./app.html')).toContain(
-		`<meta name="theme-color" content="${manifest.theme_color}" media="(prefers-color-scheme: light)" />`
-	);
+const [light = '', dark = ''] = read('./app.css')
+	.matchAll(/--ui-background: (?<color>#[0-9a-f]{6});/gv)
+	.map((match) => match.groups?.['color'])
+	.toArray();
+
+test('the colours outside the stylesheet match the theme', () => {
+	expect(manifest.background_color).toBe(light);
+	const html = read('./app.html');
+	expect(html).toContain(`<meta name="theme-color" content="${light}" media="(prefers-color-scheme: light)" />`);
+	expect(html).toContain(`<meta name="theme-color" content="${dark}" media="(prefers-color-scheme: dark)" />`);
+	expect(offlinePage('/', [])).toContain(`background:${light}`);
+	expect(read('../scripts/icons.mjs')).toContain(`const background = '${light}';`);
 });
 
 test('every manifest icon exists, with plain and maskable icons at 192 and 512 pixels', () => {

@@ -115,7 +115,7 @@ export function offlinePage(pathname: string, saved: readonly SavedPage[]): stri
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Offline · Sous</title>
-<style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.5;color:#2b2019;background:#fbf6ee}a{color:#a8401c}</style>
+<style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.5;color:#000;background:#dce1e2}a{color:#000}</style>
 </head>
 <body>
 <h1>You’re offline</h1>
