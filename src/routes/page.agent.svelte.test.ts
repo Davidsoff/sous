@@ -150,7 +150,8 @@ test('an agent reads the days of the current week on which a recipe is planned',
 
 	await view.rerender({ data: { ...data, currentWeeks: { weeks: [], error: 'The week menu cannot be read: EACCES' } } });
 	expect(screen.queryByText(/Planned for/v)).toBeNull();
-	expect(screen.getByText('The week menu cannot be read: EACCES')).toBeTruthy();
+	const problem = screen.getByRole('note', { name: 'Couldn’t read this week’s plan' });
+	expect(problem.textContent).toContain('The week menu cannot be read: EACCES');
 });
 
 test('an agent can start a library from the empty state', async () => {
