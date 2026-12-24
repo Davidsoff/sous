@@ -1,20 +1,29 @@
 # Project terms for cspell. Add a word only if it is a real term.
 # Products, tools and services
+aiojumbo
 Authelia
+Checkjebon
+codesalatdev
 Cooklang
 depcruise
 cookcli
 davidsoff
 deepseek
 emberstack
+erwindouna
 gobwas
 groq
+gwillem
+Heijn
+helmerz
 jridgewell
 katex
 kubeconform
 kubernetescrd
 lmstudio
 mittwald
+mobileapi
+MRVDH
 mvdan
 nologin
 nohup

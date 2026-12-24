@@ -102,6 +102,40 @@ _Avoid_: Alias, alternative name
 The record that a **shopping item** is bought, or is no longer bought. A later check-off for the same item replaces an earlier one.
 _Avoid_: Tick, checked state, done
 
+## Supermarkets
+
+**Supermarket**:
+A shop chain where the **household** can buy **shopping items** online, for example Albert Heijn or Picnic.
+_Avoid_: Store, shop (for the chain), retailer, provider
+
+**Product**:
+One thing that a **supermarket** sells, in one pack size. An ingredient or a **shopping item** is not a product.
+_Avoid_: Article, SKU, item
+
+**Product match**:
+The **product** that the **household** confirmed for one ingredient at one **supermarket**. Sous uses it again for later **shopping items** of that ingredient.
+_Avoid_: Mapping, link, preference
+
+**Pack count**:
+The number of packs of a **product** that Sous puts in the **basket** for one **shopping item**.
+_Avoid_: Quantity (that is the amount of the ingredient), number
+
+**Basket**:
+The **products** that wait in the **household**'s account at a **supermarket** for an order. It is not in Sous, and a **user** places the order at the **supermarket**.
+_Avoid_: Cart, trolley, order
+
+**Fill basket**:
+To add the **products** for the selected **shopping items** to the **basket** of one **supermarket**.
+_Avoid_: Export, order, send
+
+**In basket**:
+The state of a **shopping item** whose amount Sous put in the **basket** of a **supermarket**, but that is not yet at home. A **check-off** ends it. If the needed amount grows, only the missing amount is left to buy.
+_Avoid_: Ordered, exported, pending
+
+**Product preference**:
+A **household** setting that moves some **products** up among the proposals for a new **product match**, for example organic products first. It does not change a confirmed **product match**.
+_Avoid_: Filter, default product
+
 ## Pantry
 
 **Pantry**:
