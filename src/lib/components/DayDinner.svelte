@@ -35,34 +35,43 @@
 	}
 </script>
 
-<div class="dinner" data-changed={day.dinner.changed || undefined}>
-	<span class="text">{dinnerText(day.dinner)}</span>
-	<Popover presentation="auto">
-		<PopoverTrigger class="dinner-change" data-size="sm" data-variant="ghost" data-print-hide>
-			Change <span class="visually-hidden">dinner on {day.name}</span>
-		</PopoverTrigger>
-		<PopoverContent class="dinner-popover" align="start">
-			<PopoverTitle>Dinner on {day.name}</PopoverTitle>
-			<PopoverDescription>
-				{day.dinner.changed ? `This day is changed. Without the change it uses ${fallback}.` : `This day uses ${fallback}.`}
-			</PopoverDescription>
-			<Field>
-				<FieldLabel>Dinner servings for {day.name}</FieldLabel>
-				<ServingsInput value={day.dinner.servings} onCommit={commit} />
-			</Field>
-			<div class="buttons">
-				{#if day.dinner.changed}
-					<Button onclick={() => save(null)}>
-						{weekServings === null ? 'Use recipe servings' : "Use the week's servings"} <span class="visually-hidden">on {day.name}</span>
-					</Button>
-				{/if}
-				<PopoverClose data-variant="solid">Done</PopoverClose>
-			</div>
-		</PopoverContent>
-	</Popover>
-</div>
+<!-- The list item makes the dinner text the row of the Change button, so an agent reads it while the popover is closed. -->
+<ul class="dinner-row">
+	<li class="dinner" data-changed={day.dinner.changed || undefined}>
+		<span class="text">{dinnerText(day.dinner)}</span>
+		<Popover presentation="auto">
+			<PopoverTrigger class="dinner-change" data-size="sm" data-variant="ghost" data-print-hide>
+				Change <span class="visually-hidden">dinner on {day.name}</span>
+			</PopoverTrigger>
+			<PopoverContent class="dinner-popover" align="start">
+				<PopoverTitle>Dinner on {day.name}</PopoverTitle>
+				<PopoverDescription>
+					{day.dinner.changed ? `This day is changed. Without the change it uses ${fallback}.` : `This day uses ${fallback}.`}
+				</PopoverDescription>
+				<Field>
+					<FieldLabel>Dinner servings for {day.name}</FieldLabel>
+					<ServingsInput value={day.dinner.servings} onCommit={commit} />
+				</Field>
+				<div class="buttons">
+					{#if day.dinner.changed}
+						<Button onclick={() => save(null)}>
+							{weekServings === null ? 'Use recipe servings' : "Use the week's servings"} <span class="visually-hidden">on {day.name}</span>
+						</Button>
+					{/if}
+					<PopoverClose data-variant="solid">Done</PopoverClose>
+				</div>
+			</PopoverContent>
+		</Popover>
+	</li>
+</ul>
 
 <style>
+	.dinner-row {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
 	.dinner {
 		display: flex;
 		flex-wrap: wrap;

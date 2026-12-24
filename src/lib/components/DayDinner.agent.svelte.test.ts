@@ -54,8 +54,9 @@ function body(): unknown {
 
 test('an agent can reset a changed day to the week default', async () => {
 	show(6, true, 3);
-	expect(screen.getByText('Dinner for 6 (changed)')).toBeTruthy();
-	expect(entries().map((entry) => [entry.component, entry.label])).toEqual([['popover', 'Change dinner on Friday']]);
+	expect(entries().map((entry) => [entry.component, entry.label, entry.row])).toEqual([
+		['popover', 'Change dinner on Friday', 'Dinner for 6 (changed)']
+	]);
 
 	const popover = await openPopover();
 	expect(popover?.label).toBe('Dinner on Friday');
@@ -95,7 +96,7 @@ test('an agent can reset a changed day to the recipe servings when the week has 
 
 test('an agent can change the dinner servings of a day, and reads why a change failed', async () => {
 	show(3, false, 3);
-	expect(screen.getByText('Dinner for 3')).toBeTruthy();
+	expect(entries().map((entry) => entry.row)).toEqual(['Dinner for 3']);
 	const popover = await openPopover();
 	expect(popover?.text?.at(1)).toBe("This day uses the week's 3 servings.");
 	expect(entries().map((entry) => [entry.component, entry.label, entry['value']])).toEqual([

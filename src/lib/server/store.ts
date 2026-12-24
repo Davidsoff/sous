@@ -4,8 +4,8 @@ import nodePath from 'node:path';
 import type { ParsedRecipe, RecipeSummary } from '../cooklang/types';
 import { parseRecipe } from './cooklang/parse';
 import { errorMessage, messageFor } from './errors';
-import { GitRepository, type Author, type LogEntry } from './git';
-import { baseName, folderOf, IMAGE_EXTENSIONS, recipeFile, recipePath, SHOPPING_CHECKED, type ImageExtension } from './paths';
+import { GitRepository, type Author, type Commit, type LogEntry } from './git';
+import { baseName, folderOf, IMAGE_EXTENSIONS, isDataFile, recipeFile, recipePath, SHOPPING_CHECKED, type ImageExtension } from './paths';
 import { encodePath, summarize } from './summary';
 
 async function runAfter<T>(previous: Promise<unknown>, function_: () => Promise<T>): Promise<T> {
@@ -47,6 +47,7 @@ export interface StoreOptions {
 	syncDelayMs: number;
 	syncIntervalMs: number;
 	appAuthor: Author;
+	plansDir: string;
 }
 
 export interface SyncStatus {
@@ -72,6 +73,8 @@ interface Pending {
 	author: Author;
 }
 
+const GIT_ATTRIBUTES = '.gitattributes';
+
 function isSameAuthor(a: Author, b: Author): boolean {
 	return a.name === b.name && a.email === b.email;
 }
@@ -96,6 +99,9 @@ export class RecipeStore {
 	private readonly lock = new Mutex();
 	private readonly index = new Map<string, Entry>();
 	private pending: Pending | null = null;
+	// The paths of the commits that are not pushed yet. A commit adds its paths and each sync reads them from Git,
+	// so syncStatus() runs no Git command.
+	private unpushed = new Set<string>();
 	private commitError: string | null = null;
 	private commitTimer?: ReturnType<typeof setTimeout>;
 	private syncTimer?: ReturnType<typeof setTimeout>;
@@ -112,13 +118,23 @@ export class RecipeStore {
 	}
 
 	private async ensureAttributes(): Promise<void> {
-		const file = nodePath.join(this.root, '.gitattributes');
+		const file = nodePath.join(this.root, GIT_ATTRIBUTES);
 		const line = `${SHOPPING_CHECKED} merge=union`;
 		const current = existsSync(file) ? await readFile(file, 'utf8') : '';
 		if (current.split(/\r?\n/v).some((l) => l.trim() === line)) return;
 		const prefix = current && !current.endsWith('\n') ? '\n' : '';
 		await writeFile(file, `${current}${prefix}${line}\n`);
-		await this.repo.commit('Merge shopping check-offs from every device', this.options.appAuthor, ['.gitattributes']);
+		await this.repo.commit('Merge shopping check-offs from every device', this.options.appAuthor, [GIT_ATTRIBUTES]);
+	}
+
+	// A crash leaves the data-file edits of the commit delay uncommitted, and Git refuses to rebase over them.
+	// A crash in ensureAttributes() can also leave .gitattributes uncommitted.
+	private async commitUncommittedDataLocked(): Promise<void> {
+		const uncommitted = await this.repo.uncommittedPaths();
+		const paths = uncommitted.filter((path) => path === GIT_ATTRIBUTES || isDataFile(path, this.options.plansDir));
+		if (paths.length === 0) return;
+		this.addPending(this.options.appAuthor, paths, ['Commit the changes that Sous did not commit before it stopped']);
+		await this.commitNow();
 	}
 
 	// Runs under the lock, so a save or delete cannot fall between the walk and the clean-up.
@@ -217,6 +233,38 @@ export class RecipeStore {
 		}
 	}
 
+	private addPending(author: Author, paths: Iterable<string>, messages: Iterable<string>): void {
+		this.pending ??= { paths: new Set(), messages: new Set(), author };
+		for (const path of paths) this.pending.paths.add(path);
+		for (const message of messages) this.pending.messages.add(message);
+	}
+
+	// Without a remote, a commit puts the change into the recipe repository.
+	private noteCommitted(commit: Commit | null): void {
+		if (!commit || !this.status.remote) return;
+		for (const path of commit.paths) this.unpushed.add(path);
+	}
+
+	private recordCommitError(paths: Iterable<string>, error: unknown): void {
+		this.commitError = `Sous could not commit ${[...paths].join(', ')}: ${messageFor(error)}`;
+		console.error(this.commitError);
+	}
+
+	// A recipe or photo commit that fails stays pending like a data edit, so the next flush or sync tries it again.
+	private async commitChange(message: string, author: Author, paths: string[]): Promise<void> {
+		let commit;
+		try {
+			commit = await this.repo.commit(message, author, paths);
+		} catch (error) {
+			this.addPending(author, paths, [message]);
+			this.recordCommitError(paths, error);
+			this.scheduleCommit();
+			return;
+		}
+		this.noteCommitted(commit);
+		this.scheduleSync();
+	}
+
 	private async flushOrRetry(): Promise<void> {
 		try {
 			await this.flush();
@@ -249,13 +297,14 @@ export class RecipeStore {
 	private async flushLocked(): Promise<void> {
 		if (!this.pending) return;
 		const { paths, messages, author } = this.pending;
+		let commit;
 		try {
-			await this.repo.commit([...messages].join('; '), author, [...paths]);
+			commit = await this.repo.commit([...messages].join('; '), author, [...paths]);
 		} catch (error) {
-			this.commitError = `Sous could not commit ${[...paths].join(', ')}: ${messageFor(error)}`;
-			console.error(this.commitError);
+			this.recordCommitError(paths, error);
 			throw error;
 		}
+		this.noteCommitted(commit);
 		this.pending = null;
 		this.commitError = null;
 	}
@@ -267,6 +316,21 @@ export class RecipeStore {
 		this.syncTimer.unref();
 	}
 
+	private async syncLocked(): Promise<void> {
+		await this.flushLocked();
+		const before = await this.repo.head();
+		try {
+			await this.repo.sync();
+		} finally {
+			// A failed push comes after the rebase, so HEAD can hold pulled recipes.
+			if ((await this.repo.head()) !== before) await this.reindexLocked();
+		}
+	}
+
+	private async countUnpushed(): Promise<void> {
+		this.unpushed = new Set(await this.repo.unpushedPaths());
+	}
+
 	get root(): string {
 		return this.repo.dir;
 	}
@@ -275,6 +339,7 @@ export class RecipeStore {
 		await this.repo.init();
 		await this.lock.run(async () => {
 			await this.ensureAttributes();
+			await this.commitUncommittedDataLocked();
 		});
 		await this.syncNow();
 		await this.reindex();
@@ -296,7 +361,8 @@ export class RecipeStore {
 	}
 
 	syncStatus(): SyncStatus {
-		return { ...this.status, lastError: this.commitError ?? this.status.lastError, pendingChanges: this.pending?.paths.size ?? 0 };
+		const pending = new Set([...this.unpushed, ...(this.pending?.paths ?? [])]);
+		return { ...this.status, lastError: this.commitError ?? this.status.lastError, pendingChanges: pending.size };
 	}
 
 	// Cheap enough to run after every pull.
@@ -377,13 +443,13 @@ export class RecipeStore {
 			const isRenaming = previous !== null && previous !== target;
 			if ((previous === null || isRenaming) && this.exists(target)) throw new StoreError(`A recipe called ${target} already exists`, 409);
 			if (previous !== null && !this.exists(previous)) throw new StoreError(`${previous} does not exist`, 404);
+			await this.authorBoundary(author);
 			await mkdir(nodePath.dirname(nodePath.join(this.root, targetFile)), { recursive: true });
 			const paths = [targetFile];
 			if (isRenaming) paths.push(...(await this.moveRecipe(previous, target)));
 			await writeFile(nodePath.join(this.root, targetFile), text.endsWith('\n') ? text : `${text}\n`);
 			const verb = saveVerb(previous === null, isRenaming);
-			await this.repo.commit(options.message ?? `${verb} ${target}`, author, paths);
-			this.scheduleSync();
+			await this.commitChange(options.message ?? `${verb} ${target}`, author, paths);
 			return this.summaryOf(target);
 		});
 	}
@@ -392,6 +458,7 @@ export class RecipeStore {
 		const clean = recipePath(path);
 		await this.lock.run(async () => {
 			if (!this.exists(clean)) throw new StoreError(`${clean} does not exist`, 404);
+			await this.authorBoundary(author);
 			const paths = [recipeFile(clean)];
 			await rm(nodePath.join(this.root, recipeFile(clean)));
 			const image = await this.findImage(clean);
@@ -400,8 +467,7 @@ export class RecipeStore {
 				paths.push(image.path);
 			}
 			this.index.delete(clean);
-			await this.repo.commit(`Delete ${clean}`, author, paths);
-			this.scheduleSync();
+			await this.commitChange(`Delete ${clean}`, author, paths);
 		});
 	}
 
@@ -409,12 +475,12 @@ export class RecipeStore {
 		const clean = recipePath(path);
 		return this.lock.run(async () => {
 			if (!this.exists(clean)) throw new StoreError(`${clean} does not exist`, 404);
+			await this.authorBoundary(author);
 			const existing = await this.findImage(clean);
 			if (existing) await rm(existing.file);
 			const file = `${clean}.${extension}`;
 			await writeFile(nodePath.join(this.root, file), data);
-			await this.repo.commit(`Update photo of ${clean}`, author, existing ? [existing.path, file] : [file]);
-			this.scheduleSync();
+			await this.commitChange(`Update photo of ${clean}`, author, existing ? [existing.path, file] : [file]);
 			return this.summaryOf(clean);
 		});
 	}
@@ -475,9 +541,7 @@ export class RecipeStore {
 				throw error;
 			}
 			if (originals.size === 0) return { result };
-			this.pending ??= { paths: new Set(), messages: new Set(), author };
-			for (const file of originals.keys()) this.pending.paths.add(file);
-			for (const message of messages) this.pending.messages.add(message);
+			this.addPending(author, originals.keys(), messages);
 			const next = mode === 'now' ? await this.commitNow() : 'commit';
 			return { result, next };
 		});
@@ -497,14 +561,19 @@ export class RecipeStore {
 		this.status.syncing = true;
 		try {
 			await this.lock.run(async () => {
-				await this.flushLocked();
-				const before = await this.repo.head();
 				try {
-					await this.repo.sync();
-				} finally {
-					// A failed push comes after the rebase, so HEAD can hold pulled recipes.
-					if ((await this.repo.head()) !== before) await this.reindexLocked();
+					await this.syncLocked();
+				} catch (error) {
+					// Also after a failed flush, so the commits that start() made count before the first push.
+					// The sync error stays the error that syncStatus() shows.
+					try {
+						await this.countUnpushed();
+					} catch (countError) {
+						console.error(`Sous could not count the changes that it did not push: ${messageFor(countError)}`);
+					}
+					throw error;
 				}
+				await this.countUnpushed();
 			});
 			const now = new Date();
 			this.status.lastSync = now.toISOString();

@@ -18,7 +18,7 @@ describe('SyncIndicator', () => {
 		const view = render(SyncIndicator, { sync: { ...clean, pendingChanges: 2 } });
 		const pending = screen.getByRole('link', { name: '2 changes pending' });
 		expect(pending.getAttribute('href')).toBe('/settings');
-		expect(pending.getAttribute('title')).toBe('Your latest edits will be committed and pushed shortly.');
+		expect(pending.getAttribute('title')).toBe('Your latest edits will be pushed shortly.');
 		expect(pending.dataset['tone']).toBe('pending');
 
 		await vi.advanceTimersByTimeAsync(5000);

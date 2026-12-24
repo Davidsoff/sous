@@ -37,9 +37,9 @@ test('an agent can plan a recipe for a day', { timeout: 20_000 }, async () => {
 	for (const entry of entries) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
 	const labels = entries.map((entry) => entry.label);
 	for (const label of [
-		'Add meal on Monday',
-		'Add meal on Tuesday',
-		'Add meal on Sunday',
+		'Add dish on Monday',
+		'Add dish on Tuesday',
+		'Add dish on Sunday',
 		'Actions for Pasta on Tuesday',
 		'Add this week to shopping list',
 		'Previous week',
@@ -53,7 +53,7 @@ test('an agent can plan a recipe for a day', { timeout: 20_000 }, async () => {
 
 	const result = await agent.act({
 		steps: [
-			{ ref: 'Add meal on Tuesday', action: 'press' },
+			{ ref: 'Add dish on Tuesday', action: 'press' },
 			{ ref: 'Recipe', action: 'setValue', args: ['Tomato soup'] },
 			{ ref: 'Meal', action: 'setValue', args: ['Lunch'] },
 			{ ref: 'Servings to cook', action: 'setValue', args: [6] },
@@ -76,7 +76,7 @@ test('an agent can move a meal, and removing one needs the person', async () => 
 		steps: [
 			{ ref: 'Actions for Pasta on Tuesday', action: 'press', args: ['Move to another day'] },
 			{ ref: 'New date', action: 'setValue', args: ['2026-12-04'] },
-			{ ref: 'Move meal', action: 'press' }
+			{ ref: 'Move dish', action: 'press' }
 		]
 	});
 	expect(move.ok, move.error?.message).toBe(true);

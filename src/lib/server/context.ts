@@ -33,7 +33,8 @@ async function create(): Promise<AppContext> {
 		commitDelayMs: config.commitDelayMs,
 		syncDelayMs: config.syncDelayMs,
 		syncIntervalMs: config.syncIntervalMs,
-		appAuthor: config.git.committer
+		appAuthor: config.git.committer,
+		plansDir: config.plansDir
 	});
 	const models = createModels(config.llm);
 	const importer: ImportDependencies = {

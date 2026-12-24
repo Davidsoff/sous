@@ -29,6 +29,11 @@ export interface LogEntry {
 	message: string;
 }
 
+export interface Commit {
+	hash: string;
+	paths: string[];
+}
+
 export class GitError extends Error {
 	readonly args: string[];
 
@@ -123,10 +128,9 @@ export class GitRepository {
 
 	// `git add` refuses paths that are neither on disk nor in the index, like a never-committed file that was deleted.
 	private async existingOrTracked(paths: string[]): Promise<string[]> {
-		const unique = [...new Set(paths)];
-		const listed = await this.run(['ls-files', '-z', '--', ...unique]);
+		const listed = await this.run(['ls-files', '-z', '--', ...paths]);
 		const tracked = new Set(listed.split('\0'));
-		return unique.filter((path) => tracked.has(path) || existsSync(nodePath.join(this.dir, path)));
+		return paths.filter((path) => tracked.has(path) || existsSync(nodePath.join(this.dir, path)));
 	}
 
 	get dir(): string {
@@ -185,17 +189,44 @@ export class GitRepository {
 		return output?.trim() ?? null;
 	}
 
-	async commit(message: string, author: Author, paths: string[] | null = null): Promise<string | null> {
-		const targets = paths ? await this.existingOrTracked(paths) : ['.'];
-		if (targets.length === 0) return null;
-		await this.run(['add', '--all', '--', ...targets]);
-		const staged = await this.run(['diff', '--cached', '--name-only']);
+	// Returns null when nothing changed. `paths` are the paths that the commit holds.
+	async commit(message: string, author: Author, paths: string[] | null = null): Promise<Commit | null> {
+		const ownPaths = paths ? [...new Set(paths)] : ['.'];
+		const targets = paths ? await this.existingOrTracked(ownPaths) : ownPaths;
+		if (targets.length > 0) await this.run(['add', '--all', '--', ...targets]);
+		// The index can hold the files of a failed commit by another author, so the commit names its own paths.
+		// A path that an earlier failed commit staged as deleted is in neither the index nor the work tree.
+		const staged = await this.run(['diff', '--cached', '--name-only', '--no-renames', '-z', '--', ...ownPaths]);
 		if (!staged) return null;
-		await this.run(['commit', '--quiet', '--no-verify', '-m', message], {
+		const committed = staged.split('\0').filter(Boolean);
+		await this.run(['commit', '--quiet', '--no-verify', '-m', message, '--', ...committed], {
 			GIT_AUTHOR_NAME: author.name,
 			GIT_AUTHOR_EMAIL: author.email
 		});
-		return this.head();
+		const hash = await this.run(['rev-parse', 'HEAD']);
+		return { hash: hash.trim(), paths: committed };
+	}
+
+	// The paths that differ from HEAD in the index or the work tree, and the untracked files.
+	async uncommittedPaths(): Promise<string[]> {
+		const output = await this.run(['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all']);
+		return output
+			.split('\0')
+			.filter(Boolean)
+			.map((entry) => entry.slice(3));
+	}
+
+	// The paths that the commits on HEAD change and the remote branch does not have. Before the first push, all commits count.
+	async unpushedPaths(): Promise<string[]> {
+		const [head, remoteHash] = await Promise.all([
+			this.head(),
+			this.tryRun(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${this.options.branch}`])
+		]);
+		if (!head) return [];
+		const arguments_ = ['log', '--format=', '--name-only', '--no-renames', '-z', head];
+		if (remoteHash) arguments_.push('--not', remoteHash.trim());
+		const output = await this.run(arguments_);
+		return [...new Set(output.split('\0').filter(Boolean))];
 	}
 
 	// On conflicting lines the local change wins; the remote version stays in history.

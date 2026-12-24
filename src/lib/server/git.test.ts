@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import nodePath from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	gitConfigEnvironment,
 	GitError,
@@ -98,12 +98,12 @@ describe('GitRepo without a remote', () => {
 		expect(await repository.head()).toBeNull();
 		expect(await repository.log(null)).toEqual([]);
 		writeFileSync(nodePath.join(directory, 'Soup [v2].cook'), 'Boil @water.');
-		const hash = await repository.commit('Add soup', alice, ['Soup [v2].cook']);
-		expect(hash).toMatch(/^[0-9a-f]{40}$/v);
+		const commit = await repository.commit('Add soup', alice, ['Soup [v2].cook']);
+		expect(commit?.hash).toMatch(/^[0-9a-f]{40}$/v);
 		expect(await repository.commit('Nothing', alice, ['Soup [v2].cook'])).toBeNull();
 		const soupLog = await repository.log('Soup [v2].cook');
 		const entry = soupLog.at(0);
-		expect(entry).toMatchObject({ hash, author: 'Alice', email: 'alice@test', message: 'Add soup' });
+		expect(entry).toMatchObject({ hash: commit?.hash, author: 'Alice', email: 'alice@test', message: 'Add soup' });
 		expect(entry?.date).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:[+\-]\d{2}:\d{2}|Z)$/v);
 		expect(git(directory, 'remote').trim()).toBe('');
 		expect(git(directory, 'log', '-1', '--format=%cn <%ce>').trim()).toBe('Sous <sous@test>');
@@ -142,7 +142,7 @@ describe('GitRepo without a remote', () => {
 		const entries = await repository.log(null);
 		expect(entries.map((e) => e.message)).toEqual(['All']);
 		rmSync(nodePath.join(directory, 'a.cook'));
-		expect(await repository.commit('Delete', alice, ['a.cook', 'ghost.cook'])).not.toBeNull();
+		expect(await repository.commit('Delete', alice, ['a.cook', 'ghost.cook'])).toMatchObject({ paths: ['a.cook'] });
 		{
 			nextCase();
 			const directory = nodePath.join(root.dir, 'local');
@@ -155,16 +155,49 @@ describe('GitRepo without a remote', () => {
 		}
 	});
 
+	it('commits only its own paths when the index holds a file of a failed commit by another author', async () => {
+		const directory = nodePath.join(root.dir, 'local');
+		const repository = repositoryAt(directory, null);
+		await repository.init();
+		const bob = { name: 'Bob', email: 'bob@test' };
+		const run = repository.run.bind(repository);
+		vi.spyOn(repository, 'run').mockImplementation(async (arguments_, ...rest) => {
+			if (arguments_[0] === 'commit' && arguments_.includes('Add soup')) throw new Error('disk full');
+			return run(arguments_, ...rest);
+		});
+		writeFileSync(nodePath.join(directory, 'Soup.cook'), 'Boil @water.');
+		await expect(repository.commit('Add soup', alice, ['Soup.cook'])).rejects.toThrow('disk full');
+		writeFileSync(nodePath.join(directory, 'Bread.cook'), 'Bake @flour.');
+		expect(await repository.commit('Add bread', bob, ['Bread.cook'])).not.toBeNull();
+		expect(git(directory, 'show', '--name-only', '--format=%an', 'HEAD').trim().split('\n')).toEqual(['Bob', '', 'Bread.cook']);
+		expect(git(directory, 'status', '--porcelain')).toBe('A  Soup.cook\n');
+	});
+
+	it('lists the uncommitted paths: staged, not staged and untracked, with both names of a rename', async () => {
+		const directory = nodePath.join(root.dir, 'local');
+		const repository = repositoryAt(directory, null);
+		await repository.init();
+		expect(await repository.uncommittedPaths()).toEqual([]);
+		writeFileSync(nodePath.join(directory, 'Soup.cook'), 'Boil @water.');
+		writeFileSync(nodePath.join(directory, 'Stew.cook'), 'Stir.');
+		await repository.commit('Add soup and stew', alice);
+		git(directory, 'mv', 'Soup.cook', 'Broth.cook');
+		writeFileSync(nodePath.join(directory, 'Stew.cook'), 'Stir @carrots.');
+		mkdirSync(nodePath.join(directory, 'Plans'));
+		writeFileSync(nodePath.join(directory, 'Plans', '2026-W52.menu'), '== Monday ==');
+		expect(await repository.uncommittedPaths()).toEqual(['Broth.cook', 'Soup.cook', 'Stew.cook', 'Plans/2026-W52.menu']);
+	});
+
 	it('shows old versions, following renames, and refuses a hash git does not know', async () => {
 		const directory = nodePath.join(root.dir, 'local');
 		const repository = repositoryAt(directory, null);
 		await repository.init();
 		const body = 'Boil @water{1%l}.\n\nAdd @salt{1%tsp}.\n\nAdd @pasta{500%g} and cook ~{10%minutes}.\n';
 		writeFileSync(nodePath.join(directory, 'old.cook'), `${body}v1\n`);
-		const first = (await repository.commit('v1', alice))!;
+		const first = (await repository.commit('v1', alice))!.hash;
 		git(directory, 'mv', 'old.cook', 'new.cook');
 		writeFileSync(nodePath.join(directory, 'new.cook'), `${body}v2\n`);
-		const second = (await repository.commit('v2', alice))!;
+		const second = (await repository.commit('v2', alice))!.hash;
 		expect(await repository.show(second, 'new.cook')).toBe(`${body}v2\n`);
 		expect(await repository.show(first, 'new.cook')).toBe(`${body}v1\n`);
 		expect(await repository.show(first.slice(0, 8), 'new.cook')).toBe(`${body}v1\n`);
@@ -177,9 +210,9 @@ describe('GitRepo without a remote', () => {
 			const repository = repositoryAt(directory, null);
 			await repository.init();
 			writeFileSync(nodePath.join(directory, 'a.cook'), 'A');
-			const first = (await repository.commit('A', alice))!;
+			const first = (await repository.commit('A', alice))!.hash;
 			writeFileSync(nodePath.join(directory, 'b.cook'), 'B');
-			const second = (await repository.commit('B', alice))!;
+			const second = (await repository.commit('B', alice))!.hash;
 			const tree = git(directory, 'rev-parse', `${second}${TREE}`).trim();
 			const missing = { name: 'InputError', message: 'This version of the recipe does not exist', status: 400 };
 			await expect(repository.show('0'.repeat(40), 'a.cook')).rejects.toMatchObject(missing);
@@ -197,7 +230,7 @@ describe('GitRepo without a remote', () => {
 		writeFileSync(nodePath.join(directory, 'a.cook'), 'A');
 		await repository.commit('A', alice);
 		writeFileSync(nodePath.join(directory, 'b.cook'), 'B');
-		const later = (await repository.commit('B', alice))!;
+		const later = (await repository.commit('B', alice))!.hash;
 		expect(await repository.show(later, 'a.cook')).toBe('A');
 	});
 
@@ -206,7 +239,7 @@ describe('GitRepo without a remote', () => {
 		const repository = repositoryAt(directory, null);
 		await repository.init();
 		writeFileSync(nodePath.join(directory, 'a.cook'), 'A');
-		const hash = (await repository.commit('A', alice))!;
+		const hash = (await repository.commit('A', alice))!.hash;
 		for (const bad of ['HEAD~1', `x${hash}`, `${hash}^`, `--output=/tmp/${hash}`, hash.slice(0, 6)]) {
 			await expect(repository.show(bad, 'a.cook')).rejects.toMatchObject({
 				name: 'InputError',
@@ -324,6 +357,24 @@ describe('GitRepo with a remote', () => {
 		const repository = repositoryAt(nodePath.join(root.dir, 'a'), remote);
 		await repository.init();
 		expect(await repository.sync()).toEqual({ pushed: false });
+	});
+
+	it('lists the paths of the commits that the remote branch does not have, each path once, with both names of a rename', async () => {
+		const remote = nodePath.join(root.dir, 'empty.git');
+		git(root.dir, 'init', '--bare', '--initial-branch', 'main', remote);
+		const repository = repositoryAt(nodePath.join(root.dir, 'a'), remote);
+		await repository.init();
+		expect(await repository.unpushedPaths()).toEqual([]);
+		writeFileSync(nodePath.join(repository.dir, 'Soup.cook'), 'Boil @water.');
+		await repository.commit('Add soup', alice);
+		expect(await repository.unpushedPaths()).toEqual(['Soup.cook']);
+		await repository.sync();
+		expect(await repository.unpushedPaths()).toEqual([]);
+		writeFileSync(nodePath.join(repository.dir, 'Soup.cook'), 'Boil @water and @salt.');
+		await repository.commit('Salt soup', alice);
+		git(repository.dir, 'mv', 'Soup.cook', 'Broth.cook');
+		await repository.commit('Rename soup', alice);
+		expect(await repository.unpushedPaths()).toEqual(['Broth.cook', 'Soup.cook']);
 	});
 
 	it('aborts a rebase that cannot be resolved', async () => {

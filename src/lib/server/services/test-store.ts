@@ -10,7 +10,8 @@ export async function seededStore(files: Record<string, string>): Promise<{ stor
 		commitDelayMs: 60_000,
 		syncDelayMs: 60_000,
 		syncIntervalMs: 0,
-		appAuthor: committer
+		appAuthor: committer,
+		plansDir: 'Plans'
 	});
 	await store.repo.init();
 	for (const [file, content] of Object.entries(files)) {
@@ -18,6 +19,8 @@ export async function seededStore(files: Record<string, string>): Promise<{ stor
 		mkdirSync(path.dirname(target), { recursive: true });
 		writeFileSync(target, content);
 	}
+	// A working copy holds committed files. Sous commits uncommitted data files at start.
+	await store.repo.commit('Seed', committer);
 	await store.start();
 	return {
 		store,
