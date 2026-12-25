@@ -68,6 +68,14 @@ _Avoid_: Meal, plan entry, entry
 The number of servings to cook for the dinner of one day in a **week menu**. The week default applies to each day, and a day override replaces it for one date.
 _Avoid_: Portions, people count, guests
 
+**Day label**:
+A label that shows one date in the color of its day of the week, for example "Thu 24". It always has the short name of the day, and it looks the same on each page.
+_Avoid_: Day tag, date badge, chip, pill
+
+**Week rail**:
+The view of the current week next to a page. It has one label for each day, with the **planned dishes** of that day.
+_Avoid_: Sidebar, week strip, week overview
+
 ## Shopping
 
 **Shopping list**:
@@ -85,6 +93,10 @@ _Avoid_: Free item, free text, plain ingredient, manual item
 **Shopping item**:
 One line to buy, made from the ingredients of one or more **list entries**, for example "Onions, 3".
 _Avoid_: Item (alone), row, need
+
+**Use**:
+The part of a **shopping item** that the **household** needs on one date, with its amounts and its **recipes**. One use of a **shopping item** can have no date.
+_Avoid_: Need, occurrence, planned day
 
 **Aisle**:
 The part of the shop where the **household** buys an ingredient. Sous groups **shopping items** by aisle.
@@ -151,7 +163,7 @@ The state of a **pantry** item whose quantity is at or below its low mark.
 _Avoid_: Depleted, out of stock
 
 **Pantry subtraction**:
-A **household** setting. When it is on (`subtract`), Sous subtracts the **pantry** quantities from the **shopping items** that come from **recipes** and **week menus**. When it is off (`show`), the **pantry** only adds a note to each **shopping item**.
+A **household** setting. When it is on (`subtract`), Sous subtracts the **pantry** quantities from the **shopping items** that come from **recipes** and **week menus**. The **use** with the earliest date from today gets the **pantry** quantity first. When it is off (`show`), the **pantry** only adds a note to each **shopping item**.
 _Avoid_: Pantry deduction, stock tracking
 
 **Already at home**:

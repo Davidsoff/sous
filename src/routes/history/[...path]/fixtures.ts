@@ -1,4 +1,5 @@
 import { parseRecipe } from '#lib/server/cooklang/parse.ts';
+import { layoutData } from '../../test-layout-data';
 import type { PageProps } from './$types';
 
 const current = `---
@@ -34,9 +35,7 @@ export const history: [Version, Version] = [
 
 export function pageData(versions: Version[] = history): PageProps['data'] {
 	return {
-		user: { name: 'Ada', email: 'ada@example.com' },
-		aiEnabled: false,
-		sync: { remote: false, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
+		...layoutData(),
 		path: 'Breakfast/Pancakes',
 		title: 'Pancakes',
 		text: current,

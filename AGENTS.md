@@ -60,11 +60,12 @@ CI runs the `lint`, `image`, `test` and `mutation` jobs (`.github/workflows/ci.y
   - `import/` holds the URL import (SSRF-safe fetch, JSON-LD to Cooklang). It also holds an optional LLM import through the Vercel AI SDK. The LLM import works with any provider (`LLM_MODEL=provider:model`).
   - `context.ts` builds the app context from `process.env` (`config.ts`). `hooks.server.ts` authenticates every request except `/healthz`. It also maps thrown errors to statuses (`errors.ts`).
 - `src/lib/ui/`: browser helpers (`api()` fetch wrapper, recipe display, search, editor snippets, timers).
-- `src/lib/components/`: Svelte components that use ui-sdk parts. The shared components are `AppShell`, `PageHeader`, `EmptyState`, `RecipeImage`, `ConfirmDialog` and `Icon` (see `docs/ui-building-blocks.md`). `AppShell` holds the header, the nav and the sync indicator. Only the root layout uses `AppShell`.
+- `src/lib/components/`: Svelte components that use ui-sdk parts. The shared components include `AppShell`, `PageHeader`, `EmptyState`, `RecipeImage`, `DayLabel`, `Notice`, `WarningText`, `ConfirmDialog` and `Icon` (see `docs/ui-building-blocks.md` for all of them). `AppShell` holds the header, the nav, the sync indicator and the week rail. Only the root layout uses `AppShell`.
 - `src/routes/+layout.server.ts` gives every page these values:
   - `data.user` (`{ name, email }`)
   - `data.aiEnabled` (true when an LLM model is set)
   - `data.sync` (`store.syncStatus()`)
+  - `data.today` (the date of the server) and `data.currentWeeks` (the week menu of the current week; see "Today and the current week" in `docs/ui-building-blocks.md`)
 - Files in the recipe repository: `*.cook` (+ a `.jpg/.jpeg/.png/.webp/.heic` photo with the same name), `.shopping-list`, `.shopping-checked` (a log of check-offs that Sous appends to, `merge=union`), `config/aisle.conf`, `config/pantry.conf`, `config/sous.toml`, `Plans/<YYYY-Www>.menu`.
 - `config/sous.toml` holds the household settings. Its first key is `pantry_subtraction` (`show` or `subtract`), the pantry subtraction mode. If the file or the key is missing, Sous uses `show`. If Sous cannot read the file, it uses `show`, and `GET /api/settings` gives the reason in `error`.
 - Dinner servings in a week menu: the front matter keeps `dinner servings: 3` (the week default) and `dinner servings by day:` (overrides, ISO dates as keys). Sous also writes the result as `%servings` on each dinner recipe entry (`src/lib/cooklang/dinner.ts`). A new week file gets the default of the most recent earlier week file that has one.

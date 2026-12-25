@@ -1,6 +1,16 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { addDays, isCalendarDate, isIsoWeek, isoWeek, weekDates, weekdayName, weekStart, weekTitle } from '../../cooklang/calendar';
+import {
+	addDays,
+	isCalendarDate,
+	isIsoWeek,
+	isoWeek,
+	toIsoDate,
+	weekDates,
+	weekdayName,
+	weekStart,
+	weekTitle
+} from '../../cooklang/calendar';
 import {
 	applyDinnerServings,
 	dinnerEntry,
@@ -13,6 +23,7 @@ import {
 } from '../../cooklang/dinner';
 import { addToMenu, parseMenu, removeFromMenu, serializeMenu, splitFrontMatter, type Menu, type MenuEntry } from '../../cooklang/menu';
 import type { Quantity } from '../../cooklang/types';
+import { errorMessage } from '../errors';
 import type { Author } from '../git';
 import { InputError } from '../input';
 import { baseName, cleanPath } from '../paths';
@@ -26,6 +37,8 @@ export interface PlanEntry {
 	title: string;
 	image: string | null;
 	quantity: Quantity | null;
+	// Null for a loose item, and for a recipe that does not say how many it serves.
+	recipeServings: number | null;
 	found: boolean;
 }
 
@@ -114,10 +127,11 @@ export async function inheritedDinnerServings(store: RecipeStore, plansDirectory
 async function readWeekMenu(
 	store: RecipeStore,
 	plansDirectory: string,
-	week: string
+	week: string,
+	read = (file: string) => store.readData(file)
 ): Promise<{ file: string; menu: Menu; exists: boolean }> {
 	const file = weekFile(plansDirectory, week);
-	if (store.dataExists(file)) return { file, menu: dateDays(parseMenu(await store.readData(file)), week), exists: true };
+	if (store.dataExists(file)) return { file, menu: dateDays(parseMenu(await read(file)), week), exists: true };
 	const servings = await inheritedDinnerServings(store, plansDirectory, week);
 	return { file, menu: { meta: withDinnerServings({ title: weekTitle(week) }, { week: servings, days: {} }), days: [] }, exists: false };
 }
@@ -132,8 +146,14 @@ function servingsKnown(store: RecipeStore): (path: string) => boolean {
 	return (path) => known.has(path);
 }
 
-export async function readWeek(store: RecipeStore, plansDirectory: string, week: string): Promise<WeekView> {
-	const { file, menu, exists } = await readWeekMenu(store, plansDirectory, week);
+// readData() gives an empty text for a file that Sous cannot read. Give `read` to get the error.
+export async function readWeek(
+	store: RecipeStore,
+	plansDirectory: string,
+	week: string,
+	read?: (file: string) => Promise<string>
+): Promise<WeekView> {
+	const { file, menu, exists } = await readWeekMenu(store, plansDirectory, week, read);
 	const recipes = new Map(store.list().map((s) => [s.path, s]));
 	const viewMeal = (meal: Menu['days'][number]['meals'][number]): PlanMeal => {
 		return {
@@ -147,6 +167,7 @@ export async function readWeek(store: RecipeStore, plansDirectory: string, week:
 						title: entry.name,
 						image: null,
 						quantity: entry.quantity,
+						recipeServings: null,
 						found: true
 					};
 				}
@@ -158,6 +179,7 @@ export async function readWeek(store: RecipeStore, plansDirectory: string, week:
 					title: summary?.title ?? baseName(entry.path),
 					image: summary?.image ?? null,
 					quantity: entry.quantity,
+					recipeServings: summary?.servings ?? null,
 					found: summary !== undefined
 				};
 			})
@@ -187,6 +209,25 @@ export async function readWeek(store: RecipeStore, plansDirectory: string, week:
 		days,
 		other
 	};
+}
+
+interface CurrentWeeks {
+	weeks: WeekView[];
+	error: string | null;
+}
+
+const HOUR_MS = 3_600_000;
+
+// The browser picks its current week, because its time zone can differ from the server's. It is UTC-12 to UTC+14.
+export async function readCurrentWeeks(store: RecipeStore, plansDirectory: string, now = new Date()): Promise<CurrentWeeks> {
+	const dates = [-12, 14].map((hours) => toIsoDate(new Date(now.getTime() + hours * HOUR_MS)));
+	const current = [...new Set(dates.map((date) => isoWeek(date)))];
+	try {
+		const weeks = await Promise.all(current.map((week) => readWeek(store, plansDirectory, week, (file) => store.readExistingData(file))));
+		return { weeks, error: null };
+	} catch (error) {
+		return { weeks: [], error: `The week menu cannot be read: ${errorMessage(error)}` };
+	}
 }
 
 function checkEntry(store: RecipeStore, entry: MenuEntry): MenuEntry {

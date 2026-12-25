@@ -1,19 +1,6 @@
 import type { AisleGroup, ShoppingItem, ShoppingView } from '#lib/cooklang/shopping-view.ts';
-
-function shoppingItem(name: string, extra: Partial<ShoppingItem> = {}): ShoppingItem {
-	return {
-		key: name.toLowerCase(),
-		name,
-		quantities: [],
-		optionalQuantities: [],
-		sources: [],
-		loose: false,
-		optionalOnly: false,
-		checked: false,
-		pantry: null,
-		...extra
-	};
-}
+import { layoutData } from '../test-layout-data';
+import { shoppingItem } from '../../test/fixtures/shopping-item';
 
 export function shoppingView(extra: Partial<ShoppingView> = {}): ShoppingView {
 	return {
@@ -59,9 +46,7 @@ export function shoppingView(extra: Partial<ShoppingView> = {}): ShoppingView {
 
 export function pageData(view: ShoppingView = shoppingView()) {
 	return {
-		user: { name: 'Ada Lovelace', email: 'ada@example.com' },
-		aiEnabled: false,
-		sync: { remote: true, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
+		...layoutData({ today: '2026-12-22' }),
 		view,
 		aisles: ['Produce', 'Dairy', 'Bakery'],
 		servings: new Map([['Mains/Stew', 4]])

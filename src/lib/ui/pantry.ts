@@ -5,9 +5,10 @@ import { daysUntilExpiry, formatPantryDate, isDepleted, parsePantryDate, type Pa
 import { quantityToCooklang, quantityText } from '../cooklang/quantity';
 
 export const EXPIRING_DAYS = 3;
+const LABEL_DAYS = 7;
 
-export interface PantryBadge {
-	tone: 'danger' | 'warning';
+export interface PantryWarning {
+	tone: 'error' | 'warning';
 	text: string;
 }
 
@@ -55,20 +56,20 @@ export function groupPantry(items: PantryItem[], filter: string): PantrySection[
 	return [...sections].map(([name, list]) => ({ name, items: list }));
 }
 
-export function expiryBadge(days: number | null): PantryBadge | null {
+export function expiryWarning(days: number | null): PantryWarning | null {
 	if (days === null || days > EXPIRING_DAYS) return null;
-	if (days < 0) return { tone: 'danger', text: 'Expired' };
+	if (days < 0) return { tone: 'error', text: 'Expired' };
 	if (days === 0) return { tone: 'warning', text: 'Expires today' };
 	if (days === 1) return { tone: 'warning', text: 'Expires tomorrow' };
 	return { tone: 'warning', text: `Expires in ${String(days)} days` };
 }
 
-export function pantryBadges(item: PantryItem, today: Date): PantryBadge[] {
-	const badges: PantryBadge[] = [];
-	const expiry = expiryBadge(daysUntilExpiry(item, today));
-	if (expiry) badges.push(expiry);
-	if (isDepleted(item)) badges.push({ tone: 'warning', text: 'Running low' });
-	return badges;
+export function pantryWarnings(item: PantryItem, today: Date): PantryWarning[] {
+	const warnings: PantryWarning[] = [];
+	const expiry = expiryWarning(daysUntilExpiry(item, today));
+	if (expiry) warnings.push(expiry);
+	if (isDepleted(item)) warnings.push({ tone: 'warning', text: 'Running low' });
+	return warnings;
 }
 
 const DISPLAY_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -92,6 +93,12 @@ export function pantryDetails(item: PantryItem): string[] {
 function isoDate(text: string | null): string | null {
 	const date = parsePantryDate(text);
 	return date ? toIsoDate(date) : null;
+}
+
+// An item that expired has no day label: a day color in the past would look like a day in the coming week.
+export function useByDate(item: PantryItem, today: Date): string | null {
+	const days = daysUntilExpiry(item, today);
+	return days !== null && days >= 0 && days < LABEL_DAYS ? isoDate(item.expire) : null;
 }
 
 function pantryDate(iso: string | null): string | null {

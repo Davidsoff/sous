@@ -2,7 +2,7 @@
 	import { Button } from '@ui-sdk/svelte/button';
 	import type { ParsedRecipe } from '../cooklang/types';
 	import { metaFacts, sourceInfo } from '../ui/recipe-page';
-	import Icon from './Icon.svelte';
+	import Notice from './Notice.svelte';
 
 	interface Props {
 		recipe: ParsedRecipe;
@@ -54,16 +54,8 @@
 	{/if}
 
 	{#if recipe.warnings.length > 0}
-		<div class="warnings" role="note" aria-label="Problems in this recipe" data-print-hide>
-			<Icon name="alert" class="warning-icon" />
-			<div>
-				<p class="warnings-title">Some lines of this recipe couldn’t be read</p>
-				<ul>
-					{#each recipe.warnings as warning, index (index)}
-						<li>{warning}</li>
-					{/each}
-				</ul>
-			</div>
+		<div data-print-hide>
+			<Notice role="note" title="Some lines of this recipe couldn’t be read" messages={recipe.warnings} />
 		</div>
 	{/if}
 </div>
@@ -77,7 +69,7 @@
 	.facts {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.5rem 1.5rem;
+		gap: 0.75rem 1.75rem;
 		margin: 0;
 	}
 
@@ -87,15 +79,16 @@
 
 	dt {
 		color: var(--ui-muted-foreground);
-		font-size: 0.8125rem;
-		font-weight: 600;
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
+		font-size: 0.9375rem;
 	}
 
 	dd {
 		margin: 0;
-		font-weight: 600;
+		font-family: var(--sous-font-display);
+		font-size: 1.5rem;
+		font-stretch: var(--sous-heading-width);
+		font-weight: var(--sous-heading-weight);
+		line-height: 1.15;
 	}
 
 	.source {
@@ -124,49 +117,26 @@
 	}
 
 	.tags {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.375rem;
 		margin: 0;
 		padding: 0;
+		color: var(--ui-muted-foreground);
 		list-style: none;
 	}
 
 	.tags li {
-		padding: 0.125rem 0.625rem;
-		border-radius: 999px;
-		background: var(--sous-accent-soft);
-		font-size: 0.875rem;
+		display: inline;
 	}
 
-	.warnings {
-		display: flex;
-		gap: 0.75rem;
-		padding: 0.75rem 1rem;
-		border: 1px solid var(--sous-warning);
-		border-radius: var(--ui-radius);
-		background: var(--ui-muted);
-		color: var(--ui-foreground);
-	}
-
-	.warnings :global(.warning-icon) {
-		flex: none;
-		color: var(--sous-warning);
-	}
-
-	.warnings-title {
-		color: var(--sous-warning);
-		font-weight: 700;
-	}
-
-	.warnings ul {
-		margin: 0.25rem 0 0;
-		padding-inline-start: 1.25rem;
-		font-size: 0.9375rem;
+	.tags li:not(:last-child)::after {
+		content: ', ';
 	}
 
 	/* With nothing left to print, the empty box would still take a gap in the page's layout. */
 	@media print {
+		dd {
+			font-size: 1.125rem;
+		}
+
 		.source-link {
 			color: inherit;
 			text-decoration: none;

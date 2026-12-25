@@ -16,6 +16,7 @@
 	import { Switch, SwitchThumb } from '@ui-sdk/svelte/switch';
 	import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/svelte/tabs';
 	import { Textarea } from '@ui-sdk/svelte/textarea';
+	import Notice from '#lib/components/Notice.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { api, errorMessage } from '#lib/ui/api.ts';
 	import { inBackground } from '#lib/ui/background.ts';
@@ -292,10 +293,7 @@
 	{/if}
 
 	{#if failure}
-		<div class="failure" role="alert">
-			<h2>{failure.title}</h2>
-			<p>{failure.message}</p>
-		</div>
+		<Notice role="alert" tone="error" title={failure.title} messages={[failure.message]} />
 	{/if}
 
 	<section class="bookmarklet" aria-labelledby="bookmarklet-heading">
@@ -365,23 +363,6 @@
 		grid-template-columns: 1fr auto;
 		align-items: end;
 		gap: calc(var(--ui-spacing) * 3);
-	}
-
-	.failure {
-		padding: calc(var(--ui-spacing) * 4);
-		border: 1px solid var(--ui-destructive);
-		border-radius: var(--ui-radius);
-		background: var(--sous-surface);
-	}
-
-	.failure h2 {
-		margin: 0 0 var(--ui-spacing);
-		font-size: 1rem;
-		color: var(--ui-destructive);
-	}
-
-	.failure p {
-		margin: 0;
 	}
 
 	.bookmarklet {

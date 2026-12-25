@@ -2,13 +2,17 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 import { createAgent } from '@ui-sdk/svelte/agent';
 import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import Page from './+page.svelte';
 import { pantryData } from './fixtures';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);
+beforeEach(() => {
+	vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 5, 12) });
+});
 afterEach(() => {
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	vi.clearAllMocks();
 	toast.dismiss();
@@ -39,6 +43,9 @@ test('an agent can add an item to the pantry', { timeout: 20_000 }, async () => 
 	for (const label of ['Add item', 'Filter', 'Actions for Milk', 'Actions for Butter', 'Actions for Rice']) {
 		expect(labels, `${label} is missing from the snapshot`).toContain(label);
 	}
+	const row = (label: string) => entries.find((entry) => entry.label === label)?.row;
+	expect(row('Actions for Butter')).toContain('Use by Monday 7 December');
+	expect(row('Actions for Milk')).not.toContain('Use by');
 
 	const result = await agent.act({
 		steps: [

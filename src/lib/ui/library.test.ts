@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-	cardTags,
 	countLabel,
 	folderOptions,
+	groupByFolder,
 	isFiltered,
 	libraryHref,
 	parseLibraryParameters as parseLibraryParameters,
@@ -71,11 +71,16 @@ describe('countLabel', () => {
 	});
 });
 
-describe('cardTags', () => {
-	it('keeps the first few tags and counts the rest', () => {
-		expect(cardTags([])).toEqual({ shown: [], more: 0 });
-		expect(cardTags(['a', 'b', 'c'])).toEqual({ shown: ['a', 'b', 'c'], more: 0 });
-		expect(cardTags(['a', 'b', 'c', 'd', 'e'])).toEqual({ shown: ['a', 'b', 'c'], more: 2 });
-		expect(cardTags(['a', 'b'], 1)).toEqual({ shown: ['a'], more: 1 });
+describe('groupByFolder', () => {
+	it('puts the folders in order, the top folder first, and keeps the order of the recipes in each folder', () => {
+		const paths = ['Soups/Leek', 'Toast', 'Mains/Pasta/Ziti', 'Bread/Rye', 'Bagel', 'Mains/Stew', 'Mains/Chilli'];
+		const recipes = paths.map((path) => ({ path, folder: path.split('/').slice(0, -1).join('/') }));
+		expect(groupByFolder(recipes).map(({ folder, label, recipes: list }) => [folder, label, list.map(({ path }) => path)])).toEqual([
+			['', 'Top folder', ['Toast', 'Bagel']],
+			['Bread', 'Bread', ['Bread/Rye']],
+			['Mains', 'Mains', ['Mains/Stew', 'Mains/Chilli']],
+			['Mains/Pasta', 'Mains / Pasta', ['Mains/Pasta/Ziti']],
+			['Soups', 'Soups', ['Soups/Leek']]
+		]);
 	});
 });

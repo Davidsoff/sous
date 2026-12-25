@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RecipeSummary } from '#lib/cooklang/types.ts';
+import { layoutData } from './test-layout-data';
 import Page from './+page.svelte';
 import type { PageProps } from './$types';
 
@@ -47,9 +48,7 @@ const recipes = [
 
 function pageData(overrides: Partial<PageProps['data']> = {}): PageProps['data'] {
 	return {
-		user: { name: 'Ada Lovelace', email: 'ada@example.com' },
-		aiEnabled: false,
-		sync: { remote: true, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
+		...layoutData(),
 		recipes,
 		folders: ['Mains', 'Mains/Pasta', 'Soups'],
 		...overrides
@@ -57,7 +56,7 @@ function pageData(overrides: Partial<PageProps['data']> = {}): PageProps['data']
 }
 
 function shownTitles() {
-	return screen.queryAllByRole('article').map((card) => within(card).getByRole('heading', { level: 2 }).textContent.trim());
+	return screen.queryAllByRole('listitem').map((item) => within(item).getByRole('link').textContent);
 }
 
 async function choose(label: string, option: string) {
@@ -121,6 +120,8 @@ describe('recipe library', () => {
 		render(Page, { data: pageData({ recipes: [recipe('Toast')], folders: [] }), params: {}, form: undefined });
 		expect(screen.queryByRole('combobox', { name: 'Folder' })).toBeNull();
 		expect(screen.queryByRole('combobox', { name: 'Tag' })).toBeNull();
+		expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+		expect(shownTitles()).toEqual(['Toast']);
 		expect(screen.getByRole('combobox', { name: 'Sort by' })).toBeTruthy();
 		expect(screen.getByText('1 recipe')).toBeTruthy();
 	});

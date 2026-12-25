@@ -200,7 +200,7 @@ describe('RecipeEditor for a new recipe', () => {
 		});
 		const user = userEvent.setup();
 		editNew({ text: 'Brew.', warnings: ['No servings found'], imageUrl: 'https://example.com/tea.jpg', startDirty: true });
-		expect(screen.getByRole('note', { name: 'Import warnings' }).textContent).toContain('No servings found');
+		expect(screen.getByRole('note', { name: 'Check these parts of the imported recipe' }).textContent).toContain('No servings found');
 		expect(screen.getByText('The photo from the imported page is saved with the recipe.')).toBeTruthy();
 		await user.click(save());
 		await waitFor(() => {

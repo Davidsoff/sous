@@ -63,6 +63,14 @@ function isInside(box, size) {
 }
 
 /**
+@param {Box | null} box
+@param {Box | null} frame
+*/
+function isInsideWidth(box, frame) {
+	return box !== null && frame !== null && box.x >= frame.x && box.x + box.width <= frame.x + frame.width;
+}
+
+/**
 @param {string} message
 */
 function firstLine(message) {
@@ -236,9 +244,13 @@ function overflow() {
 	return { scrollWidth: document.documentElement.scrollWidth, width: w, wide: wide.slice(0, 8) };
 }
 
-function focusInfo() {
+async function focusInfo() {
 	const element = document.activeElement;
 	if (!element || element === document.body) return null;
+	// app.css gives each style change a transition of 0.01ms in reduced motion, so the focus styles apply one frame late.
+	await new Promise((resolve) => {
+		requestAnimationFrame(() => requestAnimationFrame(resolve));
+	});
 	const { dataset } = /** @type {HTMLElement} */ (element);
 	const s = getComputedStyle(element);
 	const name =
@@ -407,7 +419,11 @@ async function checkComboboxes(page, dialog, prefix, flow, viewport, result) {
 		await page.waitForTimeout(250);
 		const list = page.locator('[role=listbox]:visible').last();
 		if (await list.count()) {
-			result.comboboxInViewport = isInside(await list.boundingBox(), viewport);
+			// The list can be higher than its popup, which scrolls.
+			const popup = await page.locator('[data-slot=combobox-content]:visible').last().boundingBox();
+			const frame = await dialog.boundingBox();
+			result.comboboxInViewport = isInside(popup, viewport);
+			result.comboboxInDialog = isInsideWidth(popup, frame);
 			const listIssues = await inScope(page, list);
 			result.issues.push(...listIssues.map((x) => ({ state: 'combobox', ...x })));
 			await page.screenshot({ path: `${out}/${prefix}-${flow.name}-combobox.png` });
@@ -464,7 +480,7 @@ async function checkDatePicker(page, dialog, prefix, flow, viewport, result) {
 
 const flows = [
 	{ name: 'pantry-add', path: '/pantry', open: [{ role: 'button', name: 'Add item' }] },
-	{ name: 'plan-add', path: '/plan/2026-W49', open: [{ role: 'button', name: 'Add meal on Monday' }] },
+	{ name: 'plan-add', path: '/plan/2026-W49', open: [{ role: 'button', name: 'Add dish on Monday' }] },
 	{ name: 'recipe-plan', path: `/recipes/${recipe}`, open: [{ role: 'button', name: 'Add to plan' }] },
 	{
 		name: 'shopping-aisle',
@@ -620,7 +636,10 @@ async function reviewPage(page, errors, { name, path, vpName, scheme }) {
 		for (const flow of flows) flowResults.push(await dialogFlow(page, `${vpName}-${scheme}`, flow));
 		entry.flows = flowResults;
 	}
-	const flowIssues = flowResults.reduce((sum, f) => sum + f.issues.length + (f.error ? 1 : 0), 0);
+	const offScreen = flowResults
+		.flatMap((f) => [f.inViewport, f.comboboxInViewport, f.comboboxInDialog, f.calendarInViewport])
+		.filter((inside) => inside === false);
+	const flowIssues = flowResults.reduce((sum, f) => sum + f.issues.length + (f.error ? 1 : 0), offScreen.length);
 	const count =
 		flowIssues +
 		entry.contrast.length +

@@ -32,29 +32,18 @@
 		justify-items: center;
 		gap: 0.75rem;
 		padding: 3rem 1.5rem;
-		border: 1px dashed var(--ui-border);
-		border-radius: calc(var(--ui-radius) * 2);
+		border-radius: var(--sous-radius-panel);
 		background: var(--sous-surface);
 		text-align: center;
 	}
 
 	.icon {
 		display: grid;
-		place-items: center;
-		width: 3.5rem;
-		height: 3.5rem;
-		border-radius: 50%;
-		background: var(--sous-accent-soft);
-		color: var(--ui-primary);
 	}
 
 	.icon :global(svg) {
-		width: 1.75rem;
-		height: 1.75rem;
-	}
-
-	h2 {
-		font-size: 1.25rem;
+		width: 2.5rem;
+		height: 2.5rem;
 	}
 
 	p {

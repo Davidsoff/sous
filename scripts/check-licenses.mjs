@@ -15,7 +15,9 @@ const PROD_ALLOWED = new Set([
 	'CC-BY-4.0',
 	'Python-2.0',
 	'Unlicense',
-	'MPL-2.0'
+	'MPL-2.0',
+	// The Archivo typeface. The licence permits an app to include the font files, and it does not apply to the app.
+	'OFL-1.1'
 ]);
 // MIT-0 and PSF-2.0 are permissive: MIT without the notice clause, and the Python licence that Python-2.0 already allows.
 // Sous is open source, so copyleft is fine for tools that do not ship in the build.

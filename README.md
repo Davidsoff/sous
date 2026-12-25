@@ -15,7 +15,7 @@ memory, not from the Crouton documentation. Thus, it is not an accurate descript
 ## Features
 
 - **Recipe library**: Search by title, ingredient or tag. Filter by folder. Sort the list. A folder
-  is a directory in the recipe repository.
+  is a directory in the recipe repository. A recipe that you planned for this week shows its days.
 - **Recipe page**: Scale the servings up or down. Show amounts in the original, metric or imperial
   units (each browser keeps its own default). Copy the Cooklang source. Add the ingredients to the
   shopping list. Delete the recipe. The page shows the parser warnings.
@@ -33,7 +33,8 @@ memory, not from the Crouton documentation. Thus, it is not an accurate descript
   a day. Move or remove planned dishes. Add the full week menu to the shopping list.
 - **Shopping list**: Add recipes (with servings), a week menu, or loose items such as
   `2 kg potatoes`. Sous adds together the amounts of the same item and groups the items by aisle.
-  Check items off. Hide or remove the checked items. If the pantry has an item, the list shows the
+  An item shows the last day on which you need it. If you need it on more than one day, open the item
+  to see the amount for each day. Check items off. Hide or remove the checked items. If the pantry has an item, the list shows the
   pantry stock next to it. If pantry subtraction is on, Sous subtracts the pantry stock from the
   items of recipes and week menus. An item that the pantry covers completely goes to the group
   "Already at home".

@@ -25,6 +25,7 @@
 	import { createConfirmDialog } from './confirm-dialog.svelte';
 	import CooklangWorkspace from './CooklangWorkspace.svelte';
 	import CreatableCombobox from './CreatableCombobox.svelte';
+	import Notice from './Notice.svelte';
 	import PageHeader from './PageHeader.svelte';
 	import PhotoField from './PhotoField.svelte';
 
@@ -179,13 +180,8 @@
 </PageHeader>
 
 {#if warnings.length > 0}
-	<div class="notice" role="note" aria-label="Import warnings">
-		<p class="notice-title">Check these parts of the imported recipe</p>
-		<ul>
-			{#each warnings as warning, index (index)}
-				<li>{warning}</li>
-			{/each}
-		</ul>
+	<div class="import-warnings">
+		<Notice role="note" title="Check these parts of the imported recipe" messages={warnings} />
 	</div>
 {/if}
 
@@ -237,22 +233,8 @@
 <ConfirmDialog ask={confirmLeave} />
 
 <style>
-	.notice {
+	.import-warnings {
 		margin-bottom: 1.25rem;
-		padding: 0.75rem 1rem;
-		border: 1px solid var(--ui-border);
-		border-radius: calc(var(--ui-radius) * 2);
-		background: var(--sous-accent-soft);
-	}
-
-	.notice-title {
-		font-weight: 600;
-		color: var(--sous-warning);
-	}
-
-	.notice ul {
-		margin: 0.25rem 0 0;
-		padding-inline-start: 1.25rem;
 	}
 
 	.form-error,

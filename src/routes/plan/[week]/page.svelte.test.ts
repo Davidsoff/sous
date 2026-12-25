@@ -36,7 +36,7 @@ function show(view = weekView()) {
 
 describe('week plan page', () => {
 	it('shows the week with today, the navigation and the other days of the plan file', () => {
-		const recipe = { kind: 'recipe', image: null, quantity: null } as const;
+		const recipe = { kind: 'recipe', image: null, quantity: null, recipeServings: null } as const;
 		show(
 			weekView({
 				other: [
@@ -47,9 +47,18 @@ describe('week plan page', () => {
 							{
 								label: null,
 								entries: [
-									{ ...recipe, path: 'Soup', name: 'Soup', title: 'Tomato soup', found: true },
+									{ ...recipe, path: 'Soup', name: 'Soup', title: 'Tomato soup', recipeServings: 4, found: true },
 									{ ...recipe, path: 'Gone', name: 'Gone', title: 'Gone', found: false },
-									{ kind: 'ingredient', path: null, name: 'Bread', title: 'Bread', image: null, quantity: null, found: true }
+									{
+										kind: 'ingredient',
+										path: null,
+										name: 'Bread',
+										title: 'Bread',
+										image: null,
+										quantity: null,
+										recipeServings: null,
+										found: true
+									}
 								]
 							}
 						]
@@ -73,12 +82,10 @@ describe('week plan page', () => {
 
 		const other = within(screen.getByRole('region', { name: 'Other days in this plan' }));
 		const days = other.getAllByRole('listitem').map((day) => day.textContent.replaceAll(/\s+/gv, ' ').trim());
-		expect(days).toEqual([
-			'Feast day 24 Dec Meal: Tomato soup (4 servings) , Gone (recipe not found), Bread',
-			'No day given Brunch: Bread'
-		]);
+		expect(days).toEqual(['Feast day 24 Dec Meal: Tomato soup (4 servings) , Gone Recipe not found, Bread', 'No day given Brunch: Bread']);
 		expect(other.getByRole('link', { name: 'Tomato soup' }).getAttribute('href')).toBe('/recipes/Soup');
 		expect(other.getAllByRole('link')).toHaveLength(2);
+		expect(other.getByText('Recipe not found').querySelector('svg')).toBeTruthy();
 	});
 	it('links back to this week from another week, and has nothing to shop for in an empty week', () => {
 		show(weekView({ week: '2026-W51', exists: false, days: weekView().days.map((day) => ({ ...day, meals: [] })), other: [] }));

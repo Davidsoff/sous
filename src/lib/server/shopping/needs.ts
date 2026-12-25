@@ -1,3 +1,4 @@
+import { isCalendarDate } from '../../cooklang/calendar';
 import { isServingsUnit } from '../../cooklang/dinner';
 import type { Menu } from '../../cooklang/menu';
 import { firstNumber, scaleQuantity } from '../../cooklang/quantity';
@@ -11,8 +12,10 @@ export interface ShoppingLoader {
 	menu(path: string): Promise<Menu | null>;
 }
 
-// A loose item has no source: the user typed it on the shopping list.
-export type Need = { name: string; quantity: Quantity | null; optional: boolean } & ({ loose: true } | { loose: false; source: string });
+// A loose item has no source and no date: the user typed it on the shopping list.
+export type Need = { name: string; quantity: Quantity | null; optional: boolean } & (
+	{ loose: true; date: null } | { loose: false; date: string | null; source: string }
+);
 
 interface CollectResult {
 	needs: Need[];
@@ -63,26 +66,33 @@ function recipeTitle(path: string, recipe: ParsedRecipe): string {
 	return recipe.meta.title ?? baseName(path);
 }
 
-export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoader): Promise<CollectResult> {
+// `planned` gives the date of a recipe that the user added on its own, by the path of the recipe.
+export async function collectNeeds(
+	entries: ShoppingEntry[],
+	loader: ShoppingLoader,
+	planned: ReadonlyMap<string, string>
+): Promise<CollectResult> {
+	// What a list entry or a planned dish passes on to the needs of its recipe, and of the recipes in that recipe.
+	type Origin = Pick<Need, 'optional' | 'date'>;
 	const result: CollectResult = { needs: [], missing: [], warnings: [] };
 
-	const expandRecipe = async (path: string, recipe: ParsedRecipe, factor: number, isOptional: boolean, trail: string[]) => {
+	const expandRecipe = async (path: string, recipe: ParsedRecipe, factor: number, origin: Origin, trail: string[]) => {
 		const source = recipeTitle(path, recipe);
 		for (const ingredient of recipe.ingredients) {
 			if (ingredient.hidden || ingredient.optional) continue;
 			const quantity = scaleQuantity(ingredient.quantity, factor);
 			if (ingredient.reference) {
-				await expandPath(ingredient.reference, quantity, isOptional, trail, null);
+				await expandPath(ingredient.reference, quantity, origin, trail, null);
 				continue;
 			}
-			result.needs.push({ name: ingredient.name, quantity, optional: isOptional, loose: false, source });
+			result.needs.push({ name: ingredient.name, quantity, ...origin, loose: false, source });
 		}
 	};
 
 	const expandPath = async (
 		path: string,
 		quantity: Quantity | null,
-		isOptional: boolean,
+		origin: Origin,
 		trail: string[],
 		defaultServings: number | null,
 		scale = 1
@@ -98,46 +108,49 @@ export async function collectNeeds(entries: ShoppingEntry[], loader: ShoppingLoa
 		}
 		const { factor, warning } = referenceFactor(recipe, quantity, defaultServings);
 		if (warning) result.warnings.push(warning);
-		await expandRecipe(path, recipe, factor * scale, isOptional, [...trail, path]);
+		await expandRecipe(path, recipe, factor * scale, origin, [...trail, path]);
 	};
 
 	const expandMenu = async (menu: Menu, ref: ShoppingReference) => {
 		const label = ref.path.replace(/\.menu$/v, '');
 		const { scale, servings, warning } = menuScale(menu, ref.quantity, label);
 		if (warning) result.warnings.push(warning);
-		const entries = menu.days.flatMap((day) => day.meals.flatMap((meal) => meal.entries));
-		for (const entry of entries) {
-			if (entry.kind === 'recipe') {
-				await expandPath(entry.path, entry.quantity, ref.optional, [], servings, scale);
-			} else {
-				const quantity = scaleQuantity(entry.quantity, scale);
-				result.needs.push({ name: entry.name, quantity, optional: ref.optional, loose: false, source: label });
+		for (const day of menu.days) {
+			const origin = { optional: ref.optional, date: day.date !== null && isCalendarDate(day.date) ? day.date : null };
+			const dishes = day.meals.flatMap((meal) => meal.entries);
+			for (const entry of dishes) {
+				if (entry.kind === 'recipe') {
+					await expandPath(entry.path, entry.quantity, origin, [], servings, scale);
+				} else {
+					const quantity = scaleQuantity(entry.quantity, scale);
+					result.needs.push({ name: entry.name, quantity, ...origin, loose: false, source: label });
+				}
 			}
 		}
 	};
 
 	// Only optional children are expanded, so a ref's own flag says whether it is optional.
-	const expandReference = async (ref: ShoppingReference) => {
+	const expandReference = async (ref: ShoppingReference, date: string | null) => {
 		const menu = await loader.menu(ref.path);
 		if (menu) {
 			await expandMenu(menu, ref);
 		} else {
-			await expandPath(ref.path, ref.quantity, ref.optional, [], null);
+			await expandPath(ref.path, ref.quantity, { optional: ref.optional, date }, [], null);
 		}
 		const source = baseName(ref.path);
 		for (const selection of ref.selections) {
-			result.needs.push({ name: selection.name, quantity: selection.quantity, optional: true, loose: false, source });
+			result.needs.push({ name: selection.name, quantity: selection.quantity, optional: true, date, loose: false, source });
 		}
 		for (const child of ref.children) {
-			if (child.optional) await expandReference(child);
+			if (child.optional) await expandReference(child, date);
 		}
 	};
 
 	for (const entry of entries) {
 		if (entry.kind === 'item') {
-			result.needs.push({ name: entry.name, quantity: entry.quantity, optional: false, loose: true });
+			result.needs.push({ name: entry.name, quantity: entry.quantity, optional: false, date: null, loose: true });
 		} else {
-			await expandReference(entry);
+			await expandReference(entry, planned.get(entry.path) ?? null);
 		}
 	}
 	return result;
