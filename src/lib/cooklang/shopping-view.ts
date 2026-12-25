@@ -26,9 +26,16 @@ export interface ShoppingUse {
 	optionalOnly: boolean;
 }
 
+// What is in the basket of one supermarket, added up. An item without an amount has no quantities.
+export interface BasketAmount {
+	supermarket: string;
+	quantities: Quantity[];
+}
+
 export interface ShoppingItem {
 	key: string;
 	name: string;
+	// The amounts that are left to buy, without the amounts in basket.
 	quantities: Quantity[];
 	optionalQuantities: Quantity[];
 	// The recipes and week menus that need this shopping item. A loose item is not a source.
@@ -38,7 +45,9 @@ export interface ShoppingItem {
 	optionalOnly: boolean;
 	checked: boolean;
 	pantry: string | null;
-	// One for each date, in the order of the dates. The use without a date is the last one.
+	// One for each supermarket. Always empty for a checked item.
+	inBasket: BasketAmount[];
+	// One for each date, in the order of the dates. The use without a date is the last one. The uses keep the amounts in basket.
 	uses: ShoppingUse[];
 }
 
@@ -51,6 +60,8 @@ export interface ShoppingView {
 	entries: ListEntry[];
 	aisles: AisleGroup[];
 	atHome: ShoppingItem[];
+	// The shopping items that are fully in basket. An item with a missing amount stays in its aisle.
+	inBasket: ShoppingItem[];
 	missing: string[];
 	warnings: string[];
 }

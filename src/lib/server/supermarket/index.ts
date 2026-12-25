@@ -5,6 +5,7 @@ import {
 	SUPERMARKETS,
 	type BasketFill,
 	type BasketReview,
+	type NeededItem,
 	type PicnicStatus,
 	type ReviewedItem,
 	type SupermarketChoice,
@@ -13,7 +14,7 @@ import {
 import type { Author } from '../git';
 import { InputError } from '../input';
 import { changeHouseholdSettings, readHouseholdSettings } from '../services/household';
-import { shoppingView } from '../shopping';
+import { markInBasket, shoppingView } from '../shopping';
 import { StoreError, type RecipeStore } from '../store';
 import type { WebLinks } from './adapter';
 import { ADAPTERS } from './adapters';
@@ -127,6 +128,13 @@ export async function fillBasket(store: RecipeStore, supermarket: string, review
 	const packs = productsToFill(reviewed);
 	requireSameList(reviewed, itemsToBuy(await shoppingView(store)));
 	return { links: linksFor(packs) };
+}
+
+// The user says that the products are in the basket. `filled` has the selected items of the fill. Gives the new review.
+export async function confirmFill(store: RecipeStore, author: Author, supermarket: string, filled: NeededItem[]): Promise<BasketReview> {
+	const id = await requireReview(store, supermarket);
+	await markInBasket(store, author, id, filled);
+	return basketReview(store, id);
 }
 
 export function picnicStatus(picnic: PicnicConnection): PicnicStatus {

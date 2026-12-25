@@ -61,9 +61,13 @@ export function neededAmounts(item: Pick<ShoppingItem, 'quantities' | 'optionalQ
 	};
 }
 
-// An item of the review as the user saw it. The product id is null when the user deselected the item.
-export interface ReviewedItem extends NeededAmounts {
+// A shopping item with the amounts that the user saw.
+export interface NeededItem extends NeededAmounts {
 	key: string;
+}
+
+// An item of the review as the user saw it. The product id is null when the user deselected the item.
+export interface ReviewedItem extends NeededItem {
 	productId: string | null;
 	packCount: number;
 }

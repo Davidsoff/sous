@@ -19,6 +19,7 @@ import {
 	uncheck
 } from '../shopping';
 import {
+	confirmFill,
 	confirmPicnicCode,
 	connectPicnic,
 	disconnectPicnic,
@@ -34,7 +35,7 @@ import { mealLabelProblem } from '../../cooklang/menu';
 import { MAX_PACK_COUNT, MIN_PACK_COUNT } from '../../cooklang/pack-count';
 import { parsePantryDate, type PantryItem } from '../../cooklang/pantry';
 import type { ShoppingView } from '../../cooklang/shopping-view';
-import { SUPERMARKETS, type BasketFill, type BasketReview, type ReviewedItem } from '../../cooklang/supermarket';
+import { SUPERMARKETS, type BasketFill, type BasketReview, type NeededItem, type ReviewedItem } from '../../cooklang/supermarket';
 
 const MAX_RECIPE = 500_000;
 
@@ -256,16 +257,22 @@ export async function settingsAction(store: RecipeStore, picnic: PicnicConnectio
 	}
 }
 
-const SUPERMARKET_ACTIONS = ['match', 'set-never-here', 'fill'] as const;
+const SUPERMARKET_ACTIONS = ['match', 'set-never-here', 'fill', 'confirm'] as const;
 
-function reviewedItem(value: unknown): ReviewedItem {
-	const item = asObject(value, 'Each item');
+function itemsOf({ items }: Body): Body[] {
+	if (!Array.isArray(items) || items.length === 0 || items.length > 2000) throw new InputError('"items" must list 1 to 2000 items');
+	return items.map((item) => asObject(item, 'Each item'));
+}
+
+function neededItem(item: Body): NeededItem {
+	return { key: itemKey(item), quantities: textList(item, 'quantities'), optionalQuantities: textList(item, 'optionalQuantities') };
+}
+
+function reviewedItem(item: Body): ReviewedItem {
 	const packCount = integer(item, 'packCount', MIN_PACK_COUNT);
 	if (packCount > MAX_PACK_COUNT) throw new InputError(`"packCount" must be ${String(MAX_PACK_COUNT)} or less`);
 	return {
-		key: itemKey(item),
-		quantities: textList(item, 'quantities'),
-		optionalQuantities: textList(item, 'optionalQuantities'),
+		...neededItem(item),
 		productId: optionalText(item, 'productId', { max: 100 }),
 		packCount
 	};
@@ -285,12 +292,18 @@ export async function supermarketAction(
 			return setNeverHere(store, author, supermarket, itemKey(body), hasFlag(body, 'neverHere'));
 		}
 		case 'fill': {
-			const { items } = body;
-			if (!Array.isArray(items) || items.length === 0 || items.length > 2000) throw new InputError('"items" must list 1 to 2000 items');
 			return fillBasket(
 				store,
 				supermarket,
-				items.map((item) => reviewedItem(item))
+				itemsOf(body).map((item) => reviewedItem(item))
+			);
+		}
+		case 'confirm': {
+			return confirmFill(
+				store,
+				author,
+				supermarket,
+				itemsOf(body).map((item) => neededItem(item))
 			);
 		}
 	}

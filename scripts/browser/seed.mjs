@@ -294,7 +294,9 @@ writeMenu(next, 'dinner servings: 3\n', [
 // The week menu, a recipe added on its own (planned next week), and loose items. Garlic and potatoes stay unchecked.
 write('.shopping-list', `./Plans/${current}.menu\n./Mains/Baked Ziti\nkitchen roll{2}\nbananas{6}\n`);
 write('.shopping-checked', '+ onion\n+ carrots\n+ kitchen roll\n');
-write('.gitattributes', '.shopping-checked merge=union\n');
+// Bananas are partly in basket, and lemons are fully in basket.
+write('.shopping-in-basket', '+ albert-heijn bananas{2}\n+ albert-heijn lemons{5}\n');
+write('.gitattributes', '.shopping-checked merge=union\n.shopping-in-basket merge=union\n');
 write(
 	'config/aisle.conf',
 	`[Fruit & vegetables]\ntomatoes\nonion|onions\ngarlic\nlemons|lemon\npotatoes\nnew potatoes\nleeks\ncarrots\ncucumber\nbasil\nbananas\n\n[Dairy & eggs]\nbutter\nparmesan\ncreme fraiche\nmilk\ngruyere\neggs\nfeta\nmozzarella\nricotta\n\n[Pasta & tins]\nspaghetti\nziti\nsplit peas\nolives\n\n[Oils & spices]\nolive oil\nsalt\n`
