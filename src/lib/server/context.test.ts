@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+import { existsSync, symlinkSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import nodePath from 'node:path';
@@ -30,6 +32,8 @@ async function contextModule(env: Record<string, string> = {}) {
 		LLM_VISION_MODEL: '',
 		LLM_MAX_OUTPUT_TOKENS: '',
 		IMPORT_ALLOW_PRIVATE_HOSTS: '',
+		SECRETS_KEY: '',
+		SECRETS_DIR: '',
 		COMMIT_DELAY_SECONDS: '60',
 		...env
 	};
@@ -102,6 +106,28 @@ describe('app context', () => {
 		const refusing = await contextModule();
 		const refused = await refusing.appContext();
 		await expect(refused.importer.fetchPage(url, 'text/x-test', 1000)).rejects.toThrow('private network');
+	});
+
+	it('does not start if the folder of the encrypted file is inside the working copy', async () => {
+		const key = randomBytes(32).toString('base64');
+		const root = temporaryDirectory();
+		cleanups.push(root.cleanup);
+		const recipes = nodePath.join(root.dir, 'recipes');
+		const link = nodePath.join(root.dir, 'link');
+		symlinkSync(root.dir, link);
+		const inside = [recipes, nodePath.join(recipes, 'config', 'secrets'), nodePath.join(link, 'recipes', '..secrets')];
+		for (const secrets of inside) {
+			const { appContext } = await contextModule({ RECIPES_DIR: recipes, SECRETS_KEY: key, SECRETS_DIR: secrets });
+			await expect(appContext()).rejects.toThrow(
+				`SECRETS_DIR must be outside the working copy in RECIPES_DIR, but ${secrets} is inside ${recipes}`
+			);
+		}
+		expect(existsSync(recipes)).toBe(false);
+		for (const secrets of [root.dir, nodePath.join(root.dir, 'recipes-secrets')]) {
+			const { appContext } = await contextModule({ RECIPES_DIR: recipes, SECRETS_KEY: key, SECRETS_DIR: secrets });
+			const { picnic } = await appContext();
+			expect(picnic.status()).toEqual({ state: 'disconnected', problem: null });
+		}
 	});
 
 	it('commits and pushes the pending changes when it shuts down', async () => {

@@ -13,6 +13,7 @@
 	import { aiModelText, aisleProblems, aislesSavedText, pendingText } from '#lib/ui/settings.ts';
 	import type { PageProps } from './$types';
 	import HouseholdSwitch from './HouseholdSwitch.svelte';
+	import PicnicAccount from './PicnicAccount.svelte';
 
 	let { data }: PageProps = $props();
 
@@ -21,6 +22,8 @@
 	const sync = $derived(data.sync);
 	const problems = $derived(aisleProblems(savedText));
 	const household = $derived(data.household);
+	// While Picnic is off, a connected account stays here so that a user can disconnect it.
+	const isPicnicShown = $derived(household.settings.supermarkets.includes('picnic') || data.picnic.state === 'connected');
 
 	interface PantryView {
 		aisles: { text: string; categories: unknown[] };
@@ -85,7 +88,9 @@
 			{#each data.supermarkets as supermarket (supermarket.id)}
 				<HouseholdSwitch
 					label={supermarket.name}
-					description={`When it is on, the shopping list has a button to fill your basket at ${supermarket.name}.`}
+					description={supermarket.hasReview
+						? `When it is on, the shopping list has a button to fill your basket at ${supermarket.name}.`
+						: `When it is on, you can connect your ${supermarket.name} account here. Sous cannot fill the basket yet.`}
 					on={supermarket.on}
 					failure={`Couldn’t change ${supermarket.name}`}
 					change={(isOn: boolean) => ({ action: 'set-supermarket', supermarket: supermarket.id, on: isOn })}
@@ -96,6 +101,9 @@
 			<div class="problems">
 				<Notice role="status" title="Problem in the household settings" messages={[household.error]} />
 			</div>
+		{/if}
+		{#if isPicnicShown}
+			<PicnicAccount status={data.picnic} />
 		{/if}
 	</section>
 

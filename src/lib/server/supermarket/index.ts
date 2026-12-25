@@ -6,6 +6,7 @@ import {
 	type BasketFill,
 	type BasketReview,
 	type NeededItem,
+	type PicnicStatus,
 	type ReviewedItem,
 	type SupermarketChoice,
 	type SupermarketId
@@ -19,11 +20,21 @@ import type { WebLinks } from './adapter';
 import { ADAPTERS } from './adapters';
 import { productsToFill, requireSameList } from './fill';
 import { matchFinder, saveMatch, saveNeverHere } from './matches';
+import type { PicnicConnection } from './picnic-connection';
 import { itemsToBuy, reviewItems } from './review';
+
+export { openPicnicConnection, type PicnicConnection } from './picnic-connection';
 
 export async function supermarketChoices(store: RecipeStore): Promise<SupermarketChoice[]> {
 	const { settings } = await readHouseholdSettings(store);
-	return SUPERMARKETS.map((id) => ({ id, name: ADAPTERS[id].name, on: settings.supermarkets.includes(id) }));
+	return SUPERMARKETS.map((id) => {
+		return {
+			id,
+			name: ADAPTERS[id].name,
+			on: settings.supermarkets.includes(id),
+			hasReview: ADAPTERS[id].hasReview
+		};
+	});
 }
 
 export async function setSupermarket(store: RecipeStore, author: Author, id: SupermarketId, isOn: boolean): Promise<void> {
@@ -48,6 +59,13 @@ async function requireOn(store: RecipeStore, id: string): Promise<SupermarketId>
 	return id;
 }
 
+// For the operations of the review, before they change anything.
+async function requireReview(store: RecipeStore, supermarket: string): Promise<SupermarketId> {
+	const id = await requireOn(store, supermarket);
+	if (!ADAPTERS[id].hasReview) throw new StoreError(`Sous cannot fill a basket at ${ADAPTERS[id].name} yet`, 409);
+	return id;
+}
+
 function requireWebLinks(id: SupermarketId): WebLinks {
 	const { name, webLinks } = ADAPTERS[id];
 	if (!webLinks) throw new StoreError(`Sous cannot fill a basket at ${name} yet`, 409);
@@ -61,7 +79,7 @@ async function requireItemToBuy(store: RecipeStore, key: string): Promise<Shoppi
 }
 
 export async function basketReview(store: RecipeStore, supermarket: string): Promise<BasketReview> {
-	const id = await requireOn(store, supermarket);
+	const id = await requireReview(store, supermarket);
 	const matchOf = await matchFinder(store, id);
 	return { supermarket: { id, name: ADAPTERS[id].name }, items: reviewItems(await shoppingView(store), matchOf) };
 }
@@ -96,7 +114,7 @@ export async function setNeverHere(
 	key: string,
 	isNeverHere: boolean
 ): Promise<BasketReview> {
-	const id = await requireOn(store, supermarket);
+	const id = await requireReview(store, supermarket);
 	const { name } = await requireItemToBuy(store, key);
 	const message = isNeverHere ? `Never buy ${name} at ${ADAPTERS[id].name}` : `Buy ${name} at ${ADAPTERS[id].name} again`;
 	await saveNeverHere(store, author, id, name, isNeverHere, message);
@@ -114,7 +132,26 @@ export async function fillBasket(store: RecipeStore, supermarket: string, review
 
 // The user says that the products are in the basket. `filled` has the selected items of the fill. Gives the new review.
 export async function confirmFill(store: RecipeStore, author: Author, supermarket: string, filled: NeededItem[]): Promise<BasketReview> {
-	const id = await requireOn(store, supermarket);
+	const id = await requireReview(store, supermarket);
 	await markInBasket(store, author, id, filled);
 	return basketReview(store, id);
+}
+
+export function picnicStatus(picnic: PicnicConnection): PicnicStatus {
+	return picnic.status();
+}
+
+export async function connectPicnic(store: RecipeStore, picnic: PicnicConnection, email: string, password: string): Promise<void> {
+	await requireOn(store, 'picnic');
+	await picnic.connect(email, password);
+}
+
+export async function confirmPicnicCode(store: RecipeStore, picnic: PicnicConnection, code: string): Promise<void> {
+	await requireOn(store, 'picnic');
+	await picnic.confirmCode(code);
+}
+
+// Works also while Picnic is off, so that a user can always delete the session key.
+export async function disconnectPicnic(picnic: PicnicConnection): Promise<void> {
+	await picnic.disconnect();
 }
