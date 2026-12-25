@@ -16,6 +16,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 		view,
 		aisles: aisles.categories.map((category) => category.name),
 		servings,
-		supermarkets: supermarkets.filter((choice) => choice.on)
+		supermarkets: supermarkets.filter((choice) => choice.on && choice.hasReview)
 	};
 };
