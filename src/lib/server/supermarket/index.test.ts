@@ -297,10 +297,10 @@ describe('proposals', () => {
 	it('puts a name that ends with the ingredient and a comparable pack size first, and does not find a word in a similar word', async () => {
 		expect(await foundIn('kaas{}', 'Kaas saus', 'Saus kaas')).toEqual(['Saus kaas, ', 'Kaas saus, ']);
 		const packs = [
-			{ n: 'Uien', l: 'wi1', s: '1 zak' },
+			{ n: 'Uien', l: 'wi1', s: '0 g' },
 			{ n: 'Uien', l: 'wi2', s: '3 x 200 g' }
 		];
-		expect(await proposalsFor('uien{600%g}', '', packs)).toEqual(['Uien, 3 x 200 g', 'Uien, 1 zak']);
+		expect(await proposalsFor('uien{600%g}', '', packs)).toEqual(['Uien, 3 x 200 g', 'Uien, 0 g']);
 		expect(await foundIn("pinda's{}", 'Pinda')).toEqual(['Pinda, ']);
 		expect(await foundIn('prei{}', 'Pre', 'Prei')).toEqual(['Prei, ']);
 		expect(await foundIn('eierenkoek{}', 'Eierkoek', 'Eieren')).toEqual([]);
