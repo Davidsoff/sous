@@ -5,7 +5,7 @@ metadata:
   labels:
     app.kubernetes.io/name: sous
 spec:
-  # Single writer: the app keeps the git work tree and its index on this volume.
+  # Single writer: the app keeps the git work tree and the encrypted file of SECRETS_DIR on this volume.
   accessModes:
     - ReadWriteOnce
   # FILL IN if the cluster has no default StorageClass.

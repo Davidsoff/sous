@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { RecipeStore } from '../store';
 import { seededStore } from '../services/test-store';
+import { picnicStatus } from '../supermarket';
+import { CODE, EMAIL, PASSWORD, testPicnic } from '../supermarket/test-picnic';
 import { alice, git } from '../test-helpers';
 import { parseMenu } from '../../cooklang/menu';
 import {
@@ -276,26 +278,28 @@ describe('pantry actions', () => {
 describe('settings actions', () => {
 	it('sets pantry subtraction as the user, and rejects a bad mode or action without writing', async () => {
 		const store = await setup();
-		await settingsAction(store, alice, { action: 'set-pantry-subtraction', mode: 'subtract' });
+		const picnic = await testPicnic();
+		await settingsAction(store, picnic, alice, { action: 'set-pantry-subtraction', mode: 'subtract' });
 		expect(await store.readData('config/sous.toml')).toBe('pantry_subtraction = "subtract"\n');
 		expect(git(store.root, 'log', '-1', '--format=%an|%s').trim()).toBe('Alice|Turn on pantry subtraction');
 		{
 			const store = await setup();
 			for (const mode of ['hide', '', null, true, undefined]) {
-				await expect(settingsAction(store, alice, { action: 'set-pantry-subtraction', mode })).rejects.toMatchObject({
+				await expect(settingsAction(store, picnic, alice, { action: 'set-pantry-subtraction', mode })).rejects.toMatchObject({
 					status: 400,
 					message: '"mode" must be one of: show, subtract'
 				});
 			}
-			await expect(settingsAction(store, alice, { action: 'set-theme', mode: 'show' })).rejects.toMatchObject({ status: 400 });
+			await expect(settingsAction(store, picnic, alice, { action: 'set-theme', mode: 'show' })).rejects.toMatchObject({ status: 400 });
 			expect(store.dataExists('config/sous.toml')).toBe(false);
 		}
 	});
 
 	it('turns a supermarket on and off, and rejects a wrong supermarket or value', async () => {
 		const store = await setup();
-		const set = (supermarket: string, on: unknown) => settingsAction(store, alice, { action: 'set-supermarket', supermarket, on });
-		await expect(set('aldi', true)).rejects.toMatchObject({ status: 400, message: '"supermarket" must be one of: albert-heijn' });
+		const picnic = await testPicnic();
+		const set = (supermarket: string, on: unknown) => settingsAction(store, picnic, alice, { action: 'set-supermarket', supermarket, on });
+		await expect(set('aldi', true)).rejects.toMatchObject({ status: 400, message: '"supermarket" must be one of: albert-heijn, picnic' });
 		await expect(set('albert-heijn', 'yes')).rejects.toMatchObject({ status: 400, message: '"on" must be true or false' });
 		expect(store.dataExists('config/sous.toml')).toBe(false);
 		await set('albert-heijn', true);
@@ -303,10 +307,24 @@ describe('settings actions', () => {
 		await set('albert-heijn', false);
 		expect(await store.readData('config/sous.toml')).toBe('\n');
 	});
+
+	it('connects and disconnects Picnic, and keeps the spaces of the password only', async () => {
+		const store = await setup({ 'config/sous.toml': 'supermarkets = ["picnic"]\n' });
+		const picnic = await testPicnic();
+		const steps = [
+			[{ action: 'connect-picnic', email: ` ${EMAIL} `, password: PASSWORD }, 'code-sent'],
+			[{ action: 'confirm-picnic-code', code: ` ${CODE.slice(0, 3)} ${CODE.slice(3)}\n` }, 'connected'],
+			[{ action: 'disconnect-picnic' }, 'disconnected']
+		] as const;
+		for (const [body, state] of steps) {
+			await settingsAction(store, picnic, alice, body);
+			expect(picnicStatus(picnic).state).toBe(state);
+		}
+	});
 });
 
 describe('supermarket actions', () => {
-	it('matches a product and fills the basket', async () => {
+	it('matches a product, fills the basket and confirms the fill', async () => {
 		const store = await setup({ 'config/sous.toml': 'supermarkets = ["albert-heijn"]\n', '.shopping-list': 'rice{1%kg}\n' });
 		const act = (body: Record<string, unknown>) => supermarketAction(store, alice, 'albert-heijn', body);
 		const address = 'https://www.ah.nl/producten/product/wi1/rijst';
@@ -319,8 +337,12 @@ describe('supermarket actions', () => {
 		expect(await act({ action: 'fill', items: [item] })).toEqual({
 			links: [{ url: 'https://www.ah.nl/mijnlijst/add-multiple?p=1:99', productCount: 1 }]
 		});
+		const needed = { key: 'rice', quantities: ['1%kg'], optionalQuantities: [] };
 		for (const [body, message] of [
-			[{ action: 'order' }, '"action" must be one of: match, set-never-here, fill'],
+			[{ action: 'confirm', items: [] }, '"items" must list 1 to 2000 items'],
+			[{ action: 'confirm', items: [1] }, 'Each item must be a JSON object'],
+			[{ action: 'confirm', items: [{ ...needed, key: tooLong(1000) }] }, '"key" is longer than 1000 characters'],
+			[{ action: 'order' }, '"action" must be one of: match, set-never-here, fill, confirm'],
 			[{ action: 'set-never-here', key: 'rice', neverHere: 1 }, '"neverHere" must be true or false'],
 			[{ action: 'match', key: 'rice', address: tooLong(2000) }, '"address" is longer than 2000 characters'],
 			[{ action: 'fill' }, '"items" must list 1 to 2000 items'],
@@ -337,11 +359,28 @@ describe('supermarket actions', () => {
 		] as const) {
 			await expect(act(body), JSON.stringify(body).slice(0, 100)).rejects.toThrow(message);
 		}
+		expect(await act({ action: 'confirm', items: [needed] })).toMatchObject({ items: [] });
+		expect(await store.readData('.shopping-in-basket')).toBe('+ albert-heijn rice{1%kg}\n');
 	});
 });
 
 describe('field limits', () => {
 	const cases: [string, (store: RecipeStore) => Promise<unknown>, string][] = [
+		[
+			'Picnic email',
+			async (s) => settingsAction(s, await testPicnic(), alice, { action: 'connect-picnic', email: tooLong(320), password: 'x' }),
+			'"email" is longer than 320'
+		],
+		[
+			'Picnic password',
+			async (s) => settingsAction(s, await testPicnic(), alice, { action: 'connect-picnic', email: 'x', password: tooLong(1000) }),
+			'"password" is longer than 1000'
+		],
+		[
+			'Picnic code',
+			async (s) => settingsAction(s, await testPicnic(), alice, { action: 'confirm-picnic-code', code: tooLong(20) }),
+			'"code" is longer than 20'
+		],
 		['create path', (s) => createRecipe(s, alice, { text: 'x', path: tooLong(1000) }), '"path" is longer than 1000'],
 		['create title', (s) => createRecipe(s, alice, { text: 'x', title: tooLong(300) }), '"title" is longer than 300'],
 		['create folder', (s) => createRecipe(s, alice, { text: 'x', folder: tooLong(800) }), '"folder" is longer than 800'],

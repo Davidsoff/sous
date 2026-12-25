@@ -5,31 +5,9 @@ import type { ParsedRecipe, RecipeSummary } from '../cooklang/types';
 import { parseRecipe } from './cooklang/parse';
 import { errorMessage, messageFor } from './errors';
 import { GitRepository, type Author, type Commit, type LogEntry } from './git';
-import { baseName, folderOf, IMAGE_EXTENSIONS, isDataFile, recipeFile, recipePath, SHOPPING_CHECKED, type ImageExtension } from './paths';
+import { Mutex } from './mutex';
+import { baseName, folderOf, IMAGE_EXTENSIONS, isDataFile, recipeFile, recipePath, LOG_FILES, type ImageExtension } from './paths';
 import { encodePath, summarize } from './summary';
-
-async function runAfter<T>(previous: Promise<unknown>, function_: () => Promise<T>): Promise<T> {
-	await previous;
-	return function_();
-}
-
-async function settle(promise: Promise<unknown>): Promise<void> {
-	try {
-		await promise;
-	} catch {
-		// The caller of run() gets the error. The next task runs all the same.
-	}
-}
-
-class Mutex {
-	private last: Promise<unknown> = Promise.resolve();
-
-	run<T>(function_: () => Promise<T>): Promise<T> {
-		const result = runAfter(this.last, function_);
-		this.last = settle(result);
-		return result;
-	}
-}
 
 export class StoreError extends Error {
 	constructor(
@@ -119,12 +97,13 @@ export class RecipeStore {
 
 	private async ensureAttributes(): Promise<void> {
 		const file = nodePath.join(this.root, GIT_ATTRIBUTES);
-		const line = `${SHOPPING_CHECKED} merge=union`;
 		const current = existsSync(file) ? await readFile(file, 'utf8') : '';
-		if (current.split(/\r?\n/v).some((l) => l.trim() === line)) return;
+		const existing = new Set(current.split(/\r?\n/v).map((line) => line.trim()));
+		const missing = LOG_FILES.map((log) => `${log} merge=union`).filter((rule) => !existing.has(rule));
+		if (missing.length === 0) return;
 		const prefix = current && !current.endsWith('\n') ? '\n' : '';
-		await writeFile(file, `${current}${prefix}${line}\n`);
-		await this.repo.commit('Merge shopping check-offs from every device', this.options.appAuthor, [GIT_ATTRIBUTES]);
+		await writeFile(file, `${current}${prefix}${missing.join('\n')}\n`);
+		await this.repo.commit('Merge shopping logs from every device', this.options.appAuthor, [GIT_ATTRIBUTES]);
 	}
 
 	// A crash leaves the data-file edits of the commit delay uncommitted, and Git refuses to rebase over them.

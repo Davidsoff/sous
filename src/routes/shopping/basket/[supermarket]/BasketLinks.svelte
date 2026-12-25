@@ -1,24 +1,27 @@
 <script lang="ts">
 	import { Button } from '@ui-sdk/svelte/button';
-	import { SvelteSet } from 'svelte/reactivity';
 	import AgentText from '#lib/components/AgentText.svelte';
+	import BasketQuestion from '#lib/components/BasketQuestion.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import type { BasketLink } from '#lib/cooklang/supermarket.ts';
+	import type { BasketReview } from '#lib/cooklang/supermarket.ts';
+	import { nextPart, type OpenFill } from '#lib/ui/open-fill.ts';
 
 	interface Props {
-		links: BasketLink[];
-		supermarket: string;
+		fill: OpenFill;
+		supermarket: BasketReview['supermarket'];
+		onOpen: (part: number) => void;
 		onBack: () => Promise<void>;
+		onAnswered: () => Promise<void>;
 	}
 
-	let { links, supermarket, onBack }: Props = $props();
+	let { fill, supermarket, onOpen, onBack, onAnswered }: Props = $props();
 
+	const { links, opened, items } = $derived(fill);
 	const parts = $derived(links.map((link, index) => ({ ...link, part: index + 1 })));
-	const opened = new SvelteSet<number>();
-	const next = $derived(parts.find(({ part }) => !opened.has(part))?.part);
+	const next = $derived(nextPart(fill));
 	const status = $derived.by(() => {
-		if (next === undefined) return links.length === 1 ? 'You opened the link.' : `You opened all ${String(links.length)} parts.`;
-		if (links.length === 1) return `Open the link to put the products in your basket at ${supermarket}.`;
+		if (next === null) return links.length === 1 ? 'You opened the link.' : `You opened all ${String(links.length)} parts.`;
+		if (links.length === 1) return `Open the link to put the products in your basket at ${supermarket.name}.`;
 		return `Next: part ${String(next)} of ${String(links.length)}. Each part puts its products in your basket.`;
 	});
 
@@ -39,25 +42,29 @@
 			<li>
 				<Button
 					data-variant={part === next ? 'solid' : undefined}
-					data-agent-confirm={`Puts ${products(productCount)} in the basket at ${supermarket}`}
+					data-agent-confirm={`Puts ${products(productCount)} in the basket at ${supermarket.name}`}
 					onclick={() => {
-						opened.add(part);
+						onOpen(part);
 					}}
 				>
 					{#snippet render({ props })}
 						<a {...props} href={url} target="_blank" rel="external noreferrer">
-							{links.length === 1 ? `Open ${supermarket}` : `Open part ${String(part)} of ${String(links.length)}`}
+							{links.length === 1 ? `Open ${supermarket.name}` : `Open part ${String(part)} of ${String(links.length)}`}
 						</a>
 					{/snippet}
 				</Button>
 				<span class="count">{products(productCount)}</span>
-				{#if opened.has(part)}
+				{#if opened.includes(part)}
 					<span class="opened"><Icon name="check" />Opened</span>
 				{/if}
 			</li>
 		{/each}
 	</ol>
-	<Button onclick={onBack}>Back to the review</Button>
+	{#if next === null}
+		<BasketQuestion {supermarket} {items} {onAnswered} />
+	{:else}
+		<Button onclick={onBack}>Back to the review</Button>
+	{/if}
 </section>
 
 <style>

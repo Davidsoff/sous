@@ -21,7 +21,7 @@ The git repository that holds the **recipes**, the photos and the **data files**
 _Avoid_: Recipe repo, recipes repo, data repo, repository (alone)
 
 **Data file**:
-A file in the **recipe repository** that is not a **recipe** or a photo: the **shopping list**, the **check-offs**, the aisle list, the **pantry**, the household settings and the **week menus**.
+A file in the **recipe repository** that is not a **recipe** or a photo: the **shopping list**, the **check-offs**, the **in-basket** log, the aisle list, the **pantry**, the household settings and the **week menus**.
 _Avoid_: Config file, state file
 
 **Working copy**:

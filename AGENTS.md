@@ -33,6 +33,7 @@ npm run test:mutation                     # Stryker on all files
   - `shopping/` is the shopping list module. `index.ts` is its interface: one function per operation, and `shoppingView(store)`. Each operation returns the shopping view that Sous built under the same store lock as the change. The browser imports only the view types (`src/lib/cooklang/shopping-view.ts`).
   - `supermarket/` is the supermarket module: the review of the shopping items that are left to buy, the product matches and the fill, for one supermarket. `index.ts` is its interface. Each supermarket has one adapter (`adapter.ts`), and the other files do not know which supermarket they handle. The browser imports only `supermarket.ts` and `pack-count.ts` from `src/lib/cooklang/`.
   - `import/` holds the URL import (SSRF-safe fetch, JSON-LD to Cooklang). It also holds an optional LLM import through the Vercel AI SDK. The LLM import works with any provider (`LLM_MODEL=provider:model`).
+  - `supermarket/` is the supermarket module, with `index.ts` as its interface. `picnic-client.ts` is the only file that imports `picnic-api`. `picnic-connection.ts` holds the Picnic account and its session key, in an encrypted file outside the recipe repository (`secret-file.ts`, ADR 0012).
   - `context.ts` builds the app context from `process.env` (`config.ts`). `hooks.server.ts` authenticates every request except `/healthz`. It also maps thrown errors to statuses (`errors.ts`).
 - `src/lib/ui/`: browser helpers (`api()` fetch wrapper, recipe display, search, editor snippets, timers).
 - `src/lib/components/`: Svelte components that use ui-sdk parts. The shared components include `AppShell`, `PageHeader`, `EmptyState`, `RecipeImage`, `DayLabel`, `Notice`, `WarningText`, `ConfirmDialog` and `Icon` (see `docs/ui-building-blocks.md` for all of them). `AppShell` holds the header, the nav, the sync indicator and the week rail. Only the root layout uses `AppShell`.
@@ -41,7 +42,7 @@ npm run test:mutation                     # Stryker on all files
   - `data.aiEnabled` (true when an LLM model is set)
   - `data.sync` (`store.syncStatus()`)
   - `data.today` (the date of the server) and `data.currentWeeks` (the week menu of the current week; see "Today and the current week" in `docs/ui-building-blocks.md`)
-- Files in the recipe repository: `*.cook` (+ a `.jpg/.jpeg/.png/.webp/.heic` photo with the same name), `.shopping-list`, `.shopping-checked` (a log of check-offs that Sous appends to, `merge=union`), `config/aisle.conf`, `config/pantry.conf`, `config/sous.toml`, `config/product-matches.toml`, `Plans/<YYYY-Www>.menu`.
+- Files in the recipe repository: `*.cook` (+ a `.jpg/.jpeg/.png/.webp/.heic` photo with the same name), `.shopping-list`, `.shopping-checked` (a log of check-offs that Sous appends to, `merge=union`), `.shopping-in-basket` (a log of the amounts in basket, `merge=union`, see ADR 0006), `config/aisle.conf`, `config/pantry.conf`, `config/sous.toml`, `config/product-matches.toml`, `Plans/<YYYY-Www>.menu`.
 - `config/sous.toml` holds the household settings. Each key is optional. If the file has a wrong value or is not TOML, Sous uses the default of each key, and `GET /api/settings` gives the reason in `error`. These are the keys:
   - `pantry_subtraction` (`show` or `subtract`, default `show`): the pantry subtraction mode.
   - `supermarkets` (a list of ids, for example `["albert-heijn"]`, default empty): the supermarkets that are on.
@@ -68,6 +69,7 @@ npm run test:mutation                     # Stryker on all files
   - Only `src/lib/server`, `*.server.ts`, `+server.ts`, `hooks.server.ts`, `app.d.ts` and tests import `src/lib/server`.
   - Outside `src/lib/server`, import `src/lib/cooklang/shopping-view.ts` only with type-only imports (`import type` or `import { type X }`).
   - No circular imports and no orphan modules. Entry points and tests are not orphans.
+  - Only `src/lib/server/supermarket/picnic-client.ts` imports `picnic-api`.
   - Production code does not import a devDependency. Svelte and `@sveltejs/kit` are the exceptions.
   - Every import resolves, and every package is in `package.json` once.
   - No deprecated Node.js core modules and no deprecated npm packages.

@@ -1,13 +1,13 @@
 import { onTestFinished, describe, expect, it } from 'vitest';
-import { check } from '../shopping';
+import { addLooseItems, check } from '../shopping';
 import { seededStore } from '../services/test-store';
 import type { RecipeStore } from '../store';
 import { alice, failure, git } from '../test-helpers';
 import { neededAmounts, type BasketReview, type ReviewedItem } from '../../cooklang/supermarket';
-import { basketReview, fillBasket, matchProduct, setNeverHere, setSupermarket, supermarketChoices } from '.';
-import { albertHeijn as adapter } from './albert-heijn';
+import { basketReview, confirmFill, fillBasket, matchProduct, setNeverHere, setSupermarket, supermarketChoices } from '.';
 
 const albertHeijn = { id: 'albert-heijn', name: 'Albert Heijn' };
+const picnicOff = { id: 'picnic', name: 'Picnic', on: false, hasReview: false };
 const ON = 'supermarkets = ["albert-heijn"]\n';
 
 async function setup(files: Record<string, string> = {}): Promise<RecipeStore> {
@@ -40,12 +40,12 @@ async function withItems(count: number): Promise<RecipeStore> {
 describe('turn on a supermarket', () => {
 	it('has each supermarket off at first, and turns one on and off for the household as the user', async () => {
 		const store = await setup({ 'config/sous.toml': 'pantry_subtraction = "subtract"\n' });
-		expect(await supermarketChoices(store)).toEqual([{ ...albertHeijn, on: false }]);
+		expect(await supermarketChoices(store)).toEqual([{ ...albertHeijn, on: false, hasReview: true }, picnicOff]);
 
 		await setSupermarket(store, alice, 'albert-heijn', true);
 		expect(await store.readData('config/sous.toml')).toBe('pantry_subtraction = "subtract"\nsupermarkets = [ "albert-heijn" ]\n');
 		expect(git(store.root, 'log', '-1', '--format=%an|%s').trim()).toBe('Alice|Turn on Albert Heijn');
-		expect(await supermarketChoices(store)).toEqual([{ ...albertHeijn, on: true }]);
+		expect(await supermarketChoices(store)).toEqual([{ ...albertHeijn, on: true, hasReview: true }, picnicOff]);
 
 		await setSupermarket(store, alice, 'albert-heijn', false);
 		expect(await store.readData('config/sous.toml')).toBe('pantry_subtraction = "subtract"\n');
@@ -113,6 +113,7 @@ describe('review', () => {
 				409,
 				/^config\/sous\.toml cannot be read, so all household settings are off: supermarkets is "all"/v
 			],
+			['supermarkets = ["picnic"]\n', 'picnic', 409, 'Sous cannot fill a basket at Picnic yet'],
 			[ON, 'constructor', 404, 'Sous has no supermarket "constructor"']
 		] as const;
 		for (const [file, id, status, message] of cases) {
@@ -327,13 +328,39 @@ describe('fill basket', () => {
 		const off = await setup();
 		expect(await failure(fillBasket(off, 'albert-heijn', none))).toMatchObject({ status: 409 });
 
-		const { webLinks } = adapter;
-		delete adapter.webLinks;
-		onTestFinished(() => {
-			Object.assign(adapter, { webLinks });
-		});
-		const problem = { status: 409, message: 'Sous cannot fill a basket at Albert Heijn yet' };
-		expect(await failure(fillBasket(store, 'albert-heijn', none))).toMatchObject(problem);
-		expect(await failure(matchProduct(store, alice, 'albert-heijn', 'item 1', '1'))).toMatchObject(problem);
+		const picnic = await setup({ 'config/sous.toml': 'supermarkets = ["picnic"]\n' });
+		const problem = { status: 409, message: 'Sous cannot fill a basket at Picnic yet' };
+		expect(await failure(fillBasket(picnic, 'picnic', none))).toMatchObject(problem);
+		expect(await failure(matchProduct(picnic, alice, 'picnic', 'item 1', '1'))).toMatchObject(problem);
+		expect(await failure(setNeverHere(picnic, alice, 'picnic', 'milk', true))).toMatchObject(problem);
+		expect(picnic.dataExists('config/product-matches.toml')).toBe(false);
+	});
+});
+
+describe('confirm a fill', () => {
+	it('puts the items in basket as the user, and the next review and fill have only what is still left to buy', async () => {
+		const store = await setup({ 'config/sous.toml': ON, '.shopping-list': 'eggs{6}\nmilk{1%l}\n' });
+		const items = [
+			{ key: 'eggs', quantities: ['6'], optionalQuantities: [] },
+			{ key: 'milk', quantities: ['1%l'], optionalQuantities: [] }
+		];
+		expect(await confirmFill(store, alice, 'albert-heijn', items)).toEqual({ supermarket: albertHeijn, items: [] });
+		expect(await store.readData('.shopping-in-basket')).toBe('+ albert-heijn milk{1%l}\n+ albert-heijn eggs{6}\n');
+
+		const { entries } = await addLooseItems(store, alice, ['4 eggs']);
+		expect(entries).toHaveLength(3);
+		const review = await basketReview(store, 'albert-heijn');
+		expect(review.items).toMatchObject([{ key: 'eggs', quantities: [{ value: { value: 4 } }] }]);
+		await expect(
+			fillBasket(
+				store,
+				'albert-heijn',
+				reviewed(review, () => ['1', 1])
+			)
+		).resolves.toMatchObject({ links: [{ productCount: 1 }] });
+
+		const off = await setup();
+		expect(await failure(confirmFill(off, alice, 'albert-heijn', items))).toMatchObject({ status: 409 });
+		expect(off.dataExists('.shopping-in-basket')).toBe(false);
 	});
 });

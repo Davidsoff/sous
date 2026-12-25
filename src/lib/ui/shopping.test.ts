@@ -11,7 +11,9 @@ import {
 	menuHint,
 	menuWeek,
 	quantitiesText,
+	inBasketNotes,
 	itemNotes,
+	basketGroups,
 	neededOn,
 	otherDays,
 	splitItems,
@@ -119,6 +121,39 @@ describe('quantitiesText and itemNotes', () => {
 	it('marks an item only some recipes may want as optional', () => {
 		expect(itemNotes(shoppingItem('Chives', { optionalOnly: true }))).toEqual(['Optional']);
 		expect(itemNotes(shoppingItem('Salt'))).toEqual([]);
+	});
+});
+
+describe('basketGroups and inBasketNotes', () => {
+	it('gives the items of each supermarket with the amounts in its basket, also an item with a missing amount', () => {
+		const eggs = shoppingItem('Eggs', { sources: ['Cake'], inBasket: [{ supermarket: 'picnic', quantities: [q(6)] }] });
+		const salt = shoppingItem('Salt', { inBasket: [{ supermarket: 'albert-heijn', quantities: [] }] });
+		const onions = shoppingItem('Onions', {
+			quantities: [q(2)],
+			optionalQuantities: [q(1)],
+			inBasket: [
+				{ supermarket: 'albert-heijn', quantities: [q(3)] },
+				{ supermarket: 'picnic', quantities: [q(1)] }
+			]
+		});
+		const view = { inBasket: [eggs, salt], aisles: [{ name: 'Produce', items: [onions, shoppingItem('Milk')] }] };
+		expect(basketGroups(view)).toEqual([
+			{
+				supermarket: 'albert-heijn',
+				items: [
+					{ item: salt, notes: [], hasMissing: false },
+					{ item: onions, notes: ['3', 'The rest is left to buy'], hasMissing: true }
+				]
+			},
+			{
+				supermarket: 'picnic',
+				items: [
+					{ item: eggs, notes: ['6', 'For Cake'], hasMissing: false },
+					{ item: onions, notes: ['1', 'The rest is left to buy'], hasMissing: true }
+				]
+			}
+		]);
+		expect([onions, salt, shoppingItem('Milk')].map((item) => inBasketNotes(item))).toEqual([['4 in basket'], ['Partly in basket'], []]);
 	});
 });
 

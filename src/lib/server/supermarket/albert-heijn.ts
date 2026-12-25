@@ -42,5 +42,6 @@ function linksFor(packs: ProductPacks[]): BasketLink[] {
 
 export const albertHeijn: SupermarketAdapter = {
 	name: 'Albert Heijn',
+	hasReview: true,
 	webLinks: { productAt, exampleAddress: 'https://www.ah.nl/producten/product/wi58169', linksFor }
 };

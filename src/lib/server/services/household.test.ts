@@ -57,7 +57,7 @@ describe('household settings service', () => {
 
 		const wrong = await setup({ 'config/sous.toml': 'supermarkets = "all"\n' });
 		await expect(setPantrySubtraction(wrong, alice, 'subtract')).rejects.toThrow(
-			'config/sous.toml cannot be read: supermarkets is "all", but it must be a list of these names: "albert-heijn". Fix the file in git first.'
+			'config/sous.toml cannot be read: supermarkets is "all", but it must be a list of these names: "albert-heijn", "picnic". Fix the file in git first.'
 		);
 		expect(await wrong.readData('config/sous.toml')).toBe('supermarkets = "all"\n');
 

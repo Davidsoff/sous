@@ -1,8 +1,8 @@
 import { normalizeName, OTHER_AISLE } from '../cooklang/aisle';
 import { groupsOf } from '../cooklang/defined';
 import { isServingsUnit } from '../cooklang/dinner';
-import { firstNumber, quantityText } from '../cooklang/quantity';
-import type { AisleGroup, ShoppingItem, ShoppingUse } from '../cooklang/shopping-view';
+import { addQuantities, firstNumber, quantityText } from '../cooklang/quantity';
+import type { AisleGroup, ShoppingItem, ShoppingUse, ShoppingView } from '../cooklang/shopping-view';
 import type { ReviewItem } from '../cooklang/supermarket';
 import type { Quantity } from '../cooklang/types';
 import { isPlanWeek } from './plan';
@@ -89,6 +89,38 @@ export function itemNotes(item: Omit<ReviewItem, 'product' | 'neverHere'>): stri
 	if (item.loose) notes.push('Added by hand');
 	if (item.pantry) notes.push(`In pantry: ${item.pantry}`);
 	return notes;
+}
+
+// For an item that is partly in basket. Its other amounts are what is left to buy.
+export function inBasketNotes(item: ShoppingItem): string[] {
+	if (item.inBasket.length === 0) return [];
+	const amount = quantitiesText(addQuantities(item.inBasket.flatMap(({ quantities }) => quantities)));
+	return [amount ? `${amount} in basket` : 'Partly in basket'];
+}
+
+export interface BasketGroup {
+	supermarket: string;
+	items: { item: ShoppingItem; notes: string[]; hasMissing: boolean }[];
+}
+
+// The items in the basket of each supermarket, also the items with a missing amount.
+export function basketGroups(view: Pick<ShoppingView, 'aisles' | 'inBasket'>): BasketGroup[] {
+	const groups = new Map<string, BasketGroup>();
+	const add = (item: ShoppingItem, hasMissing: boolean) => {
+		for (const { supermarket, quantities } of item.inBasket) {
+			const group = groups.get(supermarket) ?? { supermarket, items: [] };
+			groups.set(supermarket, group);
+			const notes = itemNotes({ ...item, quantities, optionalQuantities: [] });
+			group.items.push({ item, notes: hasMissing ? [...notes, 'The rest is left to buy'] : notes, hasMissing });
+		}
+	};
+	for (const item of view.inBasket) add(item, false);
+	const inAisles = view.aisles.flatMap((aisle) => aisle.items);
+	for (const item of inAisles) add(item, true);
+	return groups
+		.values()
+		.toArray()
+		.toSorted((a, b) => a.supermarket.localeCompare(b.supermarket));
 }
 
 // Unlike entryServings in plan.ts, a recipe without servings counts as 1.

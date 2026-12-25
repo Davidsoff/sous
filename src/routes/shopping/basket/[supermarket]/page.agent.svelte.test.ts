@@ -1,10 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 import { createAgent } from '@ui-sdk/svelte/agent';
 import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { ReviewItem } from '#lib/cooklang/supermarket.ts';
 import { layoutData } from '../../../test-layout-data';
+import { recordFollowedLinks } from '../../../../test/follow';
 import { reviewItem } from '../../../../test/fixtures/shopping-item';
 import Page from './+page.svelte';
 
@@ -14,12 +15,14 @@ vi.mock('#lib/ui/kit.ts', () => kit);
 let isApproved = true;
 afterEach(() => {
 	isApproved = true;
+	localStorage.clear();
 	toast.dismiss();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 	vi.clearAllMocks();
 });
 
+recordFollowedLinks();
 const agent = createAgent({ allow: (step) => !step.confirm || isApproved });
 const visible = () => agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more' && entry.component !== 'closed');
 const supermarket = { id: 'albert-heijn' as const, name: 'Albert Heijn' };
@@ -92,7 +95,7 @@ test('an agent chooses products, and fills the basket after a person approves it
 	const url = '/api/supermarkets/albert-heijn';
 	const matched = { ...potatoes, product };
 	const changed = { ...potatoes, product: { ...product, id: '8' } };
-	const answers = [matched, changed, changed].map((item) => Response.json({ supermarket, items: [parmesan, item] }));
+	const answers = [matched, changed].map((item) => Response.json({ supermarket, items: [parmesan, item] }));
 	const link = { url: 'https://www.ah.nl/mijnlijst/add-multiple?p=8:3', productCount: 1 };
 	const calls = answerWith(...answers, Response.json({ links: [link] }));
 	show([potatoes, parmesan]);
@@ -122,13 +125,12 @@ test('an agent chooses products, and fills the basket after a person approves it
 	await waitFor(() => {
 		expect(packs()).toBe('2');
 	});
-	await choose('Change product for Potatoes', 'third');
 	await act('Packs for Potatoes', 'setValue', 3);
 
 	isApproved = false;
 	const refused = await agent.act({ steps: [{ ref: 'Fill basket', action: 'press' }] });
 	expect(refused.ok).toBe(false);
-	expect(calls()).toHaveLength(3);
+	expect(calls()).toHaveLength(2);
 	isApproved = true;
 	await act('Fill basket', 'press');
 	const open = await screen.findByRole('link', { name: 'Open Albert Heijn' });
@@ -136,7 +138,6 @@ test('an agent chooses products, and fills the basket after a person approves it
 	expect(calls()).toEqual([
 		[url, { action: 'match', key: 'potatoes', address: 'first' }],
 		[url, { action: 'match', key: 'potatoes', address: 'second' }],
-		[url, { action: 'match', key: 'potatoes', address: 'third' }],
 		[
 			url,
 			{
@@ -245,4 +246,71 @@ test('an agent changes the one pack count of two items with the same product, an
 	await act('Fill basket', 'press');
 	await screen.findByRole('link', { name: 'Open Albert Heijn' });
 	expect(calls()).toMatchObject([[expect.anything(), { items: [{ packCount: 4 }, { packCount: 4 }] }]]);
+});
+
+const stored = () => localStorage.getItem('sous:open-fill:albert-heijn');
+const question = 'Are the products in your basket at Albert Heijn?';
+const parts = [
+	{ url: 'https://www.ah.nl/1', productCount: 25 },
+	{ url: 'https://www.ah.nl/2', productCount: 1 }
+];
+
+test('the review keeps the open parts after a reload, asks about the basket after the last one, and marks the items', async () => {
+	const empty = Response.json({ supermarket, items: [] });
+	const failed = Response.json({ message: 'Try later' }, { status: 503 });
+	const calls = answerWith(Response.json({ links: parts }), failed, empty);
+	show([{ ...potatoes, product }, parmesan]);
+	await act('Parmesan', 'setChecked', false);
+	await act('Fill basket', 'press');
+	await screen.findByRole('link', { name: 'Open part 1 of 2' });
+	expect(stored()).toBeNull();
+	await act('Open part 1 of 2', 'press');
+	cleanup();
+
+	show([{ ...potatoes, product }, parmesan]);
+	expect(await screen.findByText(/^Next: part 2 of 2/v)).toBeTruthy();
+	expect(screen.queryByText(question)).toBeNull();
+	await act('Open part 2 of 2', 'press');
+	expect(await screen.findByText(question)).toBeTruthy();
+	cleanup();
+
+	// Each item is checked off in the meantime, but the question stays.
+	show([]);
+	expect(await screen.findByText(question)).toBeTruthy();
+	await act('Yes, mark as in basket', 'press');
+	expect(await screen.findByText('Try later')).toBeTruthy();
+	expect(stored()).not.toBeNull();
+	await act('Yes, mark as in basket', 'press');
+	expect(await screen.findByRole('heading', { name: 'Nothing is left to buy' })).toBeTruthy();
+	expect(calls().at(-1)).toEqual([
+		'/api/supermarkets/albert-heijn',
+		{ action: 'confirm', items: [{ key: 'potatoes', quantities: ['2%kg'], optionalQuantities: [] }] }
+	]);
+	expect(kit.refresh).toHaveBeenCalledTimes(1);
+	expect(stored()).toBeNull();
+	expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Open the shopping list' }));
+});
+
+test('"No" and "Back to the review" end the fill, and the review says when the browser cannot keep it', async () => {
+	const calls = answerWith(Response.json({ links: parts }), Response.json({ links: parts.slice(1) }));
+	show([{ ...potatoes, product }]);
+	await act('Fill basket', 'press');
+	await screen.findByRole('link', { name: 'Open part 1 of 2' });
+	await act('Open part 1 of 2', 'press');
+	await act('Back to the review', 'press');
+	expect(await screen.findByText('1 of 1 items selected')).toBeTruthy();
+	expect(stored()).toBeNull();
+
+	vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+		throw new Error('Blocked');
+	});
+	await act('Fill basket', 'press');
+	await screen.findByRole('link', { name: 'Open Albert Heijn' });
+	await act('Open Albert Heijn', 'press');
+	expect(await screen.findByText('This browser won’t keep this fill. Come back to this page before you close it.')).toBeTruthy();
+	await act('No, keep on the list', 'press');
+	await waitFor(() => {
+		expect(document.activeElement).toBe(fillButton());
+	});
+	expect(calls()).toHaveLength(2);
 });
