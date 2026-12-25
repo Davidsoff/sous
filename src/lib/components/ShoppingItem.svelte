@@ -220,7 +220,11 @@
 		rotate: 90deg;
 	}
 
-	/* The columns are the day, the amounts and the recipes. On a narrow screen, the recipes go below the amounts. */
+	.item :global([data-slot='collapsible-panel']) {
+		container: days / inline-size;
+	}
+
+	/* The columns are the day, the amounts and the recipes. In a narrow list, the recipes go below the amounts. */
 	.days-list {
 		display: grid;
 		grid-template-columns: max-content minmax(0, 1fr);
@@ -265,7 +269,7 @@
 		content: ', ';
 	}
 
-	@media (width >= 40rem) {
+	@container days (width >= 26rem) {
 		.days-list {
 			grid-template-columns: max-content fit-content(45%) minmax(0, 1fr);
 		}
