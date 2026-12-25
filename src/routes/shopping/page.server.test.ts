@@ -34,4 +34,10 @@ it('gives no servings to a menu on the list that has the path of a recipe, and n
 	expect(data.view.entries.map((entry) => [entry.kind, entry.path])).toEqual([['menu', 'Party.menu']]);
 	expect(data.servings).toEqual(new Map());
 	expect(data.supermarkets).toEqual([]);
+	expect(data.supermarketNames).toEqual(
+		new Map([
+			['albert-heijn', 'Albert Heijn'],
+			['picnic', 'Picnic']
+		])
+	);
 });

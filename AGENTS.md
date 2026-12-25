@@ -43,7 +43,7 @@ npm run test:mutation                     # Stryker on all files
   - `data.aiEnabled` (true when an LLM model is set)
   - `data.sync` (`store.syncStatus()`)
   - `data.today` (the date of the server) and `data.currentWeeks` (the week menu of the current week; see "Today and the current week" in `docs/ui-building-blocks.md`)
-- Files in the recipe repository: `*.cook` (+ a `.jpg/.jpeg/.png/.webp/.heic` photo with the same name), `.shopping-list`, `.shopping-checked` (a log of check-offs that Sous appends to, `merge=union`), `config/aisle.conf`, `config/pantry.conf`, `config/sous.toml`, `config/product-matches.toml`, `Plans/<YYYY-Www>.menu`.
+- Files in the recipe repository: `*.cook` (+ a `.jpg/.jpeg/.png/.webp/.heic` photo with the same name), `.shopping-list`, `.shopping-checked` (a log of check-offs that Sous appends to, `merge=union`), `.shopping-in-basket` (a log of the amounts in basket, `merge=union`, see ADR 0006), `config/aisle.conf`, `config/pantry.conf`, `config/sous.toml`, `config/product-matches.toml`, `Plans/<YYYY-Www>.menu`.
 - `config/sous.toml` holds the household settings. Each key is optional. If the file has a wrong value or is not TOML, Sous uses the default of each key, and `GET /api/settings` gives the reason in `error`. These are the keys:
   - `pantry_subtraction` (`show` or `subtract`, default `show`): the pantry subtraction mode.
   - `supermarkets` (a list of ids, for example `["albert-heijn"]`, default empty): the supermarkets that are on.

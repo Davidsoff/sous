@@ -12,6 +12,7 @@ export function shoppingItem(name: string, extra: Partial<ShoppingItem> = {}): S
 		optionalOnly: false,
 		checked: false,
 		pantry: null,
+		inBasket: [],
 		uses: [],
 		...extra
 	};

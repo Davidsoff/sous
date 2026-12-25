@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button } from '@ui-sdk/svelte/button';
-	import { tick } from 'svelte';
+	import { toast } from '@ui-sdk/svelte/toast';
+	import { onMount, tick } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import AgentText from '#lib/components/AgentText.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -13,6 +14,7 @@
 	import { refresh, refreshSync } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
 	import { createOnline } from '#lib/ui/online.svelte.ts';
+	import { didKeepFill, forgetFill, openFill, readFill, type OpenFill } from '#lib/ui/open-fill.ts';
 	import type { PageProps } from './$types';
 	import BasketLinks from './BasketLinks.svelte';
 	import ProductDialog from './ProductDialog.svelte';
@@ -28,16 +30,24 @@
 	const choices = new SvelteMap<string, boolean>();
 	const isSelected = (item: Item) => choices.get(item.key) ?? !item.neverHere;
 	const packCounts = new SvelteMap<string, number>();
-	let fill = $state.raw<BasketFill | null>(null);
+	let fill = $state.raw<OpenFill | null>(null);
 	let choosing = $state.raw<Item | null>(null);
 	let isChooseOpen = $state(false);
+	const storage = () => localStorage;
 	const online = createOnline();
 	const id = $props.id();
 
 	const selected = $derived(items.filter((item) => isSelected(item)));
 	const deselected = $derived(new Set(items.filter((item) => !isSelected(item)).map((item) => item.key)));
-	const description = $derived(items.length > 0 ? `${String(selected.length)} of ${String(items.length)} items selected` : undefined);
+	const description = $derived(
+		!fill && items.length > 0 ? `${String(selected.length)} of ${String(items.length)} items selected` : undefined
+	);
 	const problem = $derived(reviewProblem(online.current, selected));
+
+	// The phone can close the page while the supermarket is open.
+	onMount(() => {
+		fill = readFill(storage, supermarket.id);
+	});
 
 	function toggle(item: Item) {
 		choices.set(item.key, !isSelected(item));
@@ -106,7 +116,9 @@
 
 	async function fillBasket() {
 		try {
-			fill = await send<BasketFill>({ action: 'fill', items: reviewedItems(items, deselected, packCounts) });
+			const reviewed = reviewedItems(items, deselected, packCounts);
+			const { links } = await send<BasketFill>({ action: 'fill', items: reviewed });
+			fill = openFill(links, reviewed);
 		} catch (error) {
 			showFailure('Couldn’t fill the basket', error);
 			// The list changed, so show the new amounts.
@@ -114,10 +126,23 @@
 		}
 	}
 
+	function openPart(current: OpenFill, part: number) {
+		fill = { ...current, opened: [...current.opened, part] };
+		if (!didKeepFill(storage, supermarket.id, fill)) {
+			toast.error('This browser won’t keep this fill. Come back to this page before you close it.');
+		}
+	}
+
 	async function backToReview() {
+		forgetFill(storage, supermarket.id);
 		fill = null;
 		await tick();
-		document.querySelector<HTMLElement>(`#${CSS.escape(id)}-fill`)?.focus();
+		document.querySelector<HTMLElement>(`#${CSS.escape(id)}-main`)?.focus();
+	}
+
+	async function finishFill() {
+		await refresh();
+		await backToReview();
 	}
 
 	function proposalButton(key: string) {
@@ -131,18 +156,27 @@
 
 <PageHeader title={`Fill basket at ${supermarket.name}`} {description} />
 
-{#if items.length === 0}
+{#if fill}
+	{@const current = fill}
+	<BasketLinks
+		fill={current}
+		{supermarket}
+		onOpen={(part: number) => {
+			openPart(current, part);
+		}}
+		onBack={backToReview}
+		onAnswered={finishFill}
+	/>
+{:else if items.length === 0}
 	<EmptyState
 		icon="shopping"
 		title="Nothing is left to buy"
-		description="Each item on the shopping list is checked off or already at home."
+		description="Each item on the shopping list is checked off, in a basket or already at home."
 	>
-		<Button>
+		<Button id={`${id}-main`}>
 			{#snippet render({ props })}<a {...props} href="/shopping">Open the shopping list</a>{/snippet}
 		</Button>
 	</EmptyState>
-{:else if fill}
-	<BasketLinks links={fill.links} supermarket={supermarket.name} onBack={backToReview} />
 {:else}
 	{#if review.proposalProblem}
 		<div class="notice">
@@ -176,7 +210,7 @@
 	</ul>
 	<div class="fill">
 		<Button
-			id={`${id}-fill`}
+			id={`${id}-main`}
 			data-variant="solid"
 			disabled={problem !== null}
 			focusableWhenDisabled

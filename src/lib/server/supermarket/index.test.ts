@@ -1,5 +1,5 @@
 import { onTestFinished, describe, expect, it, vi } from 'vitest';
-import { check } from '../shopping';
+import { addLooseItems, check } from '../shopping';
 import { seededStore } from '../services/test-store';
 import type { RecipeStore } from '../store';
 import { alice, failure, git } from '../test-helpers';
@@ -8,6 +8,7 @@ import { ALBERT_HEIJN_PRODUCTS } from '../../../test/fixtures/albert-heijn-produ
 import {
 	acceptProduct,
 	basketReview,
+	confirmFill,
 	createProductFile,
 	fillBasket,
 	matchProduct,
@@ -603,5 +604,33 @@ describe('fill basket', () => {
 		expect(await failure(matchProduct(picnic, NO_FILE, alice, 'picnic', 'item 1', '1'))).toMatchObject(problem);
 		expect(await failure(setNeverHere(picnic, NO_FILE, alice, 'picnic', 'milk', true))).toMatchObject(problem);
 		expect(picnic.dataExists('config/product-matches.toml')).toBe(false);
+	});
+});
+
+describe('confirm a fill', () => {
+	it('puts the items in basket as the user, and the next review and fill have only what is still left to buy', async () => {
+		const store = await setup({ 'config/sous.toml': ON, '.shopping-list': 'eggs{6}\nmilk{1%l}\n' });
+		const items = [
+			{ key: 'eggs', quantities: ['6'], optionalQuantities: [] },
+			{ key: 'milk', quantities: ['1%l'], optionalQuantities: [] }
+		];
+		expect(await confirmFill(store, NO_FILE, alice, 'albert-heijn', items)).toMatchObject({ supermarket: albertHeijn, items: [] });
+		expect(await store.readData('.shopping-in-basket')).toBe('+ albert-heijn milk{1%l}\n+ albert-heijn eggs{6}\n');
+
+		const { entries } = await addLooseItems(store, alice, ['4 eggs']);
+		expect(entries).toHaveLength(3);
+		const review = await basketReview(store, NO_FILE, 'albert-heijn');
+		expect(review.items).toMatchObject([{ key: 'eggs', quantities: [{ value: { value: 4 } }] }]);
+		await expect(
+			fillBasket(
+				store,
+				'albert-heijn',
+				reviewed(review, () => ['1', 1])
+			)
+		).resolves.toMatchObject({ links: [{ productCount: 1 }] });
+
+		const off = await setup();
+		expect(await failure(confirmFill(off, NO_FILE, alice, 'albert-heijn', items))).toMatchObject({ status: 409 });
+		expect(off.dataExists('.shopping-in-basket')).toBe(false);
 	});
 });

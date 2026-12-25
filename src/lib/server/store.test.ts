@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import nodePath from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, TestRunner, vi, type RunnerTestCase } from 'vitest';
-import { SHOPPING_CHECKED } from './paths';
+import { LOG_FILES } from './paths';
 import { RecipeStore, StoreError } from './store';
 import {
 	alice,
@@ -20,6 +20,8 @@ let root: { dir: string; cleanup: () => void };
 const stores: RecipeStore[] = [];
 
 const options = { commitDelayMs: 10_000, syncDelayMs: 10_000, syncIntervalMs: 0, appAuthor: committer, plansDir: 'Plans' };
+
+const MERGE_RULES = '.shopping-checked merge=union\n.shopping-in-basket merge=union\n';
 
 function storeAt(directory: string, remote: string | null): RecipeStore {
 	const store = new RecipeStore(repositoryAt(directory, remote), options);
@@ -99,7 +101,7 @@ describe('RecipeStore', () => {
 		const pasta = store.list().at(1);
 		expect(pasta?.title).toBe('Pasta Carbonara');
 		expect(pasta?.image).toMatch(/^\/images\/Mains\/Pasta\.jpg\?v=\d+$/v);
-		expect(readFileSync(nodePath.join(store.root, '.gitattributes'), 'utf8')).toBe(`${SHOPPING_CHECKED} merge=union\n`);
+		expect(readFileSync(nodePath.join(store.root, '.gitattributes'), 'utf8')).toBe(MERGE_RULES);
 		expect(store.syncStatus()).toMatchObject({ remote: true, lastError: null, syncing: false });
 		expect(store.syncStatus().lastSync).not.toBeNull();
 	});
@@ -138,7 +140,7 @@ describe('RecipeStore', () => {
 			'Rename Soups/Tomato Soup',
 			'Update Soup',
 			'Add Soup',
-			'Merge shopping check-offs from every device'
+			'Merge shopping logs from every device'
 		]);
 		expect(git(store.root, 'log', '-1', '--format=%an').trim()).toBe('Alice');
 		expect(await store.get('Soups/Tomato Soup')).toBeNull();
@@ -205,18 +207,20 @@ describe('RecipeStore', () => {
 		await a.start();
 		await b.start();
 		await a.save('Bread', 'Bake @flour.\n', alice);
-		await appendData(a, '.shopping-checked', '+ salt\n', alice, 'Check off items');
+		for (const file of LOG_FILES) await appendData(a, file, '+ salt\n', alice, 'Check off items');
 		await a.syncNow();
-		await appendData(b, '.shopping-checked', '+ pepper\n', alice, 'Check off items');
+		for (const file of LOG_FILES) await appendData(b, file, '+ pepper\n', alice, 'Check off items');
 		const status = await b.syncNow();
 		expect(status.lastError).toBeNull();
 		expect(b.list().map((s) => s.path)).toEqual(['Bread', 'Soup']);
-		const checkedText = await b.readData('.shopping-checked');
-		const checked = checkedText
-			.split('\n')
-			.filter(Boolean)
-			.toSorted((x, y) => x.localeCompare(y));
-		expect(checked).toEqual(['+ pepper', '+ salt']);
+		for (const file of LOG_FILES) {
+			const log = await b.readData(file);
+			const lines = log
+				.split('\n')
+				.filter(Boolean)
+				.toSorted((x, y) => x.localeCompare(y));
+			expect(lines, file).toEqual(['+ pepper', '+ salt']);
+		}
 		{
 			await nextCase();
 			const remote = remoteWithRecipes(root.dir, { 'Pasta.cook': 'Cook @pasta.\n' });
@@ -372,7 +376,7 @@ describe('RecipeStore details', () => {
 			const store = storeAt(nodePath.join(root.dir, 'local'), null);
 			await store.start();
 			await removeData(store, 'config/none.conf', alice, 'Remove nothing');
-			expect(subjects(store.root)[0]).toBe('Merge shopping check-offs from every device');
+			expect(subjects(store.root)[0]).toBe('Merge shopping logs from every device');
 		}
 	});
 
@@ -514,33 +518,35 @@ describe('RecipeStore details', () => {
 		expect(store.syncStatus().syncing).toBe(false);
 	});
 
-	it('adds the merge rule once to a .gitattributes that ends in a new line or has spaces around the rule', async () => {
+	it('adds the merge rules that a .gitattributes does not have, also when it ends in a new line or has spaces around a rule', async () => {
 		const remote = remoteWithRecipes(root.dir, { '.gitattributes': '*.cook text\n', 'Soup.cook': 'x\n' });
 		const store = storeAt(nodePath.join(root.dir, 'a'), remote);
 		await store.start();
-		expect(readFileSync(nodePath.join(store.root, '.gitattributes'), 'utf8')).toBe(`*.cook text\n${SHOPPING_CHECKED} merge=union\n`);
+		expect(readFileSync(nodePath.join(store.root, '.gitattributes'), 'utf8')).toBe(`*.cook text\n${MERGE_RULES}`);
 
 		const spaced = nodePath.join(root.dir, 'spaced');
 		mkdirSync(spaced);
 		const other = new RecipeStore(
-			repositoryAt(nodePath.join(spaced, 'clone'), remoteWithRecipes(spaced, { '.gitattributes': `  ${SHOPPING_CHECKED} merge=union \n` })),
+			repositoryAt(nodePath.join(spaced, 'clone'), remoteWithRecipes(spaced, { '.gitattributes': '  .shopping-checked merge=union \n' })),
 			options
 		);
 		stores.push(other);
 		await other.start();
-		expect(readFileSync(nodePath.join(other.root, '.gitattributes'), 'utf8')).toBe(`  ${SHOPPING_CHECKED} merge=union \n`);
+		expect(readFileSync(nodePath.join(other.root, '.gitattributes'), 'utf8')).toBe(
+			'  .shopping-checked merge=union \n.shopping-in-basket merge=union\n'
+		);
 	});
 
 	it('keeps an existing .gitattributes', async () => {
 		const remote = remoteWithRecipes(root.dir, { '.gitattributes': '*.cook text', 'Soup.cook': 'x\n' });
 		const store = storeAt(nodePath.join(root.dir, 'a'), remote);
 		await store.start();
-		expect(readFileSync(nodePath.join(store.root, '.gitattributes'), 'utf8')).toBe(`*.cook text\n${SHOPPING_CHECKED} merge=union\n`);
+		expect(readFileSync(nodePath.join(store.root, '.gitattributes'), 'utf8')).toBe(`*.cook text\n${MERGE_RULES}`);
 
 		const other = storeAt(nodePath.join(root.dir, 'b'), remote);
 		await store.syncNow();
 		await other.start();
-		expect(readFileSync(nodePath.join(other.root, '.gitattributes'), 'utf8')).toBe(`*.cook text\n${SHOPPING_CHECKED} merge=union\n`);
+		expect(readFileSync(nodePath.join(other.root, '.gitattributes'), 'utf8')).toBe(`*.cook text\n${MERGE_RULES}`);
 		expect(subjects(other.root).filter((s) => s.startsWith('Merge shopping'))).toHaveLength(1);
 	});
 
@@ -660,9 +666,10 @@ describe('RecipeStore data commits', () => {
 			await tx.write('config/sous.toml', 'pantry_subtraction = "subtract"\n', 'Update settings');
 			await tx.write('config/product-matches.toml', '[albert-heijn]\n', 'Match salt');
 			await tx.append('.shopping-checked', '+ salt\n', 'Check off salt');
+			await tx.append('.shopping-in-basket', '+ albert-heijn salt\n', 'Mark salt');
 			await tx.remove('.shopping-list', 'Clear shopping list');
 		});
-		writeFileSync(nodePath.join(directory, '.gitattributes'), `${SHOPPING_CHECKED} merge=union\n*.menu text\n`);
+		writeFileSync(nodePath.join(directory, '.gitattributes'), `${MERGE_RULES}*.menu text\n`);
 		git(directory, 'add', 'config/sous.toml');
 		const store = storeAt(directory, remote);
 		await store.start();
@@ -672,6 +679,7 @@ describe('RecipeStore data commits', () => {
 			'',
 			'.gitattributes',
 			'.shopping-checked',
+			'.shopping-in-basket',
 			'.shopping-list',
 			'Plans/2026-W52.menu',
 			'config/aisle.conf',
