@@ -1,4 +1,5 @@
 import type { ShoppingItem, ShoppingUse } from '../../lib/cooklang/shopping-view';
+import type { ReviewItem } from '../../lib/cooklang/supermarket';
 
 export function shoppingItem(name: string, extra: Partial<ShoppingItem> = {}): ShoppingItem {
 	return {
@@ -29,4 +30,8 @@ export function shoppingUse(date: string | null, extra: Partial<ShoppingUse> = {
 		optionalOnly: false,
 		...extra
 	};
+}
+
+export function reviewItem(name: string, extra: Partial<ReviewItem> = {}): ReviewItem {
+	return { ...shoppingItem(name), product: null, ...extra };
 }

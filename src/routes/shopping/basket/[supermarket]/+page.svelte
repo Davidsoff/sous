@@ -1,27 +1,78 @@
 <script lang="ts">
 	import { Button } from '@ui-sdk/svelte/button';
-	import { SvelteSet } from 'svelte/reactivity';
+	import { tick } from 'svelte';
+	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import AgentText from '#lib/components/AgentText.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import { fillProblem } from '#lib/ui/basket.ts';
+	import type { BasketFill, BasketReview, ReviewItem as Item } from '#lib/cooklang/supermarket.ts';
+	import { api, ApiError } from '#lib/ui/api.ts';
+	import { showFailure } from '#lib/ui/background.ts';
+	import { packCountOf, reviewedItems, reviewProblem } from '#lib/ui/basket.ts';
+	import { refresh, refreshSync } from '#lib/ui/kit.ts';
 	import { createOnline } from '#lib/ui/online.svelte.ts';
 	import type { PageProps } from './$types';
+	import BasketLinks from './BasketLinks.svelte';
+	import ProductDialog from './ProductDialog.svelte';
 	import ReviewItem from './ReviewItem.svelte';
 
 	let { data }: PageProps = $props();
 
-	const { items, supermarket } = $derived(data.review);
+	// The review from a POST stays until the next full refresh: refreshSync() keeps data.review.
+	const serverReview = $derived(data.review);
+	let review = $derived(serverReview);
+	const { items, supermarket } = $derived(review);
 	const deselected = new SvelteSet<string>();
+	const packCounts = new SvelteMap<string, number>();
+	let fill = $state.raw<BasketFill | null>(null);
+	let choosing = $state.raw<Item | null>(null);
+	let isChooseOpen = $state(false);
 	const online = createOnline();
 	const id = $props.id();
 
-	const selectedCount = $derived(items.filter((item) => !deselected.has(item.key)).length);
-	const description = $derived(items.length > 0 ? `${String(selectedCount)} of ${String(items.length)} items selected` : undefined);
-	const problem = $derived(fillProblem(online.current) ?? 'No product is chosen yet.');
+	const selected = $derived(items.filter((item) => !deselected.has(item.key)));
+	const description = $derived(items.length > 0 ? `${String(selected.length)} of ${String(items.length)} items selected` : undefined);
+	const problem = $derived(reviewProblem(online.current, selected));
 
 	function toggle(key: string) {
 		if (!deselected.delete(key)) deselected.add(key);
+	}
+
+	function send<T>(json: object): Promise<T> {
+		return api<T>(`/api/supermarkets/${supermarket.id}`, { json });
+	}
+
+	function startChoose(item: Item) {
+		choosing = item;
+		isChooseOpen = true;
+	}
+
+	// No toast on failure: ProductDialog shows the error.
+	async function chooseProduct(key: string, address: string) {
+		review = await send<BasketReview>({ action: 'match', key, address });
+		// The count was for the packs of the old product.
+		packCounts.delete(key);
+		await refreshSync();
+	}
+
+	async function fillBasket() {
+		try {
+			fill = await send<BasketFill>({ action: 'fill', items: reviewedItems(items, deselected, packCounts) });
+		} catch (error) {
+			showFailure('Couldn’t fill the basket', error);
+			// The list changed, so show the new amounts.
+			if (error instanceof ApiError && error.status === 409) await refresh();
+		}
+	}
+
+	async function backToReview() {
+		fill = null;
+		await tick();
+		document.querySelector<HTMLElement>(`#${CSS.escape(id)}-fill`)?.focus();
+	}
+
+	function chooseButton(key: string) {
+		return document.querySelector<HTMLElement>(`[data-choose-key="${CSS.escape(key)}"]`);
 	}
 </script>
 
@@ -37,22 +88,54 @@
 			{#snippet render({ props })}<a {...props} href="/shopping">Open the shopping list</a>{/snippet}
 		</Button>
 	</EmptyState>
+{:else if fill}
+	<BasketLinks links={fill.links} supermarket={supermarket.name} onBack={backToReview} />
 {:else}
 	<ul aria-label="Items left to buy">
 		{#each items as item (item.key)}
 			<ReviewItem
 				{item}
 				selected={!deselected.has(item.key)}
+				packCount={packCountOf(item, packCounts)}
 				onToggle={() => {
 					toggle(item.key);
+				}}
+				onPackCount={(count: number) => {
+					packCounts.set(item.key, count);
+				}}
+				onChoose={() => {
+					startChoose(item);
 				}}
 			/>
 		{/each}
 	</ul>
 	<div class="fill">
-		<Button data-variant="solid" disabled focusableWhenDisabled aria-describedby={`${id}-problem`}>Fill basket</Button>
-		<p id={`${id}-problem`} class="problem"><AgentText>{problem}</AgentText></p>
+		<Button
+			id={`${id}-fill`}
+			data-variant="solid"
+			disabled={problem !== null}
+			focusableWhenDisabled
+			aria-describedby={problem ? `${id}-problem` : undefined}
+			data-agent-confirm={`Fills the basket at ${supermarket.name}`}
+			onclick={fillBasket}
+		>
+			Fill basket
+		</Button>
+		{#if problem}
+			<p id={`${id}-problem`} class="problem"><AgentText>{problem}</AgentText></p>
+		{/if}
 	</div>
+{/if}
+
+{#if choosing}
+	{@const { key, name } = choosing}
+	<ProductDialog
+		bind:open={isChooseOpen}
+		item={name}
+		supermarket={supermarket.name}
+		onChoose={(address: string) => chooseProduct(key, address)}
+		finalFocus={() => chooseButton(key)}
+	/>
 {/if}
 
 <style>

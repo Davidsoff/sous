@@ -49,9 +49,10 @@ export const SHOPPING_CHECKED = '.shopping-checked';
 export const AISLE_FILE = 'config/aisle.conf';
 export const PANTRY_FILE = 'config/pantry.conf';
 export const HOUSEHOLD_SETTINGS_FILE = 'config/sous.toml';
+export const PRODUCT_MATCHES_FILE = 'config/product-matches.toml';
 
 // The data files other than the week menus. Add each new data file here.
-const DATA_FILES = new Set([SHOPPING_LIST, SHOPPING_CHECKED, AISLE_FILE, PANTRY_FILE, HOUSEHOLD_SETTINGS_FILE]);
+const DATA_FILES = new Set([SHOPPING_LIST, SHOPPING_CHECKED, AISLE_FILE, PANTRY_FILE, HOUSEHOLD_SETTINGS_FILE, PRODUCT_MATCHES_FILE]);
 
 export function isWeekMenuFile(path: string): boolean {
 	return path.endsWith('.menu');
