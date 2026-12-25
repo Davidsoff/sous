@@ -6,10 +6,14 @@ import { errorMessage } from '../errors';
 import { Mutex } from '../mutex';
 import { SecretFile } from '../secret-file';
 import { StoreError } from '../store';
-import type { OpenPicnic, PicnicClient } from './picnic-client';
+import { PicnicError, type OpenPicnic, type PicnicClient } from './picnic-client';
+import { PicnicResults } from './picnic-results';
 
 const FILE_NAME = 'picnic.enc';
 const CODE_WAIT_MS = 10 * 60_000;
+// Each request during a block can make the block longer.
+const BLOCK_MS = 60 * 60_000;
+const NOT_CONNECTED = 'Picnic is not connected. Connect it on the Settings page.';
 const NO_KEY = 'Sous has no encryption key for the Picnic session key. Set SECRETS_KEY_FILE on the server.';
 const NO_FOLDER = 'Sous has no folder for the Picnic session key. Set SECRETS_DIR on the server.';
 const UNREADABLE =
@@ -39,7 +43,7 @@ export class PicnicConnection {
 	// The operator setting that is missing if there is no file.
 	readonly #missing: string;
 	readonly #open: OpenPicnic;
-	// One sign-in or sign-out at a time.
+	// One sign-in, sign-out or request at a time.
 	readonly #lock = new Mutex();
 	readonly #writes = new Mutex();
 	// Picnic refused a device id that more than one installation used.
@@ -49,6 +53,8 @@ export class PicnicConnection {
 	#waiting: Session | null = null;
 	#timer: NodeJS.Timeout | undefined;
 	#problem: string | null = null;
+	#blockedUntil = 0;
+	readonly results = new PicnicResults();
 
 	constructor({ key, dir }: SecretsConfig, open: OpenPicnic) {
 		this.#open = open;
@@ -71,10 +77,31 @@ export class PicnicConnection {
 	#session(sessionKey: string | null): Session {
 		const onSessionKey = async (key: string) => {
 			session.key = key;
-			if (session === this.#connected) await this.#saveNewKey();
+			if (session === this.#connected) await this.#trySave();
 		};
 		const session: Session = { key: sessionKey, client: this.#open({ deviceId: this.#deviceId, sessionKey, onSessionKey }) };
 		return session;
+	}
+
+	// Each request to Picnic goes through this method, so that Sous sends nothing during a block.
+	async #send<T>(request: () => Promise<T>): Promise<T> {
+		const wait = this.#blockedUntil - Date.now();
+		if (wait > 0) {
+			throw new PicnicError('blocked', `Picnic blocks Sous at the moment. Try again in ${String(Math.ceil(wait / 60_000))} min.`);
+		}
+		try {
+			return await request();
+		} catch (error) {
+			if (error instanceof PicnicError && error.reason === 'blocked') this.#blockedUntil = Date.now() + BLOCK_MS;
+			throw error;
+		}
+	}
+
+	// Picnic refused the session key, so the account is not connected, also if Sous cannot change the file.
+	async #forgetKey(message: string): Promise<void> {
+		this.#connected = null;
+		await this.#trySave();
+		this.#problem = message;
 	}
 
 	#stopWaiting(): void {
@@ -94,7 +121,7 @@ export class PicnicConnection {
 	}
 
 	// The request to Picnic was successful, so a problem with the file must not make it fail.
-	async #saveNewKey(): Promise<void> {
+	async #trySave(): Promise<void> {
 		try {
 			await this.#save();
 		} catch (error) {
@@ -119,6 +146,13 @@ export class PicnicConnection {
 		});
 	}
 
+	#state(): Pick<PicnicStatus, 'state' | 'problem'> {
+		if (!this.#file) return { state: 'unavailable', problem: this.#missing };
+		if (this.#connected) return { state: 'connected', problem: this.#problem };
+		if (this.#waiting) return { state: 'code-sent', problem: null };
+		return { state: 'disconnected', problem: this.#problem };
+	}
+
 	async load(): Promise<void> {
 		if (!this.#file) return;
 		try {
@@ -131,10 +165,27 @@ export class PicnicConnection {
 	}
 
 	status(): PicnicStatus {
-		if (!this.#file) return { state: 'unavailable', problem: this.#missing };
-		if (this.#connected) return { state: 'connected', problem: this.#problem };
-		if (this.#waiting) return { state: 'code-sent', problem: null };
-		return { state: 'disconnected', problem: this.#problem };
+		const until = new Date(this.#blockedUntil);
+		return { ...this.#state(), blockedUntil: Date.now() < this.#blockedUntil ? until.toISOString() : null };
+	}
+
+	// Says why no operation can use the account, or null when it is connected.
+	connectionProblem(): string | null {
+		return this.#connected ? null : (this.#state().problem ?? NOT_CONNECTED);
+	}
+
+	// For each operation that uses the account. If Picnic refuses the session key, Sous deletes it.
+	request<T>(operation: (client: PicnicClient) => Promise<T>): Promise<T> {
+		return this.#lock.run(async () => {
+			const session = this.#connected;
+			if (!session) throw new StoreError(this.#state().problem ?? NOT_CONNECTED, 409);
+			try {
+				return await this.#send(() => operation(session.client));
+			} catch (error) {
+				if (error instanceof PicnicError && error.reason === 'session-refused') await this.#forgetKey(error.message);
+				throw error;
+			}
+		});
 	}
 
 	connect(email: string, password: string): Promise<void> {
@@ -143,12 +194,12 @@ export class PicnicConnection {
 			if (this.#connected) throw new StoreError('Picnic is already connected. Disconnect it first.', 409);
 			this.#stopWaiting();
 			const session = this.#session(null);
-			const { needsCode } = await session.client.signIn(email, password);
+			const { needsCode } = await this.#send(() => session.client.signIn(email, password));
 			if (!needsCode) {
 				await this.#keep(session);
 				return;
 			}
-			await session.client.sendCode();
+			await this.#send(() => session.client.sendCode());
 			this.#waiting = session;
 			this.#timer = setTimeout(() => {
 				this.#stopWaiting();
@@ -165,7 +216,7 @@ export class PicnicConnection {
 					409
 				);
 			}
-			await session.client.confirmCode(code);
+			await this.#send(() => session.client.confirmCode(code));
 			await this.#keep(session);
 		});
 	}
@@ -185,7 +236,7 @@ export class PicnicConnection {
 				throw error;
 			}
 			try {
-				await session.client.signOut();
+				await this.#send(() => session.client.signOut());
 			} catch (error) {
 				console.warn(`Sous deleted the Picnic session key, but it could not sign out at Picnic: ${errorMessage(error)}`);
 			}

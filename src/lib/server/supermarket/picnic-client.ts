@@ -1,4 +1,5 @@
 import PicnicApi from 'picnic-api';
+import type { Product } from '../../cooklang/supermarket';
 import { StoreError } from '../store';
 
 // The only file that imports picnic-api. Each request to Picnic is one method of PicnicClient.
@@ -8,6 +9,8 @@ export interface PicnicClient {
 	sendCode(): Promise<void>;
 	confirmCode(code: string): Promise<void>;
 	signOut(): Promise<void>;
+	// The products that Picnic can deliver, in its order.
+	search(words: string): Promise<Product[]>;
 }
 
 export interface PicnicClientOptions {
@@ -26,6 +29,7 @@ const PROBLEMS = {
 	'wrong-password': [400, 'Picnic does not accept this email address and password. Correct them and try again.'],
 	'wrong-code': [400, 'Picnic does not accept this code. Check the text message and try again.'],
 	blocked: [503, 'Picnic blocks Sous at the moment. Try again in one hour.'],
+	'session-refused': [409, 'Picnic refused the session key, so Sous deleted it. Connect Picnic again on the Settings page.'],
 	refused: [502, 'Picnic refused the request. Try again later.'],
 	'no-answer': [502, 'Sous got no usable answer from Picnic. Try again later.']
 } as const;
@@ -36,25 +40,63 @@ const REASONS: ReadonlyMap<string | null, keyof typeof PROBLEMS> = new Map([
 ]);
 
 export class PicnicError extends StoreError {
-	constructor(readonly reason: keyof typeof PROBLEMS) {
+	constructor(
+		readonly reason: keyof typeof PROBLEMS,
+		text?: string
+	) {
 		const [status, message] = PROBLEMS[reason];
-		super(message, status);
+		super(text ?? message, status);
 		this.name = 'PicnicError';
 	}
 }
 
-function reasonOf(error: unknown): keyof typeof PROBLEMS {
-	if (!PicnicApi.isPicnicApiError(error)) return 'no-answer';
-	return error.blocked ? 'blocked' : (REASONS.get(error.code) ?? 'refused');
+type Reason = PicnicError['reason'];
+type ApiError = InstanceType<typeof PicnicApi.PicnicApiError>;
+type SearchSection = PicnicApi.Types.catalog.SearchSection;
+
+function signInReason({ code }: ApiError): Reason {
+	return REASONS.get(code) ?? 'refused';
+}
+
+// For a request that needs only the session key.
+function sessionReason({ status }: ApiError): Reason {
+	return status === 401 ? 'session-refused' : 'refused';
 }
 
 // The original error is not the cause of the new one, so no log shows its text.
-async function send<T>(request: Promise<T>): Promise<T> {
+async function send<T>(request: Promise<T>, reasonFor = signInReason): Promise<T> {
 	try {
 		return await request;
 	} catch (error) {
-		throw new PicnicError(reasonOf(error));
+		if (!PicnicApi.isPicnicApiError(error)) throw new PicnicError('no-answer');
+		throw new PicnicError(error.blocked ? 'blocked' : reasonFor(error));
 	}
+}
+
+type Tile = SearchSection['products'][number];
+
+// The brand and the mark "Bio" go in the name, as in the names of Albert Heijn. The ranking reads only the name.
+function productName({ brand, namePrefix, name }: Tile): string {
+	const isBrandInName = brand !== null && name.toLowerCase().includes(brand.toLowerCase());
+	return [isBrandInName ? null : brand, namePrefix, name].filter(Boolean).join(' ');
+}
+
+function productFrom(tile: Tile): Product {
+	// A note can follow the pack size: "9 rollen, In prijs verlaagd".
+	const [packSize] = tile.unitQuantity.split(', ', 1);
+	const product: Product = { id: tile.id, name: productName(tile), packSize: packSize || null };
+	// The price is in cents. The package gives 0 for an unknown price.
+	return tile.displayPrice > 0 ? { ...product, price: tile.displayPrice / 100 } : product;
+}
+
+// The same product can be in more than one section.
+function productsIn(sections: SearchSection[]): Product[] {
+	const products = new Map<string, Product>();
+	const tiles = sections.flatMap((section) => section.products);
+	for (const tile of tiles) {
+		if (!tile.isUnavailable) products.set(tile.id, productFrom(tile));
+	}
+	return products.values().toArray();
 }
 
 // The package reads a new session key only at sign-in. This class reads it from each answer that is not an error.
@@ -81,7 +123,7 @@ class KeyKeepingApi extends PicnicApi {
 }
 
 export const openPicnic: OpenPicnic = (options) => {
-	const { auth } = new KeyKeepingApi(options);
+	const { auth, catalog } = new KeyKeepingApi(options);
 	return {
 		async signIn(email, password) {
 			const { secondFactorAuthenticationRequired } = await send(auth.login(email, password));
@@ -95,6 +137,10 @@ export const openPicnic: OpenPicnic = (options) => {
 		},
 		async signOut() {
 			await send(auth.logout());
+		},
+		async search(words) {
+			const { products } = await send(catalog.getSearchResults(words), sessionReason);
+			return productsIn(products?.sections ?? []);
 		}
 	};
 };

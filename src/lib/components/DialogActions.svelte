@@ -4,17 +4,18 @@
 
 	interface Props {
 		error?: string | undefined;
-		confirmLabel: string;
-		action: () => Promise<void>;
+		confirmLabel?: string;
+		// Without it, the footer has only the Cancel button.
+		action?: (() => Promise<void>) | undefined;
 	}
 
 	let { error = $bindable(''), confirmLabel, action }: Props = $props();
 
 	// A rejection keeps the dialog open; the message shows above the buttons.
-	async function run() {
+	async function run(task: () => Promise<void>) {
 		error = '';
 		try {
-			await action();
+			await task();
 		} catch (error_) {
 			error = errorMessage(error_);
 			throw error_;
@@ -27,7 +28,9 @@
 {/if}
 <div class="buttons">
 	<DialogClose>Cancel</DialogClose>
-	<DialogClose data-variant="solid" action={run}>{confirmLabel}</DialogClose>
+	{#if action}
+		<DialogClose data-variant="solid" action={() => run(action)}>{confirmLabel}</DialogClose>
+	{/if}
 </div>
 
 <style>

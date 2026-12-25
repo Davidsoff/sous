@@ -126,7 +126,7 @@ describe('app context', () => {
 		for (const secrets of [root.dir, nodePath.join(root.dir, 'recipes-secrets')]) {
 			const { appContext } = await contextModule({ RECIPES_DIR: recipes, SECRETS_KEY: key, SECRETS_DIR: secrets });
 			const { picnic } = await appContext();
-			expect(picnic.status()).toEqual({ state: 'disconnected', problem: null });
+			expect(picnic.status()).toEqual({ state: 'disconnected', problem: null, blockedUntil: null });
 		}
 	});
 

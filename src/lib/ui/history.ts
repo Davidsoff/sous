@@ -22,6 +22,11 @@ export function absoluteTime(date: string, locale?: string, timeZone?: string): 
 	return format.format(new Date(date));
 }
 
+export function clockTime(date: string, locale?: string, timeZone?: string): string {
+	const format = new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone });
+	return format.format(new Date(date));
+}
+
 export function shortHash(hash: string): string {
 	return hash.slice(0, 7);
 }

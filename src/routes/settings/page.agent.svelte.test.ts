@@ -95,7 +95,7 @@ test('the Picnic account shows while Picnic is on, and also while it is off but 
 	const settings = { pantrySubtraction: 'show' as const, preferOrganic: false, supermarkets: ['picnic' as const] };
 	await rerender({ data: pageData({ household: { settings, error: null } }) });
 	expect(labels()).toContain('Connect Picnic');
-	await rerender({ data: pageData({ picnic: { state: 'connected', problem: null } }) });
+	await rerender({ data: pageData({ picnic: { state: 'connected', problem: null, blockedUntil: null } }) });
 	expect(labels()).toContain('Disconnect');
 });
 

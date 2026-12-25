@@ -97,6 +97,7 @@ test('an agent searches with other words and uses a result', async () => {
 	await waitFor(() => {
 		expect(alert()).toBe('No file');
 	});
+	expect(screen.queryByText('Searching…')).toBeNull();
 	await search('zou');
 	const none = 'No product has all these words in its name. Try other words.';
 	expect(await screen.findByText(none)).toBeTruthy();

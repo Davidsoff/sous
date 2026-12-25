@@ -3,7 +3,8 @@ import { createAgent } from '@ui-sdk/svelte/agent';
 import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, expect, test, vi } from 'vitest';
-import type { ReviewItem } from '#lib/cooklang/supermarket.ts';
+import type { BasketReview, ReviewItem } from '#lib/cooklang/supermarket.ts';
+import { clockTime } from '#lib/ui/history.ts';
 import { layoutData } from '../../../test-layout-data';
 import { recordFollowedLinks } from '../../../../test/follow';
 import { reviewItem } from '../../../../test/fixtures/shopping-item';
@@ -27,13 +28,14 @@ const agent = createAgent({ allow: (step) => !step.confirm || isApproved });
 const visible = () => agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more' && entry.component !== 'closed');
 const supermarket = { id: 'albert-heijn' as const, name: 'Albert Heijn' };
 
-function show(items: ReviewItem[], proposalProblem: string | null = null) {
+function reviewOf(items: ReviewItem[], changes: Partial<BasketReview> = {}): BasketReview {
+	return { supermarket, items, proposalProblem: null, blockedUntil: null, takesAddress: true, canFill: true, ...changes };
+}
+
+function show(items: ReviewItem[], changes: Partial<BasketReview> = {}) {
 	render(OverlayHost);
-	render(Page, {
-		data: { ...layoutData(), review: { supermarket, items, proposalProblem } },
-		params: { supermarket: 'albert-heijn' },
-		form: undefined
-	});
+	const review = reviewOf(items, changes);
+	return render(Page, { data: { ...layoutData(), review }, params: { supermarket: review.supermarket.id }, form: undefined });
 }
 
 function answerWith(...responses: Response[]) {
@@ -95,7 +97,7 @@ test('an agent chooses products, and fills the basket after a person approves it
 	const url = '/api/supermarkets/albert-heijn';
 	const matched = { ...potatoes, product };
 	const changed = { ...potatoes, product: { ...product, id: '8' } };
-	const answers = [matched, changed].map((item) => Response.json({ supermarket, items: [parmesan, item], proposalProblem: null }));
+	const answers = [matched, changed].map((item) => Response.json(reviewOf([parmesan, item])));
 	const link = { url: 'https://www.ah.nl/mijnlijst/add-multiple?p=8:3', productCount: 1 };
 	const calls = answerWith(...answers, Response.json({ links: [link] }));
 	show([potatoes, parmesan]);
@@ -165,7 +167,7 @@ test('an agent accepts proposals one after the other, and uses a search result',
 		ReviewItem
 	];
 	const done = (item: ReviewItem) => ({ ...item, product: proposal('9'), proposals: [] });
-	const review = (...items: ReviewItem[]) => Response.json({ supermarket, items, proposalProblem: null });
+	const review = (...items: ReviewItem[]) => Response.json(reviewOf(items));
 	const calls = answerWith(
 		Response.json({ message: 'Gone' }, { status: 404 }),
 		review(a, c, done(b)),
@@ -207,8 +209,113 @@ test('an agent accepts proposals one after the other, and uses a search result',
 	]);
 });
 
+const picnic: Partial<BasketReview> = { supermarket: { id: 'picnic', name: 'Picnic' }, takesAddress: false, canFill: false };
+const unknown = (name: string, extra: Partial<ReviewItem> = {}) => reviewItem(name, { proposals: null, ...extra });
+const search = (key: string, words: string) => ['/api/supermarkets/picnic', { action: 'search', key, words }];
+const searching = () => screen.queryAllByText('Searching Picnic…').length;
+
+test('an agent gets proposals from a supermarket that Sous must ask, for one selected new item at a time', async () => {
+	const answers: ((response: Response) => void)[] = [];
+	const fetch = vi.fn((_url: string, _init: RequestInit) => {
+		return new Promise<Response>((resolve) => {
+			answers.push(resolve);
+		});
+	});
+	vi.stubGlobal('fetch', fetch);
+	const calls = () => fetch.mock.calls.map(([url, init]) => [url, JSON.parse(init.body as string) as unknown]);
+	const matched = unknown('Matched', { product, proposals: [] });
+	show([unknown('A'), unknown('B'), unknown('C'), unknown('Never', { neverHere: true }), matched], picnic);
+	await waitFor(() => {
+		expect(calls()).toEqual([search('a', 'A')]);
+	});
+	expect(searching()).toBe(3);
+	await act('B', 'setChecked', false);
+	expect(searching()).toBe(2);
+	answers[0]?.(Response.json({ products: ['1', '2', '3', '4', '5'].map((each) => proposal(each)) }));
+	await screen.findByRole('group', { name: 'Proposed products for A' });
+	expect(visible().filter((entry) => entry.label?.startsWith('Use'))).toHaveLength(4);
+	await waitFor(() => {
+		expect(calls()).toEqual([search('a', 'A'), search('c', 'C')]);
+	});
+	answers[1]?.(Response.json({ products: [] }));
+	await waitFor(() => {
+		expect(searching()).toBe(0);
+	});
+	await act('B', 'setChecked', true);
+	await waitFor(() => {
+		expect(calls().at(-1)).toEqual(search('b', 'B'));
+	});
+
+	// The proposals stay after an accepted product.
+	const accepted = act('Use Product 2 for A', 'press');
+	await waitFor(() => {
+		expect(answers).toHaveLength(4);
+	});
+	const chosen = reviewItem('A', { product: proposal('2') });
+	const next = reviewOf([unknown('B'), unknown('C'), chosen, matched], picnic);
+	answers[3]?.(Response.json(next));
+	await accepted;
+	await screen.findByText('Product 2');
+	answers[2]?.(Response.json({ products: [proposal('6')] }));
+	await screen.findByRole('group', { name: 'Proposed products for B' });
+	expect(calls()).toHaveLength(4);
+	expect(fillButton().getAttribute('aria-disabled')).toBe('true');
+	expect(reason()).toBe('Sous cannot fill the basket at Picnic yet.');
+
+	await act('Choose product for B', 'press');
+	await screen.findByRole('dialog', { name: 'Match B with a product' });
+	expect(screen.queryByRole('textbox', { name: 'Product address' })).toBeNull();
+	expect(screen.queryByRole('button', { name: 'Use this product' })).toBeNull();
+});
+
+test('a failed search stops the others until the user searches again', async () => {
+	const calls = answerWith(
+		Response.json({ message: 'No answer' }, { status: 502 }),
+		Response.json({ products: [] }),
+		Response.json({ products: [proposal('6')] })
+	);
+	show([unknown('A'), unknown('B')], picnic);
+	const notice = await screen.findByRole('status', { name: 'Sous stopped the search for products' });
+	expect(notice.textContent).toContain('No answer');
+	expect(searching()).toBe(0);
+	expect(calls()).toHaveLength(1);
+	expect(kit.refresh).not.toHaveBeenCalled();
+	await act('Search again', 'press');
+	await screen.findByRole('group', { name: 'Proposed products for B' });
+	expect(focused()).toBe('Choose product for A');
+	expect(calls()).toEqual([search('a', 'A'), search('a', 'A'), search('b', 'B')]);
+	expect(screen.queryByRole('status', { name: 'Sous stopped the search for products' })).toBeNull();
+});
+
+test('a search again without an item that needs one sends nothing', async () => {
+	const calls = answerWith(Response.json({ message: 'No answer' }, { status: 502 }));
+	show([unknown('A')], picnic);
+	await screen.findByRole('button', { name: 'Search again' });
+	await act('A', 'setChecked', false);
+	await act('Search again', 'press');
+	await waitFor(() => {
+		expect(screen.queryByRole('button', { name: 'Search again' })).toBeNull();
+	});
+	expect(calls()).toHaveLength(1);
+});
+
+test('after a block, the review searches no more, says until when, and keeps the known matches', async () => {
+	const items = [unknown('A'), unknown('B'), { ...potatoes, product }];
+	const blockedUntil = '2026-12-25T15:00:00.000Z';
+	const calls = answerWith(Response.json({ message: 'Blocked' }, { status: 503 }));
+	const { rerender } = show(items, picnic);
+	kit.refresh.mockImplementationOnce(() => rerender({ data: { ...layoutData(), review: reviewOf(items, { ...picnic, blockedUntil }) } }));
+	const notice = await screen.findByRole('status', { name: 'Sous cannot propose products now' });
+	expect(notice.textContent).toContain(`Sous sends nothing to Picnic until ${clockTime(blockedUntil)}.`);
+	expect(notice.textContent).not.toContain('paste');
+	expect(screen.queryByRole('button', { name: 'Search again' })).toBeNull();
+	expect(screen.getByText('AH aardappelen')).toBeTruthy();
+	expect(searching()).toBe(0);
+	expect(calls()).toHaveLength(1);
+});
+
 test('the review says why Sous cannot propose products', () => {
-	show([potatoes], 'Sous could not get the products');
+	show([potatoes], { proposalProblem: 'Sous could not get the products' });
 	const notice = screen.getByRole('status', { name: 'Sous cannot propose products now' });
 	expect(notice.textContent).toContain('Sous could not get the products');
 	expect(notice.textContent).toContain('You can paste the address of each product instead.');
@@ -220,8 +327,8 @@ test('an agent marks an item as never bought here, selects it for one fill, and 
 	const matched = { ...potatoes, product };
 	const calls = answerWith(
 		Response.json({ message: 'Broken' }, { status: 500 }),
-		Response.json({ supermarket, items: [matched, marked], proposalProblem: null }),
-		Response.json({ supermarket, items: [parmesan, matched], proposalProblem: null })
+		Response.json(reviewOf([matched, marked])),
+		Response.json(reviewOf([parmesan, matched]))
 	);
 	show([parmesan, matched]);
 	const setMark = (item: string) => act('Actions for Parmesan', 'press', item);
@@ -315,7 +422,7 @@ const parts = [
 ];
 
 test('the review keeps the open parts after a reload, asks about the basket after the last one, and marks the items', async () => {
-	const empty = Response.json({ supermarket, items: [] });
+	const empty = Response.json(reviewOf([]));
 	const failed = Response.json({ message: 'Try later' }, { status: 503 });
 	const calls = answerWith(Response.json({ links: parts }), failed, empty);
 	show([{ ...potatoes, product }, parmesan]);

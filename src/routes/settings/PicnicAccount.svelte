@@ -9,13 +9,18 @@
 	import Notice from '#lib/components/Notice.svelte';
 	import { api } from '#lib/ui/api.ts';
 	import { inBackground } from '#lib/ui/background.ts';
-	import { mutate } from '#lib/ui/mutate.ts';
+	import { blockText } from '#lib/ui/basket.ts';
+	import { mutate, refreshOnStatus } from '#lib/ui/mutate.ts';
 
 	interface Props {
 		status: PicnicStatus;
 	}
 
 	let { status }: Props = $props();
+
+	const problems = $derived(
+		[status.problem, status.blockedUntil && blockText('Picnic', status.blockedUntil)].filter((each) => each !== null)
+	);
 
 	const ask = createConfirmDialog();
 	let email = $state('');
@@ -25,7 +30,7 @@
 
 	async function didSend(json: object, failure: string, success?: string): Promise<boolean> {
 		isSending = true;
-		const isDone = await mutate(() => api('/api/settings', { json }), { failure, success });
+		const isDone = await mutate(() => refreshOnStatus([503], () => api('/api/settings', { json })), { failure, success });
 		isSending = false;
 		return isDone;
 	}
@@ -62,8 +67,8 @@
 
 <div class="account" role="group" aria-labelledby="picnic-heading">
 	<h3 id="picnic-heading">Picnic account</h3>
-	{#if status.problem}
-		<Notice role="status" title="Problem with the Picnic connection" messages={[status.problem]} />
+	{#if problems.length > 0}
+		<Notice role="status" title="Problem with the Picnic connection" messages={problems} />
 	{/if}
 	{#if status.state === 'connected'}
 		<p><AgentText>Picnic is connected for the whole household.</AgentText></p>

@@ -16,14 +16,18 @@ interface Supermarket {
 
 export interface SupermarketChoice extends Supermarket {
 	on: boolean;
-	hasReview: boolean;
 }
 
 export interface PicnicStatus {
 	// 'code-sent': the sign-in waits for the code by SMS. 'unavailable': an operator setting is missing.
 	state: 'unavailable' | 'disconnected' | 'code-sent' | 'connected';
 	problem: string | null;
+	// ISO time. Picnic blocked Sous, and Sous sends nothing to Picnic before this time.
+	blockedUntil: string | null;
 }
+
+// One proposal and the next best three.
+export const MAX_PROPOSALS = 4;
 
 export interface Product {
 	id: string;
@@ -43,8 +47,8 @@ export interface ReviewItem extends Pick<
 	product: Product | null;
 	// The household never buys this ingredient at this supermarket, so the item starts deselected.
 	neverHere: boolean;
-	// For a new item: the best product first, then the next best ones.
-	proposals: Product[];
+	// For a new item: the best product first, then the next best ones. Null when Sous must first ask the supermarket.
+	proposals: Product[] | null;
 	// The name of the matched product that the supermarket no longer has. The item is then new again.
 	goneProduct: string | null;
 }
@@ -54,6 +58,12 @@ export interface BasketReview {
 	items: ReviewItem[];
 	// The reason why Sous cannot propose products, or null.
 	proposalProblem: string | null;
+	// ISO time. The supermarket blocked Sous, and Sous sends nothing to it before this time.
+	blockedUntil: string | null;
+	// The user can paste the address of a product.
+	takesAddress: boolean;
+	// Sous can fill the basket of this supermarket.
+	canFill: boolean;
 }
 
 export interface ProductSearch {

@@ -17,6 +17,8 @@
 		// Undefined for an item without a product and for a deselected item.
 		packs: ProductPacks | undefined;
 		supermarket: string;
+		// The page still searches the supermarket for the proposals of this item.
+		isSearching?: boolean;
 		onToggle: () => void;
 		onPackCount: (packsId: string, count: number) => void;
 		onChoose: () => void;
@@ -25,7 +27,7 @@
 		onNeverHere: () => void;
 	}
 
-	let { item, selected, packs, supermarket, onToggle, onPackCount, onChoose, onAccept, onNeverHere }: Props = $props();
+	let { item, selected, packs, supermarket, isSearching = false, onToggle, onPackCount, onChoose, onAccept, onNeverHere }: Props = $props();
 
 	const mark = $derived(`Never at ${supermarket}`);
 	const notes = $derived([...(item.neverHere ? [mark] : []), ...itemNotes(item)]);
@@ -57,12 +59,15 @@
 						<WarningText text={`${supermarket} no longer lists ${item.goneProduct}. Choose a different product.`} />
 					</p>
 				{/if}
-				{#if item.proposals.length > 0}
+				{#if isSearching}
+					<p class="product-name pack-size">Searching {supermarket}…</p>
+				{/if}
+				{#if item.proposals && item.proposals.length > 0}
 					<ProductList label={`Proposed products for ${item.name}`} products={item.proposals}>
 						{#snippet button(product: Product)}
 							<Button
 								data-size="sm"
-								data-variant={product === item.proposals[0] ? 'solid' : undefined}
+								data-variant={product === item.proposals?.[0] ? 'solid' : undefined}
 								data-proposal-key={item.key}
 								onclick={() => onAccept(product)}
 							>

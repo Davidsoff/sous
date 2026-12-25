@@ -3,6 +3,7 @@ import { addLooseItems, check } from '../shopping';
 import { seededStore } from '../services/test-store';
 import type { RecipeStore } from '../store';
 import { alice, failure, git } from '../test-helpers';
+import { NO_PICNIC } from './test-picnic';
 import { neededAmounts, type BasketReview, type ReviewedItem } from '../../cooklang/supermarket';
 import { ALBERT_HEIJN_PRODUCTS } from '../../../test/fixtures/albert-heijn-products';
 import {
@@ -20,9 +21,9 @@ import {
 } from '.';
 
 const albertHeijn = { id: 'albert-heijn', name: 'Albert Heijn' };
-const picnicOff = { id: 'picnic', name: 'Picnic', on: false, hasReview: false };
+const picnicOff = { id: 'picnic', name: 'Picnic', on: false };
 const ON = 'supermarkets = ["albert-heijn"]\n';
-const NO_FILE: ProductSources = { productFile: async () => ({ products: null, problem: 'No file' }) };
+const NO_FILE: ProductSources = { picnic: NO_PICNIC, productFile: async () => ({ products: null, problem: 'No file' }) };
 
 type Entry = object | string | null;
 
@@ -31,7 +32,7 @@ const fileText = (entries: Entry[]) => JSON.stringify([null, { n: 'jumbo', d: []
 // `text` gives the text of the file, or throws when the download fails.
 function sourcesFrom(text: () => string | Promise<string>) {
 	const fetchPage = vi.fn(async (_url: string, _accept: string, _maxBytes: number) => ({ body: Buffer.from(await text()) }));
-	return { fetchPage, productFile: createProductFile(fetchPage) };
+	return { fetchPage, picnic: NO_PICNIC, productFile: createProductFile(fetchPage) };
 }
 
 const withProducts = (entries: Entry[] = ALBERT_HEIJN_PRODUCTS) => sourcesFrom(() => fileText(entries));
@@ -66,12 +67,12 @@ async function withItems(count: number): Promise<RecipeStore> {
 describe('turn on a supermarket', () => {
 	it('has each supermarket off at first, and turns one on and off for the household as the user', async () => {
 		const store = await setup({ 'config/sous.toml': 'pantry_subtraction = "subtract"\n' });
-		expect(await supermarketChoices(store)).toEqual([{ ...albertHeijn, on: false, hasReview: true }, picnicOff]);
+		expect(await supermarketChoices(store)).toEqual([{ ...albertHeijn, on: false }, picnicOff]);
 
 		await setSupermarket(store, alice, 'albert-heijn', true);
 		expect(await store.readData('config/sous.toml')).toBe('pantry_subtraction = "subtract"\nsupermarkets = [ "albert-heijn" ]\n');
 		expect(git(store.root, 'log', '-1', '--format=%an|%s').trim()).toBe('Alice|Turn on Albert Heijn');
-		expect(await supermarketChoices(store)).toEqual([{ ...albertHeijn, on: true, hasReview: true }, picnicOff]);
+		expect(await supermarketChoices(store)).toEqual([{ ...albertHeijn, on: true }, picnicOff]);
 
 		await setSupermarket(store, alice, 'albert-heijn', false);
 		expect(await store.readData('config/sous.toml')).toBe('pantry_subtraction = "subtract"\n');
@@ -139,7 +140,6 @@ describe('review', () => {
 				409,
 				/^config\/sous\.toml cannot be read, so all household settings are off: supermarkets is "all"/v
 			],
-			['supermarkets = ["picnic"]\n', 'picnic', 409, 'Sous cannot fill a basket at Picnic yet'],
 			[ON, 'constructor', 404, 'Sous has no supermarket "constructor"']
 		] as const;
 		for (const [file, id, status, message] of cases) {
@@ -241,7 +241,7 @@ describe('product match', () => {
 async function proposalsFor(line: string, settings = '', entries?: Entry[]): Promise<string[]> {
 	const store = await setup({ 'config/sous.toml': `${ON}${settings}`, '.shopping-list': `${line}\n` });
 	const { items } = await basketReview(store, withProducts(entries), 'albert-heijn');
-	return items.flatMap((item) => item.proposals.map(({ name, packSize }) => `${name}, ${packSize ?? ''}`));
+	return items.flatMap((item) => (item.proposals ?? []).map(({ name, packSize }) => `${name}, ${packSize ?? ''}`));
 }
 
 function foundIn(line: string, ...names: string[]): Promise<string[]> {
@@ -259,7 +259,7 @@ describe('proposals', () => {
 	it('proposes a product and the next best three for a new item, each with its pack size and its price', async () => {
 		const store = await setup({ 'config/sous.toml': ON, '.shopping-list': 'halfvolle melk{1%l}\nspekjes{}\n' });
 		const review = await basketReview(store, withProducts(), 'albert-heijn');
-		expect(review.proposalProblem).toBeNull();
+		expect(review).toMatchObject({ proposalProblem: null, blockedUntil: null, takesAddress: true, canFill: true });
 		expect(review.items).toMatchObject([
 			{
 				name: 'halfvolle melk',
@@ -306,6 +306,7 @@ describe('proposals', () => {
 		expect(await foundIn("pinda's{}", 'Pinda')).toEqual(['Pinda, ']);
 		expect(await foundIn('prei{}', 'Pre', 'Prei')).toEqual(['Prei, ']);
 		expect(await foundIn('eierenkoek{}', 'Eierkoek', 'Eieren')).toEqual([]);
+		expect(await foundIn('ei{}', 'Ei', 'Ei', 'Ei', 'Ei', 'Ei')).toHaveLength(4);
 	});
 
 	it('proposes nothing for an ingredient that the household never buys here', async () => {
@@ -595,20 +596,13 @@ describe('fill basket', () => {
 		}
 	});
 
-	it('refuses a fill without a product, and a supermarket that is off or that has no web link', async () => {
+	it('refuses a fill without a product, and a supermarket that is off', async () => {
 		const store = await withItems(1);
 		const review = await basketReview(store, NO_FILE, 'albert-heijn');
 		const none = reviewed(review, () => [null, 1]);
 		expect(await failure(fillBasket(store, 'albert-heijn', none))).toMatchObject({ status: 400, message: 'Select at least one item' });
 		const off = await setup();
 		expect(await failure(fillBasket(off, 'albert-heijn', none))).toMatchObject({ status: 409 });
-
-		const picnic = await setup({ 'config/sous.toml': 'supermarkets = ["picnic"]\n' });
-		const problem = { status: 409, message: 'Sous cannot fill a basket at Picnic yet' };
-		expect(await failure(fillBasket(picnic, 'picnic', none))).toMatchObject(problem);
-		expect(await failure(matchProduct(picnic, NO_FILE, alice, 'picnic', 'item 1', '1'))).toMatchObject(problem);
-		expect(await failure(setNeverHere(picnic, NO_FILE, alice, 'picnic', 'milk', true))).toMatchObject(problem);
-		expect(picnic.dataExists('config/product-matches.toml')).toBe(false);
 	});
 });
 

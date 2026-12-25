@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { RecipeStore } from '../store';
 import { seededStore } from '../services/test-store';
 import { picnicStatus } from '../supermarket';
-import { CODE, EMAIL, PASSWORD, testPicnic } from '../supermarket/test-picnic';
+import { CODE, EMAIL, NO_PICNIC, PASSWORD, testPicnic } from '../supermarket/test-picnic';
 import { alice, git } from '../test-helpers';
 import { parseMenu } from '../../cooklang/menu';
 import {
@@ -340,7 +340,8 @@ const productFile = async () => ({ products: new Map([['7', { id: '7', name: 'AH
 describe('supermarket actions', () => {
 	it('matches a product, searches products, fills the basket and confirms the fill', async () => {
 		const store = await setup({ 'config/sous.toml': 'supermarkets = ["albert-heijn"]\n', '.shopping-list': 'rice{1%kg}\n' });
-		const act = (body: Record<string, unknown>) => supermarketAction(store, { productFile }, alice, 'albert-heijn', body);
+		const act = (body: Record<string, unknown>) =>
+			supermarketAction(store, { productFile, picnic: NO_PICNIC }, alice, 'albert-heijn', body);
 		const address = 'https://www.ah.nl/producten/product/wi1/rijst';
 		expect(await act({ action: 'match', key: 'rice', address })).toMatchObject({
 			items: [{ key: 'rice', product: { id: '1', name: 'Rijst' } }]
