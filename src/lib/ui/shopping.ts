@@ -2,7 +2,7 @@ import { normalizeName, OTHER_AISLE } from '../cooklang/aisle';
 import { groupsOf } from '../cooklang/defined';
 import { isServingsUnit } from '../cooklang/dinner';
 import { firstNumber, quantityText } from '../cooklang/quantity';
-import type { AisleGroup, ShoppingItem } from '../cooklang/shopping-view';
+import type { AisleGroup, ShoppingItem, ShoppingUse } from '../cooklang/shopping-view';
 import type { Quantity } from '../cooklang/types';
 import { isPlanWeek } from './plan';
 
@@ -53,6 +53,28 @@ export function quantitiesText(quantities: Quantity[]): string {
 export function neededOn(item: ShoppingItem, today: string): string | null {
 	const last = item.uses.findLast((use) => use.date !== null)?.date ?? null;
 	return last !== null && last >= today ? last : null;
+}
+
+// The number of days besides the last one. It counts days, not recipes, and also days before today.
+export function otherDays(item: ShoppingItem): number {
+	return Math.max(0, item.uses.filter((use) => use.date !== null).length - 1);
+}
+
+export function useNotes(use: ShoppingUse): string[] {
+	const amounts: [Quantity[], string][] = [
+		[use.quantities, use.atHome.length > 0 ? ' to buy' : ''],
+		[use.atHome, ' at home'],
+		[use.optionalQuantities, ' optional'],
+		[use.optionalAtHome, ' optional, at home']
+	];
+	const notes: string[] = [];
+	for (const [quantities, suffix] of amounts) {
+		const text = quantitiesText(quantities);
+		if (text) notes.push(`${text}${suffix}`);
+	}
+	if (use.optionalOnly && use.optionalQuantities.length + use.optionalAtHome.length === 0) notes.push('Optional');
+	if (use.covered && use.atHome.length + use.optionalAtHome.length === 0) notes.push('At home');
+	return notes;
 }
 
 export function itemNotes(item: ShoppingItem): string[] {

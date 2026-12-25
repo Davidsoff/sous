@@ -163,7 +163,7 @@ The state of a **pantry** item whose quantity is at or below its low mark.
 _Avoid_: Depleted, out of stock
 
 **Pantry subtraction**:
-A **household** setting. When it is on (`subtract`), Sous subtracts the **pantry** quantities from the **shopping items** that come from **recipes** and **week menus**. When it is off (`show`), the **pantry** only adds a note to each **shopping item**.
+A **household** setting. When it is on (`subtract`), Sous subtracts the **pantry** quantities from the **shopping items** that come from **recipes** and **week menus**. The **use** with the earliest date from today gets the **pantry** quantity first. When it is off (`show`), the **pantry** only adds a note to each **shopping item**.
 _Avoid_: Pantry deduction, stock tracking
 
 **Already at home**:

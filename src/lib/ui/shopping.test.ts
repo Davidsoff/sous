@@ -13,8 +13,10 @@ import {
 	quantitiesText,
 	itemNotes,
 	neededOn,
+	otherDays,
 	splitItems,
-	startAutoRefresh
+	startAutoRefresh,
+	useNotes
 } from './shopping';
 
 const q = (value: number, unit: string | null = null): Quantity => ({ value: { kind: 'number', value }, unit, scalable: true });
@@ -46,22 +48,34 @@ describe('splitItems', () => {
 	});
 });
 
-function use(date: string | null): ShoppingUse {
-	return { date, quantities: [], optionalQuantities: [], sources: [], loose: false, optionalOnly: false };
+function use(date: string | null, extra: Partial<ShoppingUse> = {}): ShoppingUse {
+	return {
+		date,
+		quantities: [],
+		optionalQuantities: [],
+		atHome: [],
+		optionalAtHome: [],
+		covered: false,
+		sources: [],
+		loose: false,
+		optionalOnly: false,
+		...extra
+	};
 }
 
-describe('neededOn', () => {
-	it('gives the last date on which the shopping item is needed, and no date when that day is in the past', () => {
-		const cases: [(string | null)[], string | null][] = [
-			[['2026-12-21', '2026-12-23', null], '2026-12-23'],
-			[['2026-12-21', '2027-01-01'], '2027-01-01'],
-			[['2026-12-22'], '2026-12-22'],
-			[['2026-12-20', '2026-12-21', null], null],
-			[[null], null]
+describe('neededOn and otherDays', () => {
+	it('gives the last date on which the shopping item is needed, no date when that day is in the past, and the number of other days', () => {
+		const cases: [(string | null)[], string | null, number][] = [
+			[['2026-12-21', '2026-12-23', null], '2026-12-23', 1],
+			[['2026-12-21', '2027-01-01'], '2027-01-01', 1],
+			[['2026-12-22'], '2026-12-22', 0],
+			[['2026-12-20', '2026-12-21', null], null, 1],
+			[[null], null, 0]
 		];
-		for (const [dates, expected] of cases) {
+		for (const [dates, expected, others] of cases) {
 			const item = shoppingItem('Cream', { uses: dates.map((date) => use(date)) });
 			expect(neededOn(item, '2026-12-22'), dates.join(',')).toBe(expected);
+			expect(otherDays(item), dates.join(',')).toBe(others);
 		}
 	});
 });
@@ -135,6 +149,24 @@ describe('quantitiesText and itemNotes', () => {
 	it('marks an item only some recipes may want as optional', () => {
 		expect(itemNotes(shoppingItem('Chives', { optionalOnly: true }))).toEqual(['Optional']);
 		expect(itemNotes(shoppingItem('Salt'))).toEqual([]);
+	});
+});
+
+describe('useNotes', () => {
+	it('gives the amounts to buy, the amounts at home, and which amounts are optional', () => {
+		const cases: [Partial<ShoppingUse>, string[]][] = [
+			[{ quantities: [q(200, 'ml'), q(1)] }, ['200 ml + 1']],
+			[{ quantities: [q(200, 'ml')], atHome: [q(100, 'ml')] }, ['200 ml to buy', '100 ml at home']],
+			[{ atHome: [q(100, 'ml')], covered: true }, ['100 ml at home']],
+			[{ optionalQuantities: [q(20, 'g')], optionalAtHome: [q(30, 'g')], optionalOnly: true }, ['20 g optional', '30 g optional, at home']],
+			[{ optionalQuantities: [q(20, 'g')], optionalOnly: true }, ['20 g optional']],
+			[{ optionalAtHome: [q(30, 'g')], optionalOnly: true, covered: true }, ['30 g optional, at home']],
+			[{ atHome: [q(100, 'ml')], optionalAtHome: [q(30, 'g')], covered: true }, ['100 ml at home', '30 g optional, at home']],
+			[{ optionalOnly: true, covered: true }, ['Optional', 'At home']],
+			[{ covered: true }, ['At home']],
+			[{}, []]
+		];
+		for (const [extra, expected] of cases) expect(useNotes(use(null, extra))).toEqual(expected);
 	});
 });
 

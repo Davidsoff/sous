@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { quantityText } from '../../cooklang/quantity';
+import { addQuantities, quantityText } from '../../cooklang/quantity';
 import type { ShoppingItem, ShoppingUse, ShoppingView } from '../../cooklang/shopping-view';
+import type { Quantity } from '../../cooklang/types';
 import { holdRead, seededStore } from '../services/test-store';
 import type { RecipeStore } from '../store';
 import { alice, git } from '../test-helpers';
@@ -585,15 +586,39 @@ describe('amounts', () => {
 	});
 });
 
-const useText = ({ date, quantities, optionalQuantities, sources, loose, optionalOnly }: ShoppingUse) => {
+const sumText = (quantities: Quantity[]) => {
+	return addQuantities(quantities)
+		.map((quantity) => quantityText(quantity))
+		.toSorted((a, b) => a.localeCompare(b));
+};
+const useText = ({ date, quantities, optionalQuantities, atHome, optionalAtHome, covered, sources, loose, optionalOnly }: ShoppingUse) => {
 	return [
 		date ?? 'no date',
 		...quantities.map((quantity) => quantityText(quantity)),
 		...optionalQuantities.map((quantity) => `${quantityText(quantity)} optional`),
+		...atHome.map((quantity) => `${quantityText(quantity)} at home`),
+		...optionalAtHome.map((quantity) => `${quantityText(quantity)} optional at home`),
+		...(covered ? ['covered'] : []),
 		...(optionalOnly ? ['only optional'] : []),
 		...sources.map((source) => `for ${source}`),
 		...(loose ? ['by hand'] : [])
 	].join(', ');
+};
+
+const subtract = { 'config/sous.toml': 'pantry_subtraction = "subtract"\n' };
+const creamRecipe = (title: string, amount: string) => `---\ntitle: ${title}\n---\n@cream{${amount}}\n`;
+// Cream for Monday, Saturday and Sunday of W50, and for a recipe without a date.
+const cream = (quantity: string) => {
+	return {
+		...subtract,
+		'config/pantry.conf': `[pantry]\ncream = "${quantity}"\n`,
+		'Soup.cook': creamRecipe('Soup', '100%ml'),
+		'Gratin.cook': creamRecipe('Gratin', '200%ml'),
+		'Pie.cook': creamRecipe('Pie', '300%ml'),
+		'Stew.cook': creamRecipe('Stew', '400%ml'),
+		'Plans/2026-W50.menu': '== Monday ==\n@./Soup{}\n\n== Saturday ==\n@./Gratin{}\n\n== Sunday ==\n@./Pie{}\n',
+		'.shopping-list': './Plans/2026-W50.menu\n./Stew\n'
+	};
 };
 
 describe('uses', () => {
@@ -689,20 +714,108 @@ describe('uses', () => {
 				}
 			},
 			{
-				rule: 'the pantry does not reduce the amounts of the uses',
+				rule: 'in the mode show, the pantry does not reduce the uses',
+				files: { ...cream('150%ml'), 'config/sous.toml': 'pantry_subtraction = "show"\n' },
+				uses: {
+					cream: [
+						'2026-12-07, 100 ml, for Soup',
+						'2026-12-12, 200 ml, for Gratin',
+						'2026-12-13, 300 ml, for Pie',
+						'no date, 400 ml, for Stew'
+					]
+				}
+			},
+			{
+				rule: 'a pantry quantity that covers the first day from today',
+				files: cream('200%ml'),
+				uses: {
+					cream: [
+						'2026-12-07, 100 ml, for Soup',
+						'2026-12-12, 200 ml at home, covered, for Gratin',
+						'2026-12-13, 300 ml, for Pie',
+						'no date, 400 ml, for Stew'
+					]
+				}
+			},
+			{
+				rule: 'a pantry quantity that covers the first day and a part of the second day',
+				files: cream('0.25%l'),
+				uses: {
+					cream: [
+						'2026-12-07, 100 ml, for Soup',
+						'2026-12-12, 200 ml at home, covered, for Gratin',
+						'2026-12-13, 250 ml, 50 ml at home, for Pie',
+						'no date, 400 ml, for Stew'
+					]
+				}
+			},
+			{
+				rule: 'the use without a date comes after the days from today, and a past day comes last',
+				files: cream('950%ml'),
+				uses: {
+					cream: [
+						'2026-12-07, 50 ml, 50 ml at home, for Soup',
+						'2026-12-12, 200 ml at home, covered, for Gratin',
+						'2026-12-13, 300 ml at home, covered, for Pie',
+						'no date, 400 ml at home, covered, for Stew'
+					]
+				}
+			},
+			{
+				rule: 'the pantry quantity has a different unit',
+				files: cream('2%pots'),
+				uses: {
+					cream: [
+						'2026-12-07, 100 ml, for Soup',
+						'2026-12-12, 200 ml, for Gratin',
+						'2026-12-13, 300 ml, for Pie',
+						'no date, 400 ml, for Stew'
+					]
+				}
+			},
+			{
+				rule: 'the pantry covers the required amounts of each day before an optional amount, and it never covers a loose item',
 				files: {
-					'config/sous.toml': 'pantry_subtraction = "subtract"\n',
-					'config/pantry.conf': '[pantry]\nspaghetti = "150%g"\n',
-					'Plans/2026-W50.menu': '== Monday ==\n@./Pasta{}\n',
+					...subtract,
+					'config/pantry.conf': '[pantry]\nbutter = "330%g"\nsalt = {}\n',
+					'Bread.cook': '---\ntitle: Bread\n---\n@butter{100%g} @salt\n',
+					'Plans/2026-W50.menu': '== Saturday ==\n@./Bread{}\n\n== Sunday ==\n@./Bread{2}\n',
+					'Roll.cook': '---\ntitle: Roll\n---\n@flour{1}\n',
+					'Plans/2026-W51.menu': '== Monday ==\n@./Roll{}\n',
+					'.shopping-list': './Plans/2026-W50.menu\n./Roll\n  ? butter{100%g}\n  ? salt\nbutter{50%g}\n'
+				},
+				uses: {
+					butter: [
+						'2026-12-12, 100 g at home, covered, for Bread',
+						'2026-12-13, 200 g at home, covered, for Bread',
+						'2026-12-14, 70 g optional, 30 g optional at home, only optional, for Roll',
+						'no date, 50 g, by hand'
+					],
+					salt: ['2026-12-12, covered, for Bread', '2026-12-13, covered, for Bread', '2026-12-14, covered, only optional, for Roll']
+				}
+			},
+			{
+				rule: 'a range takes the pantry quantity from its low and its high amount',
+				files: {
+					...subtract,
+					'config/pantry.conf': '[pantry]\ncarrots = "3"\n',
+					'Mash.cook': '---\ntitle: Mash\n---\n@carrots{2-3}\n',
+					'Plans/2026-W50.menu': '== Saturday ==\n@./Mash{}\n\n== Sunday ==\n@./Mash{2}\n',
 					'.shopping-list': './Plans/2026-W50.menu\n'
 				},
-				uses: { spaghetti: ['2026-12-07, 200 g, for Pasta'] }
+				uses: { carrots: ['2026-12-12, 2–3 at home, covered, for Mash', '2026-12-13, 3–6, 0–1 at home, for Mash'] }
 			}
 		];
 		for (const { rule, files, today = '2026-12-12', uses } of cases) {
 			const view = await viewOf(files, new Date(`${today}T00:00:00Z`));
-			const actual = Object.keys(uses).map((name) => [name, item(view, name)?.uses.map((use) => useText(use))]);
+			const all = [...items(view), ...view.atHome];
+			const actual = Object.keys(uses).map((name) => [name, all.find((each) => each.name === name)?.uses.map((use) => useText(use))]);
 			expect(Object.fromEntries(actual), rule).toEqual(uses);
+			for (const each of all) {
+				expect(sumText(each.uses.flatMap((use) => use.quantities)), `${rule}: ${each.name}`).toEqual(sumText(each.quantities));
+				const optional = each.uses.flatMap((use) => use.optionalQuantities);
+				expect(sumText(optional), `${rule}: ${each.name}, optional`).toEqual(sumText(each.optionalQuantities));
+			}
 		}
 	});
 });
@@ -825,8 +938,11 @@ describe('the pantry', () => {
 				uses: [
 					{
 						date: null,
-						quantities: [{ value: { kind: 'number', value: 1 }, unit: 'l', scalable: true }],
+						quantities: [],
 						optionalQuantities: [],
+						atHome: [{ value: { kind: 'number', value: 1 }, unit: 'l', scalable: true }],
+						optionalAtHome: [],
+						covered: true,
 						sources: ['Risotto'],
 						loose: false,
 						optionalOnly: false
@@ -846,8 +962,11 @@ describe('the pantry', () => {
 				uses: [
 					{
 						date: null,
-						quantities: [{ value: { kind: 'number', value: 500 }, unit: 'g', scalable: true }],
+						quantities: [],
 						optionalQuantities: [],
+						atHome: [{ value: { kind: 'number', value: 500 }, unit: 'g', scalable: true }],
+						optionalAtHome: [],
+						covered: true,
 						sources: ['Risotto'],
 						loose: false,
 						optionalOnly: false
