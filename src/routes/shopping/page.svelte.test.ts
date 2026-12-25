@@ -440,9 +440,9 @@ describe('shopping list page', () => {
 			).toBeTruthy();
 		});
 
-		it('says when the pantry covers the whole list, or when nothing is to buy yet', async () => {
+		it('says when the whole list is already at home, or when nothing is to buy yet', async () => {
 			const page = show({ ...atHomeView(), aisles: [] });
-			expect(screen.getByText('The pantry covers the whole list.')).toBeTruthy();
+			expect(screen.getByText('Everything on the list is already at home.')).toBeTruthy();
 			expect(screen.queryByText('Nothing to buy yet.')).toBeNull();
 			expect(within(atHome()).getByText('2 items')).toBeTruthy();
 

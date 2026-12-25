@@ -35,7 +35,7 @@ export interface BasketAmount {
 export interface ShoppingItem {
 	key: string;
 	name: string;
-	// The amounts that are left to buy, without the amounts in basket.
+	// The amounts that are left to buy, without the amounts in basket and the amounts that arrived.
 	quantities: Quantity[];
 	optionalQuantities: Quantity[];
 	// The recipes and week menus that need this shopping item. A loose item is not a source.
@@ -47,7 +47,7 @@ export interface ShoppingItem {
 	pantry: string | null;
 	// One for each supermarket. Always empty for a checked item.
 	inBasket: BasketAmount[];
-	// One for each date, in the order of the dates. The use without a date is the last one. The uses keep the amounts in basket.
+	// One for each date, in the order of the dates. The use without a date is the last one. The uses keep the amounts in basket and the amounts that arrived.
 	uses: ShoppingUse[];
 }
 

@@ -57,9 +57,10 @@ function usesOf(needs: Need[], inPantry: PantryItem | null, subtraction: Subtrac
 	});
 }
 
-function placeOf(isInBasket: boolean, isAtHome: boolean): BuiltItem['place'] {
-	if (isInBasket) return 'in-basket';
-	return isAtHome ? 'at-home' : 'aisle';
+function placeOf({ isCovered, isInBasket, isAtHome }: Record<'isCovered' | 'isInBasket' | 'isAtHome', boolean>): BuiltItem['place'] {
+	if (isCovered && isInBasket) return 'in-basket';
+	// Without an amount in basket, the amounts that arrived cover the item.
+	return isCovered || isAtHome ? 'at-home' : 'aisle';
 }
 
 function toItem(merged: MergedItem, { pantry, checked: checkOffs, inBasket: log, subtraction }: Coverage): BuiltItem {
@@ -82,8 +83,8 @@ function toItem(merged: MergedItem, { pantry, checked: checkOffs, inBasket: log,
 		inBasket,
 		uses: usesOf(needs, inPantry, subtraction)
 	};
-	const isInBasket = inBasket.length > 0 && quantities.length === 0 && optionalQuantities.length === 0;
-	return { item, place: placeOf(isInBasket, afterPantry.isAtHome) };
+	const isCovered = basketQuantities.length > 0 && quantities.length === 0 && optionalQuantities.length === 0;
+	return { item, place: placeOf({ isCovered, isInBasket: inBasket.length > 0, isAtHome: afterPantry.isAtHome }) };
 }
 
 export function buildShoppingList(needs: Need[], aisle: AisleIndex, coverage: Coverage): ShoppingList {
