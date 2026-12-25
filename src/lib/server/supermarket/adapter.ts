@@ -26,7 +26,7 @@ export type CatalogResult = ({ catalog: ProductCatalog; problem: string | null }
 	blockedUntil: string | null;
 };
 
-export type OpenCatalog = (sources: ProductSources) => Promise<CatalogResult>;
+type OpenCatalog = (sources: ProductSources) => Promise<CatalogResult>;
 
 // A product with the packs of all its rows in the review.
 export interface ProductPacks {

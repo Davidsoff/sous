@@ -6,7 +6,7 @@
 		error?: string | undefined;
 		confirmLabel?: string;
 		// Without it, the footer has only the Cancel button.
-		action?: () => Promise<void>;
+		action?: (() => Promise<void>) | undefined;
 	}
 
 	let { error = $bindable(''), confirmLabel, action }: Props = $props();
