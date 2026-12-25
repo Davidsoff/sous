@@ -214,7 +214,7 @@ test('an agent sees the button of each supermarket that is on, and reads why it 
 	const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
 	dispatchEvent(new Event('offline'));
 	await waitFor(() => {
-		expect(button()?.disabled).toBe(true);
+		expect(button()?.['disabled']).toBe(true);
 	});
 	const id = CSS.escape(link.getAttribute('aria-describedby') ?? '');
 	expect(document.querySelector(`#${id}`)?.textContent).toBe('You’re offline. Reconnect to fill a basket.');

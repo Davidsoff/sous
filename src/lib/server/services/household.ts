@@ -16,7 +16,7 @@ function firstLine(error: unknown): string {
 	return line;
 }
 
-export interface HouseholdSettingsView {
+interface HouseholdSettingsView {
 	settings: HouseholdSettings;
 	error: string | null;
 }

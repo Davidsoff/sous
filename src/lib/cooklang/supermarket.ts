@@ -8,7 +8,7 @@ export function isSupermarketId(value: unknown): value is SupermarketId {
 	return (SUPERMARKETS as readonly unknown[]).includes(value);
 }
 
-export interface Supermarket {
+interface Supermarket {
 	id: SupermarketId;
 	name: string;
 }
