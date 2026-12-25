@@ -4,52 +4,21 @@ Sous is a self-hosted, web-only recipe manager, similar to crouton.app. Recipes 
 
 ## Build & Test
 
+Run `npm run verify` before handoff. It runs every check, the tests with coverage and the build, also after a failure, in about 3 minutes. It shows the output of each step that failed, and its last line names them. To run one check, use its script in `package.json`, for example `npm run lint:deps`.
+
 ```bash
-npm run check                    # svelte-kit sync + svelte-check; must report 0 errors and 0 warnings
-npx vitest run                   # all tests: project "server" (node, *.test.ts) and "client" (jsdom, *.svelte.test.ts)
-npx vitest run --project client  # only component and agent tests
-npx vitest run src/lib/ui        # one folder
-npm run build                    # adapter-node build into build/
-npm run test:mutation            # mutation testing; break threshold 80%, CI fails below it
-npm run test:mutation:files -- <file>...  # Stryker on the named files only; reports/stryker-incremental.json stays the same
-npm run report:redundancy        # the redundant tests, in reports/redundancy/report.txt; about 2 hours (Stryker with every killer)
-npm run verify                   # every check below, 3 at a time, then the tests with coverage, then the build; about 3 minutes
-npm run tools:install            # install the pinned Python and binary lint tools into .tools/
+npm run tools:install                     # the pinned tools for lint:infra and lint:editorconfig; run it before the first verify
+npx vitest run --project client           # only the component and agent tests; the other project is "server"
+npx vitest run src/lib/ui                 # one folder
+npx vitest run --coverage                 # names each file and metric below the threshold
+npm run test:mutation:files -- <file>...  # Stryker on the named files only
+npm run test:mutation                     # Stryker on all files
 ```
 
-Run `npm run verify` before handoff. It runs every step, also after a failure. It shows the output of each step that failed, and its last line names them. Each `lint:*` script in `package.json` is a step.
-
-The tests and the build of `npm run verify`, `npm run test:mutation`, `npm run test:mutation:files` and `npm run report:redundancy` hold one lock for the whole machine (`scripts/lock.sh`). Thus they wait for each other, also from different worktrees. Start Stryker with these scripts, not with `npx stryker`.
-
-To run one check, use its script:
-
-| Script                        | Check                                                                                                                           |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run format:check`        | Prettier                                                                                                                        |
-| `npm run lint`                | ESLint with `--max-warnings 0`                                                                                                  |
-| `npm run lint:deps`           | dependency-cruiser layer rules (see "Conventions & Patterns")                                                                   |
-| `npm run lint:unused`         | knip: unused files, exports and dependencies                                                                                    |
-| `npm run lint:md`             | markdownlint                                                                                                                    |
-| `npm run lint:spell`          | cspell                                                                                                                          |
-| `npm run lint:secrets`        | secretlint                                                                                                                      |
-| `npm run lint:editorconfig`   | editorconfig-checker (needs `npm run tools:install`)                                                                            |
-| `npm run lint:css`            | stylelint                                                                                                                       |
-| `npm run lint:global-classes` | no two Svelte files share a class that one of them styles with an unscoped `:global()`                                          |
-| `npm run lint:html`           | html-validate on `src/app.html`                                                                                                 |
-| `npm run lint:manifest`       | the web app manifest                                                                                                            |
-| `npm run lint:lockfile`       | lockfile-lint                                                                                                                   |
-| `npm run lint:licenses`       | the licenses of the dependencies                                                                                                |
-| `npm run lint:infra`          | hadolint, checkov, kubeconform, kube-linter, actionlint, zizmor, yamllint, shellcheck and shfmt (needs `npm run tools:install`) |
-| `npm run lint:skills`         | the skill names in `.prettierignore`, `.editorconfig-checker.json` and `lefthook.yml` agree with `skills-lock.json`             |
-| `npm run check:strict`        | svelte-check and the service-worker `tsc` with the stricter compiler options in `tsconfig.strict.json`                          |
-
-`npm run tools:install` installs the Python lint tools and the prebuilt binary lint tools into `.tools/`. It checks each download against a pinned SHA-256. It needs Python 3.11 or later, Linux or macOS on amd64 or arm64, and network access to PyPI and github.com. Lefthook runs a pre-commit hook (`lefthook.yml`) on the staged files. `npm run prepare` installs the hook. Run `npm run verify` as well.
-
-Each file in the coverage report needs 100% statements, branches, functions and lines. This includes the Svelte files and the rune files. `vite.config.ts` holds the thresholds. `vitest run --coverage` fails below a threshold and names the file and the metric.
-
-CI runs the `lint`, `image`, `test` and `mutation` jobs (`.github/workflows/ci.yml`). The workflow sets `LEFTHOOK=0`. The weekly Redundancy report workflow (`.github/workflows/redundancy.yml`) runs `npm run report:redundancy` and uploads the report. It does not gate pull requests. To make the report for a branch, start the workflow by hand and choose the branch in "Use workflow from". The run on GitHub does not stop when an agent session stops.
-
-`vite.config.ts` sets `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1` for the tests that use git. To smoke-test the built server, run `AUTH_MODE=none RECIPES_DIR=<tmp dir> ORIGIN=http://localhost:3000 node build`.
+- **Thresholds.** Each file in the coverage report needs 100% statements, branches, functions and lines, the Svelte files and the rune files included. CI fails if the Stryker score is below 80%.
+- **Machine lock.** The tests and the build of `npm run verify`, the two Stryker scripts and `npm run report:redundancy` hold one lock for the whole machine (`scripts/lock.sh`). Thus they wait for each other, also from different worktrees. Start Stryker with these scripts, not with `npx stryker`, which does not take the lock.
+- **Redundancy report.** `npm run report:redundancy` finds the redundant tests in about 2 hours. To make the report for a branch on GitHub, start the Redundancy report workflow by hand and choose the branch in "Use workflow from". That run does not stop when an agent session stops.
+- **Smoke test of the built server.** Run `AUTH_MODE=none RECIPES_DIR=<tmp dir> ORIGIN=http://localhost:3000 node build`.
 
 ## Architecture Overview
 
@@ -98,16 +67,6 @@ CI runs the `lint`, `image`, `test` and `mutation` jobs (`.github/workflows/ci.y
   - Production code does not import a devDependency. Svelte and `@sveltejs/kit` are the exceptions.
   - Every import resolves, and every package is in `package.json` once.
   - No deprecated Node.js core modules and no deprecated npm packages.
-- **ESLint decisions.**
-  - The core `no-useless-escape` allows `\&`. A lone `&` in a `v`-flag character class needs the escape, because TypeScript reports error TS1508 for it.
-  - `regexp/no-useless-escape` is on. It is off only for `src/lib/v-flag-regex.test.ts`, which tests that escape.
-  - `@typescript-eslint/no-floating-promises` has `ignoreVoid: false`, so `void task()` is an error. Use one of these:
-    - `await` the promise.
-    - In a component or a page, call `inBackground(task(), failure)` from `#lib/ui/background.ts`. If the task fails, it shows an error toast with the `failure` title ("Couldn’t delete Pasta").
-    - Write `void task().catch(handler)` with a handler that reports the error.
-    - If the function catches all of its errors, write a disable comment that names where the errors go.
-  - `no-restricted-syntax` lets `src/lib/cooklang/shopping-view.ts` export types only.
-  - typescript-eslint cannot read named exports of `.svelte` files. For this reason, `createConfirmDialog` is in `confirm-dialog.svelte.ts` and the icon paths are in `icon-paths.ts`.
 - **Regex timing tests.** To test that a regex runs in linear time, call `expectLinear(run, size?, label?)` from `src/test/linear.ts`.
 - **Errors:** Throw `StoreError`/`InputError`/`ImportError` with a status. Never swallow errors silently. Write user-facing text in plain, specific English.
 - **Privacy:** Never send user data (names, emails, recipes) to outside services. The only exception is the LLM provider that the operator configured for imports.
@@ -118,6 +77,7 @@ CI runs the `lint`, `image`, `test` and `mutation` jobs (`.github/workflows/ci.y
 - Before you use ui-sdk: follow the ui-sdk skill (`.agents/skills/ui-sdk`) and read `node_modules/@ui-sdk/svelte/docs/llms.txt`. To build a new component, also search `node_modules/@ui-sdk/svelte/docs/core.md` by heading, and read `rendering.md` in the same folder.
 - Before you write or change a `.svelte` or `.svelte.ts` file: read `docs/ui-building-blocks.md` (the Svelte and ui-sdk rules, the shared components, the theme tokens and the mutation pattern).
 - Before you write or change a `*.svelte.test.ts` file, or change how a page looks: read `docs/page-tests.md` (the test setup, the mocks, the agent test skeleton, and the review and screenshots in a real browser).
+- Before you fix an ESLint error: read `docs/eslint.md` (the alternatives for `void task()`, an `&` in a `v`-flag regex, and the exports that ESLint limits).
 - Before you add, change or call a route: read `docs/http-api.md` (the HTTP routes and their JSON bodies).
 - Before you write or change a Markdown document, a bead description or a full-sentence code comment: read `docs/writing-documentation.md` (the Simplified Technical English rules).
 - Before you write code, review a change or add a review rule: read `CODING_STANDARDS.md` (the judgement-call rules for tests, names and comments).
