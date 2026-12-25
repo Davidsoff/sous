@@ -73,6 +73,20 @@ test('an agent can turn on pantry subtraction for the household', async () => {
 	expect(kit.refresh).toHaveBeenCalled();
 });
 
+function labels() {
+	return agent.snapshot().map((entry) => entry.label);
+}
+
+test('the Picnic account shows while Picnic is on, and also while it is off but connected', async () => {
+	const { rerender } = render(Page, { data: pageData(), params: {}, form: undefined });
+	expect(labels()).not.toContain('Connect Picnic');
+	const settings = { pantrySubtraction: 'show' as const, supermarkets: ['picnic' as const] };
+	await rerender({ data: pageData({ household: { settings, error: null } }) });
+	expect(labels()).toContain('Connect Picnic');
+	await rerender({ data: pageData({ picnic: { state: 'connected', problem: null } }) });
+	expect(labels()).toContain('Disconnect');
+});
+
 test('an agent can turn on a supermarket for the household', async () => {
 	const fetch = vi.fn(async () => Response.json(householdView('show')));
 	vi.stubGlobal('fetch', fetch);

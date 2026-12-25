@@ -4,7 +4,7 @@ This directory is a kustomization. It runs one Sous pod behind Traefik with Auth
 It contains these resources:
 
 - a Namespace (Pod Security `restricted`)
-- a PVC for the recipe repository
+- a PVC for the recipe repository and the encrypted file with the Picnic session key
 - a Deployment and a Service
 - two Traefik Middlewares and an Ingress
 - a NetworkPolicy
@@ -135,10 +135,14 @@ sealed-secrets or external-secrets.
 ```sh
 kubectl apply -f deploy/k8s/namespace.yaml
 
+# The encryption key for the Picnic session key. Leave it out if the household does not use Picnic.
+openssl rand -base64 32 > $HOME/secrets/sous/secrets-key
+
 # sous-env: mounted as files in /var/run/secrets/sous. Every key is optional. A file can end in a newline; Sous removes it.
 kubectl -n sous create secret generic sous-env \
   --from-file=GIT_TOKEN=$HOME/secrets/sous/git-token \
-  --from-file=LLM_API_KEY=$HOME/secrets/sous/llm-api-key
+  --from-file=LLM_API_KEY=$HOME/secrets/sous/llm-api-key \
+  --from-file=SECRETS_KEY=$HOME/secrets/sous/secrets-key
 
 # sous-git-ssh: only for SSH remotes, mounted read-only at /etc/sous/git with mode 0400.
 ssh-keygen -t ed25519 -N '' -C sous -f $HOME/secrets/sous/deploy-key   # add the .pub as a deploy key with write access
@@ -163,12 +167,24 @@ read-only at `/var/run/secrets/sous` with mode 0400. Each key is a file:
 | ------------- | ----------------------------------- | ------------------------ | ----------------------- |
 | `GIT_TOKEN`   | `/var/run/secrets/sous/GIT_TOKEN`   | `GIT_TOKEN_FILE`         | on                      |
 | `LLM_API_KEY` | `/var/run/secrets/sous/LLM_API_KEY` | `LLM_API_KEY_FILE`       | off (has a `#` mark)    |
+| `SECRETS_KEY` | `/var/run/secrets/sous/SECRETS_KEY` | `SECRETS_KEY_FILE`       | off (has a `#` mark)    |
 
 The Secret itself is optional. If a `*_FILE` variable is set and its file does not exist, Sous does
 not start and the log names the variable and the path. Add a `#` mark to the variable for each key
 that the Secret does not have. The exception is `GIT_TOKEN_FILE`: Sous ignores it when
-`GIT_SSH_KEY_FILE` is set. Do not set `GIT_TOKEN` or
-`LLM_API_KEY` in `config.env` as well: Sous does not start if both forms are set.
+`GIT_SSH_KEY_FILE` is set. Do not set `GIT_TOKEN`,
+`LLM_API_KEY` or `SECRETS_KEY` in `config.env` as well: Sous does not start if both forms are set.
+
+To use Picnic, do these steps:
+
+1. Add the `SECRETS_KEY` key to the `sous-env` Secret.
+2. Remove the `#` mark from `SECRETS_KEY_FILE` in `config.env`.
+3. If you keep your own `config.env`, add `SECRETS_DIR=/data/secrets` to it.
+4. Turn on Picnic on the Settings page of Sous, and connect the account.
+
+Sous writes the session key to the encrypted file `/data/secrets/picnic.enc` on the volume. A backup of
+the volume does not show the session key without `SECRETS_KEY`. Keep the encryption key out of that
+backup. If you change the encryption key, connect Picnic again.
 
 Credentials go to git only through these Secrets. Do not put a token in `GIT_REMOTE_URL`. Use a
 token or key that gives access only to the recipe repository.

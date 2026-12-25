@@ -6,6 +6,7 @@ import { alice, failure, git } from '../test-helpers';
 import { basketReview, setSupermarket, supermarketChoices } from '.';
 
 const albertHeijn = { id: 'albert-heijn', name: 'Albert Heijn' };
+const picnicOff = { id: 'picnic', name: 'Picnic', on: false, hasReview: false };
 const ON = 'supermarkets = ["albert-heijn"]\n';
 
 async function setup(files: Record<string, string> = {}): Promise<RecipeStore> {
@@ -25,12 +26,12 @@ const grams = (value: number) => ({ value: { kind: 'number', value }, unit: 'g' 
 describe('turn on a supermarket', () => {
 	it('has each supermarket off at first, and turns one on and off for the household as the user', async () => {
 		const store = await setup({ 'config/sous.toml': 'pantry_subtraction = "subtract"\n' });
-		expect(await supermarketChoices(store)).toEqual([{ ...albertHeijn, on: false }]);
+		expect(await supermarketChoices(store)).toEqual([{ ...albertHeijn, on: false, hasReview: true }, picnicOff]);
 
 		await setSupermarket(store, alice, 'albert-heijn', true);
 		expect(await store.readData('config/sous.toml')).toBe('pantry_subtraction = "subtract"\nsupermarkets = [ "albert-heijn" ]\n');
 		expect(git(store.root, 'log', '-1', '--format=%an|%s').trim()).toBe('Alice|Turn on Albert Heijn');
-		expect(await supermarketChoices(store)).toEqual([{ ...albertHeijn, on: true }]);
+		expect(await supermarketChoices(store)).toEqual([{ ...albertHeijn, on: true, hasReview: true }, picnicOff]);
 
 		await setSupermarket(store, alice, 'albert-heijn', false);
 		expect(await store.readData('config/sous.toml')).toBe('pantry_subtraction = "subtract"\n');
@@ -81,6 +82,7 @@ describe('review', () => {
 				409,
 				/^config\/sous\.toml cannot be read, so all household settings are off: supermarkets is "all"/v
 			],
+			['supermarkets = ["picnic"]\n', 'picnic', 409, 'Sous cannot fill a basket at Picnic yet'],
 			[ON, 'constructor', 404, 'Sous has no supermarket "constructor"']
 		] as const;
 		for (const [file, id, status, message] of cases) {

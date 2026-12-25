@@ -5,31 +5,9 @@ import type { ParsedRecipe, RecipeSummary } from '../cooklang/types';
 import { parseRecipe } from './cooklang/parse';
 import { errorMessage, messageFor } from './errors';
 import { GitRepository, type Author, type Commit, type LogEntry } from './git';
+import { Mutex } from './mutex';
 import { baseName, folderOf, IMAGE_EXTENSIONS, isDataFile, recipeFile, recipePath, SHOPPING_CHECKED, type ImageExtension } from './paths';
 import { encodePath, summarize } from './summary';
-
-async function runAfter<T>(previous: Promise<unknown>, function_: () => Promise<T>): Promise<T> {
-	await previous;
-	return function_();
-}
-
-async function settle(promise: Promise<unknown>): Promise<void> {
-	try {
-		await promise;
-	} catch {
-		// The caller of run() gets the error. The next task runs all the same.
-	}
-}
-
-class Mutex {
-	private last: Promise<unknown> = Promise.resolve();
-
-	run<T>(function_: () => Promise<T>): Promise<T> {
-		const result = runAfter(this.last, function_);
-		this.last = settle(result);
-		return result;
-	}
-}
 
 export class StoreError extends Error {
 	constructor(

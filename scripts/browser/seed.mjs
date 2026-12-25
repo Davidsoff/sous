@@ -321,6 +321,6 @@ mixed_berries = { quantity = "500%g" }
 rye_bread = { quantity = "2%slices", expire = "${day(1)}" }
 `
 );
-write('config/sous.toml', `pantry_subtraction = "${values.subtract ? 'subtract' : 'show'}"\nsupermarkets = ["albert-heijn"]\n`);
+write('config/sous.toml', `pantry_subtraction = "${values.subtract ? 'subtract' : 'show'}"\nsupermarkets = ["albert-heijn", "picnic"]\n`);
 commit('Plan the week');
 console.log(JSON.stringify({ today, current, next }));
