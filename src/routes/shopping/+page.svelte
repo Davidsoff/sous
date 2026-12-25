@@ -8,6 +8,7 @@
 	import { onMount } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import AgentText from '#lib/components/AgentText.svelte';
+	import BasketQuestion from '#lib/components/BasketQuestion.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import { createConfirmDialog } from '#lib/components/confirm-dialog.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -27,11 +28,13 @@
 	import { mutate } from '#lib/ui/mutate.ts';
 	import { weekTitle } from '#lib/cooklang/calendar.ts';
 	import { createOnline } from '#lib/ui/online.svelte.ts';
+	import { forgetFill, nextPart, readFill, type OpenFill } from '#lib/ui/open-fill.ts';
 	import { planUrl, servingsQuantity } from '#lib/ui/plan.ts';
 	import {
 		aisleOf,
 		aisleOptions,
 		arrangeGroups,
+		basketGroups,
 		countItems,
 		isShownChecked,
 		listServings,
@@ -43,6 +46,7 @@
 	import { ShoppingClient, type ShoppingChange } from '#lib/ui/shopping-client.ts';
 	import { createToday } from '#lib/ui/today.svelte.ts';
 	import type { PageProps } from './$types';
+	import InBasketGroup from './InBasketGroup.svelte';
 
 	let { data }: PageProps = $props();
 
@@ -62,6 +66,9 @@
 	let moving = $state<View.ShoppingItem | null>(null);
 	let isMoveOpen = $state(false);
 	const ask = createConfirmDialog();
+	const storage = () => localStorage;
+	// By the id of the supermarket.
+	const openFills = new SvelteMap<string, OpenFill>();
 	const today = createToday(() => data.today);
 	const online = createOnline();
 	const id = $props.id();
@@ -71,6 +78,7 @@
 	const atHome = $derived(arrangeGroups([atHomeGroup], overrides, isHideChecked).at(0)?.items ?? []);
 	// "Already at home" is not to buy, but Remove checked still counts it.
 	const counts = $derived(countItems(view.aisles, overrides));
+	const baskets = $derived(basketGroups(view));
 	const checkedCount = $derived(counts.checked + countItems([atHomeGroup], overrides).checked);
 	// Remove checked takes only loose items. Checked recipe ingredients stay.
 	const checkedLooseCount = $derived(
@@ -78,6 +86,7 @@
 	);
 	const doneText = $derived.by(() => {
 		if (counts.total > 0) return 'Everything is checked off.';
+		if (view.inBasket.length > 0) return 'Nothing is left to buy. The rest is in a basket.';
 		return view.atHome.length > 0 ? 'The pantry covers the whole list.' : 'Nothing to buy yet.';
 	});
 	const fillOff = $derived(data.supermarkets.length > 0 ? fillProblem(online.current) : null);
@@ -90,6 +99,10 @@
 	const description = $derived(isEmpty ? undefined : `${String(counts.total - counts.checked)} of ${String(counts.total)} left to buy`);
 
 	onMount(() => {
+		for (const { id: supermarket } of data.supermarkets) {
+			const fill = readFill(storage, supermarket);
+			if (fill && nextPart(fill) === null) openFills.set(supermarket, fill);
+		}
 		return startAutoRefresh({
 			refresh: () => client.run(refresh),
 			busy: () => client.busy,
@@ -134,11 +147,13 @@
 	async function clearList() {
 		const isYes = await ask({
 			title: 'Clear the shopping list?',
-			description: 'This removes every recipe, menu and item from the list, and all check-offs.',
+			description: 'This removes every recipe, menu and item from the list, all check-offs, and which items are in basket.',
 			confirmLabel: 'Clear everything',
 			agentConfirm: 'Removes every recipe and item from the shopping list'
 		});
-		if (isYes) await didSend({ action: 'clear' }, 'Couldn’t clear the list');
+		if (!isYes || !(await didSend({ action: 'clear' }, 'Couldn’t clear the list'))) return;
+		for (const supermarket of data.supermarkets) forgetFill(storage, supermarket.id);
+		openFills.clear();
 	}
 
 	async function removeChecked() {
@@ -273,6 +288,21 @@
 		</Button>
 	</EmptyState>
 {:else}
+	{#each data.supermarkets as supermarket (supermarket.id)}
+		{@const fill = openFills.get(supermarket.id)}
+		{#if fill}
+			<div class="question">
+				<BasketQuestion
+					{supermarket}
+					items={fill.items}
+					onAnswered={async () => {
+						openFills.delete(supermarket.id);
+						await client.run(refresh);
+					}}
+				/>
+			</div>
+		{/if}
+	{/each}
 	<div class="layout">
 		<div class="groups">
 			<div class="bar" data-print-hide>
@@ -294,6 +324,13 @@
 				</section>
 			{:else}
 				<p class="all-done">{doneText}</p>
+			{/each}
+			{#each baskets as { supermarket, items } (supermarket)}
+				<InBasketGroup
+					supermarket={data.supermarketNames.get(supermarket) ?? supermarket}
+					items={items.map((each) => ({ ...each, checked: isShownChecked(each.item, overrides) }))}
+					onCheckedChange={check}
+				/>
 			{/each}
 			{#if atHome.length > 0}
 				<section class="group at-home" aria-label={AT_HOME} data-print-hide>
@@ -400,6 +437,13 @@
 
 	.add > :global([data-slot='button']) {
 		margin-top: 1.75rem;
+	}
+
+	.question {
+		margin-bottom: 1.5rem;
+		padding: 1rem 1.25rem;
+		border-radius: var(--sous-radius-panel);
+		background: var(--sous-surface);
 	}
 
 	.problems {

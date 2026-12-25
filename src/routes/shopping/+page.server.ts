@@ -16,6 +16,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		view,
 		aisles: aisles.categories.map((category) => category.name),
 		servings,
-		supermarkets: supermarkets.filter((choice) => choice.on)
+		supermarkets: supermarkets.filter((choice) => choice.on),
+		// Also the supermarkets that are off: items can still be in their basket.
+		supermarketNames: new Map<string, string>(supermarkets.map(({ id, name }) => [id, name]))
 	};
 };

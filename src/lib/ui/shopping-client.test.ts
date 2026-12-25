@@ -6,7 +6,7 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-const view = (warning: string): ShoppingView => ({ entries: [], aisles: [], atHome: [], missing: [], warnings: [warning] });
+const view = (warning: string): ShoppingView => ({ entries: [], aisles: [], atHome: [], inBasket: [], missing: [], warnings: [warning] });
 
 describe('ShoppingClient', () => {
 	test('posts a change and gives the view of the response to the page, and a failed send does not stop the next send', async () => {

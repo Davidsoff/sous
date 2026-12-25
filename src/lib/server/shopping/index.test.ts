@@ -10,6 +10,7 @@ import {
 	addRecipes,
 	check,
 	clear,
+	markInBasket,
 	moveToAisle,
 	removeChecked,
 	removeEntry,
@@ -100,7 +101,7 @@ describe('list entries', () => {
 		expect(item(view, 'spaghetti')?.loose).toBe(false);
 		expect(amounts(view, 'spaghetti')).toEqual([grams(400)]);
 		expect(item(view, 'salt')?.pantry).toBe('1 kg');
-		expect(git(store.root, 'log', '--format=%s').split('\n', 1)[0]).toBe('Merge shopping check-offs from every device');
+		expect(git(store.root, 'log', '--format=%s').split('\n', 1)[0]).toBe('Merge shopping logs from every device');
 		await store.flush();
 		expect(lastCommit(store)).toBe('Add Soup, 2026-W49 to the shopping list; Add milk, carrots to the shopping list');
 		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Plans/2026-W49.menu\nmilk{2%l}\ncarrots\n');
@@ -214,7 +215,7 @@ describe('list entries', () => {
 		expect(view.warnings).toEqual(['config/pantry.conf could not be read, so pantry stock is not shown']);
 		{
 			const store = await setup();
-			expect(await shoppingView(store)).toEqual({ entries: [], aisles: [], atHome: [], missing: [], warnings: [] });
+			expect(await shoppingView(store)).toEqual({ entries: [], aisles: [], atHome: [], inBasket: [], missing: [], warnings: [] });
 		}
 	});
 
@@ -306,7 +307,7 @@ describe('check-offs', () => {
 		expect(item(view, 'water')?.checked).toBe(true);
 
 		view = await clear(store, alice);
-		expect(view).toEqual({ entries: [], aisles: [], atHome: [], missing: [], warnings: [] });
+		expect(view).toEqual({ entries: [], aisles: [], atHome: [], inBasket: [], missing: [], warnings: [] });
 		expect(await store.readData('.shopping-list')).toBe('');
 		expect(await store.readData('.shopping-checked')).toBe('');
 		expect(lastCommit(store)).toBe('Clear the shopping list');
@@ -958,6 +959,7 @@ describe('the pantry', () => {
 				optionalOnly: false,
 				checked: false,
 				pantry: '1 l',
+				inBasket: [],
 				uses: [
 					{
 						date: null,
@@ -982,6 +984,7 @@ describe('the pantry', () => {
 				optionalOnly: false,
 				checked: true,
 				pantry: '1000 g',
+				inBasket: [],
 				uses: [
 					{
 						date: null,
@@ -1068,5 +1071,126 @@ describe('the pantry', () => {
 			expect(amounts(view, 'carrots')).toEqual([count(3)]);
 			expect(view.warnings).toEqual([]);
 		}
+	});
+});
+
+const needs = (key: string, quantities: string[] = [], optionalQuantities: string[] = []) => ({ key, quantities, optionalQuantities });
+const textOf = (quantities: Quantity[]) => quantities.map((quantity) => quantityText(quantity)).join(' + ');
+
+// What is left to buy of the first shopping item and what is in the basket of each supermarket.
+const stateOf = (view: ShoppingView) => {
+	const listed = [...items(view), ...view.inBasket].at(0);
+	return {
+		left: view.inBasket.length > 0 ? null : textOf([...(listed?.quantities ?? []), ...(listed?.optionalQuantities ?? [])]),
+		inBasket: listed?.inBasket.map(({ supermarket, quantities }) => `${supermarket} ${textOf(quantities)}`.trim())
+	};
+};
+
+describe('in basket', () => {
+	const LOG = '.shopping-in-basket';
+	const AH = 'albert-heijn';
+	it('subtracts the amounts of the log from the list, and leaves the amounts that it cannot compare', async () => {
+		for (const [list, log, left, inBasket] of [
+			['onions{3}', '+ albert-heijn onions{3}\n', null, ['albert-heijn 3']],
+			['onions{5}', '+ albert-heijn onions{3}\n', '2', ['albert-heijn 3']],
+			['onions{2}', '+ albert-heijn onions{3}\n', null, ['albert-heijn 3']],
+			['onions', '+ albert-heijn onions{3}\n', null, ['albert-heijn 3']],
+			['onions{300%g}', '+ albert-heijn onions{3}\n', '300 g', ['albert-heijn 3']],
+			['onions{2%kg}', '  + \talbert-heijn   Onions {1500%g} \r\n', '0.5 kg', ['albert-heijn 1.5 kg']],
+			['onions{4-6}', '+ albert-heijn onions{2-3}\n', '1–3', ['albert-heijn 2–3']],
+			['onions{2-3}', '+ albert-heijn onions{2-3}\n', null, ['albert-heijn 2–3']],
+			// The log rounds an amount to 3 decimals.
+			['onions{2/3%cup}', '+ albert-heijn onions{0.333%cup}\n+ albert-heijn onions{0.333%cup}\n', null, ['albert-heijn ⅔ cup']],
+			['onions{1000%g}', '+ albert-heijn onions{0.99%kg}\n', '0.01 kg', ['albert-heijn 990 g']],
+			['onions{some}', '+ albert-heijn onions{some}\n', null, ['albert-heijn some']],
+			['onions{some}', '+ albert-heijn onions{a few}\n', 'some', ['albert-heijn a few']],
+			['onions', '+ albert-heijn onions\n', null, ['albert-heijn']],
+			['onions{2}', '+ albert-heijn onions\n', '2', ['albert-heijn']],
+			['onions{5}', '+ albert-heijn onions{3}\n+ picnic onions{1}\n', '1', ['albert-heijn 3', 'picnic 1']],
+			['onions{4}\nonion{1}', '+ albert-heijn onion{1}\n+ albert-heijn onions{1}\n', '3', ['albert-heijn 2']],
+			['onions{5}', '+ albert-heijn onions{3}\n- albert-heijn onions\n+ albert-heijn onions{1}\n', '4', ['albert-heijn 1']],
+			['onions{5}', '+ albert-heijn onions{3}\n- picnic onions\n', '2', ['albert-heijn 3']],
+			['onions{5}', '? albert-heijn onions{3}\n+ albert-heijn\n+albert-heijn onions{3}\nx + albert-heijn onions{3}\n', '5', []],
+			['./Pasta\n  ? onions{4}\nonions{1}', '+ albert-heijn onions{2}\n', '3', ['albert-heijn 2']],
+			['./Pasta\n  ? onions{4}\nonions{1}', '+ albert-heijn onions{5}\n', null, ['albert-heijn 5']]
+		] as const) {
+			const store = await bare({
+				'Pasta.cook': 'Cook.\n',
+				'config/aisle.conf': '[produce]\nonions|onion\n',
+				'.shopping-list': `${list}\n`,
+				[LOG]: log
+			});
+			expect(stateOf(await shoppingView(store)), `${list} with ${log}`).toEqual({ left, inBasket });
+		}
+	});
+
+	it('subtracts the pantry first, and shows a checked item as checked', async () => {
+		const files = {
+			'config/sous.toml': 'pantry_subtraction = "subtract"\n',
+			'Pasta.cook': '@rice{5%kg} @salt{1%g}\n',
+			'config/pantry.conf': '[pantry]\nrice = "1%kg"\nsalt = "1%kg"\n',
+			'.shopping-list': './Pasta\n',
+			[LOG]: '+ albert-heijn rice{3%kg}\n+ albert-heijn salt{1%g}\n'
+		};
+		const view = await shoppingView(await bare(files));
+		expect(view.aisles).toMatchObject([{ items: [{ name: 'rice', quantities: [{ value: { value: 1 } }] }] }]);
+		expect(names(view.inBasket)).toEqual(['salt']);
+		expect(view.atHome).toEqual([]);
+		const checked = await shoppingView(await bare({ ...files, '.shopping-checked': '+ rice\n' }));
+		expect(item(checked, 'rice')).toMatchObject({ checked: true, inBasket: [], quantities: [{ value: { value: 4 } }] });
+	});
+
+	it('marks at most the amount that is left to buy, as the user, and nothing that is not left to buy', async () => {
+		const store = await setup({
+			'.shopping-list': './Pasta\n  ? parmesan{50%g}\nzucchini{4}\nmilk{1%l}\neggs\nsalt{3%g}\nrice{1%kg}\nbread\n',
+			'.shopping-checked': '+ bread\n'
+		});
+		const view = await markInBasket(store, alice, AH, [
+			needs('zucchini', ['3']),
+			needs('spaghetti', ['500%g']),
+			needs('parmesan', [], ['50%g']),
+			needs('milk', ['2']),
+			needs('eggs', ['6']),
+			needs('salt'),
+			needs('bread'),
+			needs('gone', ['1'])
+		]);
+		expect(await store.readData(LOG)).toBe(
+			'+ albert-heijn zucchini{3}\n+ albert-heijn salt\n+ albert-heijn eggs\n+ albert-heijn parmesan{50%g}\n+ albert-heijn spaghetti{200%g}\n'
+		);
+		expect(names(view.inBasket)).toEqual(['eggs', 'parmesan', 'spaghetti']);
+		expect(amounts(view, 'zucchini')).toEqual([count(2)]);
+		expect(view).toEqual(await shoppingView(store));
+
+		await markInBasket(store, alice, AH, [needs('spaghetti', ['200%g'])]);
+		await markInBasket(store, alice, 'picnic', [needs('zucchini', ['9'])]);
+		await store.flush();
+		expect(git(store.root, 'log', '-1', '--format=%an|%s', '--name-only').trim()).toBe(`Alice|Mark items as in basket\n\n${LOG}`);
+		expect(await store.readData(LOG)).toMatch(/\}\n\+ picnic zucchini\{2\}\n$/v);
+	});
+
+	it('ends the state at each supermarket with a check-off or an uncheck, and with Clear list', async () => {
+		const log = '+ albert-heijn courgette{3}\n+ picnic zucchini{1}\n+ albert-heijn milk{1%l}\n';
+		const files = { '.shopping-list': 'zucchini{5}\nmilk{1%l}\nbread\n', [LOG]: log };
+		const ended = '- picnic zucchini\n- albert-heijn courgette\n';
+		for (const change of [check, uncheck]) {
+			const store = await setup(files);
+			// A log line can have a synonym, so Sous looks under each name of the shopping item.
+			await addLooseItems(store, alice, ['courgette']);
+			const view = await change(store, alice, 'zucchini');
+			expect(await store.readData(LOG)).toBe(`${log}${ended}`);
+			expect(item(view, 'zucchini')).toMatchObject({ inBasket: [], quantities: [count(5)] });
+			expect(names(view.inBasket)).toEqual(['milk']);
+			await change(store, alice, 'bread');
+			await change(store, alice, 'zucchini');
+			expect(await store.readData(LOG)).toBe(`${log}${ended}`);
+		}
+		const store = await setup(files);
+		await clear(store, alice);
+		expect(await store.readData(LOG)).toBe('');
+		const without = await setup({ '.shopping-list': 'milk\n' });
+		await check(without, alice, 'milk');
+		await clear(without, alice);
+		expect(without.dataExists(LOG)).toBe(false);
 	});
 });
