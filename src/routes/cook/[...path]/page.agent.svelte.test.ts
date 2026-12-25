@@ -32,6 +32,8 @@ const data = {
 	user: { name: 'Ada', email: 'ada@example.com' },
 	aiEnabled: false,
 	sync: { remote: false, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
+	currentWeeks: { weeks: [], error: null },
+	today: '2026-12-24',
 	path: 'Rice',
 	parsed,
 	summary: {

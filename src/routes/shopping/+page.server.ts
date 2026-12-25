@@ -1,6 +1,5 @@
 import { readAisles } from '#lib/server/services/pantry.ts';
 import { shoppingView } from '#lib/server/shopping/index.ts';
-import { localIsoDate } from '#lib/ui/plan.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -12,5 +11,5 @@ export const load: PageServerLoad = async ({ locals }) => {
 	for (const summary of store.list()) {
 		if (listed.has(summary.path)) servings.set(summary.path, summary.servings);
 	}
-	return { view, aisles: aisles.categories.map((category) => category.name), servings, today: localIsoDate() };
+	return { view, aisles: aisles.categories.map((category) => category.name), servings };
 };

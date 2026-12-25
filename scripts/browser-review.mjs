@@ -244,9 +244,13 @@ function overflow() {
 	return { scrollWidth: document.documentElement.scrollWidth, width: w, wide: wide.slice(0, 8) };
 }
 
-function focusInfo() {
+async function focusInfo() {
 	const element = document.activeElement;
 	if (!element || element === document.body) return null;
+	// app.css gives each style change a transition of 0.01ms in reduced motion, so the focus styles apply one frame late.
+	await new Promise((resolve) => {
+		requestAnimationFrame(() => requestAnimationFrame(resolve));
+	});
 	const { dataset } = /** @type {HTMLElement} */ (element);
 	const s = getComputedStyle(element);
 	const name =

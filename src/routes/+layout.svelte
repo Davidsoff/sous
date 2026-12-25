@@ -15,7 +15,7 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-<AppShell pathname={page.url.pathname} user={data.user} sync={data.sync}>
+<AppShell pathname={page.url.pathname} user={data.user} sync={data.sync} currentWeeks={data.currentWeeks} today={data.today}>
 	{@render children()}
 </AppShell>
 <ToastHost />

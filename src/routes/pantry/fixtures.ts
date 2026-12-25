@@ -14,6 +14,7 @@ export function pantryData(items: PantryItem[] = pantryItems, error: string | nu
 		user: { name: 'Ada', email: 'ada@example.com' },
 		aiEnabled: false,
 		sync: { remote: false, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
+		currentWeeks: { weeks: [], error: null },
 		pantry: { items, error },
 		today: '2026-12-05'
 	};

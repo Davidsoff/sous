@@ -17,7 +17,9 @@ test('an agent can read the app shell around the page and go to another section'
 	const data = {
 		user: { name: 'Ada Lovelace', email: 'ada@example.com' },
 		aiEnabled: false,
-		sync: { remote: true, lastSync: null, lastError: 'Push failed', pendingChanges: 0, syncing: false }
+		sync: { remote: true, lastSync: null, lastError: 'Push failed', pendingChanges: 0, syncing: false },
+		today: '2026-12-24',
+		currentWeeks: { weeks: [], error: 'The week menu cannot be read: EISDIR' }
 	};
 	render(Layout, { data, params: {}, children });
 
@@ -28,6 +30,7 @@ test('an agent can read the app shell around the page and go to another section'
 
 	expect(screen.getByRole('main').textContent).toContain('Page content');
 	expect(screen.getByRole('link', { name: 'Shopping' }).getAttribute('aria-current')).toBe('page');
+	expect(screen.getByText('The week menu cannot be read: EISDIR')).toBeTruthy();
 	expect(screen.getByText('Ada Lovelace')).toBeTruthy();
 	expect(screen.getByTitle('Push failed').getAttribute('href')).toBe('/settings');
 	expect(document.head.querySelector('link[rel="icon"]')?.getAttribute('href')).toBe(favicon);

@@ -23,7 +23,14 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
 
 ## Shared components
 
-- **`AppShell`** `{ pathname, user, sync, children }`: the header, the main nav and `<main>`. Only the root layout uses it. On a wide screen the nav is a row of text links, with a thick line below the link of the current page. On a phone the nav is a tab bar with icons at the bottom, with the thick line at the top of the current tab. In cook mode it shows only the page.
+- **`AppShell`** `{ pathname, user, sync, currentWeeks, today, children }`: the header, the main nav, the week rail and `<main>`. Only the root layout uses it. On a wide screen the nav is a row of text links, with a thick line below the link of the current page. On a phone the nav is a tab bar with icons at the bottom, with the thick line at the top of the current tab. In cook mode it shows only the page.
+- **`WeekRail`** `{ currentWeeks, today, place }`: the current week next to the page. Only `AppShell` uses it. `railPlace(pathname)` (from `src/lib/ui/week-rail.ts`) gives its `place`:
+  - `always` (the library): a column on the left on a wide screen. On a screen of 68rem or less, it is a strip of seven days with the dishes of today below it.
+  - `wide` (the other pages): the column, only on a wide screen.
+  - `null` (the plan page and cook mode): no week rail.
+
+  The page next to the column is 730px to 1070px wide. Thus a page with columns must also work at 730px on a screen of 1100px.
+
 - **`PageHeader`** `{ title, description?, actions?: Snippet }`: the only `<h1>` of the page. It sets `<title>` to "`<title>` · Sous". Use it on every page.
 - **`EmptyState`** `{ title, description?, icon?: IconName, children?: Snippet }`: a panel with an `<h2>` for empty lists and placeholders. Put its actions in `children`.
 - **`RecipeImage`** `{ src: string | null | undefined, alt, aspect? = '4 / 3', loading? = 'lazy' }`: a recipe photo (`summary.image`) or a flat gray placeholder with the pot icon. It also shows the placeholder when the photo fails to load. Pass `alt=""` when the title is next to the image. The component sets `--sous-image-aspect` from `aspect`.
@@ -88,8 +95,8 @@ Phones are `(width <= 40rem)`. `data-print-hide` removes an element from print. 
 
 ## Today and the current week
 
-- "Today" is the date of the browser. The clock of the server can be in a different time zone. Give the page the date of the server as `data.today`, and read `createToday(() => data.today).date` (from `#lib/ui/today.svelte.ts`). It gives the date of the server until the page mounts, and then the date of the browser.
-- For the current week, the page load gives `currentWeeks: await readCurrentWeeks(store, plansDir)`. It holds each week that is the current week in some time zone: one week, or two weeks near a Monday. If Sous cannot read a week menu, `currentWeeks.error` says why, and `currentWeeks.weeks` is empty.
+- "Today" is the date of the browser. The clock of the server can be in a different time zone. The root layout load gives the date of the server to each page as `data.today`. Read `createToday(() => data.today).date` (from `#lib/ui/today.svelte.ts`). It gives the date of the server until the page mounts, and then the date of the browser. It reads the clock again when the page data changes and when the user comes back to the tab.
+- The root layout load also gives the current week to each page, as `data.currentWeeks`. SvelteKit runs this load again when the user goes to another page, after `refresh()` and after `refreshSync()`. `data.currentWeeks` holds each week that is the current week in some time zone: one week, or two weeks near a Monday. If Sous cannot read a week menu, `currentWeeks.error` says why, and `currentWeeks.weeks` is empty.
 - `plannedDates(data.currentWeeks.weeks, today.date, path)` (from `#lib/ui/plan.ts`) gives the days of the current week on which a recipe is planned. It compares the path of the recipe.
 - The shopping view gives each date on which a shopping item is needed (`ShoppingItem.uses`, see `docs/http-api.md`). `neededOn(item, today.date)` (from `#lib/ui/shopping.ts`) gives the last one, or `null` if that date is before today. `otherDays(item)` gives the number of other days, and `useNotes(use)` gives the amounts of one day as text.
 

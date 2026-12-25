@@ -86,6 +86,7 @@ function pageData(view: WeekView = weekView()): PageProps['data'] {
 		user: { name: 'Ada Lovelace', email: 'ada@example.com' },
 		aiEnabled: false,
 		sync: { remote: false, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
+		currentWeeks: { weeks: [], error: null },
 		view,
 		recipes,
 		today: '2026-12-02'

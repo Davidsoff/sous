@@ -125,10 +125,11 @@ export async function inheritedDinnerServings(store: RecipeStore, plansDirectory
 async function readWeekMenu(
 	store: RecipeStore,
 	plansDirectory: string,
-	week: string
+	week: string,
+	read = (file: string) => store.readData(file)
 ): Promise<{ file: string; menu: Menu; exists: boolean }> {
 	const file = weekFile(plansDirectory, week);
-	if (store.dataExists(file)) return { file, menu: dateDays(parseMenu(await store.readData(file)), week), exists: true };
+	if (store.dataExists(file)) return { file, menu: dateDays(parseMenu(await read(file)), week), exists: true };
 	const servings = await inheritedDinnerServings(store, plansDirectory, week);
 	return { file, menu: { meta: withDinnerServings({ title: weekTitle(week) }, { week: servings, days: {} }), days: [] }, exists: false };
 }
@@ -143,8 +144,14 @@ function servingsKnown(store: RecipeStore): (path: string) => boolean {
 	return (path) => known.has(path);
 }
 
-export async function readWeek(store: RecipeStore, plansDirectory: string, week: string): Promise<WeekView> {
-	const { file, menu, exists } = await readWeekMenu(store, plansDirectory, week);
+// readData() gives an empty text for a file that Sous cannot read. Give `read` to get the error.
+export async function readWeek(
+	store: RecipeStore,
+	plansDirectory: string,
+	week: string,
+	read?: (file: string) => Promise<string>
+): Promise<WeekView> {
+	const { file, menu, exists } = await readWeekMenu(store, plansDirectory, week, read);
 	const recipes = new Map(store.list().map((s) => [s.path, s]));
 	const viewMeal = (meal: Menu['days'][number]['meals'][number]): PlanMeal => {
 		return {
@@ -212,7 +219,7 @@ export async function readCurrentWeeks(store: RecipeStore, plansDirectory: strin
 	const dates = [-12, 14].map((hours) => toIsoDate(new Date(now.getTime() + hours * HOUR_MS)));
 	const current = [...new Set(dates.map((date) => isoWeek(date)))];
 	try {
-		const weeks = await Promise.all(current.map((week) => readWeek(store, plansDirectory, week)));
+		const weeks = await Promise.all(current.map((week) => readWeek(store, plansDirectory, week, (file) => store.readExistingData(file))));
 		return { weeks, error: null };
 	} catch (error) {
 		return { weeks: [], error: `The week menu cannot be read: ${errorMessage(error)}` };
