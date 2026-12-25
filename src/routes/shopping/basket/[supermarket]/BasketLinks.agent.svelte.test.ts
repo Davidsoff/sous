@@ -20,8 +20,8 @@ test('an agent opens each part after a person approves it, and reads which part 
 	const onBack = vi.fn(async () => {});
 	const onAnswered = vi.fn(async () => {});
 	const links = [
-		{ url: 'https://www.ah.nl/1', productCount: 25 },
-		{ url: 'https://www.ah.nl/2', productCount: 1 }
+		{ url: 'https://www.ah.nl/1', productIds: Array.from({ length: 25 }, (_, index) => String(index)) },
+		{ url: 'https://www.ah.nl/2', productIds: ['25'] }
 	];
 	const onOpen = vi.fn();
 	const props = (opened: number[]) => ({ fill: { links, opened, items: [] }, supermarket: albertHeijn, onOpen, onBack, onAnswered });
@@ -33,6 +33,8 @@ test('an agent opens each part after a person approves it, and reads which part 
 		'Back to the review'
 	]);
 	expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Links to your basket' }));
+	await press('Back to the review');
+	expect(onBack).toHaveBeenCalledTimes(1);
 	const refused = await press('Open part 1 of 2');
 	expect(refused.ok).toBe(false);
 	expect(followed).toEqual([]);
@@ -49,8 +51,6 @@ test('an agent opens each part after a person approves it, and reads which part 
 	expect(screen.getAllByText('Opened')).toHaveLength(1);
 	expect(link('Open part 1 of 2').dataset['variant']).toBeUndefined();
 	expect(link('Open part 2 of 2').dataset['variant']).toBe('solid');
-	await press('Back to the review');
-	expect(onBack).toHaveBeenCalledTimes(1);
 	await press('Open part 2 of 2');
 	expect(onOpen).toHaveBeenLastCalledWith(2);
 	await rerender(props([1, 2]));

@@ -312,7 +312,10 @@ test('the shopping list asks about a fill whose links are all open, until the us
 	const key = 'sous:open-fill:albert-heijn';
 	const items = [{ key: 'milk', quantities: ['1%l'], optionalQuantities: [] }];
 	const keep = (opened: number[]) => {
-		localStorage.setItem(key, JSON.stringify({ links: [{ url: 'https://www.ah.nl/1', productCount: 1 }], opened, items }));
+		localStorage.setItem(
+			key,
+			JSON.stringify({ links: [{ url: 'https://www.ah.nl/1', productIds: ['1'] }], opened, items: [{ ...items[0], productId: '1' }] })
+		);
 	};
 	const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(shoppingView()));
 	vi.stubGlobal('fetch', fetch);
@@ -331,6 +334,11 @@ test('the shopping list asks about a fill whose links are all open, until the us
 	expect(fetch.mock.calls.at(0)?.at(0)).toBe('/api/supermarkets/albert-heijn');
 	expect(bodyOf(fetch.mock.calls.at(0)!)).toEqual({ action: 'confirm', items });
 	expect(kit.refresh).toHaveBeenCalled();
+	expect(localStorage.getItem(key)).toBeNull();
+
+	localStorage.setItem(key, 'null');
+	showAgain();
+	expect(await screen.findByRole('alert', { name: 'Sous lost the last fill at Albert Heijn' })).toBeTruthy();
 	expect(localStorage.getItem(key)).toBeNull();
 
 	keep([1]);

@@ -27,6 +27,7 @@ export default {
 		// The route handlers and the page loads.
 		'src/routes/**/*.ts',
 		'!src/routes/**/*.test.ts',
+		'!src/routes/**/*.svelte.ts',
 		'!src/routes/**/test-*.ts',
 		'!src/routes/**/fixtures.ts'
 	],

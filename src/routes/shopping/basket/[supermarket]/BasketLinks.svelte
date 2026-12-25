@@ -5,7 +5,8 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import type { BasketReview } from '#lib/cooklang/supermarket.ts';
 	import { countProducts } from '#lib/ui/basket.ts';
-	import { nextPart, type OpenFill } from '#lib/ui/open-fill.ts';
+	import { takeFocus } from '#lib/ui/focus.ts';
+	import { nextPart, openedItems, openedParts, type OpenFill } from '#lib/ui/open-fill.ts';
 
 	interface Props {
 		fill: OpenFill;
@@ -17,7 +18,7 @@
 
 	let { fill, supermarket, onOpen, onBack, onAnswered }: Props = $props();
 
-	const { links, opened, items } = $derived(fill);
+	const { links, opened } = $derived(fill);
 	const parts = $derived(links.map((link, index) => ({ ...link, part: index + 1 })));
 	const next = $derived(nextPart(fill));
 	const status = $derived.by(() => {
@@ -26,20 +27,24 @@
 		return `Next: part ${String(next)} of ${String(links.length)}. Each part puts its products in your basket.`;
 	});
 
-	// The "Fill basket" button is gone, so the focus moves here. This also scrolls to the links after a long review.
-	function takeFocus(element: HTMLElement) {
-		element.focus();
+	// The products of the opened parts can be in the basket, so the user answers the question before the links go away.
+	let isAsking = $state(false);
+
+	async function goBack() {
+		if (opened.length === 0) await onBack();
+		else isAsking = true;
 	}
 </script>
 
+<!-- The "Fill basket" button is gone, so the focus moves here. This also scrolls to the links after a long review. -->
 <section aria-label="Links to your basket" tabindex="-1" {@attach takeFocus}>
 	<p role="status"><AgentText>{status}</AgentText></p>
 	<ol>
-		{#each parts as { url, productCount, part } (part)}
+		{#each parts as { url, productIds, part } (part)}
 			<li>
 				<Button
 					data-variant={part === next ? 'solid' : undefined}
-					data-agent-confirm={`Puts ${countProducts(productCount)} in the basket at ${supermarket.name}`}
+					data-agent-confirm={`Puts ${countProducts(productIds.length)} in the basket at ${supermarket.name}`}
 					onclick={() => {
 						onOpen(part);
 					}}
@@ -50,7 +55,7 @@
 						</a>
 					{/snippet}
 				</Button>
-				<span class="count">{countProducts(productCount)}</span>
+				<span class="count">{countProducts(productIds.length)}</span>
 				{#if opened.includes(part)}
 					<span class="opened"><Icon name="check" />Opened</span>
 				{/if}
@@ -58,9 +63,14 @@
 		{/each}
 	</ol>
 	{#if next === null}
-		<BasketQuestion {supermarket} {items} {onAnswered} />
+		<BasketQuestion {supermarket} items={openedItems(fill)} {onAnswered} />
+	{:else if isAsking}
+		<!-- The "Back to the review" button is gone. -->
+		<div tabindex="-1" {@attach takeFocus}>
+			<BasketQuestion {supermarket} items={openedItems(fill)} products={`the products of ${openedParts(fill)}`} {onAnswered} />
+		</div>
 	{:else}
-		<Button onclick={onBack}>Back to the review</Button>
+		<Button onclick={goBack}>Back to the review</Button>
 	{/if}
 </section>
 

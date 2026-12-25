@@ -48,6 +48,15 @@ export function reviewProblem(isOnline: boolean, selected: ReviewItem[]): string
 		: `Choose a product for ${String(withoutProduct)} items, or deselect them.`;
 }
 
+export function damagedFillNotice(supermarket: string): { title: string; messages: string[] } {
+	return {
+		title: `Sous lost the last fill at ${supermarket}`,
+		messages: [
+			`This browser has a fill that Sous cannot read. The products can be in your basket. Check the basket at ${supermarket} before you fill it again.`
+		]
+	};
+}
+
 export function countProducts(count: number): string {
 	return `${String(count)} ${count === 1 ? 'product' : 'products'}`;
 }

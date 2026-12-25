@@ -23,12 +23,12 @@
 	import type * as View from '#lib/cooklang/shopping-view.ts';
 	import { recipeUrl } from '#lib/ui/api.ts';
 	import { inBackground } from '#lib/ui/background.ts';
-	import { basketUrl, fillProblem } from '#lib/ui/basket.ts';
+	import { basketUrl, damagedFillNotice, fillProblem } from '#lib/ui/basket.ts';
 	import { refresh, refreshSync } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
 	import { weekTitle } from '#lib/cooklang/calendar.ts';
 	import { createOnline } from '#lib/ui/online.svelte.ts';
-	import { forgetFill, nextPart, readFill, type OpenFill } from '#lib/ui/open-fill.ts';
+	import { forgetFill, nextPart, openedItems, readFill, type OpenFill } from '#lib/ui/open-fill.ts';
 	import { planUrl, servingsQuantity } from '#lib/ui/plan.ts';
 	import {
 		aisleOf,
@@ -69,6 +69,8 @@
 	const storage = () => localStorage;
 	// By the id of the supermarket.
 	const openFills = new SvelteMap<string, OpenFill>();
+	// The names of the supermarkets whose fill Sous cannot read.
+	let damagedFills = $state.raw<string[]>([]);
 	const today = createToday(() => data.today);
 	const online = createOnline();
 	const id = $props.id();
@@ -87,7 +89,10 @@
 	const doneText = $derived.by(() => {
 		if (counts.total > 0) return 'Everything is checked off.';
 		if (view.inBasket.length > 0) return 'Nothing is left to buy. The rest is in a basket.';
-		return view.atHome.length > 0 ? 'Everything on the list is already at home.' : 'Nothing to buy yet.';
+		if (view.atHome.length === 0) return 'Nothing to buy yet.';
+		// An order that arrived can cover an item without the pantry.
+		const isPantryOnly = view.atHome.every((item) => item.uses.every((use) => use.covered));
+		return isPantryOnly ? 'The pantry covers the whole list.' : 'Everything on the list is already at home.';
 	});
 	const fillOff = $derived(data.supermarkets.length > 0 ? fillProblem(online.current) : null);
 	const listed = $derived(view.entries.filter((entry) => entry.kind !== 'item'));
@@ -99,9 +104,10 @@
 	const description = $derived(isEmpty ? undefined : `${String(counts.total - counts.checked)} of ${String(counts.total)} left to buy`);
 
 	onMount(() => {
-		for (const { id: supermarket } of data.supermarkets) {
-			const fill = readFill(storage, supermarket);
+		for (const { id: supermarket, name } of data.supermarkets) {
+			const { fill, isDamaged } = readFill(storage, supermarket);
 			if (fill && nextPart(fill) === null) openFills.set(supermarket, fill);
+			if (isDamaged) damagedFills = [...damagedFills, name];
 		}
 		return startAutoRefresh({
 			refresh: () => client.run(refresh),
@@ -276,6 +282,10 @@
 	<Button type="submit" data-variant="solid">Add to list</Button>
 </form>
 
+{#each damagedFills as name (name)}
+	<div class="problems"><Notice role="alert" {...damagedFillNotice(name)} forAgents /></div>
+{/each}
+
 {#if problems.length > 0}
 	<div class="problems">
 		<Notice role="region" title="Problems with this list" messages={problems} />
@@ -302,7 +312,7 @@
 			<div class="question">
 				<BasketQuestion
 					{supermarket}
-					items={fill.items}
+					items={openedItems(fill)}
 					onAnswered={async () => {
 						openFills.delete(supermarket.id);
 						await client.run(refresh);
