@@ -275,6 +275,31 @@ test('an agent reads what is in the basket of each supermarket apart from what i
 	expect(screen.getByText('0 of 0 left to buy')).toBeTruthy();
 });
 
+test('an agent checks off the order of one supermarket that arrived, and puts an item back on the list', async () => {
+	const jumbo = { ...threeInBasket, supermarket: 'jumbo' };
+	const eggs = shoppingItem('Eggs', { inBasket: [threeInBasket] });
+	const salt = shoppingItem('Salt', { inBasket: [jumbo] });
+	const view = shoppingView({ inBasket: [eggs, salt] });
+	const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ ...view, inBasket: [salt] }));
+	vi.stubGlobal('fetch', fetch);
+	render(OverlayHost);
+	render(Page, { data: pageData(view), params: {}, form: undefined });
+	const arrived = await agent.act({ steps: [{ ref: 'Order arrived at Albert Heijn', action: 'press' }] });
+	expect(arrived.ok, arrived.error?.message).toBe(true);
+	expect(await screen.findByText('The order from Albert Heijn arrived')).toBeTruthy();
+	expect(bodyOf(fetch.mock.calls.at(0)!)).toEqual({ action: 'order-arrived', supermarket: 'albert-heijn' });
+	expect(screen.queryByRole('region', { name: 'In basket at Albert Heijn' })).toBeNull();
+
+	fetch.mockImplementation(async () => Response.json(shoppingView()));
+	const steps = [{ ref: 'Actions for Salt in basket at jumbo', action: 'press', args: ['Put back on the list'] }];
+	const putBack = await agent.act({ steps });
+	expect(putBack.ok, putBack.error?.message).toBe(true);
+	expect(await screen.findByText('Put Salt back on the list')).toBeTruthy();
+	expect(bodyOf(fetch.mock.calls.at(1)!)).toEqual({ action: 'put-back', key: 'salt' });
+	expect(screen.queryByRole('region', { name: 'In basket at jumbo' })).toBeNull();
+	expect(kit.refreshSync).toHaveBeenCalled();
+});
+
 function showAgain() {
 	cleanup();
 	render(OverlayHost);

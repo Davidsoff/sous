@@ -12,6 +12,8 @@ import {
 	check,
 	clear,
 	moveToAisle,
+	orderArrived,
+	putBack,
 	removeChecked,
 	removeEntry,
 	removeLooseItem,
@@ -74,6 +76,8 @@ const SHOPPING_ACTIONS = [
 	'remove',
 	'remove-loose-item',
 	'check',
+	'order-arrived',
+	'put-back',
 	'move-to-aisle',
 	'clear',
 	'remove-checked'
@@ -109,6 +113,12 @@ export async function shoppingAction(store: RecipeStore, author: Author, body: B
 		case 'check': {
 			const key = itemKey(body);
 			return hasFlag(body, 'checked') ? check(store, author, key) : uncheck(store, author, key);
+		}
+		case 'order-arrived': {
+			return orderArrived(store, author, text(body, 'supermarket', { max: 100 }));
+		}
+		case 'put-back': {
+			return putBack(store, author, itemKey(body));
 		}
 		case 'move-to-aisle': {
 			return moveToAisle(store, author, itemKey(body), text(body, 'aisle', { max: 100 }));

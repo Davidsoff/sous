@@ -7,23 +7,54 @@ import type { BasketAmount } from './shopping-view';
 import type { Quantity } from './types';
 import { amountInBase, unitKey } from './units';
 
-// The amounts in basket: by normalized ingredient name, then by the id of the supermarket. Null is an item without an amount.
-export type InBasketLog = Map<string, Map<string, (Quantity | null)[]>>;
+// Null is an item without an amount.
+type Amounts = (Quantity | null)[];
 
-// Sous appends to the log. `+` adds an amount, and `-` ends each earlier `+` of the name at that supermarket.
+interface SupermarketAmounts {
+	inBasket: Amounts;
+	arrived: Amounts;
+}
+
+// By normalized ingredient name, then by the id of the supermarket.
+export type InBasketLog = Map<string, Map<string, SupermarketAmounts>>;
+
+interface LogLine {
+	sign: string;
+	supermarket: string;
+	key: string;
+	quantity: Quantity | null;
+}
+
+function logLine(line: string): LogLine | null {
+	const { sign, supermarket, item } = groupsOf(/^(?<sign>[+\-=])\s+(?<supermarket>\S+)\s+(?<item>\S.*)$/v.exec(line.trim()));
+	if (sign === undefined || supermarket === undefined || item === undefined) return null;
+	const { name, quantity } = splitNameQuantity(item);
+	return { sign, supermarket, key: normalizeName(name), quantity };
+}
+
+// Sous appends to the log. For the name at that supermarket, `+` adds an amount, `=` says that each earlier amount arrived,
+// and `-` ends each earlier line.
 export function parseInBasket(text: string): InBasketLog {
 	const log: InBasketLog = new Map();
 	for (const line of text.split(/\r?\n/v)) {
-		const { sign, supermarket, item } = groupsOf(/^(?<sign>[+\-])\s+(?<supermarket>\S+)\s+(?<item>\S.*)$/v.exec(line.trim()));
-		if (supermarket === undefined || item === undefined) continue;
-		const { name, quantity } = splitNameQuantity(item);
-		const key = normalizeName(name);
-		const amounts = log.get(key) ?? new Map<string, (Quantity | null)[]>();
-		log.set(key, amounts);
-		if (sign === '+') amounts.set(supermarket, [...(amounts.get(supermarket) ?? []), quantity]);
-		else amounts.delete(supermarket);
+		const read = logLine(line);
+		if (!read) continue;
+		const { sign, supermarket, key, quantity } = read;
+		const bySupermarket = log.get(key) ?? new Map<string, SupermarketAmounts>();
+		log.set(key, bySupermarket);
+		const { inBasket, arrived } = bySupermarket.get(supermarket) ?? { inBasket: [], arrived: [] };
+		if (sign === '+') bySupermarket.set(supermarket, { inBasket: [...inBasket, quantity], arrived });
+		else if (sign === '=') bySupermarket.set(supermarket, { inBasket: [], arrived: [...arrived, ...inBasket] });
+		else bySupermarket.delete(supermarket);
 	}
 	return log;
+}
+
+// Keeps the lines of the given normalized names.
+export function compactInBasket(text: string, names: Iterable<string>): string {
+	const keep = new Set(names);
+	const lines = text.split(/\r?\n/v).filter((line) => keep.has(logLine(line)?.key ?? ''));
+	return lines.map((line) => `${line}\n`).join('');
 }
 
 export function addedLine(supermarket: string, name: string, quantity: Quantity | null): string {
@@ -34,22 +65,26 @@ export function putBackLine(supermarket: string, name: string): string {
 	return `- ${supermarket} ${name.trim()}\n`;
 }
 
+export function arrivedLine(supermarket: string, name: string): string {
+	return `= ${supermarket} ${name}\n`;
+}
+
 export interface InBasket {
-	// The sum for each supermarket.
+	// The sum for each supermarket, without the amounts that arrived.
 	amounts: BasketAmount[];
-	// Each amount as the log has it.
-	quantities: (Quantity | null)[];
+	// Each amount as the log has it, in basket or arrived. Both are no longer left to buy.
+	quantities: Amounts;
 }
 
 export function inBasketUnder(log: InBasketLog, names: string[]): InBasket {
-	const bySupermarket = new Map<string, (Quantity | null)[]>();
+	const bySupermarket = new Map<string, Amounts>();
 	const entries = names.flatMap((name) => [...(log.get(name) ?? [])]);
-	for (const [supermarket, quantities] of entries) {
-		bySupermarket.set(supermarket, [...(bySupermarket.get(supermarket) ?? []), ...quantities]);
+	for (const [supermarket, { inBasket }] of entries) {
+		if (inBasket.length > 0) bySupermarket.set(supermarket, [...(bySupermarket.get(supermarket) ?? []), ...inBasket]);
 	}
 	return {
 		amounts: Array.from(bySupermarket, ([supermarket, quantities]) => ({ supermarket, quantities: addQuantities(quantities) })),
-		quantities: bySupermarket.values().toArray().flat()
+		quantities: entries.flatMap(([, { inBasket, arrived }]) => [...inBasket, ...arrived])
 	};
 }
 
@@ -63,7 +98,7 @@ const ROUNDING = 0.001;
 
 // Gives a function that takes amounts from `inBasket`. Each call gets what the calls before it left.
 // The high end of a range counts, because the pack count uses it too.
-export function basketCover(inBasket: (Quantity | null)[]): (needed: Quantity[]) => Covered {
+export function basketCover(inBasket: Amounts): (needed: Quantity[]) => Covered {
 	const texts = new Set<string>();
 	const stocks = new Map<string, { have: Quantity; left: Bounds; tolerance: number }>();
 	for (const quantity of inBasket) {

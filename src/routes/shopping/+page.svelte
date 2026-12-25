@@ -87,7 +87,7 @@
 	const doneText = $derived.by(() => {
 		if (counts.total > 0) return 'Everything is checked off.';
 		if (view.inBasket.length > 0) return 'Nothing is left to buy. The rest is in a basket.';
-		return view.atHome.length > 0 ? 'The pantry covers the whole list.' : 'Nothing to buy yet.';
+		return view.atHome.length > 0 ? 'Everything on the list is already at home.' : 'Nothing to buy yet.';
 	});
 	const fillOff = $derived(data.supermarkets.length > 0 ? fillProblem(online.current) : null);
 	const listed = $derived(view.entries.filter((entry) => entry.kind !== 'item'));
@@ -121,6 +121,14 @@
 		const isSent = await didSend({ action: 'check', key: item.key, checked }, `Couldn’t ${checked ? 'check off' : 'uncheck'} ${item.name}`);
 		if (overrides.get(item.key) === checked) overrides.delete(item.key);
 		if (!isSent) await client.run(refresh);
+	}
+
+	async function orderArrived(supermarket: string, name: string) {
+		await didSend({ action: 'order-arrived', supermarket }, `Couldn’t check off the order from ${name}`, `The order from ${name} arrived`);
+	}
+
+	async function putBack({ key, name }: View.ShoppingItem) {
+		await didSend({ action: 'put-back', key }, `Couldn’t put ${name} back on the list`, `Put ${name} back on the list`);
 	}
 
 	async function addItems(event: SubmitEvent) {
@@ -326,10 +334,13 @@
 				<p class="all-done">{doneText}</p>
 			{/each}
 			{#each baskets as { supermarket, items } (supermarket)}
+				{@const name = data.supermarketNames.get(supermarket) ?? supermarket}
 				<InBasketGroup
-					supermarket={data.supermarketNames.get(supermarket) ?? supermarket}
+					supermarket={name}
 					items={items.map((each) => ({ ...each, checked: isShownChecked(each.item, overrides) }))}
 					onCheckedChange={check}
+					onArrived={() => orderArrived(supermarket, name)}
+					onPutBack={putBack}
 				/>
 			{/each}
 			{#if atHome.length > 0}
