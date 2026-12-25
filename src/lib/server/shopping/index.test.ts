@@ -11,6 +11,7 @@ import {
 	check,
 	clear,
 	markInBasket,
+	recordInBasket,
 	moveToAisle,
 	orderArrived,
 	putBack,
@@ -1177,6 +1178,34 @@ describe('in basket', () => {
 		await markInBasket(store, alice, AH, [needs('gone', ['1'])]);
 		expect(store.syncStatus().pendingChanges).toBe(0);
 		expect(await store.readData(LOG)).toMatch(/\}\n\+ picnic zucchini\{2\}\n$/v);
+	});
+
+	it('records the amounts that the user saw, also if the need changed, but not for an item that is checked off or gone', async () => {
+		const files = {
+			'config/sous.toml': 'pantry_subtraction = "subtract"\n',
+			'Soup.cook': 'Boil @leek{2} @salt{1%g}.\n',
+			'config/pantry.conf': '[pantry]\nsalt = "1%kg"\n',
+			'.shopping-list': './Soup\nzucchini{2}\nmilk{1%l}\neggs\nbread\n',
+			'.shopping-checked': '+ bread\n',
+			[LOG]: '+ albert-heijn milk{1%l}\n'
+		};
+		const store = await bare(files);
+		await recordInBasket(store, alice, 'picnic', [
+			needs('leek', ['1'], ['3']),
+			needs('zucchini', ['5']),
+			needs('eggs'),
+			needs('milk', ['1%l']),
+			needs('salt', ['1%g']),
+			needs('bread'),
+			needs('gone', ['1'])
+		]);
+		expect(await store.readData(LOG)).toBe(
+			`${files[LOG]}+ picnic leek{4}\n+ picnic zucchini{5}\n+ picnic eggs\n+ picnic milk{1%l}\n+ picnic salt{1%g}\n`
+		);
+		await store.flush();
+		expect(git(store.root, 'log', '-1', '--format=%an|%s', '--name-only').trim()).toBe(`Alice|Mark items as in basket\n\n${LOG}`);
+		await recordInBasket(store, alice, 'picnic', [needs('gone', ['1'])]);
+		expect(store.syncStatus().pendingChanges).toBe(0);
 	});
 
 	it('ends the state at each supermarket with a check-off or an uncheck, and with Clear list', async () => {

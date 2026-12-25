@@ -1,5 +1,6 @@
 import type { ShoppingItem } from '../../cooklang/shopping-view';
-import { neededAmounts, type NeededAmounts, type ReviewedItem } from '../../cooklang/supermarket';
+import { neededAmounts, type DirectFill, type NeededAmounts, type ProductProblem, type ReviewedItem } from '../../cooklang/supermarket';
+import { errorMessage } from '../errors';
 import { InputError } from '../input';
 import { StoreError } from '../store';
 import type { ProductPacks } from './adapter';
@@ -29,4 +30,37 @@ export function productsToFill(reviewed: ReviewedItem[]): ProductPacks[] {
 	}
 	if (packs.size === 0) throw new InputError('Select at least one item');
 	return Array.from(packs, ([productId, packCount]) => ({ productId, packCount }));
+}
+
+interface DirectFillSteps {
+	add: (packs: ProductPacks) => Promise<string | null>;
+	// Runs after each product that is in the basket, so a crash loses the state of one product at most.
+	save: (packs: ProductPacks) => Promise<void>;
+}
+
+async function addAndSave(packs: ProductPacks, { add, save }: DirectFillSteps): Promise<string | null> {
+	const reason = await add(packs);
+	if (reason === null) await save(packs);
+	return reason;
+}
+
+async function fillOne(packs: ProductPacks, steps: DirectFillSteps): Promise<{ reason: string | null; mustStop: boolean }> {
+	try {
+		return { reason: await addAndSave(packs, steps), mustStop: false };
+	} catch (error) {
+		return { reason: errorMessage(error), mustStop: true };
+	}
+}
+
+// Sends each product one time only: after an error, the supermarket can have the product all the same.
+export async function fillDirectly(packs: ProductPacks[], steps: DirectFillSteps): Promise<DirectFill> {
+	const problems: ProductProblem[] = [];
+	let sentCount = 0;
+	for (const each of packs) {
+		const { reason, mustStop } = await fillOne(each, steps);
+		sentCount += 1;
+		if (reason !== null) problems.push({ productId: each.productId, reason });
+		if (mustStop) break;
+	}
+	return { addedCount: sentCount - problems.length, problems, notSentCount: packs.length - sentCount };
 }

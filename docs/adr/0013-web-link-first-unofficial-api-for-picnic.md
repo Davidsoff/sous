@@ -10,4 +10,5 @@ No supermarket has a public API for its basket. If a supermarket has a web link 
 ## Consequences
 
 - Sous cannot see if the products of a web link arrived. It asks the user.
+- If Picnic gives no answer, Sous does not know if the product is in the basket. It stops the fill, keeps the items left to buy and asks the user to check the basket at Picnic. A second request could order the product two times.
 - The links are undocumented, so a supermarket can stop them without notice.

@@ -158,3 +158,37 @@ it('says that Picnic refuses the session key for each error 401 of a search, and
 		expect((error as Error).stack).not.toContain(secret);
 	}
 });
+
+const cartWith = (...productIds: string[]) =>
+	Response.json({ items: productIds.map((id) => ({ type: 'ORDER_LINE', id: `line-${id}`, items: [{ type: 'ORDER_ARTICLE', id }] })) });
+
+it('adds the packs of a product with one request that has only the product id and the count', async () => {
+	const { client } = setup('KEY-1');
+	network.mockResolvedValueOnce(cartWith('s9', 's1'));
+	await client.addToBasket('s1', 3);
+	expect(sent()).toEqual([['/api/15/cart/add_product', 'KEY-1', DEVICE]]);
+	expect(network.mock.calls.at(0)?.[1]).toMatchObject({ method: 'POST', body: '{"product_id":"s1","count":3}' });
+});
+
+it('says for each failed add if Picnic refused the product or if the result is unknown, and sends no request again', async () => {
+	const secret = 'KEY-secret';
+	const picnicSays = (status: number) => Response.json({ error: { code: 'OTHER', message: secret } }, { status });
+	const cases = [
+		[picnicSays(400), 'product-refused'],
+		[picnicSays(499), 'product-refused'],
+		[picnicSays(401), 'session-refused'],
+		[picnicSays(429), 'blocked'],
+		[new Response(`<html>${secret}</html>`, { status: 403 }), 'blocked'],
+		[cartWith('s9'), 'not-in-basket'],
+		[picnicSays(500), 'add-unknown'],
+		[new Response(secret), 'add-unknown'],
+		[new DOMException(secret, 'TimeoutError'), 'add-unknown']
+	] as const;
+	for (const [result, reason] of cases) {
+		network.mockImplementationOnce(() => (result instanceof Response ? Promise.resolve(result) : Promise.reject(result)));
+		const error = await failure(setup(secret).client.addToBasket('s1', 1));
+		expect(error).toMatchObject({ name: 'PicnicError', reason });
+		expect((error as Error).stack).not.toContain(secret);
+	}
+	expect(network).toHaveBeenCalledTimes(cases.length);
+});

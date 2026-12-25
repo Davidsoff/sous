@@ -44,6 +44,7 @@ import {
 	SUPERMARKETS,
 	type BasketFill,
 	type BasketReview,
+	type DirectFill,
 	type NeededItem,
 	type ProductSearch,
 	type ReviewedItem
@@ -308,7 +309,7 @@ export async function supermarketAction(
 	author: Author,
 	supermarket: string,
 	body: Body
-): Promise<BasketReview | ProductSearch | BasketFill> {
+): Promise<BasketReview | ProductSearch | BasketFill | DirectFill> {
 	switch (oneOf(body, 'action', SUPERMARKET_ACTIONS)) {
 		case 'match': {
 			return matchProduct(store, sources, author, supermarket, itemKey(body), text(body, 'address', { max: 2000 }));
@@ -325,6 +326,8 @@ export async function supermarketAction(
 		case 'fill': {
 			return fillBasket(
 				store,
+				sources,
+				author,
 				supermarket,
 				itemsOf(body).map((item) => reviewedItem(item))
 			);

@@ -35,17 +35,23 @@ export interface ProductPacks {
 }
 
 // For a supermarket with a web link that puts products in the basket of the user.
-export interface WebLinks {
+interface WebLinks {
 	// The product of a pasted address, or null when it is not the address of a product.
 	productAt: (address: string) => Product | null;
 	exampleAddress: string;
 	linksFor: (packs: ProductPacks[]) => BasketLink[];
 }
 
+// For a supermarket where Sous puts the products in the basket itself.
+interface DirectBasket {
+	// Runs one fill at a time. The next fill starts when this one ends.
+	inTurn: <T>(sources: ProductSources, fill: () => Promise<T>) => Promise<T>;
+	// Null when the product is in the basket. Text when the supermarket refused only this product. Each error ends the fill.
+	add: (sources: ProductSources, packs: ProductPacks) => Promise<string | null>;
+}
+
 // All that the other files of this module know about one supermarket.
-export interface SupermarketAdapter {
+export type SupermarketAdapter = {
 	name: string;
 	openCatalog: OpenCatalog;
-	// Without it, Sous cannot fill a basket there yet.
-	webLinks?: WebLinks;
-}
+} & ({ webLinks: WebLinks; directBasket?: never } | { webLinks?: never; directBasket: DirectBasket });

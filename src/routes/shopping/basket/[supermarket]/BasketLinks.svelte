@@ -4,6 +4,7 @@
 	import BasketQuestion from '#lib/components/BasketQuestion.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import type { BasketReview } from '#lib/cooklang/supermarket.ts';
+	import { countProducts } from '#lib/ui/basket.ts';
 	import { nextPart, type OpenFill } from '#lib/ui/open-fill.ts';
 
 	interface Props {
@@ -29,10 +30,6 @@
 	function takeFocus(element: HTMLElement) {
 		element.focus();
 	}
-
-	function products(count: number): string {
-		return `${String(count)} ${count === 1 ? 'product' : 'products'}`;
-	}
 </script>
 
 <section aria-label="Links to your basket" tabindex="-1" {@attach takeFocus}>
@@ -42,7 +39,7 @@
 			<li>
 				<Button
 					data-variant={part === next ? 'solid' : undefined}
-					data-agent-confirm={`Puts ${products(productCount)} in the basket at ${supermarket.name}`}
+					data-agent-confirm={`Puts ${countProducts(productCount)} in the basket at ${supermarket.name}`}
 					onclick={() => {
 						onOpen(part);
 					}}
@@ -53,7 +50,7 @@
 						</a>
 					{/snippet}
 				</Button>
-				<span class="count">{products(productCount)}</span>
+				<span class="count">{countProducts(productCount)}</span>
 				{#if opened.includes(part)}
 					<span class="opened"><Icon name="check" />Opened</span>
 				{/if}
