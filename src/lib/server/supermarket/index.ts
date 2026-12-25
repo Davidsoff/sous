@@ -1,4 +1,5 @@
 import { parseHouseholdSettings } from '../../cooklang/household';
+import type { ShoppingItem } from '../../cooklang/shopping-view';
 import {
 	isSupermarketId,
 	SUPERMARKETS,
@@ -17,7 +18,7 @@ import { StoreError, type RecipeStore } from '../store';
 import type { WebLinks } from './adapter';
 import { ADAPTERS } from './adapters';
 import { productsToFill, requireSameList } from './fill';
-import { productFinder, saveMatch } from './matches';
+import { matchFinder, saveMatch, saveNeverHere } from './matches';
 import { itemsToBuy, reviewItems } from './review';
 
 export async function supermarketChoices(store: RecipeStore): Promise<SupermarketChoice[]> {
@@ -53,10 +54,16 @@ function requireWebLinks(id: SupermarketId): WebLinks {
 	return webLinks;
 }
 
+async function requireItemToBuy(store: RecipeStore, key: string): Promise<ShoppingItem> {
+	const item = itemsToBuy(await shoppingView(store)).find((each) => each.key === key);
+	if (!item) throw new StoreError('That item is no longer left to buy', 404);
+	return item;
+}
+
 export async function basketReview(store: RecipeStore, supermarket: string): Promise<BasketReview> {
 	const id = await requireOn(store, supermarket);
-	const productOf = await productFinder(store, id);
-	return { supermarket: { id, name: ADAPTERS[id].name }, items: reviewItems(await shoppingView(store), productOf) };
+	const matchOf = await matchFinder(store, id);
+	return { supermarket: { id, name: ADAPTERS[id].name }, items: reviewItems(await shoppingView(store), matchOf) };
 }
 
 // Saves the product of a pasted address as the product match of the shopping item. Gives the new review.
@@ -76,9 +83,23 @@ export async function matchProduct(
 			`This is not the address of a product at ${name}. Open the page of the product and copy its address, for example ${exampleAddress}.`
 		);
 	}
-	const item = itemsToBuy(await shoppingView(store)).find((each) => each.key === key);
-	if (!item) throw new StoreError('That item is no longer left to buy', 404);
+	const item = await requireItemToBuy(store, key);
 	await saveMatch(store, author, id, item.name, product, `Match ${item.name} with ${product.name} at ${name}`);
+	return basketReview(store, id);
+}
+
+// Marks the ingredient of a shopping item as never bought at this supermarket, or removes the mark. Gives the new review.
+export async function setNeverHere(
+	store: RecipeStore,
+	author: Author,
+	supermarket: string,
+	key: string,
+	isNeverHere: boolean
+): Promise<BasketReview> {
+	const id = await requireOn(store, supermarket);
+	const { name } = await requireItemToBuy(store, key);
+	const message = isNeverHere ? `Never buy ${name} at ${ADAPTERS[id].name}` : `Buy ${name} at ${ADAPTERS[id].name} again`;
+	await saveNeverHere(store, author, id, name, isNeverHere, message);
 	return basketReview(store, id);
 }
 

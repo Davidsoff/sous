@@ -313,6 +313,7 @@ describe('supermarket actions', () => {
 		expect(await act({ action: 'match', key: 'rice', address })).toMatchObject({
 			items: [{ key: 'rice', product: { id: '1', name: 'Rijst' } }]
 		});
+		expect(await act({ action: 'set-never-here', key: 'rice', neverHere: true })).toMatchObject({ items: [{ neverHere: true }] });
 
 		const item = { key: 'rice', quantities: ['1%kg'], optionalQuantities: [], productId: '1', packCount: 99 };
 		expect(await act({ action: 'fill', items: [item] })).toEqual({
@@ -323,7 +324,8 @@ describe('supermarket actions', () => {
 			[{ action: 'confirm', items: [] }, '"items" must list 1 to 2000 items'],
 			[{ action: 'confirm', items: [1] }, 'Each item must be a JSON object'],
 			[{ action: 'confirm', items: [{ ...needed, key: tooLong(1000) }] }, '"key" is longer than 1000 characters'],
-			[{ action: 'order' }, '"action" must be one of: match, fill, confirm'],
+			[{ action: 'order' }, '"action" must be one of: match, set-never-here, fill, confirm'],
+			[{ action: 'set-never-here', key: 'rice', neverHere: 1 }, '"neverHere" must be true or false'],
 			[{ action: 'match', key: 'rice', address: tooLong(2000) }, '"address" is longer than 2000 characters'],
 			[{ action: 'fill' }, '"items" must list 1 to 2000 items'],
 			[{ action: 'fill', items: [] }, '"items" must list 1 to 2000 items'],

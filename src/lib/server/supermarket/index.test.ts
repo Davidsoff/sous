@@ -4,7 +4,7 @@ import { seededStore } from '../services/test-store';
 import type { RecipeStore } from '../store';
 import { alice, failure, git } from '../test-helpers';
 import { neededAmounts, type BasketReview, type ReviewedItem } from '../../cooklang/supermarket';
-import { basketReview, confirmFill, fillBasket, matchProduct, setSupermarket, supermarketChoices } from '.';
+import { basketReview, confirmFill, fillBasket, matchProduct, setNeverHere, setSupermarket, supermarketChoices } from '.';
 import { albertHeijn as adapter } from './albert-heijn';
 
 const albertHeijn = { id: 'albert-heijn', name: 'Albert Heijn' };
@@ -190,6 +190,7 @@ describe('product match', () => {
 			status: 404,
 			message: 'That item is no longer left to buy'
 		});
+		expect(await failure(setNeverHere(store, alice, 'albert-heijn', 'bananas', true))).toMatchObject({ status: 404 });
 		expect(store.dataExists('config/product-matches.toml')).toBe(false);
 
 		const file = '[albert-heijn]\nmilk = 1\n';
@@ -205,6 +206,65 @@ describe('product match', () => {
 		expect(await broken.readData('config/product-matches.toml')).toBe(file);
 		const off = await setup();
 		expect(await failure(matchProduct(off, alice, 'albert-heijn', 'milk', address))).toMatchObject({ status: 409 });
+		expect(await failure(setNeverHere(off, alice, 'albert-heijn', 'milk', true))).toMatchObject({ status: 409 });
+	});
+});
+
+const states = ({ items }: BasketReview) => items.map((item) => [item.name, item.neverHere, item.product?.name]);
+
+describe('never here', () => {
+	const FILE = 'config/product-matches.toml';
+
+	it('marks an ingredient under its common name, and gives the earlier match back without the mark', async () => {
+		const before =
+			'[albert-heijn.melk]\nid = "2"\nname = "Melk"\n\n[picnic.milk]\nid = "s1"\nname = "Verse melk"\n\n[picnic.eggs]\nnever_here = true\n';
+		const store = await setup({
+			'config/sous.toml': ON,
+			'.shopping-list': 'melk{1%l}\neggs{6}\n',
+			'config/aisle.conf': '[dairy]\nmilk|melk\neggs\n',
+			[FILE]: before
+		});
+		const unmarked = [
+			['eggs', false, undefined],
+			['milk', false, 'Melk']
+		];
+		expect(states(await basketReview(store, 'albert-heijn'))).toEqual(unmarked);
+		await setNeverHere(store, alice, 'albert-heijn', 'milk', true);
+		// A marked item needs no decision, so it does not go first.
+		const marked = await setNeverHere(store, alice, 'albert-heijn', 'eggs', true);
+		expect(states(marked)).toEqual([
+			['milk', true, 'Melk'],
+			['eggs', true, undefined]
+		]);
+		expect(await basketReview(store, 'albert-heijn')).toEqual(marked);
+		expect(await store.readData(FILE)).toContain('\n[albert-heijn.milk]\nnever_here = true\n');
+
+		await store.flush();
+		expect(git(store.root, 'log', '-1', '--format=%an|%s').trim()).toBe(
+			'Alice|Never buy milk at Albert Heijn; Never buy eggs at Albert Heijn'
+		);
+
+		expect(states(await setNeverHere(store, alice, 'albert-heijn', 'eggs', false))).toEqual([
+			['eggs', false, undefined],
+			['milk', true, 'Melk']
+		]);
+		expect(states(await setNeverHere(store, alice, 'albert-heijn', 'milk', false))).toEqual(unmarked);
+		expect(await store.readData(FILE)).toBe(before);
+		await store.flush();
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Buy eggs at Albert Heijn again; Buy milk at Albert Heijn again');
+	});
+
+	it('keeps a mark under a synonym when the user chooses a product, until the user removes it', async () => {
+		const store = await setup({
+			'config/sous.toml': ON,
+			'.shopping-list': 'milk{1%l}\n',
+			'config/aisle.conf': '[dairy]\nmilk|melk\n',
+			[FILE]: '[albert-heijn.melk]\nnever_here = true\n'
+		});
+		const address = 'https://www.ah.nl/producten/product/wi1/melk';
+		expect(states(await matchProduct(store, alice, 'albert-heijn', 'milk', address))).toEqual([['milk', true, 'Melk']]);
+		expect(states(await setNeverHere(store, alice, 'albert-heijn', 'milk', false))).toEqual([['milk', false, 'Melk']]);
+		expect(await store.readData(FILE)).toBe('[albert-heijn.milk]\nid = "1"\nname = "Melk"\n');
 	});
 });
 

@@ -18,7 +18,7 @@ import {
 	setQuantity,
 	uncheck
 } from '../shopping';
-import { confirmFill, fillBasket, matchProduct, setSupermarket } from '../supermarket';
+import { confirmFill, fillBasket, matchProduct, setNeverHere, setSupermarket } from '../supermarket';
 import { MAX_SERVINGS } from '../../cooklang/dinner';
 import { PANTRY_SUBTRACTION_MODES } from '../../cooklang/household';
 import { mealLabelProblem } from '../../cooklang/menu';
@@ -230,7 +230,7 @@ export async function settingsAction(store: RecipeStore, author: Author, body: B
 	}
 }
 
-const SUPERMARKET_ACTIONS = ['match', 'fill', 'confirm'] as const;
+const SUPERMARKET_ACTIONS = ['match', 'set-never-here', 'fill', 'confirm'] as const;
 
 function itemsOf({ items }: Body): Body[] {
 	if (!Array.isArray(items) || items.length === 0 || items.length > 2000) throw new InputError('"items" must list 1 to 2000 items');
@@ -260,6 +260,9 @@ export async function supermarketAction(
 	switch (oneOf(body, 'action', SUPERMARKET_ACTIONS)) {
 		case 'match': {
 			return matchProduct(store, author, supermarket, itemKey(body), text(body, 'address', { max: 2000 }));
+		}
+		case 'set-never-here': {
+			return setNeverHere(store, author, supermarket, itemKey(body), hasFlag(body, 'neverHere'));
 		}
 		case 'fill': {
 			return fillBasket(

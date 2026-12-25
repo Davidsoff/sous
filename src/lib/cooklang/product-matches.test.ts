@@ -33,14 +33,19 @@ describe('product matches', () => {
 	});
 
 	it('refuses a file that is not TOML or has a wrong match, and names the match', () => {
-		const wrong = 'the product match of "milk" at "albert-heijn" must have an "id" and a "name" as text, and a "pack_size" as text or none';
+		const wrong =
+			/^the product match of "milk" at "albert-heijn" must have an "id" and a "name" as text, .* can be without "id" and "name"$/v;
 		for (const [file, message] of [
 			['[albert-heijn', /./v],
 			['albert-heijn = 1\n', '"albert-heijn" must be a table of product matches'],
 			['[albert-heijn]\nmilk = "441199"\n', wrong],
 			['[albert-heijn.milk]\nid = 441199\nname = "Milk"\n', wrong],
 			['[albert-heijn.milk]\nid = "441199"\n', wrong],
-			['[albert-heijn.milk]\nid = "441199"\nname = "Milk"\npack_size = 1\n', wrong]
+			['[albert-heijn.milk]\nid = "441199"\nname = "Milk"\npack_size = 1\n', wrong],
+			['[albert-heijn.milk]\nid = "441199"\nname = "Milk"\nnever_here = "yes"\n', wrong],
+			['[albert-heijn.milk]\nnever_here = false\n', wrong],
+			['[albert-heijn.milk]\nnever_here = true\nid = "441199"\n', wrong],
+			['[albert-heijn.milk]\nnever_here = true\nname = "Milk"\n', wrong]
 		] as const) {
 			expect(() => parseProductMatches(file, 'albert-heijn'), file).toThrow(message);
 		}

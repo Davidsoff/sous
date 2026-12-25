@@ -34,5 +34,5 @@ export function shoppingUse(date: string | null, extra: Partial<ShoppingUse> = {
 }
 
 export function reviewItem(name: string, extra: Partial<ReviewItem> = {}): ReviewItem {
-	return { ...shoppingItem(name), product: null, ...extra };
+	return { ...shoppingItem(name), product: null, neverHere: false, ...extra };
 }
