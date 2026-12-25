@@ -28,4 +28,4 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 # Not npx: npx passes the arguments through a shell, which expands the bracket globs.
-node_modules/.bin/stryker run --mutate "$mutate" --force --incrementalFile "$work/stryker-incremental.json"
+bash scripts/lock.sh node_modules/.bin/stryker run --mutate "$mutate" --force --incrementalFile "$work/stryker-incremental.json"

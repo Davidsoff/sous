@@ -10,14 +10,18 @@ npx vitest run                   # all tests: project "server" (node, *.test.ts)
 npx vitest run --project client  # only component and agent tests
 npx vitest run src/lib/ui        # one folder
 npm run build                    # adapter-node build into build/
-npx stryker run                  # mutation testing; break threshold 80%, CI fails below it
+npm run test:mutation            # mutation testing; break threshold 80%, CI fails below it
 npm run test:mutation:files -- <file>...  # Stryker on the named files only; reports/stryker-incremental.json stays the same
 npm run report:redundancy        # the redundant tests, in reports/redundancy/report.txt; about 2 hours (Stryker with every killer)
-npm run verify                   # every check below, then the tests with coverage, then the build
+npm run verify                   # every check below, 3 at a time, then the tests with coverage, then the build; about 3 minutes
 npm run tools:install            # install the pinned Python and binary lint tools into .tools/
 ```
 
-Run `npm run verify` before handoff. It stops at the first failing step. To run one check, use its script:
+Run `npm run verify` before handoff. It runs every step, also after a failure. It shows the output of each step that failed, and its last line names them. Each `lint:*` script in `package.json` is a step.
+
+The tests and the build of `npm run verify`, `npm run test:mutation`, `npm run test:mutation:files` and `npm run report:redundancy` hold one lock for the whole machine (`scripts/lock.sh`). Thus they wait for each other, also from different worktrees. Start Stryker with these scripts, not with `npx stryker`.
+
+To run one check, use its script:
 
 | Script                        | Check                                                                                                                           |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |

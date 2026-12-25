@@ -27,6 +27,6 @@ You merge the branch `{branch}` of the ticket `{ticket}` into the integration br
 
 4. The implementer notes name the commit on which `{checks}` passed. Run `git diff --quiet <that commit> HEAD -- . ':!.beads'`.
    - Exit code 0: the merged files are the files that passed. Record that commit as the result of the checks, and go to step 5.
-   - Exit code 1, or no commit in the notes: run `{checks}` in the main checkout. Each check must pass. If a check fails because of the merge, fix it in a new commit with the same trailer lines. If only a test in `{flaky}` fails, run its file alone and record the result.
+   - Exit code 1, or no commit in the notes: run `{checks}` in the main checkout. Each check must pass. The last line of `npm run verify` names each step that failed. If a check fails because of the merge, fix it in a new commit with the same trailer lines. If only a test in `{flaky}` fails, run its file alone and record the result.
 5. Leave the push, the worktrees and the branches to the coordinator.
 6. Report in 8 lines or fewer: the merge commit, each conflict and its resolution, the result of step 4 and the result of the spec check. Append the same lines to `{notes}/{ticket}.md`.

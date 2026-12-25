@@ -71,7 +71,9 @@ RIFX
 WEBPVP
 # Project vocabulary
 evictable
+execvp
 extensionless
+fcntl
 unbracket
 unpushed
 Unplan
