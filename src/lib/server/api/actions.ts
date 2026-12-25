@@ -24,6 +24,7 @@ import {
 	disconnectPicnic,
 	fillBasket,
 	matchProduct,
+	setNeverHere,
 	setSupermarket,
 	type PicnicConnection
 } from '../supermarket';
@@ -255,7 +256,7 @@ export async function settingsAction(store: RecipeStore, picnic: PicnicConnectio
 	}
 }
 
-const SUPERMARKET_ACTIONS = ['match', 'fill'] as const;
+const SUPERMARKET_ACTIONS = ['match', 'set-never-here', 'fill'] as const;
 
 function reviewedItem(value: unknown): ReviewedItem {
 	const item = asObject(value, 'Each item');
@@ -279,6 +280,9 @@ export async function supermarketAction(
 	switch (oneOf(body, 'action', SUPERMARKET_ACTIONS)) {
 		case 'match': {
 			return matchProduct(store, author, supermarket, itemKey(body), text(body, 'address', { max: 2000 }));
+		}
+		case 'set-never-here': {
+			return setNeverHere(store, author, supermarket, itemKey(body), hasFlag(body, 'neverHere'));
 		}
 		case 'fill': {
 			const { items } = body;
