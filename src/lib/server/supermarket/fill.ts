@@ -17,10 +17,15 @@ export function requireSameList(reviewed: ReviewedItem[], toBuy: ShoppingItem[])
 	throw new StoreError('The shopping list changed after this review. Check the items again.', 409);
 }
 
+// The items with the same product share its pack count, so it goes into the basket one time.
 export function productsToFill(reviewed: ReviewedItem[]): ProductPacks[] {
 	const packs = new Map<string, number>();
 	for (const { productId, packCount } of reviewed) {
-		if (productId !== null) packs.set(productId, (packs.get(productId) ?? 0) + packCount);
+		if (productId === null) continue;
+		if ((packs.get(productId) ?? packCount) !== packCount) {
+			throw new InputError('Items with the same product must have the same "packCount"');
+		}
+		packs.set(productId, packCount);
 	}
 	if (packs.size === 0) throw new InputError('Select at least one item');
 	return Array.from(packs, ([productId, packCount]) => ({ productId, packCount }));

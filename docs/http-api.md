@@ -30,11 +30,11 @@ All routes use JSON. An error response is `{ message }` with the correct HTTP st
 | `key`                              | `ReviewItem.key`                                                                                                           |
 | `quantities`, `optionalQuantities` | The amounts of the review as Cooklang text, for example `["200%g"]` (`neededAmounts` in `src/lib/cooklang/supermarket.ts`) |
 | `productId`                        | The id of the product, or `null` for a deselected item                                                                     |
-| `packCount`                        | A whole number from 1 to 99                                                                                                |
+| `packCount`                        | A whole number from 1 to 99. Items with the same product share one pack count, so each of them has the same number         |
 
-If the items or their amounts are not the same as on the current shopping list, the answer is 409. The user then does the review again. If each `productId` is `null`, the answer is 400.
+If the items or their amounts are not the same as on the current shopping list, the answer is 409. The user then does the review again. If each `productId` is `null`, or if items with the same product have different pack counts, the answer is 400.
 
-`BasketFill.links` has the links that the user opens, in their order. Each link has a `url` and a `productCount` of at most 25 at Albert Heijn. Two items with the same product make one entry, with the sum of their pack counts. Sous sends nothing to Albert Heijn itself.
+`BasketFill.links` has the links that the user opens, in their order. Each link has a `url` and a `productCount` of at most 25 at Albert Heijn. Items with the same product make one entry, with the pack count that they share. Sous sends nothing to Albert Heijn itself.
 
 ## The uses of a shopping item
 

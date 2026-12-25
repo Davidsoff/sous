@@ -56,6 +56,7 @@ export function neededAmounts(item: Pick<ShoppingItem, 'quantities' | 'optionalQ
 export interface ReviewedItem extends NeededAmounts {
 	key: string;
 	productId: string | null;
+	// Items with the same product share one count.
 	packCount: number;
 }
 

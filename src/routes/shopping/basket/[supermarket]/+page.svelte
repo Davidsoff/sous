@@ -8,7 +8,7 @@
 	import type { BasketFill, BasketReview, ReviewItem as Item } from '#lib/cooklang/supermarket.ts';
 	import { api, ApiError } from '#lib/ui/api.ts';
 	import { showFailure } from '#lib/ui/background.ts';
-	import { packCountOf, reviewedItems, reviewProblem } from '#lib/ui/basket.ts';
+	import { packsByItem, reviewedItems, reviewProblem } from '#lib/ui/basket.ts';
 	import { refresh, refreshSync } from '#lib/ui/kit.ts';
 	import { createOnline } from '#lib/ui/online.svelte.ts';
 	import type { PageProps } from './$types';
@@ -24,6 +24,7 @@
 	const { items, supermarket } = $derived(review);
 	const deselected = new SvelteSet<string>();
 	const packCounts = new SvelteMap<string, number>();
+	const packs = $derived(packsByItem(items, deselected, packCounts));
 	let fill = $state.raw<BasketFill | null>(null);
 	let choosing = $state.raw<Item | null>(null);
 	let isChooseOpen = $state(false);
@@ -50,14 +51,12 @@
 	// No toast on failure: ProductDialog shows the error.
 	async function chooseProduct(key: string, address: string) {
 		review = await send<BasketReview>({ action: 'match', key, address });
-		// The count was for the packs of the old product.
-		packCounts.delete(key);
 		await refreshSync();
 	}
 
 	async function fillBasket() {
 		try {
-			fill = await send<BasketFill>({ action: 'fill', items: reviewedItems(items, deselected, packCounts) });
+			fill = await send<BasketFill>({ action: 'fill', items: reviewedItems(items, packs) });
 		} catch (error) {
 			showFailure('Couldn’t fill the basket', error);
 			// The list changed, so show the new amounts.
@@ -96,12 +95,12 @@
 			<ReviewItem
 				{item}
 				selected={!deselected.has(item.key)}
-				packCount={packCountOf(item, packCounts)}
+				packs={packs.get(item.key)}
 				onToggle={() => {
 					toggle(item.key);
 				}}
-				onPackCount={(count: number) => {
-					packCounts.set(item.key, count);
+				onPackCount={(packsId: string, count: number) => {
+					packCounts.set(packsId, count);
 				}}
 				onChoose={() => {
 					startChoose(item);

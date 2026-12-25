@@ -129,7 +129,7 @@ The **product** that the **household** confirmed for one ingredient at one **sup
 _Avoid_: Mapping, link, preference
 
 **Pack count**:
-The number of packs of a **product** that Sous puts in the **basket** for one **shopping item**.
+The number of packs of a **product** that Sous puts in the **basket**. **Shopping items** with the same **product** share one pack count.
 _Avoid_: Quantity (that is the amount of the ingredient), number
 
 **Basket**:

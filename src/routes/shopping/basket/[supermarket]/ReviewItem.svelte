@@ -3,19 +3,21 @@
 	import { Checkbox, CheckboxIndicator } from '@ui-sdk/svelte/checkbox';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import type { ReviewItem } from '#lib/cooklang/supermarket.ts';
+	import type { ProductPacks } from '#lib/ui/basket.ts';
 	import { itemNotes } from '#lib/ui/shopping.ts';
 	import PackCountInput from './PackCountInput.svelte';
 
 	interface Props {
 		item: ReviewItem;
 		selected: boolean;
-		packCount: number;
+		// Undefined for an item without a product and for a deselected item.
+		packs: ProductPacks | undefined;
 		onToggle: () => void;
-		onPackCount: (count: number) => void;
+		onPackCount: (packsId: string, count: number) => void;
 		onChoose: () => void;
 	}
 
-	let { item, selected, packCount, onToggle, onPackCount, onChoose }: Props = $props();
+	let { item, selected, packs, onToggle, onPackCount, onChoose }: Props = $props();
 
 	const notes = $derived(itemNotes(item));
 </script>
@@ -40,7 +42,9 @@
 					<span class="pack-size">{item.product.packSize}</span>
 				{/if}
 			</p>
-			<PackCountInput label={`Packs for ${item.name}`} {packCount} onChange={onPackCount} />
+		{/if}
+		{#if packs}
+			<PackCountInput item={item.name} {packs} onChange={onPackCount} />
 		{/if}
 		<!-- One button for both texts, so that it keeps the focus after the user chose a product. -->
 		<Button data-size="sm" data-choose-key={item.key} onclick={onChoose}>
