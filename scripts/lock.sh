@@ -24,7 +24,21 @@ import fcntl, os, signal, sys
 signal.signal(signal.SIGINT, signal.SIG_DFL)
 signal.signal(signal.SIGPIPE, signal.SIG_DFL)
 path, *command = sys.argv[1:]
-lock = os.open(path, os.O_RDONLY | os.O_CREAT, 0o666)
+# Another user of the machine must be able to open the file: the umask must not change its mode, and Linux can refuse O_CREAT
+# for an existing file of another user in /tmp (fs.protected_regular).
+def open_lock():
+	try:
+		return os.open(path, os.O_RDONLY)
+	except FileNotFoundError:
+		pass
+	umask = os.umask(0)
+	try:
+		return os.open(path, os.O_RDONLY | os.O_CREAT | os.O_EXCL, 0o666)
+	except FileExistsError:
+		return os.open(path, os.O_RDONLY)
+	finally:
+		os.umask(umask)
+lock = open_lock()
 try:
 	fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
 except BlockingIOError:

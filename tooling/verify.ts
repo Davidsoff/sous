@@ -49,7 +49,6 @@ export async function verify(scripts: Record<string, string>, execute: Execute, 
 	await runNext([{ name: 'sync', command: 'svelte-kit sync' }].values());
 	const lightSteps = light.values();
 	await Promise.all(Array.from({ length: parallelSteps }, async () => runNext(lightSteps)));
-	print('The tests and the build wait for the lock of this machine (scripts/lock.sh).');
 	await runNext(heavy.values());
 
 	const count = 1 + light.length + heavy.length;
