@@ -104,8 +104,8 @@ describe('connect Picnic', () => {
 	it('sends nothing to Picnic while Picnic is off', async () => {
 		const { picnic, requests } = await setup();
 		const off = await storeWith({});
-		for (const attempt of [connectPicnic(off, picnic, EMAIL, PASSWORD), confirmPicnicCode(off, picnic, CODE)])
-			expect(await failure(attempt)).toMatchObject({ status: 409, message: 'Picnic is off. Turn it on in Settings.' });
+		for (const attempt of [() => connectPicnic(off, picnic, EMAIL, PASSWORD), () => confirmPicnicCode(off, picnic, CODE)])
+			expect(await failure(attempt())).toMatchObject({ status: 409, message: 'Picnic is off. Turn it on in Settings.' });
 		expect(requests).toEqual([]);
 	});
 });
