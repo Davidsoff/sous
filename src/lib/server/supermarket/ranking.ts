@@ -56,9 +56,18 @@ function nameOf(product: Product): ProductName {
 	return name;
 }
 
+interface Rank {
+	product: Product;
+	// Each number is better when it is lower.
+	notOrganic: number;
+	extraWords: number;
+	notLast: number;
+	notComparable: number;
+}
+
 // The first number that differs decides.
-function compareOrder(a: number[], b: number[]): number {
-	return a.map((value, index) => value - (b[index] ?? 0)).find(Boolean) ?? 0;
+function compareRanks(a: Rank, b: Rank): number {
+	return a.notOrganic - b.notOrganic || a.extraWords - b.extraWords || a.notLast - b.notLast || a.notComparable - b.notComparable;
 }
 
 const ORGANIC = new Set(['bio', 'biologisch', 'biologische']);
@@ -76,15 +85,19 @@ export function rankProducts(products: Iterable<Product>, { words, item, isOrgan
 	const wanted = formsOf(words);
 	const ingredientEnd = wanted.at(-1);
 	if (!ingredientEnd) return [];
-	const ranked: { product: Product; order: number[] }[] = [];
+	const ranked: Rank[] = [];
 	for (const product of products) {
 		const name = nameOf(product);
 		if (wanted.some((word) => word.isDisjointFrom(name.forms))) continue;
+		const lastWord = name.words.slice(-1);
 		const isOrganic = wordsOf(product.name).some((word) => ORGANIC.has(word));
-		const extraWords = name.words.filter((word) => !hasWord(wanted, word)).length;
-		const isLast = hasWord(name.words.slice(-1), ingredientEnd);
-		const isComparable = calculatePackCount(product.packSize, [item]) !== null;
-		ranked.push({ product, order: [Number(isOrganicFirst && !isOrganic), extraWords, Number(!isLast), Number(!isComparable)] });
+		ranked.push({
+			product,
+			notOrganic: Number(isOrganicFirst && !isOrganic),
+			extraWords: name.words.filter((word) => !hasWord(wanted, word)).length,
+			notLast: Number(!hasWord(lastWord, ingredientEnd)),
+			notComparable: Number(calculatePackCount(product.packSize, [item]) === null)
+		});
 	}
-	return ranked.toSorted((a, b) => compareOrder(a.order, b.order)).map(({ product }) => product);
+	return ranked.toSorted((a, b) => compareRanks(a, b)).map(({ product }) => product);
 }
