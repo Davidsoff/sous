@@ -5,21 +5,23 @@
 	import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/svelte/menu';
 	import Icon from '#lib/components/Icon.svelte';
 	import type { ReviewItem } from '#lib/cooklang/supermarket.ts';
+	import type { ProductPacks } from '#lib/ui/basket.ts';
 	import { itemNotes } from '#lib/ui/shopping.ts';
 	import PackCountInput from './PackCountInput.svelte';
 
 	interface Props {
 		item: ReviewItem;
 		selected: boolean;
-		packCount: number;
+		// Undefined for an item without a product and for a deselected item.
+		packs: ProductPacks | undefined;
 		supermarket: string;
 		onToggle: () => void;
-		onPackCount: (count: number) => void;
+		onPackCount: (packsId: string, count: number) => void;
 		onChoose: () => void;
 		onNeverHere: () => void;
 	}
 
-	let { item, selected, packCount, supermarket, onToggle, onPackCount, onChoose, onNeverHere }: Props = $props();
+	let { item, selected, packs, supermarket, onToggle, onPackCount, onChoose, onNeverHere }: Props = $props();
 
 	const mark = $derived(`Never at ${supermarket}`);
 	const notes = $derived([...(item.neverHere ? [mark] : []), ...itemNotes(item)]);
@@ -47,7 +49,9 @@
 						<span class="pack-size">{item.product.packSize}</span>
 					{/if}
 				</p>
-				<PackCountInput label={`Packs for ${item.name}`} {packCount} onChange={onPackCount} />
+			{/if}
+			{#if packs}
+				<PackCountInput item={item.name} {packs} onChange={onPackCount} />
 			{/if}
 			<!-- One button for both texts, so that it keeps the focus after the user chose a product. -->
 			<Button data-size="sm" data-choose-key={item.key} onclick={onChoose}>

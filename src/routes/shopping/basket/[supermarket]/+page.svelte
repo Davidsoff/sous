@@ -9,7 +9,7 @@
 	import type { BasketFill, BasketReview, ReviewItem as Item } from '#lib/cooklang/supermarket.ts';
 	import { api, ApiError } from '#lib/ui/api.ts';
 	import { showFailure } from '#lib/ui/background.ts';
-	import { packCountOf, reviewedItems, reviewProblem } from '#lib/ui/basket.ts';
+	import { packsByItem, reviewedItems, reviewProblem } from '#lib/ui/basket.ts';
 	import { refresh, refreshSync } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
 	import { createOnline } from '#lib/ui/online.svelte.ts';
@@ -37,7 +37,7 @@
 	const id = $props.id();
 
 	const selected = $derived(items.filter((item) => isSelected(item)));
-	const deselected = $derived(new Set(items.filter((item) => !isSelected(item)).map((item) => item.key)));
+	const packs = $derived(packsByItem(selected, packCounts));
 	const description = $derived(
 		!fill && items.length > 0 ? `${String(selected.length)} of ${String(items.length)} items selected` : undefined
 	);
@@ -64,8 +64,6 @@
 	// No toast on failure: ProductDialog shows the error.
 	async function chooseProduct(key: string, address: string) {
 		review = await send<BasketReview>({ action: 'match', key, address });
-		// The count was for the packs of the old product.
-		packCounts.delete(key);
 		await refreshSync();
 	}
 
@@ -87,7 +85,7 @@
 
 	async function fillBasket() {
 		try {
-			const reviewed = reviewedItems(items, deselected, packCounts);
+			const reviewed = reviewedItems(items, packs);
 			const { links } = await send<BasketFill>({ action: 'fill', items: reviewed });
 			fill = openFill(links, reviewed);
 		} catch (error) {
@@ -150,13 +148,13 @@
 			<ReviewItem
 				{item}
 				selected={isSelected(item)}
-				packCount={packCountOf(item, packCounts)}
+				packs={packs.get(item.key)}
 				supermarket={supermarket.name}
 				onToggle={() => {
 					toggle(item);
 				}}
-				onPackCount={(count: number) => {
-					packCounts.set(item.key, count);
+				onPackCount={(packsId: string, count: number) => {
+					packCounts.set(packsId, count);
 				}}
 				onChoose={() => {
 					startChoose(item);
