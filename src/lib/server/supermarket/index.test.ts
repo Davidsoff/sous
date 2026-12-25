@@ -259,7 +259,7 @@ describe('proposals', () => {
 	it('proposes a product and the next best three for a new item, each with its pack size and its price', async () => {
 		const store = await setup({ 'config/sous.toml': ON, '.shopping-list': 'halfvolle melk{1%l}\nspekjes{}\n' });
 		const review = await basketReview(store, withProducts(), 'albert-heijn');
-		expect(review.proposalProblem).toBeNull();
+		expect(review).toMatchObject({ proposalProblem: null, blockedUntil: null, takesAddress: true, canFill: true });
 		expect(review.items).toMatchObject([
 			{
 				name: 'halfvolle melk',
@@ -306,6 +306,7 @@ describe('proposals', () => {
 		expect(await foundIn("pinda's{}", 'Pinda')).toEqual(['Pinda, ']);
 		expect(await foundIn('prei{}', 'Pre', 'Prei')).toEqual(['Prei, ']);
 		expect(await foundIn('eierenkoek{}', 'Eierkoek', 'Eieren')).toEqual([]);
+		expect(await foundIn('ei{}', 'Ei', 'Ei', 'Ei', 'Ei', 'Ei')).toHaveLength(4);
 	});
 
 	it('proposes nothing for an ingredient that the household never buys here', async () => {

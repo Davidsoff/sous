@@ -316,7 +316,7 @@ describe('proposals', () => {
 					'[albert-heijn.melk]\nid = "7"\nname = "AH melk"\npack_size = "1 l"\n\n[picnic.milk]\nid = "s9"\nname = "Oude melk"\npack_size = "2 liter"\n'
 			}
 		});
-		products.push(MILK);
+		products.push({ ...MILK, id: 's0' }, MILK);
 		await signIn();
 		expect(proposalsIn(await review())).toEqual([
 			['melk', null, null],
