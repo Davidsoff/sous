@@ -60,6 +60,7 @@ PATHSPECS
 precached
 pushurl
 TSES
+atrule
 unstub
 venv
 # Image file signatures (magic bytes)

@@ -19,24 +19,25 @@ npm run tools:install            # install the pinned Python and binary lint too
 
 Run `npm run verify` before handoff. It stops at the first failing step. To run one check, use its script:
 
-| Script                      | Check                                                                                                                           |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run format:check`      | Prettier                                                                                                                        |
-| `npm run lint`              | ESLint with `--max-warnings 0`                                                                                                  |
-| `npm run lint:deps`         | dependency-cruiser layer rules (see "Conventions & Patterns")                                                                   |
-| `npm run lint:unused`       | knip: unused files, exports and dependencies                                                                                    |
-| `npm run lint:md`           | markdownlint                                                                                                                    |
-| `npm run lint:spell`        | cspell                                                                                                                          |
-| `npm run lint:secrets`      | secretlint                                                                                                                      |
-| `npm run lint:editorconfig` | editorconfig-checker (needs `npm run tools:install`)                                                                            |
-| `npm run lint:css`          | stylelint                                                                                                                       |
-| `npm run lint:html`         | html-validate on `src/app.html`                                                                                                 |
-| `npm run lint:manifest`     | the web app manifest                                                                                                            |
-| `npm run lint:lockfile`     | lockfile-lint                                                                                                                   |
-| `npm run lint:licenses`     | the licenses of the dependencies                                                                                                |
-| `npm run lint:infra`        | hadolint, checkov, kubeconform, kube-linter, actionlint, zizmor, yamllint, shellcheck and shfmt (needs `npm run tools:install`) |
-| `npm run lint:skills`       | the skill names in `.prettierignore`, `.editorconfig-checker.json` and `lefthook.yml` agree with `skills-lock.json`             |
-| `npm run check:strict`      | svelte-check and the service-worker `tsc` with the stricter compiler options in `tsconfig.strict.json`                          |
+| Script                        | Check                                                                                                                           |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run format:check`        | Prettier                                                                                                                        |
+| `npm run lint`                | ESLint with `--max-warnings 0`                                                                                                  |
+| `npm run lint:deps`           | dependency-cruiser layer rules (see "Conventions & Patterns")                                                                   |
+| `npm run lint:unused`         | knip: unused files, exports and dependencies                                                                                    |
+| `npm run lint:md`             | markdownlint                                                                                                                    |
+| `npm run lint:spell`          | cspell                                                                                                                          |
+| `npm run lint:secrets`        | secretlint                                                                                                                      |
+| `npm run lint:editorconfig`   | editorconfig-checker (needs `npm run tools:install`)                                                                            |
+| `npm run lint:css`            | stylelint                                                                                                                       |
+| `npm run lint:global-classes` | no two Svelte files share a class that one of them styles with an unscoped `:global()`                                          |
+| `npm run lint:html`           | html-validate on `src/app.html`                                                                                                 |
+| `npm run lint:manifest`       | the web app manifest                                                                                                            |
+| `npm run lint:lockfile`       | lockfile-lint                                                                                                                   |
+| `npm run lint:licenses`       | the licenses of the dependencies                                                                                                |
+| `npm run lint:infra`          | hadolint, checkov, kubeconform, kube-linter, actionlint, zizmor, yamllint, shellcheck and shfmt (needs `npm run tools:install`) |
+| `npm run lint:skills`         | the skill names in `.prettierignore`, `.editorconfig-checker.json` and `lefthook.yml` agree with `skills-lock.json`             |
+| `npm run check:strict`        | svelte-check and the service-worker `tsc` with the stricter compiler options in `tsconfig.strict.json`                          |
 
 `npm run tools:install` installs the Python lint tools and the prebuilt binary lint tools into `.tools/`. It checks each download against a pinned SHA-256. It needs Python 3.11 or later, Linux or macOS on amd64 or arm64, and network access to PyPI and github.com. Lefthook runs a pre-commit hook (`lefthook.yml`) on the staged files. `npm run prepare` installs the hook. Run `npm run verify` as well.
 
@@ -112,7 +113,7 @@ CI runs the `lint`, `image`, `test` and `mutation` jobs (`.github/workflows/ci.y
 
 - Before you use ui-sdk: follow the ui-sdk skill (`.agents/skills/ui-sdk`) and read `node_modules/@ui-sdk/svelte/docs/llms.txt`. To build a new component, also search `node_modules/@ui-sdk/svelte/docs/core.md` by heading, and read `rendering.md` in the same folder.
 - Before you write or change a `.svelte` or `.svelte.ts` file: read `docs/ui-building-blocks.md` (the Svelte and ui-sdk rules, the shared components, the theme tokens and the mutation pattern).
-- Before you write or change a `*.svelte.test.ts` file: read `docs/page-tests.md` (the test setup, the mocks and the agent test skeleton).
+- Before you write or change a `*.svelte.test.ts` file, or change how a page looks: read `docs/page-tests.md` (the test setup, the mocks, the agent test skeleton, and the review and screenshots in a real browser).
 - Before you add, change or call a route: read `docs/http-api.md` (the HTTP routes and their JSON bodies).
 - Before you write or change a Markdown document, a bead description or a full-sentence code comment: read `docs/writing-documentation.md` (the Simplified Technical English rules).
 - Before you write code, review a change or add a review rule: read `CODING_STANDARDS.md` (the judgement-call rules for tests, names and comments).
@@ -130,7 +131,7 @@ This section is the only source of git authority for agents in the code reposito
 - Under `/implement-spec`, make each implementer worktree with `scripts/worktree.sh <new branch> <integration branch>`. It starts from the current tip of the integration branch, installs `node_modules`, links `.tools` and prints the path. It does not claim the bead.
 - A cloud session also has a Stop hook from the cloud environment, outside the code repository. When the tree has changes, the hook asks the session to commit and push. The table above gives the branch.
 - Issues are beads (`bd`). Agents write beads in this repository, not in a separate planning repository. The SessionStart hook (`scripts/session-start.sh`, its comments give the steps) gives each session a current beads database and prints `.beads/PRIME.md`.
-- Beads travel between clones only in `.beads/issues.jsonl`. `bd` exports this file after each change. Commit the export with the work.
+- Beads travel between clones only in `.beads/issues.jsonl`. `bd` exports this file after each change (`export.interval` in `.beads/config.yaml`). Commit the export with the work.
 - Keep the `sync.remote` line in `.beads/config.yaml`: without it, `bd` warns on each write. The code repository holds no Dolt data.
 - Do not run `bd dolt remote add`, `bd dolt push` or `bd dolt pull`, even when `bd` suggests it. A cloud session can push only to its own branch, so GitHub refuses a push to `refs/dolt/data` with HTTP 403 (sous-yzq).
 

@@ -109,7 +109,7 @@
 				<Dialog>
 					<DialogTrigger>All steps</DialogTrigger>
 					<DialogBackdrop />
-					<DialogContent class="overview">
+					<DialogContent class="steps-dialog">
 						<DialogTitle>All steps</DialogTitle>
 						{#each groups as group (group.key)}
 							{#if group.name}<h3>{group.name}</h3>{/if}
@@ -409,7 +409,7 @@
 		font-weight: 700;
 	}
 
-	:global(.overview ol) {
+	:global(.steps-dialog ol) {
 		display: grid;
 		gap: 0.375rem;
 		margin: 0 0 1rem;

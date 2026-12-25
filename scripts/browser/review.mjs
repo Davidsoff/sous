@@ -1,5 +1,6 @@
 // Real-browser review: overflow, keyboard reach and painted contrast on every page.
-// Usage: node scripts/browser-review.mjs [baseUrl] [outDir]  (server running with seeded data)
+// Usage: npm run browser:review -- [outDir], or node scripts/browser/review.mjs [baseUrl] [outDir] on a server with the seed of seed.mjs.
+// Exit code 1: the review found an issue. A flow that does not find its button is an issue.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
@@ -648,37 +649,48 @@ async function reviewPage(page, errors, { name, path, vpName, scheme }) {
 		entry.noIndicator.length +
 		(entry.overflow.wide.length > 0 ? 1 : 0);
 	console.log(`${prefix}: ${String(count)} issue(s), ${String(entry.tab.length)} tab stops, ${String(entry.popups.length)} popups`);
-	return { prefix, entry };
+	return { prefix, entry, count };
 }
 
 const browser = await chromium.launch();
 const report = {};
-for (const { name: vpName, size, mobile } of viewports) {
-	for (const scheme of schemes) {
-		const context = await browser.newContext({
-			viewport: size,
-			deviceScaleFactor: 1,
-			colorScheme: scheme,
-			hasTouch: mobile,
-			isMobile: mobile,
-			reducedMotion: 'reduce'
-		});
-		const page = await context.newPage();
-		const errors = [];
-		page.on('pageerror', (e) => {
-			errors.push(String(e));
-		});
-		page.on('console', (m) => {
-			if (m.type() === 'error') errors.push(m.text());
-		});
-		for (const [name, path] of pages) {
-			const { prefix, entry } = await reviewPage(page, errors, { name, path, vpName, scheme });
-			report[prefix] = entry;
-		}
-		await context.close();
+/**
+@param {{ name: string, size: Size, mobile: boolean }} viewport
+@param {string} scheme
+*/
+async function reviewMode({ name: vpName, size, mobile }, scheme) {
+	let issueCount = 0;
+	const context = await browser.newContext({
+		viewport: size,
+		deviceScaleFactor: 1,
+		colorScheme: scheme,
+		hasTouch: mobile,
+		isMobile: mobile,
+		reducedMotion: 'reduce',
+		timezoneId: 'UTC'
+	});
+	const page = await context.newPage();
+	const errors = [];
+	page.on('pageerror', (e) => {
+		errors.push(String(e));
+	});
+	page.on('console', (m) => {
+		if (m.type() === 'error') errors.push(m.text());
+	});
+	for (const [name, path] of pages) {
+		const { prefix, entry, count } = await reviewPage(page, errors, { name, path, vpName, scheme });
+		report[prefix] = entry;
+		issueCount += count;
 	}
+	await context.close();
+	return issueCount;
 }
+// Each mode has its own browser context, so the modes run at the same time.
+const counts = await Promise.all(viewports.flatMap((viewport) => schemes.map((scheme) => reviewMode(viewport, scheme))));
+let issueCount = 0;
+for (const count of counts) issueCount += count;
 await browser.close();
 writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 2));
-console.log(`report: ${out}/report.json`);
+console.log(`${String(issueCount)} issue(s) on ${String(Object.keys(report).length)} page states, report: ${out}/report.json`);
+if (issueCount > 0) process.exitCode = 1;
 /* eslint-enable sonarjs/no-fixed-wait-in-tests -- the end of the script. */

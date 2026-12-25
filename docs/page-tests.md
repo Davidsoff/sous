@@ -54,6 +54,21 @@ test('an agent can add a recipe to the shopping list', async () => {
 });
 ```
 
+## Check a page in a real browser
+
+jsdom has no layout and no painted colors, so no test sees a change of size, position or contrast. For a change that a user can see, run these commands. Each one builds Sous, starts it on a new seed of recipes and stops it at the end. Agents in different worktrees can run them at the same time.
+
+| Command                                              | Result                                                                                                                                                                                                    |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run browser:shots`                              | A screenshot of each page at 390px and 1280px, light and dark, in `reports/browser/shots/`. Look at the pages that you changed. For some pages only, use `npm run browser:shots -- <out dir> plan=/plan`. |
+| `npm run browser:review`                             | A report on overflow, keyboard focus, contrast, popups and dialogs in `reports/browser/review/report.json`. It takes about 3 minutes. Exit code 1 means that it found an issue.                           |
+| `npm run browser:findings -- <report.json> [<base>]` | The findings of a report. With the report of the base branch, it lists only the new findings.                                                                                                             |
+| `npm run browser:serve -- <port>`                    | A server for your own Playwright script. It prints the process ID, the URL and the data folder. It needs `npm run build`. Stop it with `kill <process ID>`.                                               |
+
+The review loads each page fresh, so it does not see a style that stays after a client navigation. `npm run lint:global-classes` finds that problem.
+
+If you change the text of a control that `flows` in `scripts/browser/review.mjs` names, change it there too. The review fails if a flow does not find its control. `scripts/browser/seed.mjs` makes the recipes, and its dates are relative to today.
+
 ## The redundancy report
 
 A test must kill a mutant or cover a statement, branch or function that no kept test of its module does. The redundancy report (`npm run report:redundancy`) lists each test that does not as redundant. The module of a page is its route folder. The module of a component is its own files.
