@@ -60,7 +60,7 @@ CI runs the `lint`, `image`, `test` and `mutation` jobs (`.github/workflows/ci.y
   - `import/` holds the URL import (SSRF-safe fetch, JSON-LD to Cooklang). It also holds an optional LLM import through the Vercel AI SDK. The LLM import works with any provider (`LLM_MODEL=provider:model`).
   - `context.ts` builds the app context from `process.env` (`config.ts`). `hooks.server.ts` authenticates every request except `/healthz`. It also maps thrown errors to statuses (`errors.ts`).
 - `src/lib/ui/`: browser helpers (`api()` fetch wrapper, recipe display, search, editor snippets, timers).
-- `src/lib/components/`: Svelte components that use ui-sdk parts. The shared components are `AppShell`, `PageHeader`, `EmptyState`, `RecipeImage`, `ConfirmDialog` and `Icon` (see `docs/ui-building-blocks.md`). `AppShell` holds the header, the nav and the sync indicator. Only the root layout uses `AppShell`.
+- `src/lib/components/`: Svelte components that use ui-sdk parts. The shared components include `AppShell`, `PageHeader`, `EmptyState`, `RecipeImage`, `DayLabel`, `Notice`, `WarningText`, `ConfirmDialog` and `Icon` (see `docs/ui-building-blocks.md` for all of them). `AppShell` holds the header, the nav, the sync indicator and the week rail. Only the root layout uses `AppShell`.
 - `src/routes/+layout.server.ts` gives every page these values:
   - `data.user` (`{ name, email }`)
   - `data.aiEnabled` (true when an LLM model is set)

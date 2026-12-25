@@ -5,6 +5,7 @@ import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, expect, test, vi } from 'vitest';
 import { parseRecipe } from '#lib/server/cooklang/parse.ts';
 import { weekView } from '../../plan/[week]/test-data';
+import { layoutData } from '../../test-layout-data';
 import Page from './+page.svelte';
 import type { PageProps } from './$types';
 
@@ -28,9 +29,7 @@ Whisk @flour{200%g} with @milk{250%ml} and serve with @./Sauces/Syrup{2%tbsp}.
 `;
 const parsed = parseRecipe(text);
 const data = {
-	user: { name: 'Ada', email: 'ada@example.com' },
-	aiEnabled: false,
-	sync: { remote: false, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
+	...layoutData({ today: '2026-12-07' }),
 	path: 'Pancakes',
 	text,
 	parsed,
@@ -49,9 +48,7 @@ const data = {
 		ingredients: [],
 		hasErrors: false
 	},
-	servings: null,
-	currentWeeks: { weeks: [], error: null },
-	today: '2026-12-07'
+	servings: null
 } as PageProps['data'];
 
 function show(props: Partial<PageProps['data']> = {}) {
@@ -135,7 +132,15 @@ test('an agent needs a person to delete the recipe', async () => {
 
 function weekWith(planned: Map<string, string>) {
 	const view = weekView();
-	const entry = { kind: 'recipe' as const, name: 'Pancakes', title: 'Pancakes', image: null, quantity: null, found: true };
+	const entry = {
+		kind: 'recipe' as const,
+		name: 'Pancakes',
+		title: 'Pancakes',
+		image: null,
+		quantity: null,
+		recipeServings: 2,
+		found: true
+	};
 	const days = view.days.map((day) => {
 		const path = planned.get(day.date);
 		return { ...day, meals: path === undefined ? [] : [{ label: 'Lunch', entries: [{ ...entry, path }] }] };

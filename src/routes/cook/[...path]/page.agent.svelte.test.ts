@@ -4,6 +4,7 @@ import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, expect, test, vi } from 'vitest';
 import { parseRecipe } from '#lib/server/cooklang/parse.ts';
+import { layoutData } from '../../test-layout-data';
 import Page from './+page.svelte';
 import type { PageProps } from './$types';
 
@@ -29,11 +30,7 @@ Rest for ~{5%minutes}.
 `;
 const parsed = parseRecipe(text);
 const data = {
-	user: { name: 'Ada', email: 'ada@example.com' },
-	aiEnabled: false,
-	sync: { remote: false, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
-	currentWeeks: { weeks: [], error: null },
-	today: '2026-12-24',
+	...layoutData(),
 	path: 'Rice',
 	parsed,
 	summary: {

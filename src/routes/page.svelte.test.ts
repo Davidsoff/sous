@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RecipeSummary } from '#lib/cooklang/types.ts';
+import { layoutData } from './test-layout-data';
 import Page from './+page.svelte';
 import type { PageProps } from './$types';
 
@@ -47,13 +48,9 @@ const recipes = [
 
 function pageData(overrides: Partial<PageProps['data']> = {}): PageProps['data'] {
 	return {
-		user: { name: 'Ada Lovelace', email: 'ada@example.com' },
-		aiEnabled: false,
-		sync: { remote: true, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
+		...layoutData(),
 		recipes,
 		folders: ['Mains', 'Mains/Pasta', 'Soups'],
-		currentWeeks: { weeks: [], error: null },
-		today: '2026-12-24',
 		...overrides
 	};
 }

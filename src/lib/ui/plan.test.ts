@@ -34,7 +34,15 @@ function recipe(path: string, title: string, extra: Partial<PlanRecipe> = {}): P
 }
 
 function planned(...paths: (string | null)[]) {
-	return { meals: [{ entries: [] }, { entries: paths.map((path) => ({ path })) }] };
+	const dish = { title: 'Potato Gratin', image: null, found: true, quantity: null, recipeServings: 4 };
+	const entries = paths.map((path) => ({ ...dish, path }));
+	return {
+		dinner: { servings: 3 },
+		meals: [
+			{ label: 'Lunch', entries: [] },
+			{ label: 'Dinner', entries }
+		]
+	};
 }
 
 describe('dates and weeks', () => {

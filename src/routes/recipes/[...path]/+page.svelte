@@ -7,13 +7,13 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import { createConfirmDialog } from '#lib/components/confirm-dialog.svelte.ts';
 	import DayLabel from '#lib/components/DayLabel.svelte';
-	import Notice from '#lib/components/Notice.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import RecipeBody from '#lib/components/RecipeBody.svelte';
 	import RecipeImage from '#lib/components/RecipeImage.svelte';
 	import RecipeMeta from '#lib/components/RecipeMeta.svelte';
 	import ServingsInput from '#lib/components/ServingsInput.svelte';
 	import UnitsField from '#lib/components/UnitsField.svelte';
+	import WeekPlanProblem from '#lib/components/WeekPlanProblem.svelte';
 	import type { UnitSystem } from '#lib/cooklang/types.ts';
 	import { api, errorMessage, recipeUrl } from '#lib/ui/api.ts';
 	import { inBackground } from '#lib/ui/background.ts';
@@ -120,7 +120,7 @@
 {/if}
 {#if data.currentWeeks.error}
 	<div class="plan-error" data-print-hide>
-		<Notice role="note" tone="error" title="Couldn’t read this week’s plan" messages={[data.currentWeeks.error]} />
+		<WeekPlanProblem message={data.currentWeeks.error} />
 	</div>
 {/if}
 
@@ -207,7 +207,7 @@
 		font-family: var(--sous-font-display);
 		font-size: 1.125rem;
 		font-stretch: var(--sous-heading-width);
-		font-weight: 600;
+		font-weight: var(--sous-label-weight);
 	}
 
 	.plan-error {

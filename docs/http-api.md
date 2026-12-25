@@ -44,12 +44,12 @@ In the mode `subtract`, Sous splits the pantry quantity between the uses. The am
    3. The dates before today, from the earliest to the last.
 2. The optional amounts get the rest of the pantry quantity, in the same order.
 
-The rules of pantry subtraction stay the same. If Sous cannot compare the units, it subtracts nothing. It does not reduce a loose item. An expired pantry item or a pantry item that runs low covers nothing. A pantry item without a quantity covers each use.
+The rules of pantry subtraction stay the same. If Sous cannot compare the units, it subtracts nothing. It does not reduce a loose item. An expired pantry item or a pantry item that runs low covers nothing. A pantry item without a quantity covers each use. A pantry item with a quantity covers a use without an amount only if the uses before it left something.
 
 Sous finds the dates each time that it builds the view, because `.shopping-list` holds no dates:
 
 - An ingredient from a week menu has the date of its planned dish. A day that a user wrote without a date gets its date from the week in the file name. In a file without a week in its name, that day has no date.
-- An ingredient of a recipe that is on the list on its own has the last date on which that recipe is planned, in this week or the next week. Sous compares the path of the recipe. It does not look for the recipe inside other planned recipes.
+- Each ingredient of a recipe that is on the list on its own has the same date. It is the last date in this week or the next week on which the recipe is planned. Sous compares the path of the recipe. It does not look for the recipe inside other planned recipes.
 - "This week" comes from the UTC date of the server, as in pantry subtraction. Near midnight between Sunday and Monday, it can thus differ from the week in the time zone of the household.
 - An ingredient of a recipe inside another recipe has the date of the outer recipe.
 - A loose item of the shopping list has no date.

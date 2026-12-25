@@ -3,11 +3,18 @@ import { railWeek, railPlace } from './week-rail';
 
 const servings = (value: number) => ({ value: { kind: 'number' as const, value }, unit: 'servings', scalable: true });
 
-function recipe(path: string, extra: { image?: string; found?: boolean; quantity?: ReturnType<typeof servings> } = {}) {
-	return { title: path, path, image: null, found: true, quantity: null, ...extra };
+interface RecipeExtra {
+	image?: string;
+	found?: boolean;
+	quantity?: ReturnType<typeof servings>;
+	recipeServings?: null;
 }
 
-const looseItem = { title: 'takeaway sushi', path: null, image: null, found: true, quantity: null };
+function recipe(path: string, extra: RecipeExtra = {}) {
+	return { title: path, path, image: null, found: true, quantity: null, recipeServings: 4, ...extra };
+}
+
+const looseItem = { title: 'takeaway sushi', path: null, image: null, found: true, quantity: null, recipeServings: null };
 
 type Entry = ReturnType<typeof recipe> | typeof looseItem;
 
@@ -78,6 +85,14 @@ describe('railWeek', () => {
 		['a recipe after a loose item', { Dinner: [looseItem, recipe('Soup', { image: '/a.jpg' })] }, 5, 'Soup', '/a.jpg', 5],
 		['a recipe after one that is gone', { Dinner: [recipe('Gone', { found: false }), recipe('Soup')] }, 3, 'Soup', null, 3],
 		['a dinner without dinner servings', { Dinner: [recipe('Soup')] }, null, 'Soup', null, null],
+		[
+			'a recipe that cannot scale, because it has no servings',
+			{ Dinner: [recipe('Soup', { recipeServings: null })] },
+			3,
+			'Soup',
+			null,
+			null
+		],
 		['a lunch with its own servings', { Lunch: [recipe('Soup', { quantity: servings(2) })] }, 3, 'Soup', null, 2],
 		['a lunch without its own servings', { Lunch: [recipe('Soup')] }, 3, 'Soup', null, null]
 	])('cooks today: %s', (_case, meals, dinner, title, image, count) => {

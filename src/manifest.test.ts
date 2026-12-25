@@ -28,7 +28,9 @@ test('the colours outside the stylesheet match the theme', () => {
 	const html = read('./app.html');
 	expect(html).toContain(`<meta name="theme-color" content="${light}" media="(prefers-color-scheme: light)" />`);
 	expect(html).toContain(`<meta name="theme-color" content="${dark}" media="(prefers-color-scheme: dark)" />`);
-	expect(offlinePage('/', [])).toContain(`background:${light}`);
+	const offline = offlinePage('/', []);
+	expect(offline).toContain(`:root{color-scheme:light dark;--page:${light};--text:#000}`);
+	expect(offline).toContain(`@media (prefers-color-scheme:dark){:root{--page:${dark};--text:#fff}}`);
 	expect(read('../scripts/icons.mjs')).toContain(`const background = '${light}';`);
 });
 

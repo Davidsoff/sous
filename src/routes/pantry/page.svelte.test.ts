@@ -121,11 +121,10 @@ describe('pantry page', () => {
 
 	it('shows an unreadable pantry file and turns editing off', () => {
 		show(pantryData([], 'config/pantry.conf is not valid TOML: Invalid table header'));
-		const alert = screen.getByRole('heading', { name: 'The pantry file can’t be read' }).closest('[role="alert"]')!;
-		expect(alert).toBeTruthy();
+		const alert = screen.getByRole('alert', { name: 'The pantry file can’t be read' });
 		expect(alert.textContent).toContain('config/pantry.conf is not valid TOML: Invalid table header');
 		expect(screen.getByRole('button', { name: 'Add item' }).hasAttribute('disabled')).toBe(true);
 		expect(screen.queryByRole('button', { name: 'Add your first item' })).toBeNull();
-		expect(screen.queryByRole('listitem')).toBeNull();
+		expect(screen.queryByRole('searchbox', { name: 'Filter' })).toBeNull();
 	});
 });

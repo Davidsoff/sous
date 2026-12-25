@@ -2,34 +2,23 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { createAgent } from '@ui-sdk/svelte/agent';
 import { expect, test, vi } from 'vitest';
-import type * as View from '../cooklang/shopping-view';
 import ShoppingItem from './ShoppingItem.svelte';
+import { shoppingItem, shoppingUse } from '../../test/fixtures/shopping-item';
 
 const agent = createAgent({ allow: () => true });
 
 const kilos = (value: number) => ({ value: { kind: 'number' as const, value }, unit: 'kg', scalable: true });
 
-function use(date: string | null, extra: Partial<View.ShoppingUse>): View.ShoppingUse {
-	const none = { quantities: [], optionalQuantities: [], atHome: [], optionalAtHome: [], covered: false };
-	return { date, ...none, sources: ['Stew'], loose: false, optionalOnly: false, ...extra };
-}
-
-const potatoes: View.ShoppingItem = {
-	key: 'potatoes',
-	name: 'Potatoes',
+const potatoes = shoppingItem('Potatoes', {
 	quantities: [kilos(2)],
-	optionalQuantities: [],
 	sources: ['Stew'],
-	loose: false,
-	optionalOnly: false,
-	checked: false,
 	pantry: '500 g',
 	uses: [
-		use('2026-12-21', { quantities: [kilos(1)] }),
-		use('2026-12-23', { quantities: [kilos(0.5)], atHome: [kilos(0.5)] }),
-		use(null, { sources: ['Pie'], loose: true })
+		shoppingUse('2026-12-21', { quantities: [kilos(1)], sources: ['Stew'] }),
+		shoppingUse('2026-12-23', { quantities: [kilos(0.5)], atHome: [kilos(0.5)], sources: ['Stew'] }),
+		shoppingUse(null, { sources: ['Pie'], loose: true })
 	]
-};
+});
 
 const visible = () => agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more' && entry.component !== 'closed');
 

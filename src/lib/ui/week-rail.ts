@@ -1,29 +1,8 @@
-import { isoWeek } from '../cooklang/calendar';
 import { isDinner } from '../cooklang/dinner';
-import type { Quantity } from '../cooklang/types';
 import { recipeUrl } from './api';
 import { cookUrl } from './links';
-import { entryServings } from './plan';
+import { entryServings, weekOf, type CurrentWeeks, type PlannedDay } from './plan';
 import { isChromeHidden, isWithin } from './shell';
-
-interface PlannedDish {
-	title: string;
-	path: string | null;
-	image: string | null;
-	found: boolean;
-	quantity: Quantity | null;
-}
-
-interface PlannedDay {
-	date: string;
-	meals: { label: string | null; entries: PlannedDish[] }[];
-	dinner: { servings: number | null };
-}
-
-export interface PlannedWeek {
-	week: string;
-	days: PlannedDay[];
-}
 
 interface RailDay {
 	date: string;
@@ -49,24 +28,24 @@ function dayWhen(date: string, today: string): RailDay['when'] {
 function railDay({ date, meals, dinner }: PlannedDay, today: string): RailDay {
 	const dinnerDishes = meals.filter((meal) => isDinner(meal.label)).flatMap((meal) => meal.entries);
 	const hasDinner = dinnerDishes.length > 0;
-	const planned = hasDinner ? dinnerDishes : meals.flatMap((meal) => meal.entries);
+	const dishesOfDay = hasDinner ? dinnerDishes : meals.flatMap((meal) => meal.entries);
 	const dishes: RailDay['dishes'] = [];
 	let first: RailDay['first'] = null;
-	for (const { title, path, image, found, quantity } of planned) {
+	for (const { title, path, image, found, quantity, recipeServings } of dishesOfDay) {
 		if (path === null || !found) {
 			dishes.push({ title, href: null });
 			continue;
 		}
 		dishes.push({ title, href: recipeUrl(path) });
-		// Dinner servings are only for dinner (ADR 0011).
-		const servings = hasDinner ? dinner.servings : entryServings(quantity, null);
+		// Dinner servings are only for dinner (ADR 0011), and cook mode cannot scale a recipe without servings.
+		const planned = hasDinner ? dinner.servings : entryServings(quantity, null);
+		const servings = recipeServings === null ? null : planned;
 		first ??= { title, image, servings, href: cookUrl(path, servings) };
 	}
 	return { date, when: dayWhen(date, today), dishes, first };
 }
 
-// Null when `weeks` does not have the week of `today`.
-export function railWeek(weeks: PlannedWeek[], today: string): { week: string; days: RailDay[] } | null {
-	const current = weeks.find(({ week }) => week === isoWeek(today));
-	return current ? { week: current.week, days: current.days.map((day) => railDay(day, today)) } : null;
+export function railWeek(weeks: CurrentWeeks['weeks'], today: string): { week: string; days: RailDay[] } | null {
+	const current = weekOf(weeks, today);
+	return current && { week: current.week, days: current.days.map((day) => railDay(day, today)) };
 }

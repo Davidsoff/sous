@@ -42,8 +42,8 @@ const saturday: Day = {
 		{
 			label: 'Lunch',
 			entries: [
-				{ kind: 'recipe', path: 'Soup', name: 'Soup', title: 'Tomato soup', image: null, quantity: factor, found: true },
-				{ kind: 'recipe', path: 'Bread', name: 'Bread', title: 'Bread', image: null, quantity: factor, found: true },
+				{ kind: 'recipe', path: 'Soup', name: 'Soup', title: 'Tomato soup', image: null, quantity: factor, recipeServings: 4, found: true },
+				{ kind: 'recipe', path: 'Bread', name: 'Bread', title: 'Bread', image: null, quantity: factor, recipeServings: null, found: true },
 				{
 					kind: 'ingredient',
 					path: null,
@@ -51,9 +51,10 @@ const saturday: Day = {
 					title: 'Cheese',
 					image: null,
 					quantity: { value: { kind: 'number', value: 200 }, unit: 'g', scalable: true },
+					recipeServings: null,
 					found: true
 				},
-				{ kind: 'recipe', path: 'Gone', name: 'Gone', title: 'Gone', image: null, quantity: null, found: false }
+				{ kind: 'recipe', path: 'Gone', name: 'Gone', title: 'Gone', image: null, quantity: null, recipeServings: null, found: false }
 			]
 		}
 	]
@@ -72,10 +73,6 @@ function show(day: Day, isToday: boolean, isConfirmed = true) {
 			{ path: 'Soup', title: 'Tomato soup', folder: '', image: null, servings: 4, tags: [], ingredients: [] },
 			{ path: 'Bread', title: 'Bread', folder: '', image: null, servings: null, tags: [], ingredients: [] }
 		],
-		servingsOf: new Map([
-			['Soup', 4],
-			['Bread', null]
-		]),
 		labels: ['Lunch'],
 		mover,
 		confirmRemove: Object.assign(confirmRemove, { controller: createConfirmDialog().controller })

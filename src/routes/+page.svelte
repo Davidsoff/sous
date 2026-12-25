@@ -226,7 +226,7 @@
 		font-family: var(--sous-font-display);
 		font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem);
 		font-stretch: var(--sous-title-width);
-		font-weight: 700;
+		font-weight: var(--sous-title-weight);
 		line-height: 1.1;
 	}
 

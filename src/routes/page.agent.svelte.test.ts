@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/svelte';
 import { createAgent } from '@ui-sdk/svelte/agent';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { RecipeSummary } from '#lib/cooklang/types.ts';
+import { layoutData } from './test-layout-data';
 import Page from './+page.svelte';
 import type { PageProps } from './$types';
 import { recordFollowedLinks } from '../test/follow';
@@ -51,13 +52,9 @@ function recipe(path: string, title: string, extra: Partial<RecipeSummary> = {})
 
 function pageData(recipes: RecipeSummary[], folders: string[], extra: Partial<PageProps['data']> = {}): PageProps['data'] {
 	return {
-		user: { name: 'Ada Lovelace', email: 'ada@example.com' },
-		aiEnabled: false,
-		sync: { remote: true, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
+		...layoutData(),
 		recipes,
 		folders,
-		currentWeeks: { weeks: [], error: null },
-		today: '2026-12-24',
 		...extra
 	};
 }

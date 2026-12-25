@@ -4,6 +4,9 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import WeekRail from './WeekRail.svelte';
 import { recordFollowedLinks } from '../../test/follow';
 
+const kit = vi.hoisted(() => ({ refreshSync: vi.fn(async () => {}) }));
+vi.mock('../ui/kit', () => kit);
+
 const agent = createAgent();
 const followed = recordFollowedLinks();
 
@@ -12,10 +15,12 @@ beforeEach(() => {
 });
 afterEach(() => {
 	vi.useRealTimers();
+	vi.unstubAllGlobals();
+	vi.clearAllMocks();
 });
 
 function dish(title: string, path: string | null = title, isFound = true) {
-	return { title, path, found: isFound, image: path === null ? null : `/images/${path}.jpg`, quantity: null };
+	return { title, path, found: isFound, image: path === null ? null : `/images/${path}.jpg`, quantity: null, recipeServings: 4 };
 }
 
 function day(date: string, entries: ReturnType<typeof dish>[] = [], servings: number | null = 3) {
@@ -81,12 +86,55 @@ test('an agent can read the week, open a dish and start to cook', async () => {
 	await view.rerender({ today: '2026-12-25' });
 	expect(labels()).toContain('Cook for 3: Spaghetti');
 
-	await view.rerender({ currentWeeks: { weeks: [], error: 'The week menu cannot be read: EISDIR' } });
-	expect(screen.getByRole('note', { name: 'Couldn’t read this week’s plan' }).textContent).toContain(
-		'The week menu cannot be read: EISDIR'
-	);
-	expect(labels()).toEqual([]);
+	expect(kit.refreshSync).not.toHaveBeenCalled();
 
-	await view.rerender({ currentWeeks: { weeks: [], error: null } });
-	expect(screen.queryByRole('complementary')).toBeNull();
+	await view.rerender({ currentWeeks: { weeks: [], error: 'The week menu cannot be read: EISDIR' } });
+	expect(rail.textContent).toContain('The week menu cannot be read: EISDIR');
+	expect(labels()).toEqual([]);
+	expect(kit.refreshSync).not.toHaveBeenCalled();
+});
+
+test('a tab that is open since last week loads the new week, and says why when it cannot', async () => {
+	const fetch = vi.fn(async () => Response.json({}));
+	vi.stubGlobal('fetch', fetch);
+	const [lastWeek, thisWeek] = weeks as [(typeof weeks)[0], (typeof weeks)[1]];
+	const view = render(WeekRail, { currentWeeks: { weeks: [lastWeek], error: null }, today: '2026-12-24', place: 'always' });
+	const rail = screen.getByRole('complementary', { name: 'This week' });
+	const returnToTab = () => {
+		document.dispatchEvent(new Event('visibilitychange'));
+	};
+	returnToTab();
+	expect(fetch).not.toHaveBeenCalled();
+
+	// Offline: the rail does not load the page data, because SvelteKit reloads the page when that fails.
+	vi.setSystemTime(new Date(2026, 11, 28, 9));
+	const answer = Promise.withResolvers<Response>();
+	fetch.mockReturnValueOnce(answer.promise);
+	returnToTab();
+	await vi.waitFor(() => {
+		expect(rail.textContent).toContain('Loading this week’s plan…');
+	});
+	returnToTab();
+	expect(fetch).toHaveBeenCalledTimes(1);
+	answer.reject(new TypeError('Failed to fetch'));
+	const problem = await screen.findByRole('note', { name: 'Couldn’t read this week’s plan' });
+	expect(problem.textContent).toContain('Couldn’t reach Sous.');
+	expect(labels()).toEqual([]);
+	expect(kit.refreshSync).not.toHaveBeenCalled();
+
+	// Back online, but the clock of the server is behind.
+	dispatchEvent(new Event('online'));
+	await vi.waitFor(() => {
+		expect(rail.textContent).toContain('This device says that today is Monday 28 December, but the server is in a different week.');
+	});
+	expect(fetch).toHaveBeenCalledTimes(2);
+	expect(kit.refreshSync).toHaveBeenCalledTimes(1);
+
+	kit.refreshSync.mockImplementationOnce(() => view.rerender({ currentWeeks: { weeks: [thisWeek], error: null } }));
+	returnToTab();
+	await vi.waitFor(() => {
+		expect(labels()).toContain('Cook: Baked Ziti');
+	});
+	expect(rail.textContent).not.toMatch(/Loading|Couldn’t/v);
+	expect(fetch).toHaveBeenCalledTimes(3);
 });

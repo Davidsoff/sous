@@ -1,5 +1,6 @@
 import type { WeekView } from '#lib/server/services/plan.ts';
 import type { PlanRecipe } from '#lib/ui/plan.ts';
+import { layoutData } from '../../test-layout-data';
 import type { PageProps } from './$types';
 
 const servings = (n: number) => ({ value: { kind: 'number' as const, value: n }, unit: 'servings', scalable: true });
@@ -53,13 +54,42 @@ export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 								{
 									label: 'Dinner',
 									entries: [
-										{ kind: 'recipe', path: 'Mains/Pasta', name: 'Pasta', title: 'Pasta', image: null, quantity: servings(4), found: true },
-										{ kind: 'recipe', path: 'Gone', name: 'Gone', title: 'Gone', image: null, quantity: null, found: false }
+										{
+											kind: 'recipe',
+											path: 'Mains/Pasta',
+											name: 'Pasta',
+											title: 'Pasta',
+											image: null,
+											quantity: servings(4),
+											recipeServings: 2,
+											found: true
+										},
+										{
+											kind: 'recipe',
+											path: 'Gone',
+											name: 'Gone',
+											title: 'Gone',
+											image: null,
+											quantity: null,
+											recipeServings: null,
+											found: false
+										}
 									]
 								},
 								{
 									label: null,
-									entries: [{ kind: 'ingredient', path: null, name: 'Bread', title: 'Bread', image: null, quantity: null, found: true }]
+									entries: [
+										{
+											kind: 'ingredient',
+											path: null,
+											name: 'Bread',
+											title: 'Bread',
+											image: null,
+											quantity: null,
+											recipeServings: null,
+											found: true
+										}
+									]
 								}
 							]
 						}
@@ -72,7 +102,18 @@ export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 				meals: [
 					{
 						label: 'Brunch',
-						entries: [{ kind: 'recipe', path: 'Soup', name: 'Soup', title: 'Tomato soup', image: null, quantity: null, found: true }]
+						entries: [
+							{
+								kind: 'recipe',
+								path: 'Soup',
+								name: 'Soup',
+								title: 'Tomato soup',
+								image: null,
+								quantity: null,
+								recipeServings: 4,
+								found: true
+							}
+						]
 					}
 				]
 			}
@@ -83,13 +124,9 @@ export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 
 function pageData(view: WeekView = weekView()): PageProps['data'] {
 	return {
-		user: { name: 'Ada Lovelace', email: 'ada@example.com' },
-		aiEnabled: false,
-		sync: { remote: false, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
-		currentWeeks: { weeks: [], error: null },
+		...layoutData({ today: '2026-12-02' }),
 		view,
-		recipes,
-		today: '2026-12-02'
+		recipes
 	};
 }
 

@@ -36,7 +36,6 @@
 	const thisWeek = $derived(currentWeek(new Date(`${today.date}T12:00:00`)));
 	const labels = $derived(mealLabels([...view.days, ...view.other].flatMap((day) => day.meals.map((meal) => meal.label))));
 	const planned = $derived(plannedCount(view.days) + plannedCount(view.other));
-	const servingsOf = $derived(new Map(data.recipes.map((recipe) => [recipe.path, recipe.servings])));
 
 	const mover = createDialogController<MovePayload>();
 	const confirmRemove = createConfirmDialog();
@@ -116,7 +115,6 @@
 			{day}
 			today={day.date === today.date}
 			recipes={data.recipes}
-			{servingsOf}
 			{labels}
 			{mover}
 			{confirmRemove}
@@ -136,7 +134,7 @@
 						<p>
 							<span class="label">{mealHeading(meal.label)}:</span>
 							{#each meal.entries as entry, e (`${String(e)}-${entry.path ?? entry.name}`)}
-								{const amount = $derived(entryAmount(entry.kind, entry.quantity, entry.path ? (servingsOf.get(entry.path) ?? null) : null))}
+								{const amount = $derived(entryAmount(entry.kind, entry.quantity, entry.recipeServings))}
 								{#if e > 0},{/if}
 								{#if entry.kind === 'recipe' && entry.found && entry.path}
 									<a href={recipeUrl(entry.path)}>{entry.title}</a>
