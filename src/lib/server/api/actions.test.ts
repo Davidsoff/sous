@@ -104,6 +104,16 @@ describe('shopping actions', () => {
 		const view = await shoppingAction(store, alice, { action: 'remove-checked' });
 		expect(view.entries.map((entry) => entry.label)).toEqual(['Soup', 'Pasta']);
 		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Mains/Pasta{3}\n');
+		await store.update(alice, (tx) =>
+			tx.write('.shopping-in-basket', '+ picnic water{1%l}\n+ albert-heijn water{1%l}\n+ albert-heijn pasta\n', 'Fill')
+		);
+		const inBasket = async (body: Record<string, unknown>) => {
+			const { inBasket: items } = await shoppingAction(store, alice, body);
+			return items.map((item) => item.name);
+		};
+		expect(await inBasket({ action: 'put-back', key: 'water' })).toEqual(['pasta']);
+		expect(await inBasket({ action: 'order-arrived', supermarket: 'albert-heijn' })).toEqual([]);
+		expect(await store.readData('.shopping-checked')).toBe('+ pasta\n');
 		const cleared = await shoppingAction(store, alice, { action: 'clear' });
 		expect(cleared.entries).toEqual([]);
 		expect(await store.readData('.shopping-list')).toBe('');
@@ -396,6 +406,11 @@ describe('field limits', () => {
 		['create message', (s) => createRecipe(s, alice, { text: 'x', message: tooLong(500) }), '"message" is longer than 500'],
 		['update path', (s) => updateRecipe(s, alice, 'Soup', { text: 'x', path: tooLong(1000) }), '"path" is longer than 1000'],
 		['update message', (s) => updateRecipe(s, alice, 'Soup', { text: 'x', message: tooLong(500) }), '"message" is longer than 500'],
+		[
+			'shopping supermarket',
+			(s) => shoppingAction(s, alice, { action: 'order-arrived', supermarket: tooLong(100) }),
+			'"supermarket" is longer than 100'
+		],
 		[
 			'shopping recipe path',
 			(s) => shoppingAction(s, alice, { action: 'add-recipes', recipes: [{ path: tooLong(1000) }] }),

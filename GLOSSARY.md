@@ -145,7 +145,7 @@ To add the **products** for the selected **shopping items** to the **basket** of
 _Avoid_: Export, order, send
 
 **In basket**:
-The state of a **shopping item** whose amount Sous put in the **basket** of a **supermarket**, but that is not yet at home. A **check-off** ends it. If the needed amount grows, only the missing amount is left to buy.
+The state of a **shopping item** whose amount Sous put in the **basket** of a **supermarket**, but that is not yet at home. A **check-off** ends it. When the order arrives, Sous checks off each item without a missing amount. If the needed amount grows, only the missing amount is left to buy.
 _Avoid_: Ordered, exported, pending
 
 **Product preference**:
@@ -171,5 +171,5 @@ A **household** setting. When it is on (`subtract`), Sous subtracts the **pantry
 _Avoid_: Pantry deduction, stock tracking
 
 **Already at home**:
-A **shopping item** that the **pantry** covers completely while **pantry subtraction** is on. Sous shows it in its own group, not on the main list.
+A **shopping item** that the **pantry** covers completely while **pantry subtraction** is on, or that is covered by the amounts of an order that arrived. Sous shows it in its own group, not on the main list.
 _Avoid_: Hidden item, covered item, in stock

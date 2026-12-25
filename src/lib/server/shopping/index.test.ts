@@ -12,6 +12,8 @@ import {
 	clear,
 	markInBasket,
 	moveToAisle,
+	orderArrived,
+	putBack,
 	removeChecked,
 	removeEntry,
 	removeLooseItem,
@@ -1110,6 +1112,12 @@ describe('in basket', () => {
 			['onions{4}\nonion{1}', '+ albert-heijn onion{1}\n+ albert-heijn onions{1}\n', '3', ['albert-heijn 2']],
 			['onions{5}', '+ albert-heijn onions{3}\n- albert-heijn onions\n+ albert-heijn onions{1}\n', '4', ['albert-heijn 1']],
 			['onions{5}', '+ albert-heijn onions{3}\n- picnic onions\n', '2', ['albert-heijn 3']],
+			['onions{5}', '+ albert-heijn onions{3}\n= albert-heijn onions\n', '2', []],
+			['onions{5}', '+ albert-heijn onions{3}\n= albert-heijn onions\n+ albert-heijn onions{1}\n', '1', ['albert-heijn 1']],
+			['onions{5}', '+ albert-heijn onions{3}\n+ picnic onions{1}\n= albert-heijn onions\n', '1', ['picnic 1']],
+			['onions{9}', '+ picnic onions{1}\n= picnic onions\n+ picnic onions{2}\n= picnic onions\n', '6', []],
+			['onions{5}', '+ albert-heijn onions{3}\n= albert-heijn onions\n- albert-heijn onions\n', '5', []],
+			['onions{5}', '= albert-heijn onions\n+ albert-heijn onions{3}\n', '2', ['albert-heijn 3']],
 			['onions{5}', '? albert-heijn onions{3}\n+ albert-heijn\n+albert-heijn onions{3}\nx + albert-heijn onions{3}\n', '5', []],
 			['./Pasta\n  ? onions{4}\nonions{1}', '+ albert-heijn onions{2}\n', '3', ['albert-heijn 2']],
 			['./Pasta\n  ? onions{4}\nonions{1}', '+ albert-heijn onions{5}\n', null, ['albert-heijn 5']]
@@ -1193,6 +1201,71 @@ describe('in basket', () => {
 		const without = await setup({ '.shopping-list': 'milk\n' });
 		await check(without, alice, 'milk');
 		await clear(without, alice);
+		expect(without.dataExists(LOG)).toBe(false);
+	});
+
+	it('checks off the items of an order that arrived, and keeps an item with a missing amount or in a different basket', async () => {
+		const log =
+			'+ albert-heijn milk{1%l}\n+ albert-heijn courgette{2}\n+ albert-heijn zucchini{1}\n+ albert-heijn eggs{3}\n+ picnic eggs{2}\n+ picnic bread\n';
+		const store = await setup({ '.shopping-list': 'milk{1%l}\nzucchini{4}\ncourgette\neggs{5}\nbread\nrice\n', [LOG]: log });
+		const pantry = await store.readData('config/pantry.conf');
+		const view = await orderArrived(store, alice, AH);
+		expect(await store.readData('.shopping-checked')).toBe('+ milk\n');
+		const arrived = '- albert-heijn milk\n= albert-heijn zucchini\n= albert-heijn courgette\n= albert-heijn eggs\n';
+		expect(await store.readData(LOG)).toBe(log + arrived);
+		expect(item(view, 'milk')).toMatchObject({ checked: true, inBasket: [] });
+		expect(item(view, 'zucchini')).toMatchObject({ checked: false, inBasket: [], quantities: [count(1)] });
+		expect(view.inBasket).toMatchObject([
+			{ name: 'bread', checked: false, inBasket: [{ supermarket: 'picnic' }] },
+			{ name: 'eggs', checked: false, inBasket: [{ supermarket: 'picnic', quantities: [count(2)] }] }
+		]);
+		expect(await store.readData('config/pantry.conf')).toBe(pantry);
+
+		await store.flush();
+		expect(lastCommit(store)).toBe('Check off an order that arrived');
+		await orderArrived(store, alice, AH);
+		expect(store.syncStatus().pendingChanges).toBe(0);
+		const last = await orderArrived(store, alice, 'picnic');
+		expect(last.inBasket).toEqual([]);
+		expect(await store.readData('.shopping-checked')).toBe('+ milk\n+ eggs\n+ bread\n');
+		// An uncheck also ends an amount that arrived.
+		const unchecked = await uncheck(store, alice, 'zucchini');
+		expect(amounts(unchecked, 'zucchini')).toEqual([count(4)]);
+	});
+
+	it('shows an item as already at home when the amount that arrived covers a need that became smaller', async () => {
+		const store = await setup({ '.shopping-list': 'eggs{5}\n', [LOG]: '+ albert-heijn eggs{3}\n= albert-heijn eggs\n' });
+		const view = await setQuantity(store, alice, 0, count(3));
+		expect(view).toMatchObject({ aisles: [], inBasket: [], atHome: [{ name: 'eggs', checked: false }] });
+		const larger = await setQuantity(store, alice, 0, count(4));
+		expect(amounts(larger, 'eggs')).toEqual([count(1)]);
+	});
+
+	it('puts the whole amount of an item back on the list, at each supermarket, without a check-off', async () => {
+		const log = '+ albert-heijn courgette{1}\n= albert-heijn courgette\n+ picnic zucchini{2}\n+ picnic milk{1%l}\n';
+		const store = await setup({ '.shopping-list': 'zucchini{5}\ncourgette\nmilk{1%l}\n', [LOG]: log });
+		const view = await putBack(store, alice, 'zucchini');
+		expect(item(view, 'zucchini')).toMatchObject({ checked: false, inBasket: [], quantities: [count(5)] });
+		expect(names(view.inBasket)).toEqual(['milk']);
+		expect(await store.readData(LOG)).toBe(`${log}- picnic zucchini\n- albert-heijn courgette\n`);
+		expect(await store.readData('.shopping-checked')).toBe('');
+		await store.flush();
+		expect(lastCommit(store)).toBe('Put an item back on the shopping list');
+		await expect(putBack(store, alice, 'gone')).rejects.toMatchObject({ status: 404 });
+	});
+
+	it('drops the lines of names that are no longer on the list with Remove checked', async () => {
+		const store = await setup({
+			'.shopping-list': 'milk\nCourgette{5}\n',
+			'.shopping-checked': '+ milk\n',
+			[LOG]:
+				'+ albert-heijn milk\nunreadable\n+ albert-heijn  Courgette {3}\n+ picnic gone{1}\n= albert-heijn courgette\n- albert-heijn milk\n'
+		});
+		const view = await removeChecked(store, alice);
+		expect(await store.readData(LOG)).toBe('+ albert-heijn  Courgette {3}\n= albert-heijn courgette\n');
+		expect(amounts(view, 'zucchini')).toEqual([count(2)]);
+		const without = await setup({ '.shopping-list': 'milk\n', '.shopping-checked': '+ milk\n' });
+		await removeChecked(without, alice);
 		expect(without.dataExists(LOG)).toBe(false);
 	});
 });
