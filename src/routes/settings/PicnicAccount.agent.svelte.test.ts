@@ -3,6 +3,7 @@ import { createAgent } from '@ui-sdk/svelte/agent';
 import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, expect, test, vi } from 'vitest';
+import { clockTime } from '#lib/ui/history.ts';
 import PicnicAccount from './PicnicAccount.svelte';
 
 const kit = vi.hoisted(() => ({ refresh: vi.fn(async () => {}) }));
@@ -15,9 +16,9 @@ afterEach(() => {
 let isApproved = true;
 const agent = createAgent({ allow: (step) => !step.confirm || isApproved });
 
-const DISCONNECTED = { state: 'disconnected', problem: null } as const;
-const CODE_SENT = { state: 'code-sent', problem: null } as const;
-const CONNECTED = { state: 'connected', problem: null } as const;
+const DISCONNECTED = { state: 'disconnected', problem: null, blockedUntil: null } as const;
+const CODE_SENT = { state: 'code-sent', problem: null, blockedUntil: null } as const;
+const CONNECTED = { state: 'connected', problem: null, blockedUntil: null } as const;
 
 function setup(status: Parameters<typeof render<typeof PicnicAccount>>[1]) {
 	const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json({}));
@@ -97,7 +98,25 @@ test('an agent needs a person to disconnect Picnic', async () => {
 });
 
 test('without the operator settings, only the reason shows', () => {
-	setup({ status: { state: 'unavailable', problem: 'Set SECRETS_KEY_FILE on the server.' } });
+	setup({ status: { state: 'unavailable', problem: 'Set SECRETS_KEY_FILE on the server.', blockedUntil: null } });
 	expect(screen.getByRole('status', { name: 'Problem with the Picnic connection' }).textContent).toContain('Set SECRETS_KEY_FILE');
 	expect(snapshot()).toEqual([]);
+});
+
+test('after a block, Settings loads the page data again and shows until when Sous sends nothing', async () => {
+	const { rerender, fetch } = setup({ status: DISCONNECTED });
+	kit.refresh.mockClear();
+	fetch.mockResolvedValueOnce(Response.json({ message: 'Picnic blocks Sous' }, { status: 503 }));
+	await didAct(
+		{ ref: 'Picnic email address', action: 'setValue', args: ['cook@example.com'] },
+		{ ref: 'Picnic password', action: 'setValue', args: ['pass-WORD-1'] },
+		{ ref: 'Connect Picnic', action: 'press' }
+	);
+	await screen.findByText('Picnic blocks Sous');
+	expect(kit.refresh).toHaveBeenCalledTimes(1);
+	const blockedUntil = '2026-12-25T15:00:00.000Z';
+	await rerender({ status: { ...DISCONNECTED, problem: 'Connect again', blockedUntil } });
+	const notice = screen.getByRole('status', { name: 'Problem with the Picnic connection' });
+	expect(notice.textContent).toContain('Connect again');
+	expect(notice.textContent).toContain(`until ${clockTime(blockedUntil)}.`);
 });

@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import { parseQuantity } from '../cooklang/quantity';
 import type { Quantity } from '../cooklang/types';
 import { reviewItem } from '../../test/fixtures/shopping-item';
-import { basketUrl, fillProblem, packsByItem, reviewedItems, reviewProblem, productDetails } from './basket';
+import { clockTime } from './history';
+import { basketUrl, fillProblem, proposalProblems, packsByItem, reviewedItems, reviewProblem, productDetails } from './basket';
 
 const product = { id: '1', name: 'Melk', packSize: null };
 const milk = reviewItem('Milk', { quantities: [{ value: { kind: 'number', value: 2 }, unit: 'l', scalable: true }], product });
@@ -19,6 +20,26 @@ it('gives the pack size and the price of a product, if known', () => {
 	expect(productDetails({ ...product, packSize: '1 l' })).toBe('1 l');
 	expect(productDetails({ ...product, packSize: '1 l', price: 1.3 })).toBe('1 l · €1.30');
 	expect(productDetails({ ...product, price: 0 })).toBe('€0.00');
+});
+
+it('gives the reasons why Sous cannot propose products, and names a pasted address only if the supermarket has one', () => {
+	const review = {
+		supermarket: { id: 'picnic' as const, name: 'Picnic' },
+		proposalProblem: null,
+		blockedUntil: null,
+		takesAddress: false,
+		canFill: false
+	};
+	expect(proposalProblems({ ...review, takesAddress: true })).toEqual([]);
+	expect(proposalProblems({ ...review, proposalProblem: 'No file', takesAddress: true })).toEqual([
+		'No file',
+		'You can paste the address of each product instead.'
+	]);
+	const blockedUntil = '2026-12-25T15:00:00.000Z';
+	expect(proposalProblems({ ...review, proposalProblem: 'Not connected', blockedUntil })).toEqual([
+		'Not connected',
+		`Picnic blocks Sous at the moment. Sous sends nothing to Picnic until ${clockTime(blockedUntil)}.`
+	]);
 });
 
 it('gives the reason why a review cannot fill the basket yet', () => {

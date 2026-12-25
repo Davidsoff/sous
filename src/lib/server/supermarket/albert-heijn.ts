@@ -42,12 +42,14 @@ function linksFor(packs: ProductPacks[]): BasketLink[] {
 
 async function openCatalog({ productFile }: ProductSources): Promise<CatalogResult> {
 	const { products, problem } = await productFile();
-	if (!products) return { catalog: null, problem };
+	if (!products) return { catalog: null, problem, blockedUntil: null };
 	const catalog: ProductCatalog = {
+		isComplete: true,
+		known: () => products.values(),
 		search: () => Promise.resolve(products.values()),
 		find: (id) => Promise.resolve(products.get(id))
 	};
-	return { catalog, problem: null };
+	return { catalog, problem: null, blockedUntil: null };
 }
 
 export const albertHeijn: SupermarketAdapter = {

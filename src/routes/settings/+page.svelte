@@ -88,9 +88,7 @@
 			{#each data.supermarkets as supermarket (supermarket.id)}
 				<HouseholdSwitch
 					label={supermarket.name}
-					description={supermarket.hasReview
-						? `When it is on, the shopping list has a button to fill your basket at ${supermarket.name}.`
-						: `When it is on, you can connect your ${supermarket.name} account here. Sous cannot fill the basket yet.`}
+					description={`When it is on, the shopping list has a button to fill your basket at ${supermarket.name}.`}
 					on={supermarket.on}
 					failure={`Couldn’t change ${supermarket.name}`}
 					change={(isOn: boolean) => ({ action: 'set-supermarket', supermarket: supermarket.id, on: isOn })}

@@ -8,7 +8,7 @@ import { safeFetch } from './import/safe-fetch';
 import type { ImportDependencies } from './import';
 import { requireOutside } from './secret-file';
 import { RecipeStore } from './store';
-import { createProductFile, openPicnicConnection, type PicnicConnection, type ProductSources } from './supermarket';
+import { createProductFile, openPicnicConnection, type ProductSources } from './supermarket';
 import { openPicnic } from './supermarket/picnic-client';
 
 export interface AppContext extends ProductSources {
@@ -16,7 +16,6 @@ export interface AppContext extends ProductSources {
 	store: RecipeStore;
 	proxies: BlockList | undefined;
 	importer: ImportDependencies;
-	picnic: PicnicConnection;
 }
 
 const cache: { context?: Promise<AppContext> } = {};

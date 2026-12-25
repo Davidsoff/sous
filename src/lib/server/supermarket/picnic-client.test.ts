@@ -87,3 +87,74 @@ it('gives each failure a text of Sous, without the text of Picnic and without th
 		expect((error as Error).stack).not.toContain(secret);
 	}
 });
+
+const rsc = (...rows: string[]) =>
+	new Response(rows.join('\n'), { headers: { 'content-type': 'text/x-component', 'x-page-version': '7' } });
+const SEARCH_PAGE = [
+	'1:I["./search-page-params/search-page-params-provider.tsx",["params.1"],"Provider"]',
+	'2:I["./search-page-content/results/index.tsx",["results.1"],"Results"]',
+	'0:["$","$L1",null,{"params":{"dayOffset":0,"searchId":"id"}}]'
+];
+
+// Answers the requests of one search as Picnic does: a page, the address of its scripts, the script, and the results.
+function answerSearch(storeResults: object): void {
+	network.mockImplementation(async (url) => {
+		if (url.includes('/pages/search-page-results')) return rsc(...SEARCH_PAGE);
+		if (url.endsWith('/bootstrap')) return Response.json({ in_app_feature_config: { client_component_cdn_base_url: 'https://cdn.test' } });
+		if (url.startsWith('https://cdn.test/')) return new Response('act_fetchSearchResults_ab12');
+		return rsc(`0:${JSON.stringify(['$', 'results', null, { storeResults }])}`);
+	});
+}
+
+function tile(id: string, title: string, extra: object = {}) {
+	return { type: 'sellable', id, title: { title }, ...extra };
+}
+
+it('searches with the words only, and gives each product that Picnic can deliver one time', async () => {
+	const { client } = setup('KEY-1');
+	const milk = tile('s1', 'Halfvolle melk', {
+		subtitle: { text: 'Campina' },
+		price: { priceValue: 1.29 },
+		suffixes: [{ type: 'TEXT', text: '1.5 liter' }]
+	});
+	const organic = tile('s2', 'Melk', {
+		title: { title: 'Melk', prefix: 'Bio ' },
+		suffixes: [
+			{ type: 'TEXT', text: '500 gram' },
+			{ type: 'TEXT', text: 'In prijs verlaagd' }
+		]
+	});
+	const sections = [
+		{ items: [milk] },
+		{ items: [organic, milk, tile('s3', 'Weg', { unavailability: {} }), tile('s4', 'Picnic melk', { subtitle: { text: 'Picnic' } })] }
+	];
+	answerSearch({ SUPERMARKET: { sections } });
+	expect(await client.search('halfvolle melk')).toEqual([
+		{ id: 's1', name: 'Campina Halfvolle melk', packSize: '1.5 liter', price: 1.29 },
+		{ id: 's2', name: 'Bio Melk', packSize: '500 gram' },
+		{ id: 's4', name: 'Picnic melk', packSize: null }
+	]);
+	const [page, ...others] = network.mock.calls.map(([url]) => new URL(url)) as [URL, ...URL[]];
+	expect(page.search).toBe('?search_term=halfvolle%20melk');
+	expect(others.map((url) => url.search)).toEqual(['', '', '']);
+
+	answerSearch({});
+	expect(await client.search('niets')).toEqual([]);
+});
+
+it('says that Picnic refuses the session key for each error 401 of a search, and leaves out the text of Picnic', async () => {
+	const secret = 'KEY-secret';
+	const cases = [
+		[Response.json({ error: { code: 'AUTH_INVALID_CRED', message: secret } }, { status: 401 }), 'session-refused', 409],
+		[new Response(secret, { status: 401 }), 'session-refused', 409],
+		[Response.json({ error: { code: 'OTHER', message: secret } }, { status: 400 }), 'refused', 502],
+		[new Response(`<html>${secret}</html>`, { status: 403 }), 'blocked', 503],
+		[rsc(secret), 'no-answer', 502]
+	] as const;
+	for (const [response, reason, status] of cases) {
+		network.mockResolvedValueOnce(response);
+		const error = await failure(setup(secret).client.search('melk'));
+		expect(error).toMatchObject({ reason, status });
+		expect((error as Error).stack).not.toContain(secret);
+	}
+});

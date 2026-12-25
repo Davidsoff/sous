@@ -1,18 +1,25 @@
 <script lang="ts">
 	import { Button } from '@ui-sdk/svelte/button';
 	import { toast } from '@ui-sdk/svelte/toast';
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import AgentText from '#lib/components/AgentText.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import type { BasketFill, BasketReview, Product, ProductSearch, ReviewItem as Item } from '#lib/cooklang/supermarket.ts';
-	import { api, ApiError } from '#lib/ui/api.ts';
-	import { showFailure } from '#lib/ui/background.ts';
-	import { packsByItem, reviewedItems, reviewProblem } from '#lib/ui/basket.ts';
+	import {
+		MAX_PROPOSALS,
+		type BasketFill,
+		type BasketReview,
+		type Product,
+		type ProductSearch,
+		type ReviewItem as Item
+	} from '#lib/cooklang/supermarket.ts';
+	import { api, ApiError, errorMessage } from '#lib/ui/api.ts';
+	import { inBackground, showFailure } from '#lib/ui/background.ts';
+	import { packsByItem, proposalProblems, reviewedItems, reviewProblem } from '#lib/ui/basket.ts';
 	import { refresh, refreshSync } from '#lib/ui/kit.ts';
-	import { mutate } from '#lib/ui/mutate.ts';
+	import { mutate, refreshOnStatus } from '#lib/ui/mutate.ts';
 	import { createOnline } from '#lib/ui/online.svelte.ts';
 	import { didKeepFill, forgetFill, openFill, readFill, type OpenFill } from '#lib/ui/open-fill.ts';
 	import type { PageProps } from './$types';
@@ -25,7 +32,10 @@
 	// The review from a POST stays until the next full refresh: refreshSync() keeps data.review.
 	const serverReview = $derived(data.review);
 	let review = $derived(serverReview);
-	const { items, supermarket } = $derived(review);
+	const { supermarket } = $derived(review);
+	// The proposals that this page searched, by the key of the item. The review has none if Sous must ask the supermarket for them.
+	const found = new SvelteMap<string, Product[]>();
+	const items = $derived(review.items.map((item) => ({ ...item, proposals: item.proposals ?? found.get(item.key) ?? null })));
 	// The items that the user selected or deselected. Each other item starts selected, unless it is marked as never here.
 	const choices = new SvelteMap<string, boolean>();
 	const isSelected = (item: Item) => choices.get(item.key) ?? !item.neverHere;
@@ -42,7 +52,44 @@
 	const description = $derived(
 		!fill && items.length > 0 ? `${String(selected.length)} of ${String(items.length)} items selected` : undefined
 	);
-	const problem = $derived(reviewProblem(online.current, selected));
+	const problem = $derived(
+		review.canFill ? reviewProblem(online.current, selected) : `Sous cannot fill the basket at ${supermarket.name} yet.`
+	);
+
+	const noProposals = $derived(proposalProblems(review));
+	let searchProblem = $state('');
+	let isSearching = $state(false);
+	const canSearch = $derived(noProposals.length === 0 && !searchProblem && online.current);
+	const shouldSearch = (item: Item) => canSearch && item.product === null && item.proposals === null && isSelected(item);
+	const nextSearch = $derived(isSearching ? undefined : items.find((item) => shouldSearch(item)));
+
+	// One search at a time, after the review shows.
+	$effect(() => {
+		if (!nextSearch) return;
+		const item = nextSearch;
+		untrack(() => {
+			inBackground(searchProposals(item), `Couldn’t search ${supermarket.name}`);
+		});
+	});
+
+	async function searchProposals({ key, name }: Item) {
+		isSearching = true;
+		try {
+			const products = await search(key, name);
+			found.set(key, products.slice(0, MAX_PROPOSALS));
+		} catch (error) {
+			// The review can now have the reason itself.
+			if (noProposals.length === 0) searchProblem = errorMessage(error);
+		}
+		isSearching = false;
+	}
+
+	function searchAgain() {
+		searchProblem = '';
+		// The button goes away, so the focus goes to the first item without proposals.
+		const item = items.find((each) => shouldSearch(each));
+		if (item) chooseButton(item.key)?.focus();
+	}
 
 	// The phone can close the page while the supermarket is open.
 	onMount(() => {
@@ -72,7 +119,8 @@
 	}
 
 	async function search(key: string, words: string) {
-		const { products } = await send<ProductSearch>({ action: 'search', key, words });
+		// The review then says if Sous must wait or connect again, or no longer has the item.
+		const { products } = await refreshOnStatus([404, 409, 503], () => send<ProductSearch>({ action: 'search', key, words }));
 		return products;
 	}
 
@@ -176,13 +224,14 @@
 		</Button>
 	</EmptyState>
 {:else}
-	{#if review.proposalProblem}
+	{#if noProposals.length > 0}
 		<div class="notice">
-			<Notice
-				role="status"
-				title="Sous cannot propose products now"
-				messages={[review.proposalProblem, 'You can paste the address of each product instead.']}
-			/>
+			<Notice role="status" title="Sous cannot propose products now" messages={noProposals} />
+		</div>
+	{:else if searchProblem}
+		<div class="notice">
+			<Notice role="status" title="Sous stopped the search for products" messages={[searchProblem]} />
+			<Button data-size="sm" onclick={searchAgain}>Search again</Button>
 		</div>
 	{/if}
 	<ul aria-label="Items left to buy">
@@ -192,6 +241,7 @@
 				selected={isSelected(item)}
 				packs={packs.get(item.key)}
 				supermarket={supermarket.name}
+				isSearching={shouldSearch(item)}
 				onToggle={() => {
 					toggle(item);
 				}}
@@ -234,7 +284,7 @@
 		onAccept={async (product: Product) => {
 			await showReview(await accept(key, product));
 		}}
-		onChoose={(address: string) => chooseProduct(key, address)}
+		onChoose={review.takesAddress ? (address: string) => chooseProduct(key, address) : undefined}
 		finalFocus={() => chooseButton(key)}
 	/>
 {/if}
@@ -250,6 +300,9 @@
 	}
 
 	.notice {
+		display: grid;
+		justify-items: start;
+		gap: 0.75rem;
 		max-width: 48rem;
 		margin-bottom: 1rem;
 	}

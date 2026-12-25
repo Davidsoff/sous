@@ -17,7 +17,8 @@
 		supermarket: string;
 		onSearch: (words: string) => Promise<Product[]>;
 		onAccept: (product: Product) => Promise<void>;
-		onChoose: (address: string) => Promise<void>;
+		// For the address of a product. Without it, the dialog has only the search.
+		onChoose: ((address: string) => Promise<void>) | undefined;
 		finalFocus: () => HTMLElement | null;
 	}
 
@@ -27,6 +28,7 @@
 	let results = $state.raw<Product[] | null>(null);
 	let address = $state('');
 	let error = $state('');
+	let isSearching = $state(false);
 
 	$effect.pre(() => {
 		if (!open) return;
@@ -43,11 +45,13 @@
 		error = words.trim() ? '' : 'Type the words to search for.';
 		results = null;
 		if (error) return;
+		isSearching = true;
 		try {
 			results = await onSearch(words);
 		} catch (error_) {
 			error = errorMessage(error_);
 		}
+		isSearching = false;
 	}
 
 	async function accept(product: Product) {
@@ -61,9 +65,9 @@
 		}
 	}
 
-	async function choose() {
+	async function choose(send: (address: string) => Promise<void>) {
 		if (!address.trim()) throw new Error('Paste the address of a product.');
-		await onChoose(address);
+		await send(address);
 	}
 </script>
 
@@ -81,7 +85,9 @@
 			</Field>
 			<Button type="submit">Find products</Button>
 		</form>
-		{#if results?.length === 0}
+		{#if isSearching}
+			<p class="none" role="status">Searching…</p>
+		{:else if results?.length === 0}
 			<p class="none" role="status"><AgentText>No product has all these words in its name. Try other words.</AgentText></p>
 		{:else if results}
 			<ProductList label="Search results" products={results}>
@@ -92,14 +98,16 @@
 				{/snippet}
 			</ProductList>
 		{/if}
-		<Field>
-			<FieldLabel>Product address</FieldLabel>
-			<Input bind:value={address} inputmode="url" maxlength={2000} autocomplete="off" />
-			<FieldDescription>
-				If the search does not find the product, open it at {supermarket} in your browser, then copy its address and paste it here.
-			</FieldDescription>
-		</Field>
-		<DialogActions bind:error confirmLabel="Use this product" action={choose} />
+		{#if onChoose}
+			<Field>
+				<FieldLabel>Product address</FieldLabel>
+				<Input bind:value={address} inputmode="url" maxlength={2000} autocomplete="off" />
+				<FieldDescription>
+					If the search does not find the product, open it at {supermarket} in your browser, then copy its address and paste it here.
+				</FieldDescription>
+			</Field>
+		{/if}
+		<DialogActions bind:error confirmLabel="Use this product" action={onChoose && (() => choose(onChoose))} />
 	</DialogContent>
 </Dialog>
 

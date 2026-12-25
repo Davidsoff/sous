@@ -1,5 +1,13 @@
 import { calculatePackCount, MIN_PACK_COUNT } from '../cooklang/pack-count';
-import { neededAmounts, type Product, type ReviewedItem, type ReviewItem, type SupermarketId } from '../cooklang/supermarket';
+import {
+	neededAmounts,
+	type BasketReview,
+	type Product,
+	type ReviewedItem,
+	type ReviewItem,
+	type SupermarketId
+} from '../cooklang/supermarket';
+import { clockTime } from './history';
 
 export function basketUrl(id: SupermarketId): string {
 	return `/shopping/basket/${id}`;
@@ -10,6 +18,19 @@ const EUROS = new Intl.NumberFormat('en', { style: 'currency', currency: 'EUR' }
 // The pack size and the price, for example "1 kg · €0.99".
 export function productDetails({ packSize, price }: Product): string {
 	return [packSize, price === undefined ? null : EUROS.format(price)].filter(Boolean).join(' · ');
+}
+
+export function blockText(supermarket: string, until: string): string {
+	return `${supermarket} blocks Sous at the moment. Sous sends nothing to ${supermarket} until ${clockTime(until)}.`;
+}
+
+// The reasons why Sous cannot propose products now. Empty if it can.
+export function proposalProblems({ supermarket, proposalProblem, blockedUntil, takesAddress }: Omit<BasketReview, 'items'>): string[] {
+	const problems: string[] = [];
+	if (proposalProblem !== null) problems.push(proposalProblem);
+	if (blockedUntil !== null) problems.push(blockText(supermarket.name, blockedUntil));
+	if (takesAddress && problems.length > 0) problems.push('You can paste the address of each product instead.');
+	return problems;
 }
 
 export function fillProblem(isOnline: boolean): string | null {

@@ -1,21 +1,30 @@
 import type { BasketLink, Product } from '../../cooklang/supermarket';
+import type { PicnicConnection } from './picnic-connection';
 import type { ProductFile } from './product-file';
 
 // The outside sources of products. The app context has them.
 export interface ProductSources {
 	productFile: ProductFile;
+	picnic: PicnicConnection;
 }
 
 // The products that Sous can search at one supermarket now.
 export interface ProductCatalog {
-	// Gives at least each product with the words in its name. The ranking leaves out the others.
+	// True if the catalog has each product, so a product that is not in it is gone.
+	isComplete: boolean;
+	// Gives at least each product with the words in its name. The ranking leaves out the others. Null when Sous must ask the
+	// supermarket, because a review never does that.
+	known: (words: string) => Iterable<Product> | null;
+	// The same products. Asks the supermarket if necessary.
 	search: (words: string) => Promise<Iterable<Product>>;
-	// Undefined when the supermarket no longer has the product.
 	find: (id: string) => Promise<Product | undefined>;
 }
 
-// `problem` says why there is no catalog.
-export type CatalogResult = { catalog: ProductCatalog; problem: null } | { catalog: null; problem: string };
+// `problem` says why there is no catalog, or why a search cannot work now.
+export type CatalogResult = ({ catalog: ProductCatalog; problem: string | null } | { catalog: null; problem: string }) & {
+	// ISO time. The supermarket blocked Sous, and Sous sends nothing to it before this time.
+	blockedUntil: string | null;
+};
 
 export type OpenCatalog = (sources: ProductSources) => Promise<CatalogResult>;
 
@@ -36,7 +45,7 @@ export interface WebLinks {
 // All that the other files of this module know about one supermarket.
 export interface SupermarketAdapter {
 	name: string;
-	// Without it, Sous cannot fill a basket there yet, and the supermarket is only in Settings.
-	openCatalog?: OpenCatalog;
+	openCatalog: OpenCatalog;
+	// Without it, Sous cannot fill a basket there yet.
 	webLinks?: WebLinks;
 }

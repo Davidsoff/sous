@@ -12,10 +12,10 @@ export function pageData(overrides: Partial<Data> = {}): Data {
 		aisles: { text: '[Produce]\ntomato\n', categories: [{ name: 'Produce', items: [['tomato']] }] },
 		household: { settings: { pantrySubtraction: 'show', supermarkets: [], preferOrganic: false }, error: null },
 		supermarkets: [
-			{ id: 'albert-heijn', name: 'Albert Heijn', on: false, hasReview: true },
-			{ id: 'picnic', name: 'Picnic', on: false, hasReview: false }
+			{ id: 'albert-heijn', name: 'Albert Heijn', on: false },
+			{ id: 'picnic', name: 'Picnic', on: false }
 		],
-		picnic: { state: 'disconnected', problem: null },
+		picnic: { state: 'disconnected', problem: null, blockedUntil: null },
 		aiModel: null,
 		recipeCount: 12,
 		version: '1.2.3',

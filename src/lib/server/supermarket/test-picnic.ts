@@ -3,6 +3,7 @@ import nodePath from 'node:path';
 import { onTestFinished } from 'vitest';
 import { temporaryDirectory } from '../test-helpers';
 import { openPicnicConnection, type PicnicConnection } from '.';
+import type { Product } from '../../cooklang/supermarket';
 import { PicnicError, type OpenPicnic, type PicnicClientOptions } from './picnic-client';
 
 export const EMAIL = 'cook@example.com';
@@ -16,6 +17,8 @@ export function fakePicnic({ needsCode = true } = {}) {
 	const requests: string[] = [];
 	// Set `error` to make the next request fail.
 	const next: { error?: Error } = {};
+	// Each search gives these products.
+	const products: Product[] = [];
 	let signIns = 0;
 	const answer = (request: string): Promise<void> => {
 		requests.push(request);
@@ -46,10 +49,14 @@ export function fakePicnic({ needsCode = true } = {}) {
 				await answer(`sign out ${from}`);
 				// A late response with a new key must not bring the connection back.
 				await options.onSessionKey('KEY-after-sign-out');
+			},
+			async search(words) {
+				await answer(`search "${words}"`);
+				return [...products];
 			}
 		};
 	};
-	return { open, opened, requests, next };
+	return { open, opened, requests, next, products };
 }
 
 export function testSecrets(): { key: Buffer; dir: string } {
@@ -57,6 +64,9 @@ export function testSecrets(): { key: Buffer; dir: string } {
 	onTestFinished(cleanup);
 	return { key: randomBytes(32), dir: nodePath.join(dir, 'secrets') };
 }
+
+// For the tests that do not use Picnic.
+export const NO_PICNIC = await openPicnicConnection({ key: null, dir: null }, fakePicnic().open);
 
 export function testPicnic(fake = fakePicnic()): Promise<PicnicConnection> {
 	return openPicnicConnection(testSecrets(), fake.open);

@@ -18,7 +18,7 @@ import type { ShoppingItem } from '../../cooklang/shopping-view';
 import { changeHouseholdSettings, readHouseholdSettings } from '../services/household';
 import { markInBasket, shoppingView } from '../shopping';
 import { StoreError, type RecipeStore } from '../store';
-import type { OpenCatalog, ProductCatalog, ProductSources, WebLinks } from './adapter';
+import type { ProductCatalog, ProductSources, WebLinks } from './adapter';
 import { ADAPTERS } from './adapters';
 import { productsToFill, requireSameList } from './fill';
 import { matchFinder, saveMatch, saveNeverHere } from './matches';
@@ -32,14 +32,7 @@ export type { ProductSources } from './adapter';
 
 export async function supermarketChoices(store: RecipeStore): Promise<SupermarketChoice[]> {
 	const { settings } = await readHouseholdSettings(store);
-	return SUPERMARKETS.map((id) => {
-		return {
-			id,
-			name: ADAPTERS[id].name,
-			on: settings.supermarkets.includes(id),
-			hasReview: ADAPTERS[id].openCatalog !== undefined
-		};
-	});
+	return SUPERMARKETS.map((id) => ({ id, name: ADAPTERS[id].name, on: settings.supermarkets.includes(id) }));
 }
 
 export async function setSupermarket(store: RecipeStore, author: Author, id: SupermarketId, isOn: boolean): Promise<void> {
@@ -64,14 +57,6 @@ async function requireOn(store: RecipeStore, id: string): Promise<SupermarketId>
 	return id;
 }
 
-// For the operations of the review, before they change anything.
-async function requireReview(store: RecipeStore, supermarket: string): Promise<{ id: SupermarketId; openCatalog: OpenCatalog }> {
-	const id = await requireOn(store, supermarket);
-	const { name, openCatalog } = ADAPTERS[id];
-	if (!openCatalog) throw new StoreError(`Sous cannot fill a basket at ${name} yet`, 409);
-	return { id, openCatalog };
-}
-
 function requireWebLinks(id: SupermarketId): WebLinks {
 	const { name, webLinks } = ADAPTERS[id];
 	if (!webLinks) throw new StoreError(`Sous cannot fill a basket at ${name} yet`, 409);
@@ -90,12 +75,14 @@ async function requireItemToBuy(store: RecipeStore, key: string): Promise<Shoppi
 }
 
 export async function basketReview(store: RecipeStore, sources: ProductSources, supermarket: string): Promise<BasketReview> {
-	const { id, openCatalog } = await requireReview(store, supermarket);
+	const id = await requireOn(store, supermarket);
+	const { name, webLinks, openCatalog } = ADAPTERS[id];
 	const matchOf = await matchFinder(store, id);
-	const { catalog, problem } = await openCatalog(sources);
+	const { catalog, problem, blockedUntil } = await openCatalog(sources);
 	const isOrganicFirst = await isOrganicPreferred(store);
 	const items = await reviewItems(await shoppingView(store), (item) => productChoice(catalog, item, matchOf(item.name), isOrganicFirst));
-	return { supermarket: { id, name: ADAPTERS[id].name }, items, proposalProblem: problem };
+	const hasWebLinks = webLinks !== undefined;
+	return { supermarket: { id, name }, items, proposalProblem: problem, blockedUntil, takesAddress: hasWebLinks, canFill: hasWebLinks };
 }
 
 // Saves the product match of a shopping item. Gives the new review.
@@ -120,9 +107,10 @@ export async function matchProduct(
 	key: string,
 	address: string
 ): Promise<BasketReview> {
-	const { id, openCatalog } = await requireReview(store, supermarket);
-	const { name } = ADAPTERS[id];
-	const { productAt, exampleAddress } = requireWebLinks(id);
+	const id = await requireOn(store, supermarket);
+	const { name, webLinks, openCatalog } = ADAPTERS[id];
+	if (!webLinks) throw new StoreError(`${name} has no product addresses. Search for the product instead.`, 409);
+	const { productAt, exampleAddress } = webLinks;
 	const product = productAt(address);
 	if (!product) {
 		throw new InputError(
@@ -134,8 +122,8 @@ export async function matchProduct(
 	return confirmProduct(store, sources, author, id, item, (await catalog?.find(product.id)) ?? product);
 }
 
-async function requireCatalog(openCatalog: OpenCatalog, sources: ProductSources): Promise<ProductCatalog> {
-	const { catalog, problem } = await openCatalog(sources);
+async function requireCatalog(id: SupermarketId, sources: ProductSources): Promise<ProductCatalog> {
+	const { catalog, problem } = await ADAPTERS[id].openCatalog(sources);
 	if (!catalog) throw new StoreError(problem, 502);
 	return catalog;
 }
@@ -149,11 +137,18 @@ export async function acceptProduct(
 	key: string,
 	productId: string
 ): Promise<BasketReview> {
-	const { id, openCatalog } = await requireReview(store, supermarket);
+	const id = await requireOn(store, supermarket);
 	const item = await requireItemToBuy(store, key);
-	const catalog = await requireCatalog(openCatalog, sources);
+	const catalog = await requireCatalog(id, sources);
 	const product = await catalog.find(productId);
-	if (!product) throw new StoreError(`${ADAPTERS[id].name} no longer has that product. Choose a different one.`, 404);
+	if (!product) {
+		throw new StoreError(
+			catalog.isComplete
+				? `${ADAPTERS[id].name} no longer has that product. Choose a different one.`
+				: 'Sous no longer has this search result. Search for the product again.',
+			404
+		);
+	}
 	return confirmProduct(store, sources, author, id, item, product);
 }
 
@@ -165,9 +160,9 @@ export async function searchProducts(
 	key: string,
 	words: string
 ): Promise<ProductSearch> {
-	const { openCatalog } = await requireReview(store, supermarket);
+	const id = await requireOn(store, supermarket);
 	const item = await requireItemToBuy(store, key);
-	const catalog = await requireCatalog(openCatalog, sources);
+	const catalog = await requireCatalog(id, sources);
 	return { products: await searchResults(catalog, item, words, await isOrganicPreferred(store)) };
 }
 
@@ -180,7 +175,7 @@ export async function setNeverHere(
 	key: string,
 	isNeverHere: boolean
 ): Promise<BasketReview> {
-	const { id } = await requireReview(store, supermarket);
+	const id = await requireOn(store, supermarket);
 	const { name } = await requireItemToBuy(store, key);
 	const message = isNeverHere ? `Never buy ${name} at ${ADAPTERS[id].name}` : `Buy ${name} at ${ADAPTERS[id].name} again`;
 	await saveNeverHere(store, author, id, name, isNeverHere, message);
@@ -204,7 +199,9 @@ export async function confirmFill(
 	supermarket: string,
 	filled: NeededItem[]
 ): Promise<BasketReview> {
-	const { id } = await requireReview(store, supermarket);
+	const id = await requireOn(store, supermarket);
+	// Only the user knows what a web link put in the basket.
+	requireWebLinks(id);
 	await markInBasket(store, author, id, filled);
 	return basketReview(store, sources, id);
 }
