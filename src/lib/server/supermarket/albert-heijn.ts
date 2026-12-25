@@ -1,6 +1,6 @@
 import { groupsOf } from '../../cooklang/defined';
 import type { BasketLink, Product } from '../../cooklang/supermarket';
-import type { CatalogResult, ProductCatalog, ProductPacks, ProductSources, SupermarketAdapter } from './adapter';
+import type { CatalogResult, ProductCatalog, ProductToFill, ProductSources, SupermarketAdapter } from './adapter';
 
 const HOSTS = new Set(['ah.nl', 'www.ah.nl']);
 // Clients report that Albert Heijn drops the products after the 25th without a message.
@@ -30,12 +30,15 @@ function productAt(address: string): Product | null {
 	return id === undefined || name === null ? null : { id, name: productName(name) || `Product ${id}`, packSize: null };
 }
 
-function linksFor(packs: ProductPacks[]): BasketLink[] {
+function linksFor(packs: ProductToFill[]): BasketLink[] {
 	const links: BasketLink[] = [];
 	for (let start = 0; start < packs.length; start += MAX_PRODUCTS) {
 		const part = packs.slice(start, start + MAX_PRODUCTS);
 		const products = part.map(({ productId, packCount }) => `p=${encodeURIComponent(productId)}:${String(packCount)}`);
-		links.push({ url: `https://www.ah.nl/mijnlijst/add-multiple?${products.join('&')}`, productCount: part.length });
+		links.push({
+			url: `https://www.ah.nl/mijnlijst/add-multiple?${products.join('&')}`,
+			productIds: part.map(({ productId }) => productId)
+		});
 	}
 	return links;
 }

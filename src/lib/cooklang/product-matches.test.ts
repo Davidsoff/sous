@@ -27,7 +27,7 @@ describe('product matches', () => {
 			[['zucchini'], null],
 			[['constructor'], null]
 		] as const) {
-			expect(findProductMatch(matches, names), names.join(',')).toEqual(product);
+			expect(findProductMatch(matches, names), names.join(',')).toEqual(product && { product, isFromAddress: false });
 		}
 		expect(parseProductMatches('', 'albert-heijn').size).toBe(0);
 	});
@@ -43,6 +43,7 @@ describe('product matches', () => {
 			['[albert-heijn.milk]\nid = "441199"\n', wrong],
 			['[albert-heijn.milk]\nid = "441199"\nname = "Milk"\npack_size = 1\n', wrong],
 			['[albert-heijn.milk]\nid = "441199"\nname = "Milk"\nnever_here = "yes"\n', wrong],
+			['[albert-heijn.milk]\nid = "441199"\nname = "Milk"\nfrom_address = "yes"\n', wrong],
 			['[albert-heijn.milk]\nnever_here = false\n', wrong],
 			['[albert-heijn.milk]\nnever_here = true\nid = "441199"\n', wrong],
 			['[albert-heijn.milk]\nnever_here = true\nname = "Milk"\n', wrong]
@@ -52,19 +53,25 @@ describe('product matches', () => {
 	});
 
 	it('writes one match, and keeps the other matches and the keys that it does not know', () => {
-		const added = serializeProductMatch('', 'albert-heijn', 'Olive oil', { id: '7', name: 'Olive "extra"', packSize: null });
+		const added = serializeProductMatch('', 'albert-heijn', 'Olive oil', {
+			product: { id: '7', name: 'Olive "extra"', packSize: null },
+			isFromAddress: false
+		});
 		expect(added).toBe('[albert-heijn."Olive oil"]\nid = "7"\nname = "Olive \\"extra\\""\n');
 		// Two names that are the same to Sous: the last one counts, also for a change.
 		const before = `${FILE}\n[albert-heijn."Olive  oil"]\nid = "1"\nname = "Old"\n\n[albert-heijn."olive oil"]\n`;
 		const after = 'future = true\n';
-		const current = `${before}id = "8"\nname = "Oil"\npack_size = "1 l"\n${after}`;
-		const changed = serializeProductMatch(current, 'albert-heijn', 'Olive_Oil', { id: '7', name: 'Olive', packSize: null });
+		const current = `${before}id = "8"\nname = "Oil"\npack_size = "1 l"\nfrom_address = true\n${after}`;
+		const changed = serializeProductMatch(current, 'albert-heijn', 'Olive_Oil', {
+			product: { id: '7', name: 'Olive', packSize: null },
+			isFromAddress: false
+		});
 		// smol-toml puts the matches of one supermarket together, so the match of Jumbo goes last.
 		const jumbo = '\n[jumbo.courgette]\nid = "129"\nname = "Jumbo Courgette"\n';
 		expect(changed).toBe(`${before.split(jumbo).join('')}id = "7"\nname = "Olive"\n${after}${jumbo}`);
-		const product = { id: '9', name: 'Odd', packSize: '2 stuks' };
-		const odd = serializeProductMatch(FILE, 'albert-heijn', '__proto__', product);
-		expect(findProductMatch(parseProductMatches(odd, 'albert-heijn'), ['__proto__'])).toEqual(product);
-		expect(() => serializeProductMatch('albert-heijn = 1\n', 'albert-heijn', 'milk', product)).toThrow('must be a table');
+		const match = { product: { id: '9', name: 'Odd', packSize: '2 stuks' }, isFromAddress: true };
+		const odd = serializeProductMatch(FILE, 'albert-heijn', '__proto__', match);
+		expect(findProductMatch(parseProductMatches(odd, 'albert-heijn'), ['__proto__'])).toEqual(match);
+		expect(() => serializeProductMatch('albert-heijn = 1\n', 'albert-heijn', 'milk', match)).toThrow('must be a table');
 	});
 });

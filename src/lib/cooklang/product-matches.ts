@@ -15,30 +15,43 @@ function matchesOf(data: Table, supermarket: SupermarketId): Table {
 	return matches;
 }
 
-// A mark can stand without a product, or next to the product that comes back without the mark.
-interface ProductMatch {
-	product: Product | null;
+export interface ProductMatch {
+	product: Product;
+	// The product comes from a pasted address that the product file did not have, so Sous cannot know that it is gone.
+	isFromAddress: boolean;
+}
+
+// A mark can stand without a match, or next to the match that comes back without the mark.
+interface Entry {
+	match: ProductMatch | null;
 	neverHere: boolean;
 }
 
-function matchFrom(match: unknown, ingredient: string, supermarket: SupermarketId): ProductMatch {
-	const { id, name, pack_size: packSize = null, never_here: neverHere = false } = isTable(match) ? match : {};
-	if (neverHere === true && id === undefined && name === undefined) return { product: null, neverHere };
+function matchFrom(match: unknown, ingredient: string, supermarket: SupermarketId): Entry {
+	const {
+		id,
+		name,
+		pack_size: packSize = null,
+		never_here: neverHere = false,
+		from_address: isFromAddress = false
+	} = isTable(match) ? match : {};
+	if (neverHere === true && id === undefined && name === undefined) return { match: null, neverHere };
 	if (
 		typeof id !== 'string' ||
 		typeof name !== 'string' ||
 		typeof neverHere !== 'boolean' ||
+		typeof isFromAddress !== 'boolean' ||
 		(packSize !== null && typeof packSize !== 'string')
 	) {
 		throw new Error(
-			`the product match of "${ingredient}" at "${supermarket}" must have an "id" and a "name" as text, a "pack_size" as text or none, and "never_here" as true, false or none. Only a match with "never_here = true" can be without "id" and "name"`
+			`the product match of "${ingredient}" at "${supermarket}" must have an "id" and a "name" as text, a "pack_size" as text or none, and "never_here" and "from_address" as true, false or none. Only a match with "never_here = true" can be without "id" and "name"`
 		);
 	}
-	return { product: { id, name, packSize }, neverHere };
+	return { match: { product: { id, name, packSize }, isFromAddress }, neverHere };
 }
 
 // The matches and marks of one supermarket by normalized ingredient name.
-export type ProductMatches = ReadonlyMap<string, ProductMatch>;
+export type ProductMatches = ReadonlyMap<string, Entry>;
 
 export function parseProductMatches(text: string, supermarket: SupermarketId): ProductMatches {
 	const matches = Object.entries(matchesOf(parseToml(text), supermarket));
@@ -46,8 +59,8 @@ export function parseProductMatches(text: string, supermarket: SupermarketId): P
 }
 
 // `names` has the common name first and then the synonyms.
-export function findProductMatch(matches: ProductMatches, names: readonly string[]): Product | null {
-	return names.map((name) => matches.get(normalizeName(name))?.product).find(Boolean) ?? null;
+export function findProductMatch(matches: ProductMatches, names: readonly string[]): ProductMatch | null {
+	return names.map((name) => matches.get(normalizeName(name))?.match).find(Boolean) ?? null;
 }
 
 export function isNeverHere(matches: ProductMatches, names: readonly string[]): boolean {
@@ -73,10 +86,20 @@ function setKeys(matches: Map<string, Table>, ingredient: string, keys: Table): 
 	matches.set(key, { ...matches.get(key), ...keys });
 }
 
-export function serializeProductMatch(current: string, supermarket: SupermarketId, ingredient: string, product: Product): string {
+export function serializeProductMatch(
+	current: string,
+	supermarket: SupermarketId,
+	ingredient: string,
+	{ product, isFromAddress }: ProductMatch
+): string {
 	return changeMatches(current, supermarket, (matches) => {
 		// smol-toml writes no line for a key that is undefined.
-		setKeys(matches, ingredient, { id: product.id, name: product.name, pack_size: product.packSize ?? undefined });
+		setKeys(matches, ingredient, {
+			id: product.id,
+			name: product.name,
+			pack_size: product.packSize ?? undefined,
+			from_address: isFromAddress || undefined
+		});
 	});
 }
 

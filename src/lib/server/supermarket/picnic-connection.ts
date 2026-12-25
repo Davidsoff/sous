@@ -29,6 +29,8 @@ interface Session {
 interface Saved {
 	deviceId: string;
 	sessionKey: string | null;
+	// In milliseconds, as Date.now(). Sous sends nothing to Picnic before this time.
+	blockedUntil: number;
 }
 
 // The code of an error of the file system, for example EACCES. An error of the decryption has no errno.
@@ -54,6 +56,8 @@ export class PicnicConnection {
 	#timer: NodeJS.Timeout | undefined;
 	#problem: string | null = null;
 	#blockedUntil = 0;
+	// False while the file has a connection that Sous cannot read. Only a new sign-in replaces that file.
+	#isFileRead = true;
 	readonly results = new PicnicResults();
 	// One fill at a time. A fill has more than one request, so other requests can run between them.
 	readonly fills = new Mutex();
@@ -73,6 +77,7 @@ export class PicnicConnection {
 		if (text === null) return;
 		const saved = JSON.parse(text) as Saved;
 		this.#deviceId = saved.deviceId;
+		this.#blockedUntil = saved.blockedUntil;
 		if (saved.sessionKey !== null) this.#connected = this.#session(saved.sessionKey);
 	}
 
@@ -94,7 +99,10 @@ export class PicnicConnection {
 		try {
 			return await request();
 		} catch (error) {
-			if (error instanceof PicnicError && error.reason === 'blocked') this.#blockedUntil = Date.now() + BLOCK_MS;
+			if (error instanceof PicnicError && error.reason === 'blocked') {
+				this.#blockedUntil = Date.now() + BLOCK_MS;
+				if (this.#isFileRead) await this.#trySave();
+			}
 			throw error;
 		}
 	}
@@ -135,16 +143,17 @@ export class PicnicConnection {
 	#save(): Promise<void> {
 		const file = this.#requireFile();
 		return this.#writes.run(async () => {
-			const saved: Saved = { deviceId: this.#deviceId, sessionKey: this.#connected?.key ?? null };
+			const saved: Saved = { deviceId: this.#deviceId, sessionKey: this.#connected?.key ?? null, blockedUntil: this.#blockedUntil };
 			try {
 				await file.write(JSON.stringify(saved));
 			} catch (error) {
 				throw new StoreError(
-					`Sous cannot write the Picnic session key (${String(fileErrorCode(error))}). Check SECRETS_DIR on the server.`,
+					`Sous cannot save the Picnic connection (${String(fileErrorCode(error))}). Check SECRETS_DIR on the server.`,
 					500
 				);
 			}
 			this.#problem = null;
+			this.#isFileRead = true;
 		});
 	}
 
@@ -161,6 +170,7 @@ export class PicnicConnection {
 			this.#use(await this.#file.read());
 		} catch (error) {
 			const code = fileErrorCode(error);
+			this.#isFileRead = false;
 			this.#problem =
 				code === null ? UNREADABLE : `Sous cannot read the saved Picnic connection (${code}). Check SECRETS_DIR on the server.`;
 		}

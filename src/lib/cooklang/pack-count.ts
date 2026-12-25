@@ -7,7 +7,7 @@ import { findUnit, toBase } from './units';
 export const MIN_PACK_COUNT = 1;
 export const MAX_PACK_COUNT = 99;
 
-type NeededItem = Pick<ShoppingItem, 'quantities' | 'optionalQuantities'>;
+type AmountsToBuy = Pick<ShoppingItem, 'quantities' | 'optionalQuantities'>;
 type Measure = 'mass' | 'volume' | 'pieces';
 
 const APPROXIMATE_RE = /^ca\.?\s*/iv;
@@ -39,7 +39,7 @@ function parsePackSize(text: string): { measure: Measure; contents: number } | n
 
 // Items that need the same product share one count. Null when the pack size does not compare with each needed amount,
 // or when an item has no amount.
-export function calculatePackCount(packSize: string | null, items: NeededItem[]): number | null {
+export function calculatePackCount(packSize: string | null, items: AmountsToBuy[]): number | null {
 	const pack = packSize === null ? null : parsePackSize(packSize);
 	if (!pack) return null;
 	let sum = 0;

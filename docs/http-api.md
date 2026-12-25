@@ -23,7 +23,7 @@ All routes use JSON. An error response is `{ message }` with the correct HTTP st
 
 ## Propose a product
 
-A new item in `BasketReview.items` has at most 4 `proposals`, the best product first. If `proposals` is `null`, Sous must first ask the supermarket: send `search` with the name of the item as `words`, for one item at a time. An item with `neverHere: true` has none. Each `Product` has an `id`, a `name`, a `packSize` (or `null`) and, if known, a `price` in euros. Sous saves no proposal until a user accepts it.
+A new item in `BasketReview.items` has at most 4 `proposals`, the best product first. If `proposals` is `null`, Sous must first ask the supermarket: send `search` with the name of the item as `words`, for one item at a time. An item with `neverHere: true` and without a product follows the same rules, but search only after the user selects it. Each `Product` has an `id`, a `name`, a `packSize` (or `null`) and, if known, a `price` in euros. Sous saves no proposal until a user accepts it.
 
 | Request                                                                     | Result                                                                                                                                                                               |
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -42,7 +42,7 @@ The products of Albert Heijn come from the public daily file of [Checkjebon](htt
 - Only `search` sends a search to Picnic. `GET` of the review sends nothing.
 - Sous sends only the words of the search. It keeps the result in memory for 24 hours, and the same words then give the same products without a request.
 - If Picnic is not connected, `search` answers 409 and `proposalProblem` gives the reason. If Picnic refuses the session key, Sous deletes the key, and the user must connect again.
-- If Picnic blocks Sous, `search` answers 503. Sous then sends nothing to Picnic for one hour, also no sign-in. `blockedUntil` of the review and of `/api/settings` is the end of that hour, or `null`. A restart of Sous ends this wait.
+- If Picnic blocks Sous, `search` answers 503. Sous then sends nothing to Picnic for one hour, also no sign-in. `blockedUntil` of the review and of `/api/settings` is the end of that hour, or `null`. A restart of Sous or a disconnect does not end this wait.
 
 ## Fill a basket
 
@@ -59,9 +59,9 @@ If the items or their amounts are not the same as on the current shopping list, 
 
 ### With web links (Albert Heijn)
 
-`BasketFill.links` has the links that the user opens, in their order. Each link has a `url` and a `productCount` of at most 25 at Albert Heijn. Items with the same product make one entry, with the pack count that they share. Sous sends nothing to Albert Heijn itself.
+`BasketFill.links` has the links that the user opens, in their order. Each link has a `url` and the `productIds` that it puts in the basket, at most 25 at Albert Heijn. Items with the same product make one entry, with the pack count that they share. Sous sends nothing to Albert Heijn itself.
 
-After the user opened the last link, the page asks if the products are in the basket. "Yes" sends `confirm`. Its `items` are the selected items of the fill, each with `key`, `quantities` and `optionalQuantities`. Sous marks at most the amount that is still left to buy. It ignores an item that is no longer left to buy. The browser keeps the open question in its storage (`src/lib/ui/open-fill.ts`), so the question comes back after a reload.
+After the user opened the last link, the page asks if the products are in the basket. If the user goes back to the review after only some of the links, the page asks this for the items of the opened links. "Yes" sends `confirm`. Its `items` are the items of the opened links, each with `key`, `quantities` and `optionalQuantities`. Sous marks at most the amount that is still left to buy. It ignores an item that is no longer left to buy. The browser keeps the open question in its storage (`src/lib/ui/open-fill.ts`), so the question comes back after a reload. If the page cannot read the stored fill, it forgets the fill and asks the user to check the basket.
 
 ### Directly (Picnic)
 

@@ -52,8 +52,10 @@ export function createProductFile(fetchPage: FetchPage): ProductFile {
 			copy = { products: parseProducts(body.toString('utf8')), problem: null };
 			nextDownload = Date.now() + MAX_AGE_MS;
 		} catch (error) {
+			const problem = `Sous could not get the products of Albert Heijn: ${errorMessage(error)}`;
 			// An old copy is better than no products.
-			if (!copy.products) copy = { products: null, problem: `Sous could not get the products of Albert Heijn: ${errorMessage(error)}` };
+			if (copy.products) console.warn(`${problem}. Sous uses the old copy.`);
+			else copy = { products: null, problem };
 			nextDownload = Date.now() + RETRY_MS;
 		} finally {
 			running = null;

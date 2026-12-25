@@ -15,7 +15,7 @@ import {
 } from '../../cooklang/shopping';
 import { addQuantities, parseQuantity } from '../../cooklang/quantity';
 import type { ListEntry, ShoppingItem, ShoppingView } from '../../cooklang/shopping-view';
-import type { NeededItem } from '../../cooklang/supermarket';
+import type { FilledItem } from '../../cooklang/supermarket';
 import type { Quantity } from '../../cooklang/types';
 import type { Author } from '../git';
 import {
@@ -259,19 +259,23 @@ export async function removeLooseItem(store: RecipeStore, author: Author, key: s
 	});
 }
 
+// The shopping items that are left to buy. The shopping view already keeps the items at home and in basket apart.
+export function itemsToBuy(view: ShoppingView): ShoppingItem[] {
+	return view.aisles.flatMap((aisle) => aisle.items).filter((item) => !item.checked);
+}
+
 // The amounts of a fill that are still left to buy. Null for an item without an amount.
-function amountsToMark(left: Quantity[], { quantities, optionalQuantities }: NeededItem): (Quantity | null)[] {
+function amountsToMark(left: Quantity[], { quantities, optionalQuantities }: FilledItem): (Quantity | null)[] {
 	const filled = [...quantities, ...optionalQuantities];
 	return left.length === 0 || filled.length === 0 ? [null] : basketCover(filled.map((text) => parseQuantity(text)))(left).covered;
 }
 
 // `filled` has the items of a fill with the amounts that the user saw. Sous marks at most what is still left to buy.
-export async function markInBasket(store: RecipeStore, author: Author, supermarket: string, filled: NeededItem[]): Promise<ShoppingView> {
+export async function markInBasket(store: RecipeStore, author: Author, supermarket: string, filled: FilledItem[]): Promise<ShoppingView> {
 	return change(store, author, async (tx) => {
-		const { aisles } = await buildView(store, tx, new Date());
+		const view = await buildView(store, tx, new Date());
 		const filledByKey = new Map(filled.map((each) => [each.key, each]));
-		const toBuy = aisles.flatMap((aisle) => aisle.items).filter((item) => !item.checked);
-		const lines = toBuy.flatMap((item) => {
+		const lines = itemsToBuy(view).flatMap((item) => {
 			const needed = filledByKey.get(item.key);
 			if (!needed) return [];
 			const left = addQuantities([...item.quantities, ...item.optionalQuantities]);
@@ -283,7 +287,7 @@ export async function markInBasket(store: RecipeStore, author: Author, supermark
 
 // The products of these items are in the basket for sure, so the log gets the amounts that the user saw, also if the need changed
 // in the meantime. An item that is checked off or no longer on the list stays as it is.
-export async function recordInBasket(store: RecipeStore, author: Author, supermarket: string, filled: NeededItem[]): Promise<void> {
+export async function recordInBasket(store: RecipeStore, author: Author, supermarket: string, filled: FilledItem[]): Promise<void> {
 	await store.update(author, async (tx) => {
 		const { aisles, atHome, inBasket } = await buildView(store, tx, new Date());
 		const onList = [...aisles.flatMap((aisle) => aisle.items), ...atHome, ...inBasket].filter((item) => !item.checked);

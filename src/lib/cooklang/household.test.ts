@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { parseHouseholdSettings, serializeHouseholdSettings } from './household';
 
 describe('household settings file', () => {
-	it('reads each key, gives the default for a missing file or key, and refuses a wrong value or text that is not TOML', () => {
+	it('reads each key, gives the default and the reason for a wrong value, and refuses text that is not TOML', () => {
+		const defaults = { pantrySubtraction: 'show', supermarkets: [], preferOrganic: false };
 		for (const [text, message] of [
 			['pantry_subtraction = "hide"\n', 'pantry_subtraction is "hide", but it must be "show" or "subtract"'],
 			['pantry_subtraction = true\n', 'pantry_subtraction is true, but it must be "show" or "subtract"'],
@@ -13,10 +14,11 @@ describe('household settings file', () => {
 			],
 			['prefer_organic = "yes"\n', 'prefer_organic is "yes", but it must be true or false']
 		] as const) {
-			expect(() => parseHouseholdSettings(text), text).toThrow(message);
+			const { settings, problems } = parseHouseholdSettings(`theme = "dark"\n${text}`);
+			expect(settings, text).toEqual(defaults);
+			expect(problems.values().toArray(), text).toEqual([message]);
 		}
 		expect(() => parseHouseholdSettings('pantry_subtraction = \n')).toThrow();
-		const defaults = { pantrySubtraction: 'show', supermarkets: [], preferOrganic: false };
 		for (const [text, settings] of [
 			['', {}],
 			['\n# no settings yet\n', {}],
@@ -27,7 +29,7 @@ describe('household settings file', () => {
 			['supermarkets = ["albert-heijn", "albert-heijn"]\n', { supermarkets: ['albert-heijn'] }],
 			['prefer_organic = true\n', { preferOrganic: true }]
 		] as const) {
-			expect(parseHouseholdSettings(text), text).toEqual({ ...defaults, ...settings });
+			expect(parseHouseholdSettings(text), text).toEqual({ settings: { ...defaults, ...settings }, problems: new Map() });
 		}
 	});
 

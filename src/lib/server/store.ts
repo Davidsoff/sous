@@ -6,7 +6,17 @@ import { parseRecipe } from './cooklang/parse';
 import { errorMessage, messageFor } from './errors';
 import { GitRepository, type Author, type Commit, type LogEntry } from './git';
 import { Mutex } from './mutex';
-import { baseName, folderOf, IMAGE_EXTENSIONS, isDataFile, recipeFile, recipePath, LOG_FILES, type ImageExtension } from './paths';
+import {
+	baseName,
+	folderOf,
+	IMAGE_EXTENSIONS,
+	isDataFile,
+	recipeFile,
+	recipePath,
+	LOG_FILES,
+	SHOPPING_CHECKED,
+	type ImageExtension
+} from './paths';
 import { encodePath, summarize } from './summary';
 
 export class StoreError extends Error {
@@ -95,15 +105,20 @@ export class RecipeStore {
 		this.status = { remote: repository.options.remote !== null, lastSync: null, lastError: null, pendingChanges: 0, syncing: false };
 	}
 
-	private async ensureAttributes(): Promise<void> {
-		const file = nodePath.join(this.root, GIT_ATTRIBUTES);
-		const current = existsSync(file) ? await readFile(file, 'utf8') : '';
-		const existing = new Set(current.split(/\r?\n/v).map((line) => line.trim()));
-		const missing = LOG_FILES.map((log) => `${log} merge=union`).filter((rule) => !existing.has(rule));
-		if (missing.length === 0) return;
+	// The text of .gitattributes with the merge rule of the log. Null if the file already has the rule.
+	private async attributesFor(log: string): Promise<string | null> {
+		const current = this.dataExists(GIT_ATTRIBUTES) ? await this.readExistingData(GIT_ATTRIBUTES) : '';
+		const rule = `${log} merge=union`;
+		if (current.split(/\r?\n/v).some((line) => line.trim() === rule)) return null;
 		const prefix = current && !current.endsWith('\n') ? '\n' : '';
-		await writeFile(file, `${current}${prefix}${missing.join('\n')}\n`);
-		await this.repo.commit('Merge shopping logs from every device', this.options.appAuthor, [GIT_ATTRIBUTES]);
+		return `${current}${prefix}${rule}\n`;
+	}
+
+	private async ensureAttributes(): Promise<void> {
+		const attributes = await this.attributesFor(SHOPPING_CHECKED);
+		if (attributes === null) return;
+		await writeFile(nodePath.join(this.root, GIT_ATTRIBUTES), attributes);
+		await this.repo.commit('Merge shopping check-offs from every device', this.options.appAuthor, [GIT_ATTRIBUTES]);
 	}
 
 	// A crash leaves the data-file edits of the commit delay uncommitted, and Git refuses to rebase over them.
@@ -495,10 +510,18 @@ export class RecipeStore {
 			await this.authorBoundary(author);
 			const originals = new Map<string, Buffer | null>();
 			const messages: string[] = [];
-			const touch = async (file: string, message: string) => {
+			const keepOriginal = async (file: string) => {
 				if (!originals.has(file)) originals.set(file, this.dataExists(file) ? await readFile(nodePath.join(this.root, file)) : null);
+			};
+			const touch = async (file: string, message: string) => {
+				await keepOriginal(file);
 				messages.push(message);
 				await mkdir(nodePath.dirname(nodePath.join(this.root, file)), { recursive: true });
+				const attributes = LOG_FILES.includes(file) ? await this.attributesFor(file) : null;
+				if (attributes === null) return;
+				// In the same commit as the log, so that Git merges each version of the log with the rule.
+				await keepOriginal(GIT_ATTRIBUTES);
+				await writeFile(nodePath.join(this.root, GIT_ATTRIBUTES), attributes);
 			};
 			const tx: DataEdit = {
 				read: (file) => this.readData(file),

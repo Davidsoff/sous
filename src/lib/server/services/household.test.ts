@@ -16,20 +16,21 @@ async function setup(files: Record<string, string> = {}): Promise<RecipeStore> {
 }
 
 describe('household settings service', () => {
-	it('reads the mode, and gives show and says why when the file cannot be read', async () => {
+	it('gives the default for each wrong value only and names its key, and each default when the file is not TOML', async () => {
 		const subtract = await setup({ 'config/sous.toml': 'pantry_subtraction = "subtract"\n' });
 		expect(await readHouseholdSettings(subtract)).toEqual({
 			settings: { pantrySubtraction: 'subtract', supermarkets: [], preferOrganic: false },
 			error: null
 		});
-		const store = await setup({ 'config/sous.toml': 'pantry_subtraction = "hide"\n' });
+		const store = await setup({ 'config/sous.toml': 'pantry_subtraction = "hide"\nsupermarkets = ["picnic"]\nprefer_organic = 1\n' });
 		expect(await readHouseholdSettings(store)).toEqual({
-			settings: { pantrySubtraction: 'show', supermarkets: [], preferOrganic: false },
+			settings: { pantrySubtraction: 'show', supermarkets: ['picnic'], preferOrganic: false },
 			error:
-				'config/sous.toml cannot be read, so all household settings are off: pantry_subtraction is "hide", but it must be "show" or "subtract"'
+				'config/sous.toml has a wrong value: pantry_subtraction is "hide", but it must be "show" or "subtract"; prefer_organic is 1, but it must be true or false. Sous uses the default instead.'
 		});
-		const broken = await setup({ 'config/sous.toml': 'pantry_subtraction = \nmore' });
-		const { error } = await readHouseholdSettings(broken);
+		const broken = await setup({ 'config/sous.toml': 'supermarkets = ["picnic"]\npantry_subtraction = \nmore' });
+		const { settings, error } = await readHouseholdSettings(broken);
+		expect(settings.supermarkets).toEqual([]);
 		expect(error).toMatch(/^config\/sous\.toml cannot be read, so all household settings are off: \S/v);
 		expect(error).not.toContain('\n');
 	});
@@ -67,7 +68,7 @@ describe('household settings service', () => {
 
 		const wrong = await setup({ 'config/sous.toml': 'supermarkets = "all"\n' });
 		await expect(setPantrySubtraction(wrong, alice, 'subtract')).rejects.toThrow(
-			'config/sous.toml cannot be read: supermarkets is "all", but it must be a list of these names: "albert-heijn", "picnic". Fix the file in git first.'
+			'config/sous.toml has a wrong value: supermarkets is "all", but it must be a list of these names: "albert-heijn", "picnic". Fix the file in git first.'
 		);
 		expect(await wrong.readData('config/sous.toml')).toBe('supermarkets = "all"\n');
 

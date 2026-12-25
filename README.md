@@ -84,10 +84,10 @@ browser ──> Traefik ──forward auth──> Authelia
 | `.shopping-in-basket`                                        | the amounts that a fill put in the basket of a supermarket, one line for each                                            | grouped                                                                             |
 | `config/aisle.conf`                                          | aisles, to sort the shopping list                                                                                        | grouped                                                                             |
 | `config/pantry.conf`                                         | pantry stock                                                                                                             | grouped                                                                             |
-| `config/sous.toml`                                           | the household settings (pantry subtraction, the supermarkets that are on)                                                | immediately                                                                         |
+| `config/sous.toml`                                           | the household settings (pantry subtraction, the supermarkets that are on, prefer organic products)                       | immediately                                                                         |
 | `config/product-matches.toml`                                | the product, or the mark "never here", of each ingredient at each supermarket                                            | grouped                                                                             |
 | `Plans/<YYYY-Www>.menu`                                      | the week menu of one week (`PLANS_DIR` changes the folder)                                                               | grouped                                                                             |
-| `.gitattributes`                                             | the `merge=union` lines for `.shopping-checked` and `.shopping-in-basket`, so that the changes of different clones merge | at start, if a line is not there                                                    |
+| `.gitattributes`                                             | the `merge=union` lines for `.shopping-checked` and `.shopping-in-basket`, so that the changes of different clones merge | at start for `.shopping-checked`, and with the first line of `.shopping-in-basket`  |
 
 Sous commits recipe and photo changes immediately. Sous groups most edits to the data files:
 
@@ -196,7 +196,7 @@ Numbers must be 0 or more.
 ### Supermarkets
 
 Picnic needs these settings. Without them, the Settings page says which one is missing, and all other functions work.
-Sous keeps the Picnic session key and a random device id in the encrypted file `picnic.enc`
+Sous keeps the Picnic session key, a random device id and the end of a Picnic block in the encrypted file `picnic.enc`
 ([ADR 0012](docs/adr/0012-changing-secrets-in-an-encrypted-file.md)).
 
 | Variable           | Default | Meaning                                                                                                                                               |

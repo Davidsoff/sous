@@ -22,20 +22,18 @@ function proposalsFor(catalog: ProductCatalog, item: ShoppingItem, isOrganicFirs
 
 export type ProductChoice = Pick<ReviewItem, 'product' | 'neverHere' | 'proposals' | 'goneProduct'>;
 
-// A marked item needs no proposal, because the household does not buy it here. Without a catalog, Sous cannot know that a product is gone.
+// A marked item gets proposals too, because a user can select it. Without a catalog, Sous cannot know that a product is gone.
 export async function productChoice(
 	catalog: ProductCatalog | null,
 	item: ShoppingItem,
-	{ product: match, neverHere }: ReturnType<MatchFinder>,
+	{ match, neverHere }: ReturnType<MatchFinder>,
 	isOrganicFirst: boolean
 ): Promise<ProductChoice> {
-	if (!catalog) return { product: match, neverHere, proposals: [], goneProduct: null };
-	const found = match && (await catalog.find(match.id));
-	// Only a product from the catalog has a pack size. A pasted address without one can be a product that the catalog never had.
-	if (match && (found || match.packSize === null || !catalog.isComplete)) {
-		const product = { ...match, ...(found?.price !== undefined && { price: found.price }) };
+	if (!catalog) return { product: match?.product ?? null, neverHere, proposals: [], goneProduct: null };
+	const found = match && (await catalog.find(match.product.id));
+	if (match && (found || match.isFromAddress || !catalog.isComplete)) {
+		const product = { ...match.product, ...(found?.price !== undefined && { price: found.price }) };
 		return { product, neverHere, proposals: [], goneProduct: null };
 	}
-	const proposals = neverHere ? [] : proposalsFor(catalog, item, isOrganicFirst);
-	return { product: null, neverHere, proposals, goneProduct: match?.name ?? null };
+	return { product: null, neverHere, proposals: proposalsFor(catalog, item, isOrganicFirst), goneProduct: match?.product.name ?? null };
 }

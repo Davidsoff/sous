@@ -81,13 +81,13 @@ export function neededAmounts(item: Pick<ShoppingItem, 'quantities' | 'optionalQ
 	};
 }
 
-// A shopping item with the amounts that the user saw.
-export interface NeededItem extends NeededAmounts {
+// A shopping item of a fill, with the amounts that the user saw.
+export interface FilledItem extends NeededAmounts {
 	key: string;
 }
 
 // An item of the review as the user saw it. The product id is null when the user deselected the item.
-export interface ReviewedItem extends NeededItem {
+export interface ReviewedItem extends FilledItem {
 	productId: string | null;
 	// Items with the same product share one count.
 	packCount: number;
@@ -95,7 +95,8 @@ export interface ReviewedItem extends NeededItem {
 
 export interface BasketLink {
 	url: string;
-	productCount: number;
+	// The products that the link puts in the basket.
+	productIds: string[];
 }
 
 // The user opens each link in this order.

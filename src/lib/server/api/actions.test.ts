@@ -353,7 +353,7 @@ describe('supermarket actions', () => {
 
 		const item = { key: 'rice', quantities: ['1%kg'], optionalQuantities: [], productId: '1', packCount: 99 };
 		expect(await act({ action: 'fill', items: [item] })).toEqual({
-			links: [{ url: 'https://www.ah.nl/mijnlijst/add-multiple?p=1:99', productCount: 1 }]
+			links: [{ url: 'https://www.ah.nl/mijnlijst/add-multiple?p=1:99', productIds: ['1'] }]
 		});
 		const needed = { key: 'rice', quantities: ['1%kg'], optionalQuantities: [] };
 		for (const [body, message] of [

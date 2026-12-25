@@ -1,13 +1,12 @@
-import { parseHouseholdSettings } from '../../cooklang/household';
+import type { ProductMatch } from '../../cooklang/product-matches';
 import {
 	isSupermarketId,
 	SUPERMARKETS,
 	type BasketFill,
 	type BasketReview,
 	type DirectFill,
-	type NeededItem,
+	type FilledItem,
 	type PicnicStatus,
-	type Product,
 	type ProductSearch,
 	type ReviewedItem,
 	type SupermarketChoice,
@@ -18,15 +17,15 @@ import { errorMessage } from '../errors';
 import { InputError } from '../input';
 import type { ShoppingItem } from '../../cooklang/shopping-view';
 import { changeHouseholdSettings, readHouseholdSettings } from '../services/household';
-import { markInBasket, recordInBasket, shoppingView } from '../shopping';
+import { itemsToBuy, markInBasket, recordInBasket, shoppingView } from '../shopping';
 import { StoreError, type RecipeStore } from '../store';
-import type { ProductCatalog, ProductPacks, ProductSources } from './adapter';
+import type { ProductCatalog, ProductSources, ProductToFill } from './adapter';
 import { ADAPTERS } from './adapters';
 import { fillDirectly, productsToFill, requireSameList } from './fill';
 import { matchFinder, saveMatch, saveNeverHere } from './matches';
 import { productChoice, searchResults } from './proposals';
 import type { PicnicConnection } from './picnic-connection';
-import { itemsToBuy, reviewItems } from './review';
+import { reviewItems } from './review';
 
 export { openPicnicConnection, type PicnicConnection } from './picnic-connection';
 export { createProductFile } from './product-file';
@@ -41,20 +40,21 @@ export async function setSupermarket(store: RecipeStore, author: Author, id: Sup
 	await changeHouseholdSettings(
 		store,
 		author,
-		(current) => {
-			const turnedOn = new Set(parseHouseholdSettings(current).supermarkets);
+		({ supermarkets }) => {
+			const turnedOn = new Set(supermarkets);
 			if (isOn) turnedOn.add(id);
 			else turnedOn.delete(id);
 			return { supermarkets: [...turnedOn] };
 		},
-		`Turn ${isOn ? 'on' : 'off'} ${ADAPTERS[id].name}`
+		`Turn ${isOn ? 'on' : 'off'} ${ADAPTERS[id].name}`,
+		'supermarkets'
 	);
 }
 
 // Each operation for one supermarket starts here, so Sous sends nothing to a supermarket that is off.
 async function requireOn(store: RecipeStore, id: string): Promise<SupermarketId> {
 	if (!isSupermarketId(id)) throw new StoreError(`Sous has no supermarket "${id}"`, 404);
-	const { settings, error } = await readHouseholdSettings(store);
+	const { settings, error } = await readHouseholdSettings(store, 'supermarkets');
 	if (!settings.supermarkets.includes(id)) throw new StoreError(error ?? `${ADAPTERS[id].name} is off. Turn it on in Settings.`, 409);
 	return id;
 }
@@ -87,9 +87,9 @@ async function confirmProduct(
 	author: Author,
 	id: SupermarketId,
 	item: ShoppingItem,
-	product: Product
+	match: ProductMatch
 ): Promise<BasketReview> {
-	await saveMatch(store, author, id, item.name, product, `Match ${item.name} with ${product.name} at ${ADAPTERS[id].name}`);
+	await saveMatch(store, author, id, item.name, match, `Match ${item.name} with ${match.product.name} at ${ADAPTERS[id].name}`);
 	return basketReview(store, sources, id);
 }
 
@@ -114,7 +114,8 @@ export async function matchProduct(
 	}
 	const item = await requireItemToBuy(store, key);
 	const { catalog } = await openCatalog(sources);
-	return confirmProduct(store, sources, author, id, item, (await catalog?.find(product.id)) ?? product);
+	const found = await catalog?.find(product.id);
+	return confirmProduct(store, sources, author, id, item, { product: found ?? product, isFromAddress: !found });
 }
 
 async function requireCatalog(id: SupermarketId, sources: ProductSources): Promise<ProductCatalog> {
@@ -144,7 +145,7 @@ export async function acceptProduct(
 			404
 		);
 	}
-	return confirmProduct(store, sources, author, id, item, product);
+	return confirmProduct(store, sources, author, id, item, { product, isFromAddress: false });
 }
 
 // The ranking needs the amounts of the shopping item.
@@ -195,7 +196,7 @@ export async function fillBasket(
 		await checkList();
 		return { links: webLinks.linksFor(packs) };
 	}
-	const save = async ({ productId }: ProductPacks) => {
+	const save = async ({ productId }: ProductToFill) => {
 		try {
 			await recordInBasket(
 				store,
@@ -212,9 +213,14 @@ export async function fillBasket(
 		}
 	};
 	return directBasket.inTurn(sources, async () => {
-		// The fill before this one can have put the same items in the basket.
+		// While this fill waited, a user can have turned the supermarket off, and a different fill can have filled the same items.
+		await requireOn(store, id);
 		await checkList();
-		return fillDirectly(packs, { add: (each) => directBasket.add(sources, each), save });
+		const add = async (each: ProductToFill) => {
+			await requireOn(store, id);
+			return directBasket.add(sources, each);
+		};
+		return fillDirectly(packs, { add, save });
 	});
 }
 
@@ -224,7 +230,7 @@ export async function confirmFill(
 	sources: ProductSources,
 	author: Author,
 	supermarket: string,
-	filled: NeededItem[]
+	filled: FilledItem[]
 ): Promise<BasketReview> {
 	const id = await requireOn(store, supermarket);
 	const { name, webLinks } = ADAPTERS[id];

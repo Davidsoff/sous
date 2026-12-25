@@ -3,7 +3,7 @@ import { neededAmounts, type DirectFill, type NeededAmounts, type ProductProblem
 import { errorMessage } from '../errors';
 import { InputError } from '../input';
 import { StoreError } from '../store';
-import type { ProductPacks } from './adapter';
+import type { ProductToFill } from './adapter';
 
 function amountsByKey(items: ({ key: string } & NeededAmounts)[]): string {
 	return items
@@ -19,7 +19,7 @@ export function requireSameList(reviewed: ReviewedItem[], toBuy: ShoppingItem[])
 }
 
 // The items with the same product share its pack count, so it goes into the basket one time.
-export function productsToFill(reviewed: ReviewedItem[]): ProductPacks[] {
+export function productsToFill(reviewed: ReviewedItem[]): ProductToFill[] {
 	const packs = new Map<string, number>();
 	for (const { productId, packCount } of reviewed) {
 		if (productId === null) continue;
@@ -33,18 +33,18 @@ export function productsToFill(reviewed: ReviewedItem[]): ProductPacks[] {
 }
 
 interface DirectFillSteps {
-	add: (packs: ProductPacks) => Promise<string | null>;
+	add: (packs: ProductToFill) => Promise<string | null>;
 	// Runs after each product that is in the basket, so a crash loses the state of one product at most.
-	save: (packs: ProductPacks) => Promise<void>;
+	save: (packs: ProductToFill) => Promise<void>;
 }
 
-async function addAndSave(packs: ProductPacks, { add, save }: DirectFillSteps): Promise<string | null> {
+async function addAndSave(packs: ProductToFill, { add, save }: DirectFillSteps): Promise<string | null> {
 	const reason = await add(packs);
 	if (reason === null) await save(packs);
 	return reason;
 }
 
-async function fillOne(packs: ProductPacks, steps: DirectFillSteps): Promise<{ reason: string | null; mustStop: boolean }> {
+async function fillOne(packs: ProductToFill, steps: DirectFillSteps): Promise<{ reason: string | null; mustStop: boolean }> {
 	try {
 		return { reason: await addAndSave(packs, steps), mustStop: false };
 	} catch (error) {
@@ -53,7 +53,7 @@ async function fillOne(packs: ProductPacks, steps: DirectFillSteps): Promise<{ r
 }
 
 // Sends each product one time only: after an error, the supermarket can have the product all the same.
-export async function fillDirectly(packs: ProductPacks[], steps: DirectFillSteps): Promise<DirectFill> {
+export async function fillDirectly(packs: ProductToFill[], steps: DirectFillSteps): Promise<DirectFill> {
 	const problems: ProductProblem[] = [];
 	let sentCount = 0;
 	for (const each of packs) {
