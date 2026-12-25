@@ -142,8 +142,7 @@ export function splitPantry(uses: UseAmounts[], item: PantryItem | null, when: S
 		const loose = use.required.filter(({ isLoose }) => isLoose).map(({ quantity }) => quantity);
 		const hasLoose = loose.length > 0;
 		const quantities = hasLoose ? addQuantities([...toBuy, ...loose]) : toBuy;
-		const hasAmount = use.required.some(({ quantity }) => quantity) || use.optional.some(Boolean);
-		const isNoneLeft = !hasAmount && (use.required.length > 0 ? isUsedUp : isUsedUpForOptional);
+		const isNoneLeft = use.required.length > 0 ? isUsedUp : isUsedUpForOptional;
 		const isAtHome = !hasLoose && !isNoneLeft && quantities.length === 0 && optionalQuantities.length === 0;
 		return { quantities, optionalQuantities, atHome, optionalAtHome, isAtHome };
 	});
