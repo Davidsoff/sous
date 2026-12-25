@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { recipes, reviewWeek } from './shared.mjs';
 
 const { values, positionals } = parseArgs({
 	options: { today: { type: 'string' }, many: { type: 'string', default: '0' }, subtract: { type: 'boolean', default: false } },
@@ -96,10 +97,9 @@ function recipe(title, meta, body) {
 	return `---\ntitle: ${title}\n${meta.trim()}\n---\n\n${body.trim()}\n`;
 }
 
-const POMODORO = 'Mains/Spaghetti al Pomodoro';
-const LONG = 'Mains/Lemon Roast Chicken with a Very Long Title for Wrapping Checks'; // 62 characters
-const TWICE = ['Mains/Potato Gratin', 'Sides/Potato Gratin'];
-const SAUCE = 'Basics/Tomato Sauce';
+// Two recipes with the same title.
+const mainGratin = 'Mains/Potato Gratin';
+const sideGratin = 'Sides/Potato Gratin';
 
 git(['init', '-q', '-b', 'main']);
 /**
@@ -117,15 +117,15 @@ Warm the @olive oil{3%tbsp} in a #saucepan{}. Add the @garlic{${String(garlic)}%
 Add the @tomatoes{800%g}(crushed) and @salt{1%tsp}. Simmer for ~sauce{${String(minutes)}%minutes}.${extra}`
 	);
 }
-write(`${SAUCE}.cook`, sauce(2, 20, ''));
+write(`${recipes.sauce}.cook`, sauce(2, 20, ''));
 commit('Add Tomato Sauce');
-write(`${SAUCE}.cook`, sauce(3, 25, ''));
+write(`${recipes.sauce}.cook`, sauce(3, 25, ''));
 commit('More garlic, and a longer simmer', 'Sam Rivera');
-write(`${SAUCE}.cook`, sauce(3, 30, '\n\nTear in the @basil{1%bunch} at the end.'));
+write(`${recipes.sauce}.cook`, sauce(3, 30, '\n\nTear in the @basil{1%bunch} at the end.'));
 commit('Finish with basil');
 
 write(
-	`${POMODORO}.cook`,
+	`${recipes.pomodoro}.cook`,
 	recipe(
 		'Spaghetti al Pomodoro',
 		'description: The weeknight classic, with a sauce that simmers while you set the table.\nservings: 2\ntime: 30 minutes\ntags: [pasta, vegetarian, quick]',
@@ -141,10 +141,10 @@ Cook the @spaghetti{200%g} for ~pasta{9%minutes}, and keep a cup of the cooking 
 Toss the pasta with the sauce. Finish with the @parmesan{40%g} and @?basil{1%handful}.`
 	)
 );
-photo(POMODORO, 'lemon-pasta.jpg');
+photo(recipes.pomodoro, 'lemon-pasta.jpg');
 commit('Add Spaghetti al Pomodoro');
 write(
-	`${LONG}.cook`,
+	`${recipes.longTitle}.cook`,
 	recipe(
 		'Lemon Roast Chicken with a Very Long Title for Wrapping Checks',
 		'servings: 4\ntime: 1 hour 30 minutes\ntags: [chicken, weekend, one pan, gluten free]',
@@ -156,7 +156,7 @@ Roast for ~chicken{70%minutes}. Rest for ~{10%minutes} before you carve. Serve w
 );
 commit('Add Lemon Roast Chicken');
 write(
-	`${TWICE[0]}.cook`,
+	`${mainGratin}.cook`,
 	recipe(
 		'Potato Gratin',
 		'servings: 4\ntime: 1 hour 15 minutes\ntags: [comfort, vegetarian]',
@@ -167,7 +167,7 @@ Layer in a #baking dish{} with the @gruyere{120%g}. Bake at 180°C for ~gratin{6
 	)
 );
 write(
-	`${TWICE[1]}.cook`,
+	`${sideGratin}.cook`,
 	recipe(
 		'Potato Gratin',
 		'servings: 6\ntime: 50 minutes\ntags: [side]',
@@ -202,7 +202,7 @@ Mix with the @ricotta{250%g} and top with the @mozzarella{200%g}. Bake for ~{25%
 	)
 );
 write(
-	'Mains/Chilli with Errors.cook',
+	`${recipes.withErrors}.cook`,
 	recipe(
 		'Chilli with Errors',
 		'servings: 4\ntime: 1 hour\ntags: [beans]',
@@ -227,7 +227,7 @@ write(
 	)
 );
 photo('Breakfast/Berry Pancakes', 'pancakes.jpg');
-write('Toast.cook', 'Toast the @rye bread{2%slices} for ~{3%minutes}. Spread with @butter{10%g}.\n'); // no title, folder, servings or time
+write(`${recipes.bare}.cook`, 'Toast the @rye bread{2%slices} for ~{3%minutes}. Spread with @butter{10%g}.\n');
 const styles = ['Quick', 'Slow Cooked', 'Smoky', 'Crispy', 'Grandmother’s'];
 const dishes = ['Leek Tart', 'Bean Stew', 'Fish Pie', 'Rice Bowl', 'Mushroom Stew with Polenta', 'Dal', 'Pie'];
 for (let index = 1; index <= Number(values.many); index++) {
@@ -253,11 +253,10 @@ function writeMenu(week, frontMatter, days) {
 const monday = plus(today, -weekday(today));
 const current = isoWeek(today);
 const next = isoWeek(plus(today, 7));
-const REVIEW_WEEK = '2026-W49'; // review.mjs has this week in its text
-if (![current, next].includes(REVIEW_WEEK)) {
-	writeMenu(REVIEW_WEEK, 'dinner servings: 3\ndinner servings by day:\n  2026-12-04: 6\n', [
-		[head('2026-11-30'), `Dinner: @./${POMODORO}${servings(3)}`],
-		[head('2026-12-02'), `Lunch: @./${TWICE[1]}{}`, `Dinner: @./${LONG}${servings(3)}, @./Salads/Greek Salad${servings(3)}`],
+if (![current, next].includes(reviewWeek)) {
+	writeMenu(reviewWeek, 'dinner servings: 3\ndinner servings by day:\n  2026-12-04: 6\n', [
+		[head('2026-11-30'), `Dinner: @./${recipes.pomodoro}${servings(3)}`],
+		[head('2026-12-02'), `Lunch: @./${sideGratin}{}`, `Dinner: @./${recipes.longTitle}${servings(3)}, @./Salads/Greek Salad${servings(3)}`],
 		[head('2026-12-04'), `Dinner: @./Mains/Baked Ziti${servings(6)}, @garlic bread{1}`],
 		[head('2026-12-05'), 'Breakfast: @./Breakfast/Berry Pancakes{}', 'Dinner: @./Mains/Deleted Stew{}']
 	]);
@@ -265,19 +264,19 @@ if (![current, next].includes(REVIEW_WEEK)) {
 
 // Today has the main case. The other six days take the slots in calendar order, so the week works on each weekday.
 const slots = [
-	[`Lunch: @./Toast{}`, `Dinner: @./Mains/Split Pea Soup${servings(3)}`],
-	[`Dinner: @./${LONG}${servings(3)}`],
+	[`Lunch: @./${recipes.bare}{}`, `Dinner: @./Mains/Split Pea Soup${servings(3)}`],
+	[`Dinner: @./${recipes.longTitle}${servings(3)}`],
 	[`Dinner: @takeaway sushi{}, @./Mains/Deleted Stew{}`], // a loose item and a path without a recipe
-	[`Dinner: @./${TWICE[0]}${servings(5)}, @./${POMODORO}${servings(5)}`], // the second day of the pomodoro; 5 servings
+	[`Dinner: @./${mainGratin}${servings(5)}, @./${recipes.pomodoro}${servings(5)}`], // the second day of the pomodoro; 5 servings
 	null, // nothing planned
-	['Breakfast: @./Breakfast/Berry Pancakes{}', `Lunch: @./${TWICE[1]}{}`] // no dinner; the second gratin
+	['Breakfast: @./Breakfast/Berry Pancakes{}', `Lunch: @./${sideGratin}{}`] // no dinner; the second gratin
 ];
 const thisWeek = [];
 let slot = 0;
 let changedDay = today;
 for (let index = 0; index < 7; index++) {
 	const date = plus(monday, index);
-	if (date === today) thisWeek.push([head(date), `Dinner: @./${POMODORO}${servings(3)}, @./Salads/Greek Salad${servings(3)}`]);
+	if (date === today) thisWeek.push([head(date), `Dinner: @./${recipes.pomodoro}${servings(3)}, @./Salads/Greek Salad${servings(3)}`]);
 	else {
 		const meals = slots[slot++];
 		if (meals) thisWeek.push([head(date), ...meals]);
@@ -288,7 +287,7 @@ writeMenu(current, `dinner servings: 3\ndinner servings by day:\n  ${changedDay}
 const nextMonday = plus(monday, 7);
 const nextFriday = plus(monday, 11);
 writeMenu(next, 'dinner servings: 3\n', [
-	[head(nextMonday), `Dinner: @./${TWICE[0]}${servings(3)}`],
+	[head(nextMonday), `Dinner: @./${mainGratin}${servings(3)}`],
 	['Wednesday', `Dinner: @./Mains/Baked Ziti${servings(3)}`], // written by hand, without a date
 	[head(nextFriday), `Dinner: @./Mains/Split Pea Soup${servings(3)}, @garlic bread{1}`]
 ]);
