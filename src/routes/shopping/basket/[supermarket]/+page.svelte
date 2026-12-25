@@ -198,9 +198,9 @@
 	}
 
 	async function showFillFailure(error: unknown) {
-		const status = error instanceof ApiError ? error.status : null;
+		const isRefused = error instanceof ApiError && error.status >= 400 && error.status < 500;
 		// With web links, Sous sends nothing itself. Without them, the fill can go on after the connection stopped.
-		if (!review.takesAddress && (status === 0 || (status !== null && status >= 500))) {
+		if (!isRefused && !review.takesAddress) {
 			fillResult = {
 				title: 'Sous gave no result for this fill',
 				messages: [
@@ -212,7 +212,7 @@
 		}
 		showFailure('Couldn’t fill the basket', error);
 		// The list changed, so show the new amounts.
-		if (status === 409) await refresh();
+		if (error instanceof ApiError && error.status === 409) await refresh();
 	}
 
 	// The message can be far above the "Fill basket" button.

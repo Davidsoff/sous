@@ -544,7 +544,15 @@ test('after a lost answer of Sous, the page says to check the basket at Picnic, 
 	const warning = 'Some products can be in the basket at Picnic. Check the basket before you fill it again.';
 	const offline = await screen.findByRole('alert', { name: lost });
 	expect(offline.textContent).toContain(warning);
-	answerWith(Response.json({ message: 'Gateway timeout' }, { status: 504 }), Response.json({ message: 'Changed' }, { status: 409 }));
+	answerWith(
+		new Response('{"added', { status: 200 }),
+		Response.json({ message: 'Gateway timeout' }, { status: 504 }),
+		Response.json({ message: 'Changed' }, { status: 409 })
+	);
+	await act('Fill basket', 'press');
+	const cutOff = await screen.findByRole('alert', { name: lost });
+	expect(cutOff.textContent).toContain(warning);
+	expect(cutOff.textContent).toContain('JSON');
 	await act('Fill basket', 'press');
 	const timeout = await screen.findByRole('alert', { name: lost });
 	expect(timeout.textContent).toContain('Gateway timeout');
