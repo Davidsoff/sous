@@ -1,6 +1,13 @@
 import { ingredientNames, parseAisle } from '../../cooklang/aisle';
-import { findProductMatch, parseProductMatches, serializeProductMatch } from '../../cooklang/product-matches';
-import type { Product, SupermarketId } from '../../cooklang/supermarket';
+import {
+	addNeverHere,
+	findProductMatch,
+	isNeverHere,
+	parseProductMatches,
+	removeNeverHere,
+	serializeProductMatch
+} from '../../cooklang/product-matches';
+import type { Product, ReviewItem, SupermarketId } from '../../cooklang/supermarket';
 import { firstLine } from '../errors';
 import type { Author } from '../git';
 import { AISLE_FILE, PRODUCT_MATCHES_FILE } from '../paths';
@@ -15,12 +22,17 @@ function readable<T>(read: () => T): T {
 	}
 }
 
-// Finds the product match of an ingredient under its common name first, and then under each synonym.
-export async function productFinder(store: RecipeStore, supermarket: SupermarketId): Promise<(commonName: string) => Product | null> {
+export type MatchFinder = (commonName: string) => Pick<ReviewItem, 'product' | 'neverHere'>;
+
+// Finds the product match of an ingredient under its common name first, and then under each synonym. A mark counts under each name.
+export async function matchFinder(store: RecipeStore, supermarket: SupermarketId): Promise<MatchFinder> {
 	const [matchesText, aisleText] = await Promise.all([store.readData(PRODUCT_MATCHES_FILE), store.readData(AISLE_FILE)]);
 	const matches = readable(() => parseProductMatches(matchesText, supermarket));
 	const aisles = parseAisle(aisleText);
-	return (commonName) => findProductMatch(matches, ingredientNames(aisles, commonName));
+	return (commonName) => {
+		const names = ingredientNames(aisles, commonName);
+		return { product: findProductMatch(matches, names), neverHere: isNeverHere(matches, names) };
+	};
 }
 
 export async function saveMatch(
@@ -36,6 +48,25 @@ export async function saveMatch(
 		await tx.write(
 			PRODUCT_MATCHES_FILE,
 			readable(() => serializeProductMatch(current, supermarket, commonName, product)),
+			message
+		);
+	});
+}
+
+export async function saveNeverHere(
+	store: RecipeStore,
+	author: Author,
+	supermarket: SupermarketId,
+	commonName: string,
+	isMarked: boolean,
+	message: string
+): Promise<void> {
+	await store.update(author, async (tx) => {
+		const current = await tx.read(PRODUCT_MATCHES_FILE);
+		const names = ingredientNames(parseAisle(await tx.read(AISLE_FILE)), commonName);
+		await tx.write(
+			PRODUCT_MATCHES_FILE,
+			readable(() => (isMarked ? addNeverHere(current, supermarket, commonName) : removeNeverHere(current, supermarket, names))),
 			message
 		);
 	});

@@ -78,7 +78,7 @@ export function useNotes(use: ShoppingUse): string[] {
 	return notes;
 }
 
-export function itemNotes(item: Omit<ReviewItem, 'product'>): string[] {
+export function itemNotes(item: Omit<ReviewItem, 'product' | 'neverHere'>): string[] {
 	const notes: string[] = [];
 	const amount = quantitiesText(item.quantities);
 	const optional = quantitiesText(item.optionalQuantities);

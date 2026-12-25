@@ -84,7 +84,7 @@ browser ──> Traefik ──forward auth──> Authelia
 | `config/aisle.conf`                                          | aisles, to sort the shopping list                                                         | grouped                                                                             |
 | `config/pantry.conf`                                         | pantry stock                                                                              | grouped                                                                             |
 | `config/sous.toml`                                           | the household settings (pantry subtraction, the supermarkets that are on)                 | immediately                                                                         |
-| `config/product-matches.toml`                                | the product that the household chose for each ingredient at each supermarket              | grouped                                                                             |
+| `config/product-matches.toml`                                | the product, or the mark "never here", of each ingredient at each supermarket             | grouped                                                                             |
 | `Plans/<YYYY-Www>.menu`                                      | the week menu of one week (`PLANS_DIR` changes the folder)                                | grouped                                                                             |
 | `.gitattributes`                                             | the line `.shopping-checked merge=union`, so that check-offs from different devices merge | at start, if the line is not there                                                  |
 
