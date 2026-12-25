@@ -1166,6 +1166,8 @@ describe('in basket', () => {
 		await markInBasket(store, alice, 'picnic', [needs('zucchini', ['9'])]);
 		await store.flush();
 		expect(git(store.root, 'log', '-1', '--format=%an|%s', '--name-only').trim()).toBe(`Alice|Mark items as in basket\n\n${LOG}`);
+		await markInBasket(store, alice, AH, [needs('gone', ['1'])]);
+		expect(store.syncStatus().pendingChanges).toBe(0);
 		expect(await store.readData(LOG)).toMatch(/\}\n\+ picnic zucchini\{2\}\n$/v);
 	});
 
