@@ -40,7 +40,7 @@ function start(packageScripts: Record<string, string>) {
 }
 
 test('one sync runs first, then the light steps 3 at a time, then the tests and the build one at a time under the lock', async () => {
-	const { running, failed, end } = start(scripts);
+	const { running, lines, failed, end } = start(scripts);
 	const seen = [running.keys().toArray()];
 	for (const command of ['svelte-kit sync', ...lightCommands, ...heavyCommands]) {
 		await end(command);
@@ -58,6 +58,7 @@ test('one sync runs first, then the light steps 3 at a time, then the tests and 
 		[]
 	]);
 	await expect(failed).resolves.toEqual([]);
+	expect(lines.at(-1)).toBe('\nverify: all 8 steps passed.');
 });
 
 test('every step runs after a failure, and the last line names each step that failed', async () => {
@@ -83,13 +84,6 @@ test('every step runs after a failure, and the last line names each step that fa
 		'ok    build (N s)',
 		'\nverify: 2 of 8 steps failed: lint, test.'
 	]);
-});
-
-test('a run without a failure ends with the number of steps', async () => {
-	const { lines, failed, end } = start(scripts);
-	for (const command of ['svelte-kit sync', ...lightCommands, ...heavyCommands]) await end(command);
-	await failed;
-	expect(lines.at(-1)).toBe('\nverify: all 8 steps passed.');
 });
 
 test('verify stops if package.json has no script for a step', async () => {
