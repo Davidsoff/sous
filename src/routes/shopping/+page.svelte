@@ -147,7 +147,7 @@
 	async function clearList() {
 		const isYes = await ask({
 			title: 'Clear the shopping list?',
-			description: 'This removes every recipe, menu and item from the list, all check-offs, and which items are in basket.',
+			description: `This removes every recipe, menu and item from the list, and all check-offs.${baskets.length > 0 ? ' It does not change the basket at the supermarket.' : ''}`,
 			confirmLabel: 'Clear everything',
 			agentConfirm: 'Removes every recipe and item from the shopping list'
 		});

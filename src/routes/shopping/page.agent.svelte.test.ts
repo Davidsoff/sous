@@ -251,6 +251,13 @@ test('an agent reads what is in the basket of each supermarket apart from what i
 	expect(screen.getByRole('region', { name: 'In basket at jumbo' })).toBeTruthy();
 	const labels = agent.snapshot().map((entry) => entry.label);
 	expect(labels).toContain('Onions 3 · The rest is left to buy');
+	const cleared = await agent.act({ steps: [{ ref: 'Clear list', action: 'press' }] });
+	expect(cleared.ok, cleared.error?.message).toBe(true);
+	expect(await screen.findByText(/It does not change the basket at the supermarket\.$/v)).toBeTruthy();
+	await agent.act({ steps: [{ ref: 'Clear the shopping list?', action: 'press', args: ['Cancel'] }] });
+	await waitFor(() => {
+		expect(screen.queryByRole('alertdialog')).toBeNull();
+	});
 
 	const { ref } = agent.snapshot().find((entry) => entry.label === 'Eggs' && entry.component === 'checkbox')!;
 	const checked = await agent.act({ steps: [{ ref, action: 'setChecked', args: [true] }] });

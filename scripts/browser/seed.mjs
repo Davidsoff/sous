@@ -295,7 +295,7 @@ writeMenu(next, 'dinner servings: 3\n', [
 write('.shopping-list', `./Plans/${current}.menu\n./Mains/Baked Ziti\nkitchen roll{2}\nbananas{6}\n`);
 write('.shopping-checked', '+ onion\n+ carrots\n+ kitchen roll\n');
 // Bananas are partly in basket, and lemons are fully in basket.
-write('.shopping-in-basket', '+ albert-heijn bananas{2}\n+ albert-heijn lemons{99}\n');
+write('.shopping-in-basket', '+ albert-heijn bananas{2}\n+ albert-heijn lemons{5}\n');
 write('.gitattributes', '.shopping-checked merge=union\n.shopping-in-basket merge=union\n');
 write(
 	'config/aisle.conf',

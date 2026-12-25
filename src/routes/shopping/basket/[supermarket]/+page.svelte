@@ -34,7 +34,9 @@
 	const id = $props.id();
 
 	const selected = $derived(items.filter((item) => !deselected.has(item.key)));
-	const description = $derived(items.length > 0 ? `${String(selected.length)} of ${String(items.length)} items selected` : undefined);
+	const description = $derived(
+		!fill && items.length > 0 ? `${String(selected.length)} of ${String(items.length)} items selected` : undefined
+	);
 	const problem = $derived(reviewProblem(online.current, selected));
 
 	// The phone can close the page while the supermarket is open.

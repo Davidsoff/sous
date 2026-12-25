@@ -19,7 +19,7 @@
 	<h2 {id}>In basket at {supermarket}</h2>
 	<ul>
 		{#each items as { item, notes, hasMissing, checked } (item.key)}
-			<li data-done={checked || undefined}>
+			<li data-done={checked || undefined} data-partly={hasMissing || undefined}>
 				{#if hasMissing}
 					<!-- No checkbox: a check-off is for the whole item, and its row in the aisle has one. -->
 					<AgentText>
@@ -103,8 +103,7 @@
 	}
 
 	/* The names line up with the names of the items that have a checkbox. */
-	li > :global([data-slot='text']) {
-		display: block;
+	[data-partly] {
 		padding-inline-start: calc(1.25rem + 0.75rem);
 	}
 
