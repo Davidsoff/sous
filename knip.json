@@ -7,7 +7,8 @@
 		// scripts/redundancy.mjs runs Stryker with this config.
 		"stryker.redundancy.config.mjs",
 		// Developers and package.json scripts run these with node.
-		"scripts/*.mjs"
+		"scripts/*.mjs",
+		"scripts/browser/*.mjs"
 	],
 	"project": ["src/**/*.{ts,svelte}", "tooling/**/*.ts", "scripts/**/*.mjs", "*.{js,cjs,mjs,ts}"],
 	// The scripts load Playwright from the project or from the global npm root. It is not a project dependency.

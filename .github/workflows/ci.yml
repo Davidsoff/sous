@@ -59,6 +59,8 @@ jobs:
         run: npm run lint:editorconfig
       - name: lint:css
         run: npm run lint:css
+      - name: lint:global-classes
+        run: npm run lint:global-classes
       - name: lint:html
         run: npm run lint:html
       - name: lint:manifest
