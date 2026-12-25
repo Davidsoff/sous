@@ -79,7 +79,6 @@ test('every step runs after a failure, and the last line names each step that fa
 		'ok    lint:deps (N s)',
 		'ok    check (N s)',
 		'ok    check:strict (N s)',
-		'The tests and the build wait for the lock of this machine (scripts/lock.sh).',
 		'\n1 test failed\n\nFAIL  test (N s, exit code 2)',
 		'ok    build (N s)',
 		'\nverify: 2 of 8 steps failed: lint, test.'

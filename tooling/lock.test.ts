@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -18,8 +18,8 @@ afterEach(() => {
 });
 
 // Runs a shell command under a lock of its own, not under the lock of the machine.
-function underLock(command: string) {
-	const child = spawn('bash', ['scripts/lock.sh', 'bash', '-c', command], {
+function underLock(command: string, umask = '022') {
+	const child = spawn('bash', ['-c', 'umask "$0"; exec bash scripts/lock.sh bash -c "$1"', umask, command], {
 		env: { ...process.env, SOUS_LOCK_FILE: path.join(folder, 'lock'), DIR: folder },
 		stdio: ['ignore', 'ignore', 'pipe']
 	});
@@ -52,4 +52,9 @@ test('a command that a signal stops does not keep the lock', async () => {
 	first.child.kill('SIGKILL');
 	await first.closed;
 	await expect(underLock('true').closed).resolves.toEqual([0, null]);
+});
+
+test('another user can open the lock file, and the command keeps its umask', async () => {
+	await expect(underLock('[[ "$(umask)" == 0077 ]]', '077').closed).resolves.toEqual([0, null]);
+	expect(statSync(path.join(folder, 'lock')).mode.toString(8)).toBe('100666');
 });

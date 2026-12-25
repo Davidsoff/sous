@@ -345,6 +345,8 @@ npx vitest run                   # all tests
 npx vitest run --project server  # *.test.ts in Node
 npx vitest run --project client  # *.svelte.test.ts in jsdom: component and agent tests
 npx vitest run src/lib/ui        # one folder
+npm run tools:install            # the pinned tools for two of the lints; run it one time, before the first verify
+npm run verify                   # every check, the tests with coverage and the build
 ```
 
 Tests that use git run with `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1` (set in
@@ -355,25 +357,29 @@ of the page through the accessible labels.
 ### Mutation testing
 
 ```sh
-npm run test:mutation            # stryker run
+npm run test:mutation            # Stryker on all files
 ```
 
-[Stryker](https://stryker-mutator.io) mutates `src/lib/**/*.ts` and runs the Vitest suite against
-each mutant. It does not mutate tests, type files, `*.svelte.ts` rune files, and some wiring and
-test-helper files (see [`stryker.config.mjs`](stryker.config.mjs)). The run fails if the mutation
-score is less than 80%. The run is incremental: Stryker keeps the results in
-`reports/stryker-incremental.json`. It writes the HTML report to `reports/mutation/index.html`.
+[Stryker](https://stryker-mutator.io) mutates the TypeScript in `src/lib`, `src/routes` and
+`tooling`, and `src/hooks.server.ts`. It runs the Vitest suite against each mutant. It does not
+mutate tests, test helpers, fixtures, type files, `*.svelte.ts` rune files and `src/lib/ui/kit.ts`
+(see [`stryker.config.mjs`](stryker.config.mjs)). The run fails if the mutation score is less
+than 80%. The run is incremental: Stryker keeps the results in `reports/stryker-incremental.json`.
+It writes the HTML report to `reports/mutation/index.html`.
 
 ### CI
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pushes to `main` and on pull
-requests. It has two jobs:
+requests. It has four jobs:
 
 | Job        | Steps                                                                                                                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `test`     | `npm run check`, the tests with coverage, and `npm run build`                                                                                                                               |
+| `lint`     | `npm run format:check`, and each `lint` script in `package.json`                                                                                                                            |
+| `image`    | the build of the container image, then a smoke test: `/healthz` answers, and the container runs as uid 10001                                                                                |
+| `test`     | `npm run check`, `npm run check:strict`, the tests with coverage, and `npm run build`                                                                                                       |
 | `mutation` | mutation testing. The job caches the incremental file for each branch (if a branch has no cache, it uses the cache of `main`). It uploads the report as an artifact, also if the job fails. |
 
-If one of the two jobs fails, CI fails. The jobs build and test with Node 22. The GitHub actions
-are versions that run on Node 24. On a pull request, a new run cancels the run that is in progress
-for the same pull request. On `main`, CI does not cancel a run.
+If one of the jobs fails, CI fails. The `lint`, `test` and `mutation` jobs use Node 22, and the
+`image` job uses the Node version of the `Dockerfile`. The GitHub actions are versions that run on
+Node 24. On a pull request, a new run cancels the run that is in progress for the same pull
+request. On `main`, CI does not cancel a run.

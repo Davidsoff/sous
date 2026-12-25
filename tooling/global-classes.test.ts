@@ -56,6 +56,7 @@ test.each([
 	['another global ancestor', ':global(.plan .actions) {}'],
 	['a nested rule of a global class', ':global(.plan) { :global(.actions) {} }'],
 	['no class', ':global(:root) {}'],
+	['the class in :not()', ':global(button:not(.actions)) {}'],
 	['no :global', ':not(.actions) {}'],
 	['no block', '@layer actions;']
 ])('a rule with %s does not reach the class in another file', (_name, css) => {

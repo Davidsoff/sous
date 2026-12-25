@@ -17,7 +17,7 @@ npm run test:mutation                     # Stryker on all files
 
 - **Thresholds.** Each file in the coverage report needs 100% statements, branches, functions and lines, the Svelte files and the rune files included. CI fails if the Stryker score is below 80%.
 - **Machine lock.** The tests and the build of `npm run verify`, the two Stryker scripts and `npm run report:redundancy` hold one lock for the whole machine (`scripts/lock.sh`). Thus they wait for each other, also from different worktrees. Start Stryker with these scripts, not with `npx stryker`, which does not take the lock.
-- **Redundancy report.** `npm run report:redundancy` finds the redundant tests in about 2 hours. To make the report for a branch on GitHub, start the Redundancy report workflow by hand and choose the branch in "Use workflow from". That run does not stop when an agent session stops.
+- **Redundancy report.** `npm run report:redundancy` finds the redundant tests in about 2 hours. To make the report for a branch on GitHub, start the Redundancy report workflow by hand. Choose the branch in "Use workflow from". That run does not stop when an agent session stops.
 - **Smoke test of the built server.** Run `AUTH_MODE=none RECIPES_DIR=<tmp dir> ORIGIN=http://localhost:3000 node build`.
 
 ## Architecture Overview

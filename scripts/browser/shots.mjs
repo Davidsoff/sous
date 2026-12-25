@@ -1,10 +1,10 @@
-// Makes a screenshot of each page at 390px and 1280px, light and dark: <out dir>/<name>-<390|1280>-<light|dark>.png.
-// Usage: npm run browser:shots -- [<out dir> [--viewport] [<name>=<path>]...], or node scripts/browser/shots.mjs <base URL> <out dir> ...
-// With no <name>=<path>, it takes each page of the seed. --viewport takes only the visible screen, for cook mode and the fixed bars.
+// Makes the screenshots <output directory>/<name>-<390|1280>-<light|dark>.png of the named pages, or of each page of the seed.
+// --viewport takes only the visible screen, for cook mode and the fixed bars.
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { contextOptions, recipes, reviewWeek, schemes, viewports } from './shared.mjs';
 
 // Playwright is installed globally (NODE_PATH), not as a project dependency.
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -12,26 +12,25 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const { values, positionals } = parseArgs({ options: { viewport: { type: 'boolean', default: false } }, allowPositionals: true });
 const isFullPage = !values.viewport;
 const [base, out, ...named] = positionals;
-if (!base || !out) throw new Error('Usage: node scripts/browser/shots.mjs <base URL> <out dir> [--viewport] [<name>=<path>]...');
+if (!base || !out) throw new Error('Usage: node scripts/browser/shots.mjs <base URL> <output directory> [--viewport] [<name>=<path>]...');
 
-const pomodoro = 'Mains/Spaghetti al Pomodoro';
 const seedPages = [
 	['library', '/'],
 	['library-search', '/?q=potato'],
 	['library-empty', '/?q=zzzz'],
-	['recipe', `/recipes/${pomodoro}`],
-	['recipe-long', '/recipes/Mains/Lemon Roast Chicken with a Very Long Title for Wrapping Checks'],
-	['recipe-errors', '/recipes/Mains/Chilli with Errors'],
-	['recipe-bare', '/recipes/Toast'],
-	['cook', `/cook/${pomodoro}`],
-	['edit', `/edit/${pomodoro}`],
+	['recipe', `/recipes/${recipes.pomodoro}`],
+	['recipe-long', `/recipes/${recipes.longTitle}`],
+	['recipe-errors', `/recipes/${recipes.withErrors}`],
+	['recipe-bare', `/recipes/${recipes.bare}`],
+	['cook', `/cook/${recipes.pomodoro}`],
+	['edit', `/edit/${recipes.pomodoro}`],
 	['new', '/new'],
 	['import', '/import'],
 	['plan', '/plan'],
-	['plan-w49', '/plan/2026-W49'],
+	['plan-w49', `/plan/${reviewWeek}`],
 	['shopping', '/shopping'],
 	['pantry', '/pantry'],
-	['history', '/history/Basics/Tomato Sauce'],
+	['history', `/history/${recipes.sauce}`],
 	['settings', '/settings'],
 	['error', '/recipes/Nope/Missing']
 ];
@@ -41,10 +40,6 @@ const splitName = (/** @type {string} */ item) => {
 	return [item.slice(0, end), item.slice(end + 1)];
 };
 const pages = named.length > 0 ? named.map((item) => splitName(item)) : seedPages;
-const sizes = [
-	{ width: 390, height: 844, mobile: true },
-	{ width: 1280, height: 800, mobile: false }
-];
 
 // Lazy images load when they are near the screen, so scroll once through the page. Then make the viewport as high as the page:
 // the fixed tab bar is then below the content and not over it.
@@ -92,21 +87,13 @@ mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
 
 /**
-@param {{ name: string, url: string, size: { width: number, height: number, mobile: boolean }, scheme: string }} job
+@param {{ name: string, url: string, viewport: { size: { width: number, height: number }, mobile: boolean }, scheme: string }} job
 */
-async function runJob({ name, url, size, scheme }) {
-	const { width, height, mobile } = size;
-	const context = await browser.newContext({
-		viewport: { width, height },
-		colorScheme: scheme,
-		hasTouch: mobile,
-		isMobile: mobile,
-		reducedMotion: 'reduce',
-		timezoneId: 'UTC',
-		serviceWorkers: 'block'
-	});
+async function runJob({ name, url, viewport, scheme }) {
+	const { size } = viewport;
+	const context = await browser.newContext({ ...contextOptions(viewport, scheme), serviceWorkers: 'block' });
 	const page = await context.newPage();
-	const label = `${name}-${String(width)}-${scheme}`;
+	const label = `${name}-${String(size.width)}-${scheme}`;
 	const problems = [];
 	page.on('pageerror', (error) => {
 		problems.push(`page error: ${String(error)}`);
@@ -123,7 +110,7 @@ async function runJob({ name, url, size, scheme }) {
 
 const jobs = pages
 	.flatMap(([name, route]) =>
-		sizes.flatMap((size) => ['light', 'dark'].map((scheme) => ({ name, url: base + encodeURI(route), size, scheme })))
+		viewports.flatMap((viewport) => schemes.map((scheme) => ({ name, url: base + encodeURI(route), viewport, scheme })))
 	)
 	.values();
 // The workers take their jobs from one iterator, so 3 jobs run at the same time.

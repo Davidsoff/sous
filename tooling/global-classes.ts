@@ -11,9 +11,12 @@ export interface SharedGlobalClass {
 
 type Node = Record<string, unknown> & { type?: string };
 
-// Each object in the value, at any depth. A syntax node is an object with a type.
+// :not(.a) does not select an element with the class a, so the classes in it do not count.
+const isNot = ({ type, name }: Node) => type === 'PseudoClassSelector' && name === 'not';
+
+// Each object in the value, at any depth, without the content of :not(). A syntax node is an object with a type.
 function* nodes(value: unknown): Generator<Node> {
-	if (typeof value !== 'object' || value === null) return;
+	if (typeof value !== 'object' || value === null || isNot(value as Node)) return;
 	yield value as Node;
 	for (const child of Object.values(value)) yield* nodes(child);
 }
@@ -43,9 +46,8 @@ const isPseudo = (selector: AST.CSS.SimpleSelector) => selector.type.startsWith(
 
 const firstClass = (value: unknown) => nodes(value).find((node) => node.type === 'ClassSelector')?.['name'] as string | undefined;
 
-// The first class of a selector that Svelte does not scope, one for each selector in a list :global(.a, .b).
-// A selector is scoped if it has no :global, or if a part of it other than a pseudo-class is outside :global.
-// A :global without arguments makes all that follows it global.
+// The first class of a selector, one for each selector in a list :global(.a, .b). A selector is scoped if it has no :global, or if a part
+// other than a pseudo-class is outside :global. A :global without arguments makes all that follows it global.
 function leadingClasses({ children }: AST.CSS.ComplexSelector, isInGlobalBlock: boolean) {
 	const selectors = children.flatMap((relative) => relative.selectors);
 	const blockStart = selectors.findIndex((selector) => isGlobal(selector) && selector.args === null);
@@ -71,8 +73,8 @@ function* globalClasses(children: unknown[], isInGlobalBlock = false): Generator
 			.filter(({ isScoped }) => !isScoped);
 		const classNames = selectors.flatMap((selector) => selector.classNames);
 		for (const className of classNames) yield { className, start: child.start };
-		const open = selectors.find((selector) => selector.classNames.length === 0);
-		if (open) yield* globalClasses(child.block.children, open.isBlock);
+		const classless = selectors.find((selector) => selector.classNames.length === 0);
+		if (classless) yield* globalClasses(child.block.children, classless.isBlock);
 	}
 }
 

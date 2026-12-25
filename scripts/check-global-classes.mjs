@@ -3,6 +3,8 @@
 import { globSync, readFileSync } from 'node:fs';
 import { sharedGlobalClasses } from '../tooling/global-classes.ts';
 
+// The check sees only the first class of a selector, because a stricter rule reports the safe :global(.workspace .views).
+// In the markup, it sees only the class names in a class attribute.
 const files = globSync('src/**/*.svelte').map((name) => ({ name, source: readFileSync(name, 'utf8') }));
 const problems = sharedGlobalClasses(files);
 for (const { file, line, className, others } of problems) {
