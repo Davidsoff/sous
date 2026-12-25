@@ -27,7 +27,7 @@
 		color: var(--sous-day-text);
 		font-family: var(--sous-font-display);
 		font-stretch: var(--sous-heading-width);
-		font-weight: 800;
+		font-weight: var(--sous-title-weight);
 		line-height: 1.05;
 		white-space: nowrap;
 	}

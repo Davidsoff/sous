@@ -1,14 +1,16 @@
 <script lang="ts">
 	import { Button } from '@ui-sdk/svelte/button';
-	import Notice from './Notice.svelte';
 	import RecipeImage from './RecipeImage.svelte';
+	import WeekPlanProblem from './WeekPlanProblem.svelte';
 	import { weekdayName } from '../cooklang/calendar';
-	import { longDay, planUrl, shortDay } from '../ui/plan';
+	import { api, errorMessage } from '../ui/api';
+	import { refreshSync } from '../ui/kit';
+	import { longDay, planUrl, shortDay, type CurrentWeeks } from '../ui/plan';
 	import { createToday } from '../ui/today.svelte';
-	import { railWeek, type PlannedWeek, type RailPlace } from '../ui/week-rail';
+	import { railWeek, type RailPlace } from '../ui/week-rail';
 
 	interface Props {
-		currentWeeks: { weeks: PlannedWeek[]; error: string | null };
+		currentWeeks: CurrentWeeks;
 		// The date of the server. The rail uses the date of the browser as soon as it knows it.
 		today: string;
 		place: RailPlace;
@@ -18,71 +20,105 @@
 
 	const today = createToday(() => serverToday);
 	const current = $derived(railWeek(currentWeeks.weeks, today.date));
+	// The app stayed open since an earlier week, so the page data does not have the week of today.
+	const isOutdated = $derived(current === null && currentWeeks.error === null);
+	let loadError = $state<string | null>(null);
+	let isLoading = false;
+	const problem = $derived(currentWeeks.error ?? loadError);
+
+	async function reloadWeeks() {
+		// If refreshSync() fails, SvelteKit reloads the page and an open editor loses its text. So first check that the server answers.
+		await api('/api/sync');
+		await refreshSync();
+		loadError = current
+			? null
+			: `This device says that today is ${longDay(today.date)}, but the server is in a different week. Check both clocks.`;
+	}
+
+	async function loadWeek() {
+		if (!isOutdated || isLoading) return;
+		isLoading = true;
+		try {
+			await reloadWeeks();
+		} catch (error) {
+			loadError = errorMessage(error);
+		}
+		isLoading = false;
+	}
+
+	function load() {
+		// eslint-disable-next-line @typescript-eslint/no-floating-promises -- loadWeek() shows its errors in the rail
+		void loadWeek();
+	}
+
+	$effect(load);
 </script>
 
-{#if current !== null || currentWeeks.error !== null}
-	<aside class="week-rail" aria-label="This week" data-place={place} data-print-hide>
-		{#if current}
-			<ol>
-				{#each current.days as day (day.date)}
-					<li class="day" data-day={shortDay(day.date)} data-when={day.when} data-empty={day.dishes.length === 0 || undefined}>
-						<Button>
-							{#snippet render({ props })}
-								<a {...props} class="date" href={planUrl(current.week)} aria-current={day.when === 'today' ? 'date' : undefined}>
-									<span class="visually-hidden">
-										{day.when === 'today' ? 'Today, ' : ''}{longDay(day.date)}, open the week menu
-									</span>
-									<span class="block" aria-hidden="true">
-										<span class="name">{shortDay(day.date)}</span>
-										<span class="number">{Number(day.date.slice(8))}</span>
-									</span>
-								</a>
-							{/snippet}
-						</Button>
-						<div class="dishes">
-							<div class="titles">
-								{#each day.dishes as dish, index (index)}
-									{#if dish.href}
-										{@const { href } = dish}
-										<Button>
-											{#snippet render({ props })}
-												<a {...props} class="dish" {href}>
-													<span class="visually-hidden">Open</span>
-													{dish.title}
-													<span class="visually-hidden">on {weekdayName(day.date)}</span>
-												</a>
-											{/snippet}
-										</Button>
-									{:else}
-										<span class="dish">{dish.title}</span>
-									{/if}
+<svelte:window ononline={load} />
+<svelte:document onvisibilitychange={load} />
+
+<aside class="week-rail" aria-label="This week" data-place={place} data-print-hide>
+	{#if current}
+		<ol>
+			{#each current.days as day (day.date)}
+				<li class="day" data-day={shortDay(day.date)} data-when={day.when} data-empty={day.dishes.length === 0 || undefined}>
+					<Button>
+						{#snippet render({ props })}
+							<a {...props} class="date" href={planUrl(current.week)} aria-current={day.when === 'today' ? 'date' : undefined}>
+								<span class="visually-hidden">
+									{day.when === 'today' ? 'Today, ' : ''}{longDay(day.date)}, open the week menu
+								</span>
+								<span class="block" aria-hidden="true">
+									<span class="name">{shortDay(day.date)}</span>
+									<span class="number">{Number(day.date.slice(8))}</span>
+								</span>
+							</a>
+						{/snippet}
+					</Button>
+					<div class="dishes">
+						<div class="titles">
+							{#each day.dishes as dish, index (index)}
+								{#if dish.href}
+									{@const { href } = dish}
+									<Button>
+										{#snippet render({ props })}
+											<a {...props} class="dish" {href}>
+												<span class="visually-hidden">Open</span>
+												{dish.title}
+												<span class="visually-hidden">on {weekdayName(day.date)}</span>
+											</a>
+										{/snippet}
+									</Button>
 								{:else}
-									<span class="none">Nothing planned</span>
-								{/each}
-							</div>
-							{#if day.when === 'today' && day.first}
-								{@const { href, title, servings } = day.first}
-								<Button data-variant="solid">
-									{#snippet render({ props })}
-										<a {...props} class="cook" {href}>
-											{servings === null ? 'Cook' : `Cook for ${String(servings)}`}<span class="visually-hidden">: {title}</span>
-										</a>
-									{/snippet}
-								</Button>
-							{/if}
+									<span class="dish">{dish.title}</span>
+								{/if}
+							{:else}
+								<span class="none">Nothing planned</span>
+							{/each}
 						</div>
-						{#if day.when === 'today' && day.first?.image}
-							<div class="photo"><RecipeImage src={day.first.image} alt="" aspect="2 / 1" loading="eager" /></div>
+						{#if day.when === 'today' && day.first}
+							{@const { href, title, servings } = day.first}
+							<Button data-variant="solid">
+								{#snippet render({ props })}
+									<a {...props} class="cook" {href}>
+										{servings === null ? 'Cook' : `Cook for ${String(servings)}`}<span class="visually-hidden">: {title}</span>
+									</a>
+								{/snippet}
+							</Button>
 						{/if}
-					</li>
-				{/each}
-			</ol>
-		{/if}
-		{#if currentWeeks.error !== null}
-			<Notice role="note" tone="error" title="Couldn’t read this week’s plan" messages={[currentWeeks.error]} />
-		{/if}
-	</aside>
-{/if}
+					</div>
+					{#if day.when === 'today' && day.first?.image}
+						<div class="photo"><RecipeImage src={day.first.image} alt="" aspect="2 / 1" loading="eager" /></div>
+					{/if}
+				</li>
+			{/each}
+		</ol>
+	{:else if problem === null}
+		<p class="none" role="status">Loading this week’s plan…</p>
+	{:else}
+		<WeekPlanProblem message={problem} />
+	{/if}
+</aside>
 
 <style>
 	ol {
@@ -131,7 +167,7 @@
 		border-radius: var(--sous-radius-label) 0 0 var(--sous-radius-label);
 		background: var(--sous-day);
 		color: var(--sous-day-text);
-		font-weight: 800;
+		font-weight: var(--sous-title-weight);
 	}
 
 	.block {
@@ -171,17 +207,17 @@
 	.dish {
 		min-width: 0;
 		padding-block: 0.125rem;
-		font-weight: 500;
+		font-weight: var(--sous-label-weight);
 		overflow-wrap: anywhere;
 	}
 
 	.dish:first-child {
-		font-weight: 700;
+		font-weight: var(--sous-heading-weight);
 	}
 
 	.none {
 		color: var(--ui-muted-foreground);
-		font-weight: 500;
+		font-weight: var(--sous-label-weight);
 	}
 
 	.day[data-when='past'] .dishes {

@@ -34,7 +34,7 @@
 		gap: 0.75rem;
 		padding: 0.75rem 1rem;
 		border: 1px solid var(--sous-warning);
-		border-radius: var(--ui-radius);
+		border-radius: var(--sous-radius-panel);
 		background: var(--sous-surface);
 		overflow-wrap: anywhere;
 	}

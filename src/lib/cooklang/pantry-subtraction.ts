@@ -122,10 +122,12 @@ export function splitPantry(uses: UseAmounts[], item: PantryItem | null, when: S
 	// A pantry amount that is not a number reduces nothing.
 	const amount = have ? amountInBase(firstNumber(have.value) ?? 0, have.unit) : 0;
 	let left: Bounds = [amount, amount];
-	const takeNext = (quantities: (Quantity | null)[]): Taken => {
+	const takeNext = (quantities: (Quantity | null)[]): Taken & { isUsedUp: boolean } => {
+		// The uses before this one took all of the pantry amount.
+		const isUsedUp = amount > 0 && left[1] === 0;
 		const taken = take(addQuantities(quantities), have, left);
 		({ left } = taken);
-		return taken;
+		return { ...taken, isUsedUp };
 	};
 	const ordered = inPantryOrder(uses, toIsoDate(when.today));
 	const required = new Map(
@@ -135,12 +137,14 @@ export function splitPantry(uses: UseAmounts[], item: PantryItem | null, when: S
 	left = [left[1], left[1]];
 	const optional = new Map(ordered.map((use) => [use, takeNext(use.optional)]));
 	return uses.map((use) => {
-		const { toBuy, atHome } = defined(required.get(use));
-		const { toBuy: optionalQuantities, atHome: optionalAtHome } = defined(optional.get(use));
+		const { toBuy, atHome, isUsedUp } = defined(required.get(use));
+		const { toBuy: optionalQuantities, atHome: optionalAtHome, isUsedUp: isUsedUpForOptional } = defined(optional.get(use));
 		const loose = use.required.filter(({ isLoose }) => isLoose).map(({ quantity }) => quantity);
 		const hasLoose = loose.length > 0;
 		const quantities = hasLoose ? addQuantities([...toBuy, ...loose]) : toBuy;
-		const isAtHome = !hasLoose && quantities.length === 0 && optionalQuantities.length === 0;
+		const hasAmount = use.required.some(({ quantity }) => quantity) || use.optional.some(Boolean);
+		const isNoneLeft = !hasAmount && (use.required.length > 0 ? isUsedUp : isUsedUpForOptional);
+		const isAtHome = !hasLoose && !isNoneLeft && quantities.length === 0 && optionalQuantities.length === 0;
 		return { quantities, optionalQuantities, atHome, optionalAtHome, isAtHome };
 	});
 }

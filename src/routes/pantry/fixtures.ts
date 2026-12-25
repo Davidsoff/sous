@@ -1,4 +1,5 @@
 import type { PantryItem } from '#lib/cooklang/pantry.ts';
+import { layoutData } from '../test-layout-data';
 import type { PageProps } from './$types';
 
 const q = (value: number, unit: string | null = null) => ({ value: { kind: 'number' as const, value }, unit, scalable: true });
@@ -11,11 +12,7 @@ export const pantryItems: PantryItem[] = [
 
 export function pantryData(items: PantryItem[] = pantryItems, error: string | null = null): PageProps['data'] {
 	return {
-		user: { name: 'Ada', email: 'ada@example.com' },
-		aiEnabled: false,
-		sync: { remote: false, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
-		currentWeeks: { weeks: [], error: null },
-		pantry: { items, error },
-		today: '2026-12-05'
+		...layoutData({ today: '2026-12-05' }),
+		pantry: { items, error }
 	};
 }

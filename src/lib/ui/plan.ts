@@ -185,15 +185,40 @@ export function plannedCount(days: { meals: { entries: unknown[] }[] }[]): numbe
 	return days.reduce((sum, day) => sum + day.meals.reduce((n, meal) => n + meal.entries.length, 0), 0);
 }
 
+interface PlannedDish {
+	title: string;
+	path: string | null;
+	image: string | null;
+	found: boolean;
+	quantity: Quantity | null;
+	recipeServings: number | null;
+}
+
+export interface PlannedDay {
+	date: string;
+	meals: { label: string | null; entries: PlannedDish[] }[];
+	dinner: { servings: number | null };
+}
+
 interface PlannedWeek {
 	week: string;
-	days: { date: string; meals: { entries: { path: string | null }[] }[] }[];
+	days: PlannedDay[];
+}
+
+// Each week that is the current week in some time zone, from the root layout load.
+export interface CurrentWeeks {
+	weeks: PlannedWeek[];
+	error: string | null;
+}
+
+// Null when `weeks` does not have the week of `today`.
+export function weekOf(weeks: PlannedWeek[], today: string): PlannedWeek | null {
+	return weeks.find(({ week }) => week === isoWeek(today)) ?? null;
 }
 
 // The days of the week of `today` on which the recipe is planned.
 export function plannedDates(weeks: PlannedWeek[], today: string, path: string): string[] {
-	const current = weeks.find(({ week }) => week === isoWeek(today));
-	const days = current?.days ?? [];
+	const days = weekOf(weeks, today)?.days ?? [];
 	return days.filter((day) => day.meals.some((meal) => meal.entries.some((entry) => entry.path === path))).map((day) => day.date);
 }
 

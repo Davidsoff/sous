@@ -22,17 +22,12 @@
 		day: PlanDay;
 		today: boolean;
 		recipes: PlanRecipe[];
-		servingsOf: Map<string, number | null>;
 		labels: string[];
 		mover: DialogController<MovePayload>;
 		confirmRemove: ConfirmDialogAsk;
 	}
 
-	let { week, weekServings, day, today, recipes, servingsOf, labels, mover, confirmRemove }: Props = $props();
-
-	function recipeServings(entry: PlanEntry): number | null {
-		return entry.path ? (servingsOf.get(entry.path) ?? null) : null;
-	}
+	let { week, weekServings, day, today, recipes, labels, mover, confirmRemove }: Props = $props();
 
 	async function remove(entry: PlanEntry, meal: number, index: number) {
 		const isConfirmed = await confirmRemove({
@@ -68,7 +63,7 @@
 			<h3>{mealHeading(meal.label)}</h3>
 			<ul>
 				{#each meal.entries as entry, e (`${String(m)}-${String(e)}-${entry.path ?? entry.name}`)}
-					{const amount = $derived(entryAmount(entry.kind, entry.quantity, recipeServings(entry)))}
+					{const amount = $derived(entryAmount(entry.kind, entry.quantity, entry.recipeServings))}
 					<li class="entry" data-missing={!entry.found || undefined}>
 						{#if entry.kind === 'recipe'}
 							<div class="thumb"><RecipeImage src={entry.image} alt="" aspect="1 / 1" /></div>
@@ -100,7 +95,7 @@
 									{@const path = entry.path}
 									<MenuItem>
 										{#snippet render({ props })}
-											<a {...props} href={cookUrl(path, entryServings(entry.quantity, recipeServings(entry)))}>Cook</a>
+											<a {...props} href={cookUrl(path, entryServings(entry.quantity, entry.recipeServings))}>Cook</a>
 										{/snippet}
 									</MenuItem>
 									<MenuItem>
@@ -173,7 +168,7 @@
 	.name {
 		grid-column: 1 / -1;
 		font-size: 1.3125rem;
-		font-weight: 800;
+		font-weight: var(--sous-title-weight);
 	}
 
 	.today {
@@ -258,7 +253,7 @@
 	}
 
 	/* The button is as high as the first line of the title, and its icon ends at the edge of the column. */
-	:global(.entry-actions) {
+	.entry :global(.entry-actions) {
 		flex: none;
 		width: 1.75rem;
 		height: 1.5rem;
@@ -268,18 +263,18 @@
 		background: none;
 	}
 
-	:global(.entry-actions:hover) {
+	.entry :global(.entry-actions:hover) {
 		background: var(--ui-muted);
 	}
 
-	:global(.entry-actions svg) {
+	.entry :global(.entry-actions svg) {
 		width: 1.125rem;
 		height: 1.125rem;
 	}
 
 	/* A finger needs 44px. The negative margin keeps the icon next to the first line of the title. */
 	@media (pointer: coarse) {
-		:global(.entry-actions) {
+		.entry :global(.entry-actions) {
 			width: 2.75rem;
 			height: 2.75rem;
 			margin-block-start: -0.625rem;

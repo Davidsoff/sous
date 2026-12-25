@@ -9,6 +9,7 @@
 	import DayLabel from '#lib/components/DayLabel.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import Notice from '#lib/components/Notice.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import PantryItemDialog from '#lib/components/PantryItemDialog.svelte';
 	import WarningText from '#lib/components/WarningText.svelte';
@@ -95,14 +96,12 @@
 </PageHeader>
 
 {#if data.pantry.error}
-	<div class="problem" role="alert">
-		<Icon name="alert" />
-		<div>
-			<h2>The pantry file can’t be read</h2>
-			<p class="message">{data.pantry.error}</p>
-			<p>Fix config/pantry.conf in the recipe repository. Editing is off until then.</p>
-		</div>
-	</div>
+	<Notice
+		role="alert"
+		tone="error"
+		title="The pantry file can’t be read"
+		messages={[data.pantry.error, 'Fix config/pantry.conf in the recipe repository. Editing is off until then.']}
+	/>
 {:else if items.length === 0}
 	<EmptyState
 		icon="pantry"
@@ -180,32 +179,6 @@
 <ConfirmDialog ask={confirmDelete} />
 
 <style>
-	.problem {
-		display: flex;
-		gap: 0.75rem;
-		padding: 1rem 1.25rem;
-		border: 1px solid var(--ui-destructive);
-		border-radius: calc(var(--ui-radius) * 2);
-		background: var(--sous-surface);
-	}
-
-	.problem :global(svg) {
-		flex: none;
-		color: var(--ui-destructive);
-	}
-
-	.problem h2 {
-		font-size: 1.125rem;
-		margin-bottom: 0.25rem;
-	}
-
-	.message {
-		font-family: ui-monospace, monospace;
-		font-size: 0.875rem;
-		overflow-wrap: anywhere;
-		margin-bottom: 0.5rem;
-	}
-
 	.filter {
 		max-width: 22rem;
 		margin-bottom: 1.5rem;

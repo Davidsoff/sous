@@ -69,7 +69,7 @@ The number of servings to cook for the dinner of one day in a **week menu**. The
 _Avoid_: Portions, people count, guests
 
 **Day label**:
-A label that shows one date in the color of its day of the week, always with the short name of the day, for example "Thu 24". It looks the same on each page.
+A label that shows one date in the color of its day of the week, for example "Thu 24". It always has the short name of the day, and it looks the same on each page.
 _Avoid_: Day tag, date badge, chip, pill
 
 **Week rail**:

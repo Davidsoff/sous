@@ -344,7 +344,7 @@
 	.ingredients {
 		padding: 1rem 1.25rem;
 		border: 1px solid var(--ui-border);
-		border-radius: calc(var(--ui-radius) * 2);
+		border-radius: var(--sous-radius-panel);
 		background: var(--sous-surface);
 	}
 

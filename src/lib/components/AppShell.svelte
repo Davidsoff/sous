@@ -7,13 +7,14 @@
 	import SyncIndicator from './SyncIndicator.svelte';
 	import WeekRail from './WeekRail.svelte';
 	import { hidesChrome, initials, NAV_ITEMS, navCurrent, type SyncState } from '../ui/shell';
-	import { railPlace, type PlannedWeek } from '../ui/week-rail';
+	import type { CurrentWeeks } from '../ui/plan';
+	import { railPlace } from '../ui/week-rail';
 
 	interface Props {
 		pathname: string;
 		user: { name: string; email: string };
 		sync: SyncState;
-		currentWeeks: { weeks: PlannedWeek[]; error: string | null };
+		currentWeeks: CurrentWeeks;
 		today: string;
 		children: Snippet;
 	}
@@ -215,6 +216,11 @@
 	}
 
 	@media (width <= 60rem) {
+		/* The header is 89px high when it has two rows. */
+		.main {
+			scroll-margin-top: 7.0625rem;
+		}
+
 		.header {
 			flex-wrap: wrap;
 			row-gap: 0.25rem;

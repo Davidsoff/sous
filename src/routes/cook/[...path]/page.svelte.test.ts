@@ -5,6 +5,7 @@ import { toast } from '@ui-sdk/svelte/toast';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseRecipe } from '#lib/server/cooklang/parse.ts';
+import { layoutData } from '../../test-layout-data';
 import Page from './+page.svelte';
 import type { PageProps } from './$types';
 
@@ -31,11 +32,7 @@ Stir the @pasta into the sauce with ~{a little} @olive oil.
 function pageData(source = text, servings: number | null = null): PageProps['data'] {
 	const parsed = parseRecipe(source);
 	return {
-		user: { name: 'Ada', email: 'ada@example.com' },
-		aiEnabled: false,
-		sync: { remote: false, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
-		currentWeeks: { weeks: [], error: null },
-		today: '2026-12-24',
+		...layoutData(),
 		path: 'Mains/Pasta Bake',
 		parsed,
 		summary: {

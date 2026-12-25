@@ -15,6 +15,7 @@ Do not add stubs in test files. Ask for a change to the setup file instead.
 - A component that shows no control and no text, for example `Icon`, gets no agent test. The agent snapshot of it is always empty. Give it a component test.
 - Add a wiring test (`page.svelte.test.ts`) or a component test (`Thing.svelte.test.ts`) only where it covers code that the agent test does not. An example is an error state that the agent cannot reach. Put the checks of the same state in one test.
 - Render a page with all its props, or the type check fails. Use `render(Page, { data, params, form: undefined } as unknown as PageProps)` with `PageProps` from `./$types` (see `src/routes/recipes/[...path]/page.svelte.test.ts`).
+- For the data of the root layout load, use `layoutData(overrides?)` from `src/routes/test-layout-data.ts`. For the shopping view, use `shoppingItem()` and `shoppingUse()` from `src/test/fixtures/shopping-item.ts`.
 - Mock navigation and the network, never the server. Mock `#lib/ui/kit.ts` (the mock also covers relative imports of it), and mock `fetch` with `vi.stubGlobal`.
 - If a page reads `$app/state`, mock `$app/state` too: `vi.mock('$app/state', () => ({ page }))`, as `src/routes/error.agent.svelte.test.ts` does.
 - `src/test/setup.ts` keeps one overlay host attached for the whole run (`overlays.attachHost()`). The reason: the toaster checks for a host about one second after the first toast, and that check can occur between tests. Do not detach the host in a test.

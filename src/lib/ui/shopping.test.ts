@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AisleGroup, ShoppingItem, ShoppingUse } from '../cooklang/shopping-view';
+import type { AisleGroup, ShoppingUse } from '../cooklang/shopping-view';
 import type { Quantity } from '../cooklang/types';
 import {
 	aisleOf,
@@ -18,24 +18,9 @@ import {
 	startAutoRefresh,
 	useNotes
 } from './shopping';
+import { shoppingItem, shoppingUse } from '../../test/fixtures/shopping-item';
 
 const q = (value: number, unit: string | null = null): Quantity => ({ value: { kind: 'number', value }, unit, scalable: true });
-
-function shoppingItem(name: string, extra: Partial<ShoppingItem> = {}): ShoppingItem {
-	return {
-		key: name.toLowerCase(),
-		name,
-		quantities: [],
-		optionalQuantities: [],
-		sources: [],
-		loose: false,
-		optionalOnly: false,
-		checked: false,
-		pantry: null,
-		uses: [],
-		...extra
-	};
-}
 
 describe('splitItems', () => {
 	it('splits on new lines, semicolons and commas followed by a space', () => {
@@ -48,21 +33,6 @@ describe('splitItems', () => {
 	});
 });
 
-function use(date: string | null, extra: Partial<ShoppingUse> = {}): ShoppingUse {
-	return {
-		date,
-		quantities: [],
-		optionalQuantities: [],
-		atHome: [],
-		optionalAtHome: [],
-		covered: false,
-		sources: [],
-		loose: false,
-		optionalOnly: false,
-		...extra
-	};
-}
-
 describe('neededOn and otherDays', () => {
 	it('gives the last date on which the shopping item is needed, no date when that day is in the past, and the number of other days', () => {
 		const cases: [(string | null)[], string | null, number][] = [
@@ -73,7 +43,7 @@ describe('neededOn and otherDays', () => {
 			[[null], null, 0]
 		];
 		for (const [dates, expected, others] of cases) {
-			const item = shoppingItem('Cream', { uses: dates.map((date) => use(date)) });
+			const item = shoppingItem('Cream', { uses: dates.map((date) => shoppingUse(date)) });
 			expect(neededOn(item, '2026-12-22'), dates.join(',')).toBe(expected);
 			expect(otherDays(item), dates.join(',')).toBe(others);
 		}
@@ -166,7 +136,7 @@ describe('useNotes', () => {
 			[{ covered: true }, ['At home']],
 			[{}, []]
 		];
-		for (const [extra, expected] of cases) expect(useNotes(use(null, extra))).toEqual(expected);
+		for (const [extra, expected] of cases) expect(useNotes(shoppingUse(null, extra))).toEqual(expected);
 	});
 });
 

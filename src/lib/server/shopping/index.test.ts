@@ -795,6 +795,27 @@ describe('uses', () => {
 				}
 			},
 			{
+				rule: 'a use without an amount is at home only if the uses before it left something',
+				files: {
+					...subtract,
+					'config/pantry.conf': '[pantry]\nbutter = "100%g"\nmint = "a bunch"\n',
+					'Toast.cook': '---\ntitle: Toast\n---\n@butter @mint\n',
+					'Cake.cook': '---\ntitle: Cake\n---\n@butter{400%g}\n',
+					'Plans/2026-W50.menu': '== Saturday ==\n@./Toast{}\n\n== Sunday ==\n@./Cake{}\n',
+					'Plans/2026-W51.menu': '== Monday ==\n@./Toast{}\n',
+					'.shopping-list': './Plans/2026-W50.menu\n./Plans/2026-W51.menu\n  ? butter\n'
+				},
+				uses: {
+					butter: [
+						'2026-12-12, covered, for Toast',
+						'2026-12-13, 300 g, 100 g at home, for Cake',
+						'2026-12-14, for Toast',
+						'no date, only optional, for 2026-W51.menu'
+					],
+					mint: ['2026-12-12, covered, for Toast', '2026-12-14, covered, for Toast']
+				}
+			},
+			{
 				rule: 'a range takes the pantry quantity from its low and its high amount',
 				files: {
 					...subtract,

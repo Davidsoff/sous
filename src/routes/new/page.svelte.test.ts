@@ -5,8 +5,8 @@ import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NEW_RECIPE } from '#lib/ui/editor.ts';
 import { parseRecipe } from '#lib/server/cooklang/parse.ts';
+import { layoutData } from '../test-layout-data';
 import Page from './+page.svelte';
-import type { PageProps } from './$types';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);
@@ -20,9 +20,7 @@ afterEach(() => {
 });
 
 const base = {
-	user: { name: 'Ada', email: 'ada@example.com' },
-	aiEnabled: false,
-	sync: { remote: false, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
+	...layoutData(),
 	folders: ['Drinks'],
 	maxImageBytes: 15 * 1024 * 1024,
 	draft: false
@@ -43,7 +41,7 @@ function server() {
 
 function show(data: Partial<typeof base> = {}) {
 	render(OverlayHost);
-	render(Page, { data: { ...base, ...data } as PageProps['data'], params: {}, form: undefined });
+	render(Page, { data: { ...base, ...data }, params: {}, form: undefined });
 }
 
 const source = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Cooklang' });

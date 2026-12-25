@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ShoppingView } from '#lib/cooklang/shopping-view.ts';
 import Page from './+page.svelte';
 import { atHomeView, pageData, partlyLooseView, shoppingView } from './fixtures';
+import { shoppingUse } from '../../test/fixtures/shopping-item';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}), refreshSync: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);
@@ -112,19 +113,7 @@ describe('shopping list page', () => {
 
 	it('compares the date of a label with the date of the browser, also when the server is a day behind', async () => {
 		vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 23, 0, 30) });
-		const uses = ['2026-12-22', '2026-12-23'].map((date) => {
-			return {
-				date,
-				quantities: [],
-				optionalQuantities: [],
-				atHome: [],
-				optionalAtHome: [],
-				covered: false,
-				sources: ['Beef stew'],
-				loose: false,
-				optionalOnly: false
-			};
-		});
+		const uses = ['2026-12-22', '2026-12-23'].map((date) => shoppingUse(date, { sources: ['Beef stew'] }));
 		const view = atHomeView();
 		view.aisles.at(0)!.items.at(0)!.uses = uses.slice(0, 1);
 		view.aisles.at(0)!.items.at(1)!.uses = uses;

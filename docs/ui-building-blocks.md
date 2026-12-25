@@ -29,6 +29,8 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
   - `wide` (the other pages): the column, only on a wide screen.
   - `null` (the plan page and cook mode): no week rail.
 
+  If the app stays open until the next week, the rail loads the root layout data again. It first asks `/api/sync`, because SvelteKit reloads the whole page after a failed load, and an open editor then loses its text. If the server does not answer, the rail says why. It tries again when the browser is online again and when the user comes back to the tab.
+
   The page next to the column is 730px to 1070px wide. Thus a page with columns must also work at 730px on a screen of 1100px.
 
 - **`PageHeader`** `{ title, description?, actions?: Snippet }`: the only `<h1>` of the page. It sets `<title>` to "`<title>` · Sous". Use it on every page.
@@ -56,6 +58,7 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
 - **`ServingsInput`** `{ value (bindable), label?, disabled?, placeholder?, onCommit?, class? }`: a number input for servings (1 to 100) with the "Fewer servings" and "More servings" buttons. Put it in a `Field` with a `FieldLabel`, or give it a `label`. `onCommit` gets the value when the edit ends. `class` goes on the input group.
 - **`UnitsField`** `{ units? (bindable), label? = 'Units', description? }`: the Original, Metric and Imperial choice. It loads the choice from the browser storage and saves each change. If the browser does not keep the choice, it shows a toast.
 - **`Notice`** `{ role, title, messages, tone? = 'warning' }`: a panel for warnings (`tone="warning"`) or for a failure (`tone="error"`). It shows an icon, a title and one or more messages. `role` is `note`, `status`, `alert` or `region`. The title is the accessible name.
+- **`WeekPlanProblem`** `{ message }`: the `Notice` for a week menu that Sous cannot read. `WeekRail` and the recipe page use it.
 - **`WarningText`** `{ text, tone? = 'warning' }`: a short warning in a line of text, with an icon ("Recipe not found"). `tone="error"` makes it red ("Expired").
 - **`ToastHost`** `{}`: the `OverlayHost` of ui-sdk with toasts that show an icon for their type. Only the root layout uses it.
 - **`Logo`** `{ size?, wordmark? = true }`: the pot mark and the word "Sous" as text, both in the text color. The mark is decorative (`aria-hidden`). `size` is the CSS height of the mark (default `1.75rem`, or the inherited `--logo-size`). The component sets `--logo-mark-size` on the mark. The header uses it in the home link. `static/logo.svg` and `static/logo-dark.svg` are standalone copies with the text as paths. The app icon stays `src/lib/assets/favicon.svg`.
@@ -76,16 +79,17 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
   | `--sous-day-mon` to `--sous-day-sun`                        | the fill of a day label: `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`                                                       |
   | `--sous-day-mon-text` to `--sous-day-sun-text`              | the text on the fill of the same day                                                                                           |
   | `--sous-label`, `--sous-label-text`, `--sous-label-muted`   | the fill, the text and the secondary text of a label. A label stays light in the dark theme, so do not use `--ui-*` text on it |
-  | `--sous-font-display`                                       | the font of headings and dish names. Always use it with a width and a weight from the next two rows                            |
+  | `--sous-font-display`                                       | the font of headings and dish names. Always use it with a width and a weight from the next three rows                          |
   | `--sous-title-width`, `--sous-title-weight`                 | `font-stretch` (70%) and `font-weight` (800) of an `<h1>`                                                                      |
   | `--sous-heading-width`, `--sous-heading-weight`             | `font-stretch` (75%) and `font-weight` (700) of the other headings and of dish names                                           |
-  | `--sous-radius-label`, `--ui-radius`, `--sous-radius-panel` | the corners of labels (2px), controls (6px) and panels (12px)                                                                  |
+  | `--sous-label-weight`                                       | `font-weight` (500) of the less important text on a label. Use it with `--sous-heading-width`                                  |
+  | `--sous-radius-label`, `--ui-radius`, `--sous-radius-panel` | the corners of labels (2px), controls (6px) and panels (12px). A dialog, a popup, a toast and a `Notice` are panels            |
   | `--sous-page-width`, `--sous-gutter`                        | the width of the page and the space at its sides                                                                               |
   | `--sous-tabbar-height`                                      | the height of the phone tab bar. Keep fixed or sticky UI at the bottom above it                                                |
 
 - **Colors**: a color always means a day of the week ([ADR 0014](adr/0014-a-color-always-means-a-day.md)).
   - Use a day color only for the day that it stands for, and always show the short name of the day with it.
-  - `src/app.css` is the one source of the color of a day. Set `data-day={shortDay(date)}` (from `src/lib/ui/plan.ts`) on an element. Then use `--sous-day` for the fill and `--sous-day-text` for the text on it, in that element and in the elements in it. In print, both are black on white. `DayLabel` and `PlanDay` do this.
+  - `src/app.css` is the one source of the color of a day. Set `data-day={shortDay(date)}` (from `src/lib/ui/plan.ts`) on an element. Then use `--sous-day` for the fill and `--sous-day-text` for the text on it, in that element and in the elements in it. In print, both are black on white. `DayLabel`, `PlanDay` and `WeekRail` do this.
   - Use `--ui-destructive` for the text and the edge of an error, never as a fill.
   - Use the text color for the main button, the current nav item, the progress bar and the focus ring. `--ui-primary` and `--ui-ring` hold it.
 - **Shape**: do not use shadows, gradients or uppercase labels. `--ui-shadow` is a thin edge that separates a popup from the page.

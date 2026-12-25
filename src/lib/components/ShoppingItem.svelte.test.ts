@@ -3,34 +3,19 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type * as View from '../cooklang/shopping-view';
 import ShoppingItem from './ShoppingItem.svelte';
+import { shoppingItem, shoppingUse } from '../../test/fixtures/shopping-item';
 
-function shoppingItem(extra: Partial<View.ShoppingItem> = {}): View.ShoppingItem {
-	return {
-		key: 'potatoes',
-		name: 'Potatoes',
-		quantities: [{ value: { kind: 'number', value: 2 }, unit: 'kg', scalable: true }],
-		optionalQuantities: [],
-		sources: ['Stew'],
-		loose: false,
-		optionalOnly: false,
-		checked: false,
-		pantry: '500 g',
-		uses: [],
-		...extra
-	};
+function potatoes(extra: Partial<View.ShoppingItem> = {}): View.ShoppingItem {
+	const quantities = [{ value: { kind: 'number' as const, value: 2 }, unit: 'kg', scalable: true }];
+	return shoppingItem('Potatoes', { quantities, sources: ['Stew'], pantry: '500 g', ...extra });
 }
 
 function setup(extra: Partial<View.ShoppingItem> = {}) {
 	const onCheckedChange = vi.fn();
 	const onMove = vi.fn();
 	const onRemove = vi.fn();
-	const view = render(ShoppingItem, { item: shoppingItem(extra), today: '2026-12-22', onCheckedChange, onMove, onRemove });
+	const view = render(ShoppingItem, { item: potatoes(extra), today: '2026-12-22', onCheckedChange, onMove, onRemove });
 	return { ...view, onCheckedChange, onMove, onRemove };
-}
-
-function use(date: string | null): View.ShoppingUse {
-	const none = { quantities: [], optionalQuantities: [], atHome: [], optionalAtHome: [], covered: false };
-	return { date, ...none, sources: ['Stew'], loose: false, optionalOnly: false };
 }
 
 describe('ShoppingItem', () => {
@@ -43,7 +28,7 @@ describe('ShoppingItem', () => {
 		];
 		const { container, rerender } = setup();
 		for (const [dates, label, others] of cases) {
-			await rerender({ item: shoppingItem({ uses: dates.map((date) => use(date)) }) });
+			await rerender({ item: potatoes({ uses: dates.map((date) => shoppingUse(date, { sources: ['Stew'] })) }) });
 			const heading = container.querySelector('.heading');
 			expect(heading?.querySelector(':scope [aria-hidden]')?.textContent ?? null, dates.join(',')).toBe(label);
 			expect(heading?.querySelector(':scope .others')?.textContent ?? null, dates.join(',')).toBe(others);
@@ -64,7 +49,7 @@ describe('ShoppingItem', () => {
 		expect(screen.queryByRole('menuitem', { name: 'Remove from list' })).toBeNull();
 		await user.keyboard('{Escape}');
 
-		await rerender({ item: shoppingItem({ loose: true }) });
+		await rerender({ item: potatoes({ loose: true }) });
 		await user.click(screen.getByRole('button', { name: 'Actions for Potatoes' }));
 		await user.click(await screen.findByRole('menuitem', { name: 'Remove from list' }));
 		expect(onRemove).toHaveBeenCalledWith(expect.objectContaining({ name: 'Potatoes' }));

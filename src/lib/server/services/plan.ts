@@ -37,6 +37,8 @@ export interface PlanEntry {
 	title: string;
 	image: string | null;
 	quantity: Quantity | null;
+	// Null for a loose item, and for a recipe that does not say how many it serves.
+	recipeServings: number | null;
 	found: boolean;
 }
 
@@ -165,6 +167,7 @@ export async function readWeek(
 						title: entry.name,
 						image: null,
 						quantity: entry.quantity,
+						recipeServings: null,
 						found: true
 					};
 				}
@@ -176,6 +179,7 @@ export async function readWeek(
 					title: summary?.title ?? baseName(entry.path),
 					image: summary?.image ?? null,
 					quantity: entry.quantity,
+					recipeServings: summary?.servings ?? null,
 					found: summary !== undefined
 				};
 			})

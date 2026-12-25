@@ -165,9 +165,19 @@ describe('plan service', () => {
 						title: 'Pasta Carbonara',
 						image: null,
 						quantity: { value: { kind: 'number', value: 4 }, unit: 'servings', scalable: true },
+						recipeServings: null,
 						found: true
 					},
-					{ kind: 'ingredient', path: null, name: 'baguette', title: 'baguette', image: null, quantity: null, found: true }
+					{
+						kind: 'ingredient',
+						path: null,
+						name: 'baguette',
+						title: 'baguette',
+						image: null,
+						quantity: null,
+						recipeServings: null,
+						found: true
+					}
 				]
 			}
 		]);
@@ -279,6 +289,12 @@ describe('dinner servings', () => {
 		let week = await readWeek(store, 'Plans', '2026-W50');
 		expect(week.dinnerServings).toBe(3);
 		expect(week.days.map((d) => d.dinner)).toEqual(Array.from({ length: 7 }, () => ({ servings: 3, changed: false })));
+		expect(
+			week.days
+				.at(0)
+				?.meals.at(0)
+				?.entries.map((entry) => entry.recipeServings)
+		).toEqual([4, null, null]);
 
 		await setDinnerServings(store, alice, 'Plans', '2026-W50', '2026-12-11', 6);
 		await setDinnerServings(store, alice, 'Plans', '2026-W50', '2026-12-09', 1);

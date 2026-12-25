@@ -56,7 +56,7 @@ async function readMenu(files: Files, path: string): Promise<Menu | null> {
 
 // The last date in this week and the next week on which each recipe is planned.
 // "This week" comes from `today`, the UTC date of the server, as in pantry subtraction. The browser compares the dates with its own date.
-async function plannedDates(files: Files, plansDirectory: string, today: Date): Promise<Map<string, string>> {
+async function lastPlannedDates(files: Files, plansDirectory: string, today: Date): Promise<Map<string, string>> {
 	const date = toIsoDate(today);
 	const planned = new Map<string, string>();
 	for (const week of [isoWeek(date), isoWeek(addDays(date, 7))]) {
@@ -129,7 +129,7 @@ async function buildView(store: RecipeStore, files: Files, today: Date): Promise
 		files.read(HOUSEHOLD_SETTINGS_FILE)
 	]);
 	const household = householdSettingsFrom(householdText);
-	const planned = await plannedDates(files, store.options.plansDir, today);
+	const planned = await lastPlannedDates(files, store.options.plansDir, today);
 	const { needs, missing, warnings } = await collectNeeds(entries, loader(store, files), planned);
 	let pantry: ReturnType<typeof parsePantry> = [];
 	try {
