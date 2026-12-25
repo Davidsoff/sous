@@ -43,7 +43,7 @@ test('an agent selects a new item without notes, chooses a product and sets the 
 	props.item = reviewItem('Salt', { product: { id: '1', name: 'AH zout', packSize: '500 g' } });
 	await screen.findByText('500 g');
 	// A deselected item has a product, but no packs.
-	expect(labels()).toHaveLength(2);
+	expect(screen.queryByRole('textbox')).toBeNull();
 	props.packs = { id: 'packs', productId: '1', count: 1, needsCheck: false, items: ['Salt'] };
 	await screen.findByRole('textbox');
 	expect(screen.getByText('AH zout')).toBeTruthy();
