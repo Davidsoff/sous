@@ -21,6 +21,24 @@ if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
 	exit 1
 fi
 
+# If the script stops before the server is ready, it stops the server and removes the data directory.
+data=''
+# SC2329: the trap calls stop.
+# shellcheck disable=SC2329
+stop() {
+	trap '' INT TERM HUP
+	# The server is the only background process.
+	if [[ -n "${!-}" ]]; then
+		kill "$!" 2>/dev/null || true
+		wait "$!" || true
+	fi
+	rm -rf "$data"
+}
+trap stop EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+
 data="$(mktemp -d "${TMPDIR:-/tmp}/sous-browser-XXXXXX")"
 node scripts/browser/seed.mjs "$data/recipes" "$@" >"$data/seed.json"
 # The seed counts the days in UTC, so the server uses UTC too.
@@ -35,11 +53,11 @@ for _ in $(seq 100); do
 	fi
 	if curl --silent --fail --output /dev/null "http://127.0.0.1:$port/healthz"; then
 		echo "$pid $url $data"
+		trap - EXIT
 		exit 0
 	fi
 	sleep 0.1
 done
 echo "serve: the server did not start. Its log:" >&2
 cat "$data/server.log" >&2
-kill "$pid" 2>/dev/null || true
 exit 1
