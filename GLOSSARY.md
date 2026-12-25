@@ -128,6 +128,10 @@ _Avoid_: Article, SKU, item
 The **product** that the **household** confirmed for one ingredient at one **supermarket**. Sous uses it again for later **shopping items** of that ingredient.
 _Avoid_: Mapping, link, preference
 
+**Never here**:
+The mark on an ingredient that the **household** never buys at one **supermarket**. The ingredient starts deselected in each review of that **supermarket**. The mark does not remove the **product match**.
+_Avoid_: Excluded, blocked, ignored
+
 **Pack count**:
 The number of packs of a **product** that Sous puts in the **basket** for one **shopping item**.
 _Avoid_: Quantity (that is the amount of the ingredient), number
