@@ -2,18 +2,24 @@ import { parseHouseholdSettings } from '../../cooklang/household';
 import {
 	isSupermarketId,
 	SUPERMARKETS,
+	type BasketFill,
 	type BasketReview,
 	type PicnicStatus,
+	type ReviewedItem,
 	type SupermarketChoice,
 	type SupermarketId
 } from '../../cooklang/supermarket';
 import type { Author } from '../git';
+import { InputError } from '../input';
 import { changeHouseholdSettings, readHouseholdSettings } from '../services/household';
 import { shoppingView } from '../shopping';
 import { StoreError, type RecipeStore } from '../store';
+import type { WebLinks } from './adapter';
 import { ADAPTERS } from './adapters';
+import { productsToFill, requireSameList } from './fill';
+import { productFinder, saveMatch } from './matches';
 import type { PicnicConnection } from './picnic-connection';
-import { reviewItems } from './review';
+import { itemsToBuy, reviewItems } from './review';
 
 export { openPicnicConnection, type PicnicConnection } from './picnic-connection';
 
@@ -51,10 +57,49 @@ async function requireOn(store: RecipeStore, id: string): Promise<SupermarketId>
 	return id;
 }
 
+function requireWebLinks(id: SupermarketId): WebLinks {
+	const { name, webLinks } = ADAPTERS[id];
+	if (!webLinks) throw new StoreError(`Sous cannot fill a basket at ${name} yet`, 409);
+	return webLinks;
+}
+
 export async function basketReview(store: RecipeStore, supermarket: string): Promise<BasketReview> {
 	const id = await requireOn(store, supermarket);
 	if (!ADAPTERS[id].hasReview) throw new StoreError(`Sous cannot fill a basket at ${ADAPTERS[id].name} yet`, 409);
-	return { supermarket: { id, name: ADAPTERS[id].name }, items: reviewItems(await shoppingView(store)) };
+	const productOf = await productFinder(store, id);
+	return { supermarket: { id, name: ADAPTERS[id].name }, items: reviewItems(await shoppingView(store), productOf) };
+}
+
+// Saves the product of a pasted address as the product match of the shopping item. Gives the new review.
+export async function matchProduct(
+	store: RecipeStore,
+	author: Author,
+	supermarket: string,
+	key: string,
+	address: string
+): Promise<BasketReview> {
+	const id = await requireOn(store, supermarket);
+	const { name } = ADAPTERS[id];
+	const { productAt, exampleAddress } = requireWebLinks(id);
+	const product = productAt(address);
+	if (!product) {
+		throw new InputError(
+			`This is not the address of a product at ${name}. Open the page of the product and copy its address, for example ${exampleAddress}.`
+		);
+	}
+	const item = itemsToBuy(await shoppingView(store)).find((each) => each.key === key);
+	if (!item) throw new StoreError('That item is no longer left to buy', 404);
+	await saveMatch(store, author, id, item.name, product, `Match ${item.name} with ${product.name} at ${name}`);
+	return basketReview(store, id);
+}
+
+// `reviewed` has each item of the review, also the deselected ones. Sous sends nothing itself: the user opens the links.
+export async function fillBasket(store: RecipeStore, supermarket: string, reviewed: ReviewedItem[]): Promise<BasketFill> {
+	const id = await requireOn(store, supermarket);
+	const { linksFor } = requireWebLinks(id);
+	const packs = productsToFill(reviewed);
+	requireSameList(reviewed, itemsToBuy(await shoppingView(store)));
+	return { links: linksFor(packs) };
 }
 
 export function picnicStatus(picnic: PicnicConnection): PicnicStatus {

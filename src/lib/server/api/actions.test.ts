@@ -5,7 +5,16 @@ import { picnicStatus } from '../supermarket';
 import { CODE, EMAIL, PASSWORD, testPicnic } from '../supermarket/test-picnic';
 import { alice, git } from '../test-helpers';
 import { parseMenu } from '../../cooklang/menu';
-import { createRecipe, freePath, pantryAction, planAction, settingsAction, shoppingAction, updateRecipe } from './actions';
+import {
+	createRecipe,
+	freePath,
+	pantryAction,
+	planAction,
+	settingsAction,
+	shoppingAction,
+	supermarketAction,
+	updateRecipe
+} from './actions';
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -310,6 +319,39 @@ describe('settings actions', () => {
 		for (const [body, state] of steps) {
 			await settingsAction(store, picnic, alice, body);
 			expect(picnicStatus(picnic).state).toBe(state);
+		}
+	});
+});
+
+describe('supermarket actions', () => {
+	it('matches a product and fills the basket', async () => {
+		const store = await setup({ 'config/sous.toml': 'supermarkets = ["albert-heijn"]\n', '.shopping-list': 'rice{1%kg}\n' });
+		const act = (body: Record<string, unknown>) => supermarketAction(store, alice, 'albert-heijn', body);
+		const address = 'https://www.ah.nl/producten/product/wi1/rijst';
+		expect(await act({ action: 'match', key: 'rice', address })).toMatchObject({
+			items: [{ key: 'rice', product: { id: '1', name: 'Rijst' } }]
+		});
+
+		const item = { key: 'rice', quantities: ['1%kg'], optionalQuantities: [], productId: '1', packCount: 99 };
+		expect(await act({ action: 'fill', items: [item] })).toEqual({
+			links: [{ url: 'https://www.ah.nl/mijnlijst/add-multiple?p=1:99', productCount: 1 }]
+		});
+		for (const [body, message] of [
+			[{ action: 'order' }, '"action" must be one of: match, fill'],
+			[{ action: 'match', key: 'rice', address: tooLong(2000) }, '"address" is longer than 2000 characters'],
+			[{ action: 'fill' }, '"items" must list 1 to 2000 items'],
+			[{ action: 'fill', items: [] }, '"items" must list 1 to 2000 items'],
+			[{ action: 'fill', items: Array.from({ length: 2001 }, () => item) }, '"items" must list 1 to 2000 items'],
+			[{ action: 'fill', items: Array.from({ length: 2000 }, () => item) }, /^The shopping list changed/v],
+			[{ action: 'fill', items: [1] }, 'Each item must be a JSON object'],
+			[{ action: 'fill', items: [{ ...item, quantities: '1%kg' }] }, '"quantities" must be a list of text'],
+			[{ action: 'fill', items: [{ ...item, optionalQuantities: null }] }, '"optionalQuantities" must be a list of text'],
+			[{ action: 'fill', items: [{ ...item, productId: tooLong(100) }] }, '"productId" is longer than 100 characters'],
+			[{ action: 'fill', items: [{ ...item, productId: null }] }, 'Select at least one item'],
+			[{ action: 'fill', items: [{ ...item, packCount: 0 }] }, '"packCount" must be a whole number of at least 1'],
+			[{ action: 'fill', items: [{ ...item, packCount: 100 }] }, '"packCount" must be 99 or less']
+		] as const) {
+			await expect(act(body), JSON.stringify(body).slice(0, 100)).rejects.toThrow(message);
 		}
 	});
 });

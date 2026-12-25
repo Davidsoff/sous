@@ -16,7 +16,8 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
 - Make every control a ui-sdk part. Use `Button`, never a bare `<button>` or `<input>`.
 - Build forms with `Field` + `FieldLabel` + `Input`/`Textarea`/`Select`.
 - Use `toast()` from `@ui-sdk/svelte/toast`. The layout renders `ToastHost` once.
-- Before anything destructive, ask with `ConfirmDialog` (see "Shared components" below). Do not use the shared `confirm()` from `@ui-sdk/svelte/alert-dialog`. Only `ConfirmDialog` puts `data-agent-confirm` on the confirm button. As a result, an agent needs a person to press that button, and it stays harmless when an agent opens the dialog.
+- Before anything destructive, ask with `ConfirmDialog` (see "Shared components" below). Do not use the shared `confirm()` from `@ui-sdk/svelte/alert-dialog`. Unlike `confirm()`, `ConfirmDialog` puts `data-agent-confirm` on the confirm button. As a result, an agent needs a person to press that button, and it stays harmless when an agent opens the dialog.
+- If an action is not destructive but acts outside Sous, put `data-agent-confirm` on its button, without a dialog. Only an agent then needs a person. "Fill basket" and the links to the basket do this.
 - Give per-row actions their own `Menu`, with a trigger like `aria-label="Actions for Pasta"`.
 - Style with `data-slot`/state attributes and the `--ui-*` tokens in `src/app.css`.
 - Start global CSS with `@import "@ui-sdk/core/layer.css";`.
@@ -106,7 +107,7 @@ Phones are `(width <= 40rem)`. `data-print-hide` removes an element from print. 
 
 ## Without a connection
 
-`createOnline().current` (from `#lib/ui/online.svelte.ts`) is `false` while the browser is offline. If a button cannot work offline, give it `disabled`, `focusableWhenDisabled` and an `aria-describedby` that points to the reason. Show the reason in `AgentText`, so that an agent reads it too. The basket buttons do this (`fillProblem` in `#lib/ui/basket.ts`).
+`createOnline().current` (from `#lib/ui/online.svelte.ts`) is `false` while the browser is offline. If a button cannot work offline, give it `disabled`, `focusableWhenDisabled` and an `aria-describedby` that points to the reason. Show the reason in `AgentText`, so that an agent reads it too. The basket buttons do this (`fillProblem` and `reviewProblem` in `#lib/ui/basket.ts`).
 
 ## Mutations
 

@@ -1,17 +1,50 @@
-import { render } from '@testing-library/svelte';
+import { render, screen } from '@testing-library/svelte';
 import { createAgent } from '@ui-sdk/svelte/agent';
 import { expect, test, vi } from 'vitest';
-import { shoppingItem } from '../../../../test/fixtures/shopping-item';
+import { reviewItem } from '../../../../test/fixtures/shopping-item';
 import ReviewItem from './ReviewItem.svelte';
 
 const agent = createAgent({ allow: () => true });
+const labels = () => {
+	return agent
+		.snapshot()
+		.filter((entry) => !entry.offPage && entry.component !== 'more' && entry.component !== 'closed')
+		.map((entry) => [entry.component, entry.label]);
+};
 
-test('an agent selects an item that has no notes', async () => {
-	const onToggle = vi.fn();
-	const item = shoppingItem('Salt');
-	render(ReviewItem, { item, selected: false, onToggle });
-	expect(agent.snapshot().map((entry) => [entry.component, entry.label, entry.row])).toEqual([['checkbox', 'Salt', undefined]]);
-	const result = await agent.act({ steps: [{ ref: 'Salt', action: 'setChecked', args: [true] }] });
+test('an agent selects a new item without notes, chooses a product and sets the pack count', async () => {
+	const props = $state({
+		item: reviewItem('Salt'),
+		selected: false,
+		packCount: 1,
+		onToggle: vi.fn(),
+		onPackCount: vi.fn(),
+		onChoose: vi.fn()
+	});
+	render(ReviewItem, props);
+	expect(labels()).toEqual([
+		['checkbox', 'Salt'],
+		['button', 'Choose product for Salt']
+	]);
+	const result = await agent.act({
+		steps: [
+			{ ref: 'Salt', action: 'setChecked', args: [true] },
+			{ ref: 'Choose product for Salt', action: 'press' }
+		]
+	});
 	expect(result.ok, result.error?.message).toBe(true);
-	expect(onToggle).toHaveBeenCalledTimes(1);
+	expect(props.onToggle).toHaveBeenCalledTimes(1);
+	expect(props.onChoose).toHaveBeenCalledTimes(1);
+
+	props.item = reviewItem('Salt', { product: { id: '1', name: 'AH zout', packSize: '500 g' } });
+	await screen.findByText('500 g');
+	expect(screen.getByText('AH zout')).toBeTruthy();
+	expect(labels()).toEqual([
+		['checkbox', 'Salt'],
+		['number-input', 'Packs for Salt'],
+		['button', 'Change product for Salt']
+	]);
+	const packs = await agent.act({ steps: [{ ref: 'Packs for Salt', action: 'setValue', args: [3] }] });
+	expect(packs.ok, packs.error?.message).toBe(true);
+	expect(props.onPackCount).toHaveBeenLastCalledWith(3);
 });

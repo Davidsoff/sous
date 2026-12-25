@@ -658,6 +658,7 @@ describe('RecipeStore data commits', () => {
 			await tx.write('config/aisle.conf', '[produce]\n', 'Update aisles');
 			await tx.write('config/pantry.conf', '[pantry]\n', 'Update pantry');
 			await tx.write('config/sous.toml', 'pantry_subtraction = "subtract"\n', 'Update settings');
+			await tx.write('config/product-matches.toml', '[albert-heijn]\n', 'Match salt');
 			await tx.append('.shopping-checked', '+ salt\n', 'Check off salt');
 			await tx.remove('.shopping-list', 'Clear shopping list');
 		});
@@ -675,6 +676,7 @@ describe('RecipeStore data commits', () => {
 			'Plans/2026-W52.menu',
 			'config/aisle.conf',
 			'config/pantry.conf',
+			'config/product-matches.toml',
 			'config/sous.toml'
 		]);
 		expect(git(directory, 'status', '--porcelain')).toBe('');

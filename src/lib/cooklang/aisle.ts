@@ -90,6 +90,13 @@ export function matchAisle(index: AisleIndex, ingredient: string): AisleMatch | 
 	return index.get(normalizeName(ingredient)) ?? null;
 }
 
+// The common name and the synonyms of an ingredient. An ingredient that the aisle list does not have gives only its own name.
+export function ingredientNames(categories: AisleCategory[], ingredient: string): string[] {
+	const key = normalizeName(ingredient);
+	const listed = categories.flatMap((category) => category.items).find((names) => names.some((name) => normalizeName(name) === key));
+	return listed ?? [ingredient];
+}
+
 // Moves it out of any other category first.
 export function assignAisle(categories: AisleCategory[], ingredient: string, category: string): AisleCategory[] {
 	const key = normalizeName(ingredient);

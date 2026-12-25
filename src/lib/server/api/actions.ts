@@ -18,13 +18,22 @@ import {
 	setQuantity,
 	uncheck
 } from '../shopping';
-import { confirmPicnicCode, connectPicnic, disconnectPicnic, setSupermarket, type PicnicConnection } from '../supermarket';
+import {
+	confirmPicnicCode,
+	connectPicnic,
+	disconnectPicnic,
+	fillBasket,
+	matchProduct,
+	setSupermarket,
+	type PicnicConnection
+} from '../supermarket';
 import { MAX_SERVINGS } from '../../cooklang/dinner';
 import { PANTRY_SUBTRACTION_MODES } from '../../cooklang/household';
 import { mealLabelProblem } from '../../cooklang/menu';
+import { MAX_PACK_COUNT, MIN_PACK_COUNT } from '../../cooklang/pack-count';
 import { parsePantryDate, type PantryItem } from '../../cooklang/pantry';
 import type { ShoppingView } from '../../cooklang/shopping-view';
-import { SUPERMARKETS } from '../../cooklang/supermarket';
+import { SUPERMARKETS, type BasketFill, type BasketReview, type ReviewedItem } from '../../cooklang/supermarket';
 
 const MAX_RECIPE = 500_000;
 
@@ -242,6 +251,43 @@ export async function settingsAction(store: RecipeStore, picnic: PicnicConnectio
 		}
 		case 'disconnect-picnic': {
 			return disconnectPicnic(picnic);
+		}
+	}
+}
+
+const SUPERMARKET_ACTIONS = ['match', 'fill'] as const;
+
+function reviewedItem(value: unknown): ReviewedItem {
+	const item = asObject(value, 'Each item');
+	const packCount = integer(item, 'packCount', MIN_PACK_COUNT);
+	if (packCount > MAX_PACK_COUNT) throw new InputError(`"packCount" must be ${String(MAX_PACK_COUNT)} or less`);
+	return {
+		key: itemKey(item),
+		quantities: textList(item, 'quantities'),
+		optionalQuantities: textList(item, 'optionalQuantities'),
+		productId: optionalText(item, 'productId', { max: 100 }),
+		packCount
+	};
+}
+
+export async function supermarketAction(
+	store: RecipeStore,
+	author: Author,
+	supermarket: string,
+	body: Body
+): Promise<BasketReview | BasketFill> {
+	switch (oneOf(body, 'action', SUPERMARKET_ACTIONS)) {
+		case 'match': {
+			return matchProduct(store, author, supermarket, itemKey(body), text(body, 'address', { max: 2000 }));
+		}
+		case 'fill': {
+			const { items } = body;
+			if (!Array.isArray(items) || items.length === 0 || items.length > 2000) throw new InputError('"items" must list 1 to 2000 items');
+			return fillBasket(
+				store,
+				supermarket,
+				items.map((item) => reviewedItem(item))
+			);
 		}
 	}
 }

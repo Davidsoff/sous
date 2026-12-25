@@ -487,6 +487,7 @@ const flows = [
 			{ role: 'menuitem', name: 'Move to aisle…' }
 		]
 	},
+	{ name: 'basket-product', path: '/shopping/basket/albert-heijn', open: [{ role: 'button', name: 'Choose product for garlic' }] },
 	{ name: 'cook-steps', path: `/cook/${recipes.pomodoro}`, open: [{ role: 'button', name: 'All steps' }] }
 ];
 

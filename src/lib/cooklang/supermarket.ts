@@ -1,3 +1,4 @@
+import { quantityToCooklang } from './quantity';
 import type { ShoppingItem } from './shopping-view';
 
 // The ids in config/sous.toml and in the addresses. src/lib/server/supermarket has an adapter for each one.
@@ -24,13 +25,53 @@ export interface PicnicStatus {
 	problem: string | null;
 }
 
+export interface Product {
+	id: string;
+	name: string;
+	// As the supermarket writes it, for example "500 g". Null when Sous does not know it.
+	packSize: string | null;
+}
+
 // A shopping item in a review, with the amounts that are left to buy.
-export type ReviewItem = Pick<
+export interface ReviewItem extends Pick<
 	ShoppingItem,
 	'key' | 'name' | 'quantities' | 'optionalQuantities' | 'optionalOnly' | 'sources' | 'loose' | 'pantry'
->;
+> {
+	// The product match, or null for a new item.
+	product: Product | null;
+}
 
 export interface BasketReview {
 	supermarket: Supermarket;
 	items: ReviewItem[];
+}
+
+// The amounts of a review item as Cooklang text, for example "200%g". A fill compares them with the current list.
+export interface NeededAmounts {
+	quantities: string[];
+	optionalQuantities: string[];
+}
+
+export function neededAmounts(item: Pick<ShoppingItem, 'quantities' | 'optionalQuantities'>): NeededAmounts {
+	return {
+		quantities: item.quantities.map((quantity) => quantityToCooklang(quantity)),
+		optionalQuantities: item.optionalQuantities.map((quantity) => quantityToCooklang(quantity))
+	};
+}
+
+// An item of the review as the user saw it. The product id is null when the user deselected the item.
+export interface ReviewedItem extends NeededAmounts {
+	key: string;
+	productId: string | null;
+	packCount: number;
+}
+
+export interface BasketLink {
+	url: string;
+	productCount: number;
+}
+
+// The user opens each link in this order.
+export interface BasketFill {
+	links: BasketLink[];
 }

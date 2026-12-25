@@ -3,7 +3,8 @@ import { check } from '../shopping';
 import { seededStore } from '../services/test-store';
 import type { RecipeStore } from '../store';
 import { alice, failure, git } from '../test-helpers';
-import { basketReview, setSupermarket, supermarketChoices } from '.';
+import { neededAmounts, type BasketReview, type ReviewedItem } from '../../cooklang/supermarket';
+import { basketReview, fillBasket, matchProduct, setSupermarket, supermarketChoices } from '.';
 
 const albertHeijn = { id: 'albert-heijn', name: 'Albert Heijn' };
 const picnicOff = { id: 'picnic', name: 'Picnic', on: false, hasReview: false };
@@ -22,6 +23,19 @@ async function setup(files: Record<string, string> = {}): Promise<RecipeStore> {
 }
 
 const grams = (value: number) => ({ value: { kind: 'number', value }, unit: 'g' });
+
+// What the browser sends: each item of the review, with the product id and the pack count that `choose` gives.
+function reviewed({ items }: BasketReview, choose: (key: string) => [string | null, number]): ReviewedItem[] {
+	return items.map((item) => {
+		const [productId, packCount] = choose(item.key);
+		return { key: item.key, ...neededAmounts(item), productId, packCount };
+	});
+}
+
+async function withItems(count: number): Promise<RecipeStore> {
+	const lines = Array.from({ length: count }, (_, index) => `item ${String(index + 1)}{1}\n`);
+	return setup({ 'config/sous.toml': ON, '.shopping-list': lines.join('') });
+}
 
 describe('turn on a supermarket', () => {
 	it('has each supermarket off at first, and turns one on and off for the household as the user', async () => {
@@ -66,6 +80,23 @@ describe('review', () => {
 		expect(review.items.at(0)).not.toHaveProperty('uses');
 	});
 
+	it('gives the product match under the common name or a synonym, and puts the new items first', async () => {
+		const store = await setup({
+			'config/sous.toml': ON,
+			'config/aisle.conf': '[dairy]\nparmesan|parmigiano|grana\nmilk|melk\neggs\n',
+			'config/product-matches.toml':
+				'[albert-heijn.grana]\nid = "1"\nname = "Grana Padano"\npack_size = "150 g"\n\n[albert-heijn.melk]\nid = "2"\nname = "Melk"\n\n[albert-heijn.milk]\nid = "3"\nname = "Halfvolle melk"\n'
+		});
+		const { items } = await basketReview(store, 'albert-heijn');
+		expect(items.map((item) => [item.name, item.product])).toEqual([
+			['eggs', null],
+			['salt', null],
+			['spaghetti', null],
+			['parmesan', { id: '1', name: 'Grana Padano', packSize: '150 g' }],
+			['milk', { id: '3', name: 'Halfvolle melk', packSize: null }]
+		]);
+	});
+
 	it('leaves out the items and the amounts that are already at home', async () => {
 		const store = await setup({ 'config/sous.toml': `pantry_subtraction = "subtract"\n${ON}` });
 		const { items } = await basketReview(store, 'albert-heijn');
@@ -92,5 +123,149 @@ describe('review', () => {
 				message: typeof message === 'string' ? message : (expect.stringMatching(message) as string)
 			});
 		}
+	});
+});
+
+describe('product match', () => {
+	const address = 'https://www.ah.nl/producten/product/wi58169/ah-courgette';
+
+	it('saves the product of a pasted address for the common name, as the user, and uses it again for a synonym', async () => {
+		const store = await setup({
+			'config/sous.toml': ON,
+			'.shopping-list': 'zucchini{2}\n',
+			'config/aisle.conf': '[veg]\ncourgette|zucchini\n'
+		});
+		const review = await matchProduct(store, alice, 'albert-heijn', 'courgette', address);
+		const product = { id: '58169', name: 'AH courgette', packSize: null };
+		expect(review).toMatchObject({ supermarket: albertHeijn, items: [{ key: 'courgette', product }] });
+		expect(await store.readData('config/product-matches.toml')).toBe('[albert-heijn.courgette]\nid = "58169"\nname = "AH courgette"\n');
+		expect(await basketReview(store, 'albert-heijn')).toEqual(review);
+
+		await matchProduct(store, alice, 'albert-heijn', 'courgette', 'https://www.ah.nl/producten/product/wi7/courgette-bio');
+		expect(await store.readData('config/product-matches.toml')).toBe('[albert-heijn.courgette]\nid = "7"\nname = "Courgette bio"\n');
+		await store.flush();
+		expect(git(store.root, 'log', '-1', '--format=%an|%s', '--name-only').trim()).toBe(
+			'Alice|Match courgette with AH courgette at Albert Heijn; Match courgette with Courgette bio at Albert Heijn\n\nconfig/product-matches.toml'
+		);
+	});
+
+	it('reads the forms of an Albert Heijn address, and refuses each other address', async () => {
+		const store = await setup({ 'config/sous.toml': ON });
+		const product = async (pasted: string) => {
+			const { items } = await matchProduct(store, alice, 'albert-heijn', 'milk', pasted);
+			const { id, name } = items.find((item) => item.key === 'milk')?.product ?? {};
+			return [id, name];
+		};
+		for (const [pasted, id, name] of [
+			// eslint-disable-next-line unicorn/prefer-https -- a user can paste an old address
+			['  http://ah.nl/producten/product/wi1/melk/?utm=x#top ', '1', 'Melk'],
+			['www.ah.nl/producten/product/wi2/cr%C3%A8me--fra%C3%AEche%00%0A', '2', 'Crème fraîche'],
+			['HTTPS://WWW.AH.NL/producten/product/wi3', '3', 'Product 3'],
+			['https://www.ah.nl/producten/product/wi4/-', '4', 'Product 4'],
+			['https://www.ah.nl/producten/product/wi5/ahorn', '5', 'Ahorn']
+		] as const) {
+			expect(await product(pasted), pasted).toEqual([id, name]);
+		}
+		for (const pasted of [
+			'milk',
+			'http://',
+			'https://www.ah.nl/producten/product/wi1/%zz',
+			'https://www.ah.nl/producten/product/wi/melk',
+			'https://www.ah.nl/producten/product/wi1x/melk',
+			'https://www.ah.nl/nl/producten/product/wi1/melk',
+			'https://www.ah.nl/producten/product/wi1/melk/nog-iets',
+			'https://www.ah.nl.example.com/producten/product/wi1/melk',
+			'https://www.jumbo.com/producten/product/wi1/melk'
+		]) {
+			expect(await failure(matchProduct(store, alice, 'albert-heijn', 'milk', pasted)), pasted).toMatchObject({
+				status: 400,
+				message:
+					'This is not the address of a product at Albert Heijn. Open the page of the product and copy its address, for example https://www.ah.nl/producten/product/wi58169.'
+			});
+		}
+	});
+
+	it('refuses an item that is not left to buy and a file that it cannot read, and writes nothing', async () => {
+		const store = await setup({ 'config/sous.toml': ON });
+		expect(await failure(matchProduct(store, alice, 'albert-heijn', 'bananas', address))).toMatchObject({
+			status: 404,
+			message: 'That item is no longer left to buy'
+		});
+		expect(store.dataExists('config/product-matches.toml')).toBe(false);
+
+		const file = '[albert-heijn]\nmilk = 1\n';
+		const broken = await setup({ 'config/sous.toml': ON, 'config/product-matches.toml': file });
+		const problem = {
+			status: 409,
+			message: expect.stringMatching(
+				/^config\/product-matches\.toml cannot be read: the product match of "milk" .* Fix the file in git first\.$/v
+			) as string
+		};
+		expect(await failure(basketReview(broken, 'albert-heijn'))).toMatchObject(problem);
+		expect(await failure(matchProduct(broken, alice, 'albert-heijn', 'milk', address))).toMatchObject(problem);
+		expect(await broken.readData('config/product-matches.toml')).toBe(file);
+		const off = await setup();
+		expect(await failure(matchProduct(off, alice, 'albert-heijn', 'milk', address))).toMatchObject({ status: 409 });
+	});
+});
+
+describe('fill basket', () => {
+	it('makes links of at most 25 products, with one entry for the rows of the same product', async () => {
+		const linksFor = async (count: number) => {
+			const store = await withItems(count);
+			const items = reviewed(await basketReview(store, 'albert-heijn'), (key) => [key.replace('item ', ''), 2]);
+			const { links } = await fillBasket(store, 'albert-heijn', items);
+			return links.map(({ url, productCount }) => [url.match(/[&?]p=/gv)?.length, productCount]);
+		};
+		expect(await linksFor(25)).toEqual([[25, 25]]);
+		expect(await linksFor(26)).toEqual([
+			[25, 25],
+			[1, 1]
+		]);
+
+		const store = await withItems(4);
+		const chosen = new Map<string, [string | null, number]>([
+			['item 1', ['58169', 2]],
+			['item 2', ['7&x', 1]],
+			['item 3', [null, 4]],
+			['item 4', ['58169', 3]]
+		]);
+		const items = reviewed(await basketReview(store, 'albert-heijn'), (key) => chosen.get(key) ?? [null, 1]);
+		expect(await fillBasket(store, 'albert-heijn', items)).toEqual({
+			links: [{ url: 'https://www.ah.nl/mijnlijst/add-multiple?p=58169:5&p=7%26x:1', productCount: 2 }]
+		});
+	});
+
+	it('refuses a fill after a change of the list, and does not care about the order of the items', async () => {
+		const files = { 'config/sous.toml': ON, '.shopping-list': 'milk{1%l}\n./Pasta\n  ? parmesan{50%g}\n' };
+		const store = await setup(files);
+		const items = reviewed(await basketReview(store, 'albert-heijn'), () => ['1', 1]);
+		await expect(fillBasket(store, 'albert-heijn', items.toReversed())).resolves.toMatchObject({ links: [{ productCount: 1 }] });
+		for (const list of [
+			files['.shopping-list'].replace('1%l', '2%l'),
+			files['.shopping-list'].replace('50%g', '60%g'),
+			`${files['.shopping-list']}bananas{6}\n`,
+			files['.shopping-list'].replace('milk{1%l}\n', '')
+		]) {
+			const changed = await setup({ ...files, '.shopping-list': list });
+			expect(await failure(fillBasket(changed, 'albert-heijn', items)), list).toMatchObject({
+				status: 409,
+				message: 'The shopping list changed after this review. Check the items again.'
+			});
+		}
+	});
+
+	it('refuses a fill without a product, and a supermarket that is off or that has no web link', async () => {
+		const store = await withItems(1);
+		const review = await basketReview(store, 'albert-heijn');
+		const none = reviewed(review, () => [null, 1]);
+		expect(await failure(fillBasket(store, 'albert-heijn', none))).toMatchObject({ status: 400, message: 'Select at least one item' });
+		const off = await setup();
+		expect(await failure(fillBasket(off, 'albert-heijn', none))).toMatchObject({ status: 409 });
+
+		const picnic = await setup({ 'config/sous.toml': 'supermarkets = ["picnic"]\n' });
+		const problem = { status: 409, message: 'Sous cannot fill a basket at Picnic yet' };
+		expect(await failure(fillBasket(picnic, 'picnic', none))).toMatchObject(problem);
+		expect(await failure(matchProduct(picnic, alice, 'picnic', 'item 1', '1'))).toMatchObject(problem);
 	});
 });

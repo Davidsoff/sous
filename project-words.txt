@@ -91,3 +91,18 @@ teelöffel
 tsps
 proxieddb
 archivo
+# Dutch product names at Albert Heijn
+aardappelen
+ahorn
+bananen
+controle
+halfvolle
+kruimige
+melk
+naam
+padano
+producten
+regels
+rijst
+voor
+zout
