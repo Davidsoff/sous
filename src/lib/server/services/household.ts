@@ -59,3 +59,7 @@ export async function setPantrySubtraction(store: RecipeStore, author: Author, m
 	const message = `Turn ${mode === 'subtract' ? 'on' : 'off'} pantry subtraction`;
 	await changeHouseholdSettings(store, author, () => ({ pantrySubtraction: mode }), message);
 }
+
+export async function setPreferOrganic(store: RecipeStore, author: Author, isOn: boolean): Promise<void> {
+	await changeHouseholdSettings(store, author, () => ({ preferOrganic: isOn }), `Turn ${isOn ? 'on' : 'off'} organic products first`);
+}

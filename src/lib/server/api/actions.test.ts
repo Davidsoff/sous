@@ -316,6 +316,8 @@ describe('settings actions', () => {
 		expect(await store.readData('config/sous.toml')).toBe('supermarkets = [ "albert-heijn" ]\n');
 		await set('albert-heijn', false);
 		expect(await store.readData('config/sous.toml')).toBe('\n');
+		await settingsAction(store, picnic, alice, { action: 'set-prefer-organic', on: true });
+		expect(await store.readData('config/sous.toml')).toBe('prefer_organic = true\n');
 	});
 
 	it('connects and disconnects Picnic, and keeps the spaces of the password only', async () => {
@@ -333,15 +335,20 @@ describe('settings actions', () => {
 	});
 });
 
+const productFile = async () => ({ products: new Map([['7', { id: '7', name: 'AH Rijst', packSize: '1 kg' }]]), problem: null });
+
 describe('supermarket actions', () => {
-	it('matches a product, fills the basket and confirms the fill', async () => {
+	it('matches a product, searches products, fills the basket and confirms the fill', async () => {
 		const store = await setup({ 'config/sous.toml': 'supermarkets = ["albert-heijn"]\n', '.shopping-list': 'rice{1%kg}\n' });
-		const act = (body: Record<string, unknown>) => supermarketAction(store, alice, 'albert-heijn', body);
+		const act = (body: Record<string, unknown>) => supermarketAction(store, { productFile }, alice, 'albert-heijn', body);
 		const address = 'https://www.ah.nl/producten/product/wi1/rijst';
 		expect(await act({ action: 'match', key: 'rice', address })).toMatchObject({
 			items: [{ key: 'rice', product: { id: '1', name: 'Rijst' } }]
 		});
 		expect(await act({ action: 'set-never-here', key: 'rice', neverHere: true })).toMatchObject({ items: [{ neverHere: true }] });
+
+		expect(await act({ action: 'search', key: 'rice', words: 'rijst' })).toMatchObject({ products: [{ id: '7' }] });
+		expect(await act({ action: 'accept', key: 'rice', productId: '7' })).toMatchObject({ items: [{ product: { name: 'AH Rijst' } }] });
 
 		const item = { key: 'rice', quantities: ['1%kg'], optionalQuantities: [], productId: '1', packCount: 99 };
 		expect(await act({ action: 'fill', items: [item] })).toEqual({
@@ -349,10 +356,12 @@ describe('supermarket actions', () => {
 		});
 		const needed = { key: 'rice', quantities: ['1%kg'], optionalQuantities: [] };
 		for (const [body, message] of [
+			[{ action: 'order' }, '"action" must be one of: match, accept, search, set-never-here, fill, confirm'],
+			[{ action: 'accept', key: 'rice', productId: tooLong(100) }, '"productId" is longer than 100 characters'],
+			[{ action: 'search', key: 'rice', words: tooLong(200) }, '"words" is longer than 200 characters'],
 			[{ action: 'confirm', items: [] }, '"items" must list 1 to 2000 items'],
 			[{ action: 'confirm', items: [1] }, 'Each item must be a JSON object'],
 			[{ action: 'confirm', items: [{ ...needed, key: tooLong(1000) }] }, '"key" is longer than 1000 characters'],
-			[{ action: 'order' }, '"action" must be one of: match, set-never-here, fill, confirm'],
 			[{ action: 'set-never-here', key: 'rice', neverHere: 1 }, '"neverHere" must be true or false'],
 			[{ action: 'match', key: 'rice', address: tooLong(2000) }, '"address" is longer than 2000 characters'],
 			[{ action: 'fill' }, '"items" must list 1 to 2000 items'],

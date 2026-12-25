@@ -4,10 +4,12 @@
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/svelte/menu';
 	import Icon from '#lib/components/Icon.svelte';
-	import type { ReviewItem } from '#lib/cooklang/supermarket.ts';
-	import type { ProductPacks } from '#lib/ui/basket.ts';
+	import WarningText from '#lib/components/WarningText.svelte';
+	import type { Product, ReviewItem } from '#lib/cooklang/supermarket.ts';
+	import { productDetails, type ProductPacks } from '#lib/ui/basket.ts';
 	import { itemNotes } from '#lib/ui/shopping.ts';
 	import PackCountInput from './PackCountInput.svelte';
+	import ProductList from './ProductList.svelte';
 
 	interface Props {
 		item: ReviewItem;
@@ -18,10 +20,12 @@
 		onToggle: () => void;
 		onPackCount: (packsId: string, count: number) => void;
 		onChoose: () => void;
+		// Accepts a proposal.
+		onAccept: (product: Product) => Promise<void>;
 		onNeverHere: () => void;
 	}
 
-	let { item, selected, packs, supermarket, onToggle, onPackCount, onChoose, onNeverHere }: Props = $props();
+	let { item, selected, packs, supermarket, onToggle, onPackCount, onChoose, onAccept, onNeverHere }: Props = $props();
 
 	const mark = $derived(`Never at ${supermarket}`);
 	const notes = $derived([...(item.neverHere ? [mark] : []), ...itemNotes(item)]);
@@ -45,10 +49,28 @@
 			{#if item.product}
 				<p class="product-name">
 					{item.product.name}
-					{#if item.product.packSize}
-						<span class="pack-size">{item.product.packSize}</span>
-					{/if}
+					<span class="pack-size">{productDetails(item.product)}</span>
 				</p>
+			{:else}
+				{#if item.goneProduct}
+					<p class="product-name">
+						<WarningText text={`${supermarket} no longer lists ${item.goneProduct}. Choose a different product.`} />
+					</p>
+				{/if}
+				{#if item.proposals.length > 0}
+					<ProductList label={`Proposed products for ${item.name}`} products={item.proposals}>
+						{#snippet button(product: Product)}
+							<Button
+								data-size="sm"
+								data-variant={product === item.proposals[0] ? 'solid' : undefined}
+								data-proposal-key={item.key}
+								onclick={() => onAccept(product)}
+							>
+								Use <span class="visually-hidden">{product.name} {productDetails(product)} for {item.name}</span>
+							</Button>
+						{/snippet}
+					</ProductList>
+				{/if}
 			{/if}
 			{#if packs}
 				<PackCountInput item={item.name} {packs} onChange={onPackCount} />

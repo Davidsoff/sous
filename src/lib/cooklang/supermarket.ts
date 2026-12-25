@@ -30,6 +30,8 @@ export interface Product {
 	name: string;
 	// As the supermarket writes it, for example "500 g". Null when Sous does not know it.
 	packSize: string | null;
+	// In euros. Only a product that comes from a search or a product file has it.
+	price?: number;
 }
 
 // A shopping item in a review, with the amounts that are left to buy.
@@ -41,11 +43,21 @@ export interface ReviewItem extends Pick<
 	product: Product | null;
 	// The household never buys this ingredient at this supermarket, so the item starts deselected.
 	neverHere: boolean;
+	// For a new item: the best product first, then the next best ones.
+	proposals: Product[];
+	// The name of the matched product that the supermarket no longer has. The item is then new again.
+	goneProduct: string | null;
 }
 
 export interface BasketReview {
 	supermarket: Supermarket;
 	items: ReviewItem[];
+	// The reason why Sous cannot propose products, or null.
+	proposalProblem: string | null;
+}
+
+export interface ProductSearch {
+	products: Product[];
 }
 
 // The amounts of a review item as Cooklang text, for example "200%g". A fill compares them with the current list.

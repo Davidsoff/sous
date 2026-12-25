@@ -8,10 +8,10 @@ import { safeFetch } from './import/safe-fetch';
 import type { ImportDependencies } from './import';
 import { requireOutside } from './secret-file';
 import { RecipeStore } from './store';
-import { openPicnicConnection, type PicnicConnection } from './supermarket';
+import { createProductFile, openPicnicConnection, type PicnicConnection, type ProductSources } from './supermarket';
 import { openPicnic } from './supermarket/picnic-client';
 
-export interface AppContext {
+export interface AppContext extends ProductSources {
 	config: AppConfig;
 	store: RecipeStore;
 	proxies: BlockList | undefined;
@@ -42,15 +42,17 @@ async function create(): Promise<AppContext> {
 		plansDir: config.plansDir
 	});
 	const models = createModels(config.llm);
+	const fetchPage: ImportDependencies['fetchPage'] = (url, accept, maxBytes) =>
+		safeFetch(url, { allowPrivate: config.allowPrivateImportHosts, accept, maxBytes });
 	const importer: ImportDependencies = {
-		fetchPage: (url, accept, maxBytes) => safeFetch(url, { allowPrivate: config.allowPrivateImportHosts, accept, maxBytes }),
+		fetchPage,
 		textModel: models.text,
 		visionModel: models.vision,
 		maxOutputTokens: config.llm.maxOutputTokens
 	};
 	const picnic = await openPicnicConnection(config.secrets, openPicnic);
 	await store.start();
-	return { config, store, proxies, importer, picnic };
+	return { config, store, proxies, importer, picnic, productFile: createProductFile(fetchPage) };
 }
 
 // A failed start is not cached, so the next request tries again.

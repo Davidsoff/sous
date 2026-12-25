@@ -4,7 +4,7 @@ import { asObject, hasFlag, integer, InputError, oneOf, optionalText, quantity, 
 import { fileNameFor, recipePath } from '../paths';
 import type { RecipeStore } from '../store';
 import { addToPlan, checkDate, moveInPlan, removeFromPlan, setDinnerServings } from '../services/plan';
-import { setPantrySubtraction } from '../services/household';
+import { setPantrySubtraction, setPreferOrganic } from '../services/household';
 import { deletePantryItem, saveAisleText, savePantryItem, setAisle } from '../services/pantry';
 import {
 	addLooseItems,
@@ -21,15 +21,18 @@ import {
 	uncheck
 } from '../shopping';
 import {
+	acceptProduct,
 	confirmFill,
 	confirmPicnicCode,
 	connectPicnic,
 	disconnectPicnic,
 	fillBasket,
 	matchProduct,
+	searchProducts,
 	setNeverHere,
 	setSupermarket,
-	type PicnicConnection
+	type PicnicConnection,
+	type ProductSources
 } from '../supermarket';
 import { MAX_SERVINGS } from '../../cooklang/dinner';
 import { PANTRY_SUBTRACTION_MODES } from '../../cooklang/household';
@@ -37,7 +40,14 @@ import { mealLabelProblem } from '../../cooklang/menu';
 import { MAX_PACK_COUNT, MIN_PACK_COUNT } from '../../cooklang/pack-count';
 import { parsePantryDate, type PantryItem } from '../../cooklang/pantry';
 import type { ShoppingView } from '../../cooklang/shopping-view';
-import { SUPERMARKETS, type BasketFill, type BasketReview, type NeededItem, type ReviewedItem } from '../../cooklang/supermarket';
+import {
+	SUPERMARKETS,
+	type BasketFill,
+	type BasketReview,
+	type NeededItem,
+	type ProductSearch,
+	type ReviewedItem
+} from '../../cooklang/supermarket';
 
 const MAX_RECIPE = 500_000;
 
@@ -240,6 +250,7 @@ export async function pantryAction(store: RecipeStore, author: Author, body: Bod
 const SETTINGS_ACTIONS = [
 	'set-pantry-subtraction',
 	'set-supermarket',
+	'set-prefer-organic',
 	'connect-picnic',
 	'confirm-picnic-code',
 	'disconnect-picnic'
@@ -252,6 +263,9 @@ export async function settingsAction(store: RecipeStore, picnic: PicnicConnectio
 		}
 		case 'set-supermarket': {
 			return setSupermarket(store, author, oneOf(body, 'supermarket', SUPERMARKETS), hasFlag(body, 'on'));
+		}
+		case 'set-prefer-organic': {
+			return setPreferOrganic(store, author, hasFlag(body, 'on'));
 		}
 		case 'connect-picnic': {
 			// Not trimmed: a password can start or end with a space.
@@ -267,7 +281,7 @@ export async function settingsAction(store: RecipeStore, picnic: PicnicConnectio
 	}
 }
 
-const SUPERMARKET_ACTIONS = ['match', 'set-never-here', 'fill', 'confirm'] as const;
+const SUPERMARKET_ACTIONS = ['match', 'accept', 'search', 'set-never-here', 'fill', 'confirm'] as const;
 
 function itemsOf({ items }: Body): Body[] {
 	if (!Array.isArray(items) || items.length === 0 || items.length > 2000) throw new InputError('"items" must list 1 to 2000 items');
@@ -290,16 +304,23 @@ function reviewedItem(item: Body): ReviewedItem {
 
 export async function supermarketAction(
 	store: RecipeStore,
+	sources: ProductSources,
 	author: Author,
 	supermarket: string,
 	body: Body
-): Promise<BasketReview | BasketFill> {
+): Promise<BasketReview | ProductSearch | BasketFill> {
 	switch (oneOf(body, 'action', SUPERMARKET_ACTIONS)) {
 		case 'match': {
-			return matchProduct(store, author, supermarket, itemKey(body), text(body, 'address', { max: 2000 }));
+			return matchProduct(store, sources, author, supermarket, itemKey(body), text(body, 'address', { max: 2000 }));
+		}
+		case 'accept': {
+			return acceptProduct(store, sources, author, supermarket, itemKey(body), text(body, 'productId', { max: 100 }));
+		}
+		case 'search': {
+			return searchProducts(store, sources, supermarket, itemKey(body), text(body, 'words', { max: 200 }));
 		}
 		case 'set-never-here': {
-			return setNeverHere(store, author, supermarket, itemKey(body), hasFlag(body, 'neverHere'));
+			return setNeverHere(store, sources, author, supermarket, itemKey(body), hasFlag(body, 'neverHere'));
 		}
 		case 'fill': {
 			return fillBasket(
@@ -311,6 +332,7 @@ export async function supermarketAction(
 		case 'confirm': {
 			return confirmFill(
 				store,
+				sources,
 				author,
 				supermarket,
 				itemsOf(body).map((item) => neededItem(item))

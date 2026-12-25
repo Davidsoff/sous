@@ -488,6 +488,14 @@ const flows = [
 		]
 	},
 	{ name: 'basket-product', path: '/shopping/basket/albert-heijn', open: [{ role: 'button', name: 'Choose product for garlic' }] },
+	{
+		name: 'basket-search',
+		path: '/shopping/basket/albert-heijn',
+		open: [
+			{ role: 'button', name: 'Choose product for garlic' },
+			{ role: 'button', name: 'Find products' }
+		]
+	},
 	{ name: 'cook-steps', path: `/cook/${recipes.pomodoro}`, open: [{ role: 'button', name: 'All steps' }] }
 ];
 

@@ -10,12 +10,13 @@ describe('household settings file', () => {
 			[
 				'supermarkets = ["albert-heijn", "aldi"]\n',
 				'supermarkets is ["albert-heijn","aldi"], but it must be a list of these names: "albert-heijn", "picnic"'
-			]
+			],
+			['prefer_organic = "yes"\n', 'prefer_organic is "yes", but it must be true or false']
 		] as const) {
 			expect(() => parseHouseholdSettings(text), text).toThrow(message);
 		}
 		expect(() => parseHouseholdSettings('pantry_subtraction = \n')).toThrow();
-		const defaults = { pantrySubtraction: 'show', supermarkets: [] };
+		const defaults = { pantrySubtraction: 'show', supermarkets: [], preferOrganic: false };
 		for (const [text, settings] of [
 			['', {}],
 			['\n# no settings yet\n', {}],
@@ -23,7 +24,8 @@ describe('household settings file', () => {
 			['pantry_subtraction = "subtract"\n', { pantrySubtraction: 'subtract' }],
 			['pantry_subtraction = "show"\n', {}],
 			['supermarkets = []\n', {}],
-			['supermarkets = ["albert-heijn", "albert-heijn"]\n', { supermarkets: ['albert-heijn'] }]
+			['supermarkets = ["albert-heijn", "albert-heijn"]\n', { supermarkets: ['albert-heijn'] }],
+			['prefer_organic = true\n', { preferOrganic: true }]
 		] as const) {
 			expect(parseHouseholdSettings(text), text).toEqual({ ...defaults, ...settings });
 		}
@@ -37,6 +39,7 @@ describe('household settings file', () => {
 		expect(on).toBe(`${current}supermarkets = [ "albert-heijn" ]\n`);
 		expect(serializeHouseholdSettings({ pantrySubtraction: 'show' }, on)).toContain('supermarkets = [ "albert-heijn" ]\n');
 		expect(serializeHouseholdSettings({ supermarkets: [] }, on)).toBe(current);
+		expect(serializeHouseholdSettings({ preferOrganic: false }, 'prefer_organic = true\n')).toBe('prefer_organic = false\n');
 		expect(() => serializeHouseholdSettings({ pantrySubtraction: 'show' }, 'theme = ')).toThrow();
 	});
 });
