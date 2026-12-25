@@ -445,8 +445,8 @@ describe('shopping list page', () => {
 			const inPantry = items.map((item) => ({ ...item, uses: [shoppingUse(null, { covered: true })] }));
 			const page = show(shoppingView({ aisles: [], atHome: inPantry }));
 			expect(screen.getByText('The pantry covers the whole list.')).toBeTruthy();
-			// An amount of an order that arrived covers the last item.
-			const arrived = [...inPantry.slice(1), { ...inPantry[0], uses: [shoppingUse(null, { covered: false })] }];
+			// An amount of an order that arrived covers the first item.
+			const arrived = inPantry.map((item, index) => (index === 0 ? { ...item, uses: [shoppingUse(null, { covered: false })] } : item));
 			await page.rerender({ data: pageData(shoppingView({ aisles: [], atHome: arrived })) });
 			expect(screen.getByText('Everything on the list is already at home.')).toBeTruthy();
 			expect(screen.queryByText('Nothing to buy yet.')).toBeNull();
