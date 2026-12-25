@@ -51,7 +51,7 @@ async function act(ref: string, action: string, ...values: unknown[]) {
 const kilos = (value: number) => ({ value: { kind: 'number' as const, value }, unit: 'kg', scalable: true });
 const potatoes = reviewItem('Potatoes', { quantities: [kilos(2)], sources: ['Stew'], pantry: '500 g' });
 const parmesan = reviewItem('Parmesan', { optionalOnly: true, sources: ['Pasta'] });
-const product = { id: '7', name: 'AH aardappelen', packSize: null };
+const product = { id: '7', name: 'AH aardappelen', packSize: '1,5 kg' };
 const fillButton = () => screen.getByRole('button', { name: 'Fill basket' });
 const reason = () => {
 	const id = CSS.escape(fillButton().getAttribute('aria-describedby') ?? '');
@@ -95,8 +95,8 @@ test('an agent chooses products, and fills the basket after a person approves it
 	const url = '/api/supermarkets/albert-heijn';
 	const matched = { ...potatoes, product };
 	const changed = { ...potatoes, product: { ...product, id: '8' } };
-	const answers = [matched, matched, changed].map((item) => Response.json({ supermarket, items: [parmesan, item] }));
-	const link = { url: 'https://www.ah.nl/mijnlijst/add-multiple?p=8:2', productCount: 1 };
+	const answers = [matched, changed].map((item) => Response.json({ supermarket, items: [parmesan, item] }));
+	const link = { url: 'https://www.ah.nl/mijnlijst/add-multiple?p=8:3', productCount: 1 };
 	const calls = answerWith(...answers, Response.json({ links: [link] }));
 	show([potatoes, parmesan]);
 	const choose = async (button: string, address: string) => {
@@ -123,15 +123,14 @@ test('an agent chooses products, and fills the basket after a person approves it
 	expect(packs()).toBe('5');
 	await choose('Change product for Potatoes', 'second');
 	await waitFor(() => {
-		expect(packs()).toBe('1');
+		expect(packs()).toBe('2');
 	});
-	await choose('Change product for Potatoes', 'third');
-	await act('Packs for Potatoes', 'setValue', 2);
+	await act('Packs for Potatoes', 'setValue', 3);
 
 	isApproved = false;
 	const refused = await agent.act({ steps: [{ ref: 'Fill basket', action: 'press' }] });
 	expect(refused.ok).toBe(false);
-	expect(calls()).toHaveLength(3);
+	expect(calls()).toHaveLength(2);
 	isApproved = true;
 	await act('Fill basket', 'press');
 	const open = await screen.findByRole('link', { name: 'Open Albert Heijn' });
@@ -139,21 +138,20 @@ test('an agent chooses products, and fills the basket after a person approves it
 	expect(calls()).toEqual([
 		[url, { action: 'match', key: 'potatoes', address: 'first' }],
 		[url, { action: 'match', key: 'potatoes', address: 'second' }],
-		[url, { action: 'match', key: 'potatoes', address: 'third' }],
 		[
 			url,
 			{
 				action: 'fill',
 				items: [
 					{ key: 'parmesan', quantities: [], optionalQuantities: [], productId: null, packCount: 1 },
-					{ key: 'potatoes', quantities: ['2%kg'], optionalQuantities: [], productId: '8', packCount: 2 }
+					{ key: 'potatoes', quantities: ['2%kg'], optionalQuantities: [], productId: '8', packCount: 3 }
 				]
 			}
 		]
 	]);
 	await act('Back to the review', 'press');
 	expect(await screen.findByText('1 of 2 items selected')).toBeTruthy();
-	expect(packs()).toBe('2');
+	expect(packs()).toBe('3');
 	expect(document.activeElement).toBe(fillButton());
 });
 
@@ -216,6 +214,38 @@ test('an agent finds the way back when nothing is left to buy', () => {
 	expect(screen.getByRole('heading', { name: 'Nothing is left to buy' })).toBeTruthy();
 	expect(visible().map((entry) => entry.label)).toEqual(['Open the shopping list']);
 	expect(screen.getByRole('link', { name: 'Open the shopping list' }).getAttribute('href')).toBe('/shopping');
+});
+
+test('an agent changes the one pack count of two items with the same product, and the fill sends it for both', async () => {
+	const url = 'https://www.ah.nl/mijnlijst/add-multiple?p=7:4';
+	const calls = answerWith(Response.json({ links: [{ url, productCount: 1 }] }));
+	show([
+		{ ...potatoes, product },
+		{ ...parmesan, product: { ...product, packSize: null } }
+	]);
+	const field = () => screen.getByRole<HTMLInputElement>('textbox', { name: /^Packs for/v });
+	expect(field().getAttribute('aria-label')).toBe('Packs for Potatoes');
+	expect(visible().find((entry) => entry.label === 'Potatoes')?.row).toContain('Check the pack count Also for Parmesan');
+	expect(screen.getByText('Included in the packs for Potatoes')).toBeTruthy();
+
+	// Each of the two rows names the other item, so an agent needs the ref of the checkbox.
+	const checkbox = visible().find((entry) => entry.label === 'Potatoes')?.ref ?? '';
+	await act('Packs for Potatoes', 'setValue', 4);
+	await waitFor(() => {
+		expect(screen.queryByText('Check the pack count')).toBeNull();
+	});
+	await act(checkbox, 'setChecked', false);
+	await waitFor(() => {
+		expect(field().getAttribute('aria-label')).toBe('Packs for Parmesan');
+	});
+	expect(field().value).toBe('1');
+	await act(checkbox, 'setChecked', true);
+	await waitFor(() => {
+		expect(field().value).toBe('4');
+	});
+	await act('Fill basket', 'press');
+	await screen.findByRole('link', { name: 'Open Albert Heijn' });
+	expect(calls()).toMatchObject([[expect.anything(), { items: [{ packCount: 4 }, { packCount: 4 }] }]]);
 });
 
 const stored = () => localStorage.getItem('sous:open-fill:albert-heijn');

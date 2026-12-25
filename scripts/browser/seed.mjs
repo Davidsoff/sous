@@ -326,7 +326,7 @@ rye_bread = { quantity = "2%slices", expire = "${day(1)}" }
 write('config/sous.toml', `pantry_subtraction = "${values.subtract ? 'subtract' : 'show'}"\nsupermarkets = ["albert-heijn", "picnic"]\n`);
 write(
 	'config/product-matches.toml',
-	`[albert-heijn.bananas]\nid = "1001"\nname = "AH bananen"\n\n[albert-heijn.potatoes]\nid = "1002"\nname = "AH kruimige aardappelen met een lange naam voor de controle van de regels"\npack_size = "3 kg"\n\n[albert-heijn.feta]\nnever_here = true\n`
+	`[albert-heijn.bananas]\nid = "1001"\nname = "AH bananen"\n\n[albert-heijn.potatoes]\nid = "1002"\nname = "AH kruimige aardappelen met een lange naam voor de controle van de regels"\npack_size = "2 kg"\n\n[albert-heijn."new potatoes"]\nid = "1002"\nname = "AH kruimige aardappelen met een lange naam voor de controle van de regels"\npack_size = "2 kg"\n\n[albert-heijn.feta]\nnever_here = true\n`
 );
 commit('Plan the week');
 console.log(JSON.stringify({ today, current, next }));
