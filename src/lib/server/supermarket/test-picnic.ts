@@ -17,6 +17,8 @@ export function fakePicnic({ needsCode = true } = {}) {
 	const requests: string[] = [];
 	// Set `error` to make the next request fail.
 	const next: { error?: Error } = {};
+	// Runs while Picnic adds a product. Throw to refuse it.
+	const during: { add?: (productId: string) => Promise<void> } = {};
 	// Each search gives these products.
 	const products: Product[] = [];
 	let signIns = 0;
@@ -53,10 +55,14 @@ export function fakePicnic({ needsCode = true } = {}) {
 			async search(words) {
 				await answer(`search "${words}"`);
 				return [...products];
+			},
+			async addToBasket(productId, packCount) {
+				await answer(`add ${String(packCount)} x ${productId}`);
+				await during.add?.(productId);
 			}
 		};
 	};
-	return { open, opened, requests, next, products };
+	return { open, opened, requests, next, during, products };
 }
 
 export function testSecrets(): { key: Buffer; dir: string } {

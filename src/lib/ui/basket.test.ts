@@ -3,7 +3,16 @@ import { parseQuantity } from '../cooklang/quantity';
 import type { Quantity } from '../cooklang/types';
 import { reviewItem } from '../../test/fixtures/shopping-item';
 import { clockTime } from './history';
-import { basketUrl, fillProblem, proposalProblems, packsByItem, reviewedItems, reviewProblem, productDetails } from './basket';
+import {
+	basketUrl,
+	directFillProblems,
+	fillProblem,
+	proposalProblems,
+	packsByItem,
+	reviewedItems,
+	reviewProblem,
+	productDetails
+} from './basket';
 
 const product = { id: '1', name: 'Melk', packSize: null };
 const milk = reviewItem('Milk', { quantities: [{ value: { kind: 'number', value: 2 }, unit: 'l', scalable: true }], product });
@@ -27,8 +36,7 @@ it('gives the reasons why Sous cannot propose products, and names a pasted addre
 		supermarket: { id: 'picnic' as const, name: 'Picnic' },
 		proposalProblem: null,
 		blockedUntil: null,
-		takesAddress: false,
-		canFill: false
+		takesAddress: false
 	};
 	expect(proposalProblems({ ...review, takesAddress: true })).toEqual([]);
 	expect(proposalProblems({ ...review, proposalProblem: 'No file', takesAddress: true })).toEqual([
@@ -48,6 +56,24 @@ it('gives the reason why a review cannot fill the basket yet', () => {
 	expect(reviewProblem(true, [milk, salt])).toBe('Choose a product for 1 item, or deselect it.');
 	expect(reviewProblem(true, [salt, salt])).toBe('Choose a product for 2 items, or deselect them.');
 	expect(reviewProblem(true, [milk])).toBeNull();
+});
+
+it('names each product that is not in the basket with its items and the reason, and counts the others', () => {
+	const review = [milk, reviewItem('Butter', { product: { ...product, id: '2', name: 'Rijst' } }), { ...salt, product }];
+	const problems = [
+		{ productId: '1', reason: 'Refused.' },
+		{ productId: '2', reason: 'Blocked.' }
+	];
+	expect(directFillProblems({ addedCount: 1, problems, notSentCount: 2 }, review)).toEqual([
+		'Melk (for Milk, Salt): Refused.',
+		'Rijst (for Butter): Blocked.',
+		'Sous stopped, and did not send 2 products.',
+		'Sous put 1 product in the basket.'
+	]);
+	expect(directFillProblems({ addedCount: 0, problems: problems.slice(1), notSentCount: 0 }, [])).toEqual([
+		'2: Blocked.',
+		'Sous put 0 products in the basket.'
+	]);
 });
 
 const amounts = (...texts: string[]) => texts.map((text) => parseQuantity(text)).filter((each): each is Quantity => each !== null);

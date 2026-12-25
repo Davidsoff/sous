@@ -1,4 +1,5 @@
-import type { CatalogResult, ProductSources, SupermarketAdapter } from './adapter';
+import type { CatalogResult, ProductPacks, ProductSources, SupermarketAdapter } from './adapter';
+import { PicnicError } from './picnic-client';
 
 function openCatalog({ picnic }: ProductSources): Promise<CatalogResult> {
 	const { results } = picnic;
@@ -18,4 +19,18 @@ function openCatalog({ picnic }: ProductSources): Promise<CatalogResult> {
 	});
 }
 
-export const picnic: SupermarketAdapter = { name: 'Picnic', openCatalog };
+async function add({ picnic }: ProductSources, { productId, packCount }: ProductPacks): Promise<string | null> {
+	try {
+		await picnic.request((client) => client.addToBasket(productId, packCount));
+		return null;
+	} catch (error) {
+		if (error instanceof PicnicError && (error.reason === 'product-refused' || error.reason === 'not-in-basket')) return error.message;
+		throw error;
+	}
+}
+
+export const picnic: SupermarketAdapter = {
+	name: 'Picnic',
+	openCatalog,
+	directBasket: { inTurn: ({ picnic: connection }, fill) => connection.fills.run(fill), add }
+};

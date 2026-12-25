@@ -11,6 +11,8 @@ export interface PicnicClient {
 	signOut(): Promise<void>;
 	// The products that Picnic can deliver, in its order.
 	search(words: string): Promise<Product[]>;
+	// Adds to the packs that are already in the basket.
+	addToBasket(productId: string, packCount: number): Promise<void>;
 }
 
 export interface PicnicClientOptions {
@@ -24,12 +26,17 @@ export type OpenPicnic = (options: PicnicClientOptions) => PicnicClient;
 
 const SESSION_KEY_HEADER = 'x-picnic-auth';
 
+const CHECK_BASKET = 'Check the basket at Picnic before you fill it again.';
+
 // These texts are of Sous only. A message of Picnic or of the package can repeat what Sous sent.
 const PROBLEMS = {
 	'wrong-password': [400, 'Picnic does not accept this email address and password. Correct them and try again.'],
 	'wrong-code': [400, 'Picnic does not accept this code. Check the text message and try again.'],
 	blocked: [503, 'Picnic blocks Sous at the moment. Try again in one hour.'],
 	'session-refused': [409, 'Picnic refused the session key, so Sous deleted it. Connect Picnic again on the Settings page.'],
+	'product-refused': [502, 'Picnic refused this product. Choose a different product.'],
+	'not-in-basket': [502, `Picnic answered, but the product is not in its basket. ${CHECK_BASKET}`],
+	'add-unknown': [502, `Sous got no usable answer from Picnic, so this product can be in the basket. ${CHECK_BASKET}`],
 	refused: [502, 'Picnic refused the request. Try again later.'],
 	'no-answer': [502, 'Sous got no usable answer from Picnic. Try again later.']
 } as const;
@@ -63,12 +70,19 @@ function sessionReason({ status }: ApiError): Reason {
 	return status === 401 ? 'session-refused' : 'refused';
 }
 
+// Picnic can have added the product before an error 5xx. An error 429 says that Sous sends too many requests.
+function addReason({ status }: ApiError): Reason {
+	if (status === 401) return 'session-refused';
+	if (status === 429) return 'blocked';
+	return status >= 500 ? 'add-unknown' : 'product-refused';
+}
+
 // The original error is not the cause of the new one, so no log shows its text.
-async function send<T>(request: Promise<T>, reasonFor = signInReason): Promise<T> {
+async function send<T>(request: Promise<T>, reasonFor = signInReason, noAnswer: Reason = 'no-answer'): Promise<T> {
 	try {
 		return await request;
 	} catch (error) {
-		if (!PicnicApi.isPicnicApiError(error)) throw new PicnicError('no-answer');
+		if (!PicnicApi.isPicnicApiError(error)) throw new PicnicError(noAnswer);
 		throw new PicnicError(error.blocked ? 'blocked' : reasonFor(error));
 	}
 }
@@ -123,7 +137,7 @@ class KeyKeepingApi extends PicnicApi {
 }
 
 export const openPicnic: OpenPicnic = (options) => {
-	const { auth, catalog } = new KeyKeepingApi(options);
+	const { auth, catalog, cart } = new KeyKeepingApi(options);
 	return {
 		async signIn(email, password) {
 			const { secondFactorAuthenticationRequired } = await send(auth.login(email, password));
@@ -141,6 +155,10 @@ export const openPicnic: OpenPicnic = (options) => {
 		async search(words) {
 			const { products } = await send(catalog.getSearchResults(words), sessionReason);
 			return productsIn(products?.sections ?? []);
+		},
+		async addToBasket(productId, packCount) {
+			const { items } = await send(cart.addProductToCart(productId, packCount), addReason, 'add-unknown');
+			if (items.every((item) => item.productId !== productId)) throw new PicnicError('not-in-basket');
 		}
 	};
 };

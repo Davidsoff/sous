@@ -11,13 +11,15 @@
 		MAX_PROPOSALS,
 		type BasketFill,
 		type BasketReview,
+		type DirectFill,
 		type Product,
 		type ProductSearch,
+		type ReviewedItem,
 		type ReviewItem as Item
 	} from '#lib/cooklang/supermarket.ts';
 	import { api, ApiError, errorMessage } from '#lib/ui/api.ts';
 	import { inBackground, showFailure } from '#lib/ui/background.ts';
-	import { packsByItem, proposalProblems, reviewedItems, reviewProblem } from '#lib/ui/basket.ts';
+	import { countProducts, directFillProblems, packsByItem, proposalProblems, reviewedItems, reviewProblem } from '#lib/ui/basket.ts';
 	import { refresh, refreshSync } from '#lib/ui/kit.ts';
 	import { mutate, refreshOnStatus } from '#lib/ui/mutate.ts';
 	import { createOnline } from '#lib/ui/online.svelte.ts';
@@ -52,9 +54,10 @@
 	const description = $derived(
 		!fill && items.length > 0 ? `${String(selected.length)} of ${String(items.length)} items selected` : undefined
 	);
-	const problem = $derived(
-		review.canFill ? reviewProblem(online.current, selected) : `Sous cannot fill the basket at ${supermarket.name} yet.`
-	);
+	let isFilling = $state(false);
+	// Why the last fill did not put each product in the basket.
+	let fillResult = $state.raw<{ title: string; messages: string[] } | null>(null);
+	const problem = $derived(isFilling ? 'The fill is in progress. It can take a minute.' : reviewProblem(online.current, selected));
 
 	const noProposals = $derived(proposalProblems(review));
 	let searchProblem = $state('');
@@ -161,15 +164,60 @@
 	}
 
 	async function fillBasket() {
+		fillResult = null;
+		isFilling = true;
 		try {
-			const reviewed = reviewedItems(items, packs);
-			const { links } = await send<BasketFill>({ action: 'fill', items: reviewed });
-			fill = openFill(links, reviewed);
-		} catch (error) {
-			showFailure('Couldn’t fill the basket', error);
-			// The list changed, so show the new amounts.
-			if (error instanceof ApiError && error.status === 409) await refresh();
+			await sendFill(reviewedItems(items, packs), selected);
+		} finally {
+			isFilling = false;
 		}
+	}
+
+	async function sendFill(reviewed: ReviewedItem[], sent: Item[]) {
+		let result: BasketFill | DirectFill;
+		try {
+			result = await send({ action: 'fill', items: reviewed });
+		} catch (error) {
+			await showFillFailure(error);
+			return;
+		}
+		if ('links' in result) fill = openFill(result.links, reviewed);
+		else await showDirectFill(result, sent);
+	}
+
+	async function showDirectFill(result: DirectFill, sent: Item[]) {
+		if (result.problems.length === 0) {
+			toast.success(`Sous put ${countProducts(result.addedCount)} in the basket at ${supermarket.name}`);
+		} else {
+			fillResult = { title: `Not every product is in the basket at ${supermarket.name}`, messages: directFillProblems(result, sent) };
+		}
+		await refresh();
+		await tick();
+		// Without items, the button is gone.
+		if (document.activeElement === document.body) mainButton()?.focus();
+	}
+
+	async function showFillFailure(error: unknown) {
+		const status = error instanceof ApiError ? error.status : null;
+		// With web links, Sous sends nothing itself. Without them, the fill can go on after the connection stopped.
+		if (!review.takesAddress && (status === 0 || (status !== null && status >= 500))) {
+			fillResult = {
+				title: 'Sous gave no result for this fill',
+				messages: [
+					errorMessage(error),
+					`Some products can be in the basket at ${supermarket.name}. Check the basket before you fill it again.`
+				]
+			};
+			return;
+		}
+		showFailure('Couldn’t fill the basket', error);
+		// The list changed, so show the new amounts.
+		if (status === 409) await refresh();
+	}
+
+	// The message can be far above the "Fill basket" button.
+	function takeFocus(element: HTMLElement) {
+		element.focus();
 	}
 
 	function openPart(current: OpenFill, part: number) {
@@ -183,12 +231,16 @@
 		forgetFill(storage, supermarket.id);
 		fill = null;
 		await tick();
-		document.querySelector<HTMLElement>(`#${CSS.escape(id)}-main`)?.focus();
+		mainButton()?.focus();
 	}
 
 	async function finishFill() {
 		await refresh();
 		await backToReview();
+	}
+
+	function mainButton() {
+		return document.querySelector<HTMLElement>(`#${CSS.escape(id)}-main`);
 	}
 
 	function proposalButton(key: string) {
@@ -201,6 +253,12 @@
 </script>
 
 <PageHeader title={`Fill basket at ${supermarket.name}`} {description} />
+
+{#if fillResult}
+	<div class="notice" tabindex="-1" {@attach takeFocus}>
+		<Notice role="alert" {...fillResult} forAgents />
+	</div>
+{/if}
 
 {#if fill}
 	{@const current = fill}

@@ -4,6 +4,7 @@ import {
 	SUPERMARKETS,
 	type BasketFill,
 	type BasketReview,
+	type DirectFill,
 	type NeededItem,
 	type PicnicStatus,
 	type Product,
@@ -13,14 +14,15 @@ import {
 	type SupermarketId
 } from '../../cooklang/supermarket';
 import type { Author } from '../git';
+import { errorMessage } from '../errors';
 import { InputError } from '../input';
 import type { ShoppingItem } from '../../cooklang/shopping-view';
 import { changeHouseholdSettings, readHouseholdSettings } from '../services/household';
-import { markInBasket, shoppingView } from '../shopping';
+import { markInBasket, recordInBasket, shoppingView } from '../shopping';
 import { StoreError, type RecipeStore } from '../store';
-import type { ProductCatalog, ProductSources, WebLinks } from './adapter';
+import type { ProductCatalog, ProductPacks, ProductSources } from './adapter';
 import { ADAPTERS } from './adapters';
-import { productsToFill, requireSameList } from './fill';
+import { fillDirectly, productsToFill, requireSameList } from './fill';
 import { matchFinder, saveMatch, saveNeverHere } from './matches';
 import { productChoice, searchResults } from './proposals';
 import type { PicnicConnection } from './picnic-connection';
@@ -57,12 +59,6 @@ async function requireOn(store: RecipeStore, id: string): Promise<SupermarketId>
 	return id;
 }
 
-function requireWebLinks(id: SupermarketId): WebLinks {
-	const { name, webLinks } = ADAPTERS[id];
-	if (!webLinks) throw new StoreError(`Sous cannot fill a basket at ${name} yet`, 409);
-	return webLinks;
-}
-
 async function isOrganicPreferred(store: RecipeStore): Promise<boolean> {
 	const { settings } = await readHouseholdSettings(store);
 	return settings.preferOrganic;
@@ -81,8 +77,7 @@ export async function basketReview(store: RecipeStore, sources: ProductSources, 
 	const { catalog, problem, blockedUntil } = await openCatalog(sources);
 	const isOrganicFirst = await isOrganicPreferred(store);
 	const items = await reviewItems(await shoppingView(store), (item) => productChoice(catalog, item, matchOf(item.name), isOrganicFirst));
-	const hasWebLinks = webLinks !== undefined;
-	return { supermarket: { id, name }, items, proposalProblem: problem, blockedUntil, takesAddress: hasWebLinks, canFill: hasWebLinks };
+	return { supermarket: { id, name }, items, proposalProblem: problem, blockedUntil, takesAddress: webLinks !== undefined };
 }
 
 // Saves the product match of a shopping item. Gives the new review.
@@ -182,13 +177,45 @@ export async function setNeverHere(
 	return basketReview(store, sources, id);
 }
 
-// `reviewed` has each item of the review, also the deselected ones. Sous sends nothing itself: the user opens the links.
-export async function fillBasket(store: RecipeStore, supermarket: string, reviewed: ReviewedItem[]): Promise<BasketFill> {
+// `reviewed` has each item of the review, also the deselected ones. With web links, Sous sends nothing itself: the user opens the links.
+export async function fillBasket(
+	store: RecipeStore,
+	sources: ProductSources,
+	author: Author,
+	supermarket: string,
+	reviewed: ReviewedItem[]
+): Promise<BasketFill | DirectFill> {
 	const id = await requireOn(store, supermarket);
-	const { linksFor } = requireWebLinks(id);
+	const { name, webLinks, directBasket } = ADAPTERS[id];
 	const packs = productsToFill(reviewed);
-	requireSameList(reviewed, itemsToBuy(await shoppingView(store)));
-	return { links: linksFor(packs) };
+	const checkList = async () => {
+		requireSameList(reviewed, itemsToBuy(await shoppingView(store)));
+	};
+	if (webLinks) {
+		await checkList();
+		return { links: webLinks.linksFor(packs) };
+	}
+	const save = async ({ productId }: ProductPacks) => {
+		try {
+			await recordInBasket(
+				store,
+				author,
+				id,
+				reviewed.filter((item) => item.productId === productId)
+			);
+		} catch (error) {
+			console.error(`Sous could not save the in-basket state of a product at ${name}: ${errorMessage(error)}`);
+			throw new StoreError(
+				`${name} put this product in the basket, but Sous could not save that. Check the basket at ${name} before you fill it again.`,
+				500
+			);
+		}
+	};
+	return directBasket.inTurn(sources, async () => {
+		// The fill before this one can have put the same items in the basket.
+		await checkList();
+		return fillDirectly(packs, { add: (each) => directBasket.add(sources, each), save });
+	});
 }
 
 // The user says that the products are in the basket. `filled` has the selected items of the fill. Gives the new review.
@@ -200,8 +227,9 @@ export async function confirmFill(
 	filled: NeededItem[]
 ): Promise<BasketReview> {
 	const id = await requireOn(store, supermarket);
+	const { name, webLinks } = ADAPTERS[id];
 	// Only the user knows what a web link put in the basket.
-	requireWebLinks(id);
+	if (!webLinks) throw new StoreError(`A fill at ${name} marks the items as in basket itself.`, 409);
 	await markInBasket(store, author, id, filled);
 	return basketReview(store, sources, id);
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AgentText from './AgentText.svelte';
 	import Icon from './Icon.svelte';
 
 	interface Props {
@@ -6,22 +7,28 @@
 		title: string;
 		messages: string[];
 		tone?: 'warning' | 'error';
+		// The agent snapshot lists each message.
+		forAgents?: boolean;
 	}
 
-	let { role, title, messages, tone = 'warning' }: Props = $props();
+	let { role, title, messages, tone = 'warning', forAgents = false }: Props = $props();
 	const id = $props.id();
 </script>
+
+{#snippet text(message: string | undefined)}
+	{#if forAgents}<AgentText>{message}</AgentText>{:else}{message}{/if}
+{/snippet}
 
 <div class="notice" {role} aria-labelledby={id} data-tone={tone}>
 	<Icon name="alert" />
 	<div>
 		<p class="title" {id}>{title}</p>
 		{#if messages.length === 1}
-			<p class="message">{messages[0]}</p>
+			<p class="message">{@render text(messages[0])}</p>
 		{:else}
 			<ul>
 				{#each messages as message, index (index)}
-					<li>{message}</li>
+					<li>{@render text(message)}</li>
 				{/each}
 			</ul>
 		{/if}

@@ -29,7 +29,7 @@ const visible = () => agent.snapshot().filter((entry) => !entry.offPage && entry
 const supermarket = { id: 'albert-heijn' as const, name: 'Albert Heijn' };
 
 function reviewOf(items: ReviewItem[], changes: Partial<BasketReview> = {}): BasketReview {
-	return { supermarket, items, proposalProblem: null, blockedUntil: null, takesAddress: true, canFill: true, ...changes };
+	return { supermarket, items, proposalProblem: null, blockedUntil: null, takesAddress: true, ...changes };
 }
 
 function show(items: ReviewItem[], changes: Partial<BasketReview> = {}) {
@@ -209,7 +209,7 @@ test('an agent accepts proposals one after the other, and uses a search result',
 	]);
 });
 
-const picnic: Partial<BasketReview> = { supermarket: { id: 'picnic', name: 'Picnic' }, takesAddress: false, canFill: false };
+const picnic: Partial<BasketReview> = { supermarket: { id: 'picnic', name: 'Picnic' }, takesAddress: false };
 const unknown = (name: string, extra: Partial<ReviewItem> = {}) => reviewItem(name, { proposals: null, ...extra });
 const search = (key: string, words: string) => ['/api/supermarkets/picnic', { action: 'search', key, words }];
 const searching = () => screen.queryAllByText('Searching Picnic…').length;
@@ -260,7 +260,7 @@ test('an agent gets proposals from a supermarket that Sous must ask, for one sel
 	await screen.findByRole('group', { name: 'Proposed products for B' });
 	expect(calls()).toHaveLength(4);
 	expect(fillButton().getAttribute('aria-disabled')).toBe('true');
-	expect(reason()).toBe('Sous cannot fill the basket at Picnic yet.');
+	expect(reason()).toBe('Choose a product for 2 items, or deselect them.');
 
 	await act('Choose product for B', 'press');
 	await screen.findByRole('dialog', { name: 'Match B with a product' });
@@ -479,4 +479,78 @@ test('"No" and "Back to the review" end the fill, and the review says when the b
 		expect(document.activeElement).toBe(fillButton());
 	});
 	expect(calls()).toHaveLength(2);
+});
+
+const picnicMilk = reviewItem('Milk', { product: { id: 's1', name: 'Melk', packSize: '1 l' } });
+const picnicRice = reviewItem('Rice', { product: { id: 's2', name: 'Rijst', packSize: '1 kg' } });
+
+test('an agent fills the basket at Picnic after a person approves it, and the page then shows what is left to buy', async () => {
+	const answer = Promise.withResolvers<Response>();
+	const fetch = vi.fn((_url: string, _init: RequestInit) => answer.promise);
+	vi.stubGlobal('fetch', fetch);
+	const { rerender } = show([picnicMilk, picnicRice], picnic);
+	kit.refresh.mockImplementationOnce(() => rerender({ data: { ...layoutData(), review: reviewOf([], picnic) } }));
+	isApproved = false;
+	const refused = await agent.act({ steps: [{ ref: 'Fill basket', action: 'press' }] });
+	expect(refused.ok).toBe(false);
+	expect(fetch).not.toHaveBeenCalled();
+	isApproved = true;
+	const filled = act('Fill basket', 'press');
+	await waitFor(() => {
+		expect(reason()).toBe('The fill is in progress. It can take a minute.');
+	});
+	expect(fillButton().getAttribute('aria-disabled')).toBe('true');
+	answer.resolve(Response.json({ addedCount: 2, problems: [], notSentCount: 0 }));
+	await filled;
+	expect(await screen.findByText('Sous put 2 products in the basket at Picnic')).toBeTruthy();
+	expect(screen.getByRole('heading', { name: 'Nothing is left to buy' })).toBeTruthy();
+	expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Open the shopping list' }));
+	expect(fetch).toHaveBeenCalledTimes(1);
+	expect(JSON.parse(fetch.mock.calls[0]?.[1].body as string)).toMatchObject({
+		action: 'fill',
+		items: [
+			{ key: 'milk', productId: 's1' },
+			{ key: 'rice', productId: 's2' }
+		]
+	});
+});
+
+test('an agent reads which products Picnic refused, and the message stays until the next fill', async () => {
+	const result = { addedCount: 1, problems: [{ productId: 's1', reason: 'Picnic refused this product.' }], notSentCount: 0 };
+	answerWith(Response.json(result), Response.json({ addedCount: 1, problems: [], notSentCount: 0 }));
+	const { rerender } = show([picnicMilk, picnicRice], picnic);
+	kit.refresh.mockImplementationOnce(() => rerender({ data: { ...layoutData(), review: reviewOf([picnicMilk], picnic) } }));
+	await act('Fill basket', 'press');
+	const notice = await screen.findByRole('alert', { name: 'Not every product is in the basket at Picnic' });
+	expect(notice.parentElement).toBe(document.activeElement);
+	expect(visible().filter((entry) => entry.component === 'text')).toMatchObject([
+		{ label: 'Melk (for Milk): Picnic refused this product.' },
+		{ label: 'Sous put 1 product in the basket.' }
+	]);
+	expect(screen.getByText('1 of 1 items selected')).toBeTruthy();
+	fillButton().focus();
+	await act('Fill basket', 'press');
+	expect(await screen.findByText('Sous put 1 product in the basket at Picnic')).toBeTruthy();
+	expect(screen.queryByRole('alert', { name: 'Not every product is in the basket at Picnic' })).toBeNull();
+	expect(document.activeElement).toBe(fillButton());
+});
+
+test('after a lost answer of Sous, the page says to check the basket at Picnic, and it keeps the review', async () => {
+	const fetch = vi.fn(() => Promise.reject(new TypeError('Failed')));
+	vi.stubGlobal('fetch', fetch);
+	show([picnicMilk], picnic);
+	await act('Fill basket', 'press');
+	const lost = 'Sous gave no result for this fill';
+	const warning = 'Some products can be in the basket at Picnic. Check the basket before you fill it again.';
+	const offline = await screen.findByRole('alert', { name: lost });
+	expect(offline.textContent).toContain(warning);
+	answerWith(Response.json({ message: 'Gateway timeout' }, { status: 504 }), Response.json({ message: 'Changed' }, { status: 409 }));
+	await act('Fill basket', 'press');
+	const timeout = await screen.findByRole('alert', { name: lost });
+	expect(timeout.textContent).toContain('Gateway timeout');
+	expect(kit.refresh).not.toHaveBeenCalled();
+	await act('Fill basket', 'press');
+	expect(await screen.findByText('Changed')).toBeTruthy();
+	expect(screen.queryByRole('alert', { name: lost })).toBeNull();
+	expect(kit.refresh).toHaveBeenCalledTimes(1);
 });

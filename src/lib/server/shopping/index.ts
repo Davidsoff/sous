@@ -281,6 +281,22 @@ export async function markInBasket(store: RecipeStore, author: Author, supermark
 	});
 }
 
+// The products of these items are in the basket for sure, so the log gets the amounts that the user saw, also if the need changed
+// in the meantime. An item that is checked off or no longer on the list stays as it is.
+export async function recordInBasket(store: RecipeStore, author: Author, supermarket: string, filled: NeededItem[]): Promise<void> {
+	await store.update(author, async (tx) => {
+		const { aisles, atHome, inBasket } = await buildView(store, tx, new Date());
+		const onList = [...aisles.flatMap((aisle) => aisle.items), ...atHome, ...inBasket].filter((item) => !item.checked);
+		const lines = filled.flatMap(({ key, quantities, optionalQuantities }) => {
+			const item = onList.find((each) => each.key === key);
+			if (!item) return [];
+			const amounts = addQuantities([...quantities, ...optionalQuantities].map((text) => parseQuantity(text)));
+			return (amounts.length === 0 ? [null] : amounts).map((quantity) => addedLine(supermarket, item.name, quantity));
+		});
+		if (lines.length > 0) await tx.append(SHOPPING_IN_BASKET, lines.join(''), 'Mark items as in basket');
+	});
+}
+
 async function endInBasket(tx: DataEdit, item: MergedItem, message: string): Promise<void> {
 	const log = parseInBasket(await tx.read(SHOPPING_IN_BASKET));
 	const lines = item.names.flatMap((name) => [...(log.get(name)?.keys() ?? [])].map((supermarket) => putBackLine(supermarket, name)));

@@ -2,6 +2,7 @@ import { calculatePackCount, MIN_PACK_COUNT } from '../cooklang/pack-count';
 import {
 	neededAmounts,
 	type BasketReview,
+	type DirectFill,
 	type Product,
 	type ReviewedItem,
 	type ReviewItem,
@@ -45,6 +46,22 @@ export function reviewProblem(isOnline: boolean, selected: ReviewItem[]): string
 	return withoutProduct === 1
 		? 'Choose a product for 1 item, or deselect it.'
 		: `Choose a product for ${String(withoutProduct)} items, or deselect them.`;
+}
+
+export function countProducts(count: number): string {
+	return `${String(count)} ${count === 1 ? 'product' : 'products'}`;
+}
+
+// `items` has the items that the user selected for the fill.
+export function directFillProblems({ addedCount, problems, notSentCount }: DirectFill, items: ReviewItem[]): string[] {
+	const messages = problems.map(({ productId, reason }) => {
+		const sharing = items.filter((item) => item.product?.id === productId);
+		const names = sharing.map((item) => item.name).join(', ');
+		const product = sharing[0]?.product?.name ?? productId;
+		return names ? `${product} (for ${names}): ${reason}` : `${product}: ${reason}`;
+	});
+	if (notSentCount > 0) messages.push(`Sous stopped, and did not send ${countProducts(notSentCount)}.`);
+	return [...messages, `Sous put ${countProducts(addedCount)} in the basket.`];
 }
 
 // The packs of one product. The selected items with the same product share them.

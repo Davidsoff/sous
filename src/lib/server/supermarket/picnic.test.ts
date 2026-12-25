@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import nodePath from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { storeWith } from '../../../routes/test-route';
+import { lastCommit, storeWith } from '../../../routes/test-route';
+import { addLooseItems, setQuantity, shoppingView } from '../shopping';
 import { alice, failure, git } from '../test-helpers';
 import {
 	acceptProduct,
@@ -18,7 +19,7 @@ import {
 	picnicStatus,
 	type PicnicConnection
 } from '.';
-import type { BasketReview } from '../../cooklang/supermarket';
+import { neededAmounts, type BasketReview, type ReviewedItem } from '../../cooklang/supermarket';
 import { PicnicError } from './picnic-client';
 import { CODE, EMAIL, fakePicnic, PASSWORD, testSecrets } from './test-picnic';
 
@@ -286,7 +287,7 @@ describe('proposals', () => {
 		products.push(MILK, { ...MILK, id: 's2', name: 'Melk', packSize: '0,5 liter' }, { ...MILK, id: 's3', name: 'Chocolade' });
 		await signIn();
 		requests.length = 0;
-		expect(await review()).toMatchObject({ proposalProblem: null, blockedUntil: null, takesAddress: false, canFill: false });
+		expect(await review()).toMatchObject({ proposalProblem: null, blockedUntil: null, takesAddress: false });
 		expect(proposalsIn(await review())).toEqual([
 			['melk', null, null],
 			['milk', null, null]
@@ -349,21 +350,160 @@ describe('proposals', () => {
 		await signIn();
 		requests.length = 0;
 		const melk = { key: 'melk', quantities: ['1%l'], optionalQuantities: [] };
-		const cannotFill = 'Sous cannot fill a basket at Picnic yet';
 		const off = await storeWith(LIST);
 		for (const [attempt, message] of [
 			[
 				() => matchProduct(store, sources, alice, 'picnic', 'melk', 'x'),
 				'Picnic has no product addresses. Search for the product instead.'
 			],
-			[() => fillBasket(store, 'picnic', [{ ...melk, productId: 's1', packCount: 1 }]), cannotFill],
-			[() => confirmFill(store, sources, alice, 'picnic', [melk]), cannotFill],
+			[() => confirmFill(store, sources, alice, 'picnic', [melk]), 'A fill at Picnic marks the items as in basket itself.'],
+			[
+				() => fillBasket(off, sources, alice, 'picnic', [{ ...melk, productId: 's1', packCount: 1 }]),
+				'Picnic is off. Turn it on in Settings.'
+			],
 			[() => searchProducts(off, sources, 'picnic', 'melk', 'melk'), 'Picnic is off. Turn it on in Settings.']
 		] as const) {
 			expect(await failure(attempt())).toMatchObject({ status: 409, message });
 		}
 		expect(store.dataExists('.shopping-in-basket')).toBe(false);
 		expect(requests).toEqual([]);
+	});
+});
+
+const LOG = '.shopping-in-basket';
+const CHECK = 'Check the basket at Picnic before you fill it again.';
+
+// The eggs and the milk have the same product. The salt is deselected.
+const PRODUCTS = new Map<string, [string, number]>([
+	['eggs', ['s1', 2]],
+	['milk', ['s1', 2]],
+	['rice', ['s2', 3]],
+	['tea', ['s3', 1]]
+]);
+
+async function setupFill() {
+	const context = await setup({ files: { '.shopping-list': 'eggs{6}\nmilk{1%l}\nrice{700%g}\nsalt{}\ntea{}\n' } });
+	const { store, sources, signIn, requests, review } = context;
+	await signIn();
+	requests.length = 0;
+	const { items } = await review();
+	const reviewed = items.map((item): ReviewedItem => {
+		const [productId, packCount] = PRODUCTS.get(item.key) ?? [null, 1];
+		return { key: item.key, ...neededAmounts(item), productId, packCount };
+	});
+	const fill = (author = alice) => fillBasket(store, sources, author, 'picnic', reviewed);
+	const leftToBuy = async () => {
+		const left = await review();
+		return left.items.map((item) => item.key);
+	};
+	return { ...context, fill, leftToBuy };
+}
+
+describe('fill the basket at Picnic', () => {
+	it('adds each product one time with its pack count, and puts its items in basket as the user', async () => {
+		const { store, fill, requests, leftToBuy } = await setupFill();
+		expect(await fill()).toEqual({ addedCount: 3, problems: [], notSentCount: 0 });
+		expect(requests).toEqual(['add 2 x s1', 'add 3 x s2', 'add 1 x s3']);
+		expect(await leftToBuy()).toEqual(['salt']);
+		expect(await store.readData(LOG)).toBe('+ picnic eggs{6}\n+ picnic milk{1%l}\n+ picnic rice{700%g}\n+ picnic tea\n');
+		expect(await lastCommit(store)).toBe('Alice|Mark items as in basket');
+	});
+
+	it('goes on after a refused product, and keeps each item of that product left to buy', async () => {
+		const { fill, requests, during, leftToBuy } = await setupFill();
+		during.add = async (productId) => {
+			if (productId === 's1') throw new PicnicError('product-refused');
+			if (productId === 's2') throw new PicnicError('not-in-basket');
+		};
+		expect(await fill()).toEqual({
+			addedCount: 1,
+			problems: [
+				{ productId: 's1', reason: 'Picnic refused this product. Choose a different product.' },
+				{ productId: 's2', reason: `Picnic answered, but the product is not in its basket. ${CHECK}` }
+			],
+			notSentCount: 0
+		});
+		expect(requests).toHaveLength(3);
+		expect(await leftToBuy()).toEqual(['eggs', 'milk', 'rice', 'salt']);
+	});
+
+	it('stops after a block, a refused session key, an unknown result or a disconnect, and never sends a product again', async () => {
+		const cases = [
+			['blocked', BLOCKED],
+			['session-refused', 'Connect Picnic again on the Settings page.'],
+			['add-unknown', `Sous got no usable answer from Picnic, so this product can be in the basket. ${CHECK}`]
+		] as const;
+		for (const [error, reason] of cases) {
+			const { fill, requests, during, leftToBuy } = await setupFill();
+			during.add = async (productId) => {
+				if (productId === 's2') throw new PicnicError(error);
+			};
+			expect(await fill()).toEqual({
+				addedCount: 1,
+				problems: [{ productId: 's2', reason: expect.stringContaining(reason) as string }],
+				notSentCount: 1
+			});
+			expect(requests).toEqual(['add 2 x s1', 'add 3 x s2']);
+			expect(await leftToBuy()).toEqual(['rice', 'salt', 'tea']);
+		}
+
+		const { fill, picnic, requests, during } = await setupFill();
+		let disconnected: Promise<void> | undefined;
+		during.add = async () => {
+			disconnected ??= disconnectPicnic(picnic);
+		};
+		expect(await fill()).toMatchObject({
+			addedCount: 1,
+			problems: [{ productId: 's2', reason: 'Picnic is not connected. Connect it on the Settings page.' }],
+			notSentCount: 1
+		});
+		await disconnected;
+		expect(requests).toEqual(['add 2 x s1', 'sign out with no key']);
+	});
+
+	it('refuses the second of two fills at the same moment, because the first one put the items in basket', async () => {
+		const { fill, requests, leftToBuy } = await setupFill();
+		const results = await Promise.allSettled([fill(), fill({ name: 'Bob', email: 'bob@test' })]);
+		// Each call reads the settings first, so either one can be the first fill.
+		expect(results.toSorted((a, b) => a.status.localeCompare(b.status))).toMatchObject([
+			{ status: 'fulfilled', value: { addedCount: 3 } },
+			{ status: 'rejected', reason: { status: 409, message: 'The shopping list changed after this review. Check the items again.' } }
+		]);
+		expect(requests).toHaveLength(3);
+		expect(await leftToBuy()).toEqual(['salt']);
+	});
+
+	it('lets a user change the list during the fill, and keeps the amounts of the review in the log', async () => {
+		const { store, fill, during } = await setupFill();
+		let saved = '';
+		during.add = async (productId) => {
+			if (productId === 's2') saved = await store.readData(LOG);
+			if (productId !== 's1') return;
+			await setQuantity(store, alice, 0, { value: { kind: 'number', value: 4 }, unit: null, scalable: true });
+			await addLooseItems(store, alice, ['1 l milk']);
+		};
+		expect(await fill()).toMatchObject({ addedCount: 3 });
+		// Sous saves each product before it sends the next one.
+		expect(saved).toBe('+ picnic eggs{6}\n+ picnic milk{1%l}\n');
+		expect(await store.readData(LOG)).toBe(`${saved}+ picnic rice{700%g}\n+ picnic tea\n`);
+		const { aisles, inBasket } = await shoppingView(store);
+		expect(aisles.flatMap((aisle) => aisle.items)).toMatchObject([{ key: 'milk', quantities: [{ value: { value: 1 } }] }, { key: 'salt' }]);
+		expect(inBasket.map((item) => item.key)).toEqual(['eggs', 'rice', 'tea']);
+	});
+
+	it('stops when Sous cannot save that a product is in the basket, and says that Picnic has it', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { store, fill, requests, during } = await setupFill();
+		during.add = async () => {
+			mkdirSync(nodePath.join(store.root, LOG));
+		};
+		expect(await fill()).toEqual({
+			addedCount: 0,
+			problems: [{ productId: 's1', reason: `Picnic put this product in the basket, but Sous could not save that. ${CHECK}` }],
+			notSentCount: 2
+		});
+		expect(requests).toHaveLength(1);
+		expect(error.mock.calls).toEqual([[expect.stringContaining('EISDIR')]]);
 	});
 });
 

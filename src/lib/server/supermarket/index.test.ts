@@ -4,7 +4,7 @@ import { seededStore } from '../services/test-store';
 import type { RecipeStore } from '../store';
 import { alice, failure, git } from '../test-helpers';
 import { NO_PICNIC } from './test-picnic';
-import { neededAmounts, type BasketReview, type ReviewedItem } from '../../cooklang/supermarket';
+import { neededAmounts, type BasketFill, type BasketReview, type ReviewedItem } from '../../cooklang/supermarket';
 import { ALBERT_HEIJN_PRODUCTS } from '../../../test/fixtures/albert-heijn-products';
 import {
 	acceptProduct,
@@ -259,7 +259,7 @@ describe('proposals', () => {
 	it('proposes a product and the next best three for a new item, each with its pack size and its price', async () => {
 		const store = await setup({ 'config/sous.toml': ON, '.shopping-list': 'halfvolle melk{1%l}\nspekjes{}\n' });
 		const review = await basketReview(store, withProducts(), 'albert-heijn');
-		expect(review).toMatchObject({ proposalProblem: null, blockedUntil: null, takesAddress: true, canFill: true });
+		expect(review).toMatchObject({ proposalProblem: null, blockedUntil: null, takesAddress: true });
 		expect(review.items).toMatchObject([
 			{
 				name: 'halfvolle melk',
@@ -550,8 +550,8 @@ describe('fill basket', () => {
 		const linksFor = async (count: number) => {
 			const store = await withItems(count);
 			const items = reviewed(await basketReview(store, NO_FILE, 'albert-heijn'), (key) => [key.replace('item ', ''), 2]);
-			const { links } = await fillBasket(store, 'albert-heijn', items);
-			return links.map(({ url, productCount }) => [url.match(/[&?]p=/gv)?.length, productCount]);
+			const fill = (await fillBasket(store, NO_FILE, alice, 'albert-heijn', items)) as BasketFill;
+			return fill.links.map(({ url, productCount }) => [url.match(/[&?]p=/gv)?.length, productCount]);
 		};
 		expect(await linksFor(25)).toEqual([[25, 25]]);
 		expect(await linksFor(26)).toEqual([
@@ -567,11 +567,11 @@ describe('fill basket', () => {
 			['item 4', ['58169', 5]]
 		]);
 		const items = reviewed(await basketReview(store, NO_FILE, 'albert-heijn'), (key) => chosen.get(key) ?? [null, 1]);
-		expect(await fillBasket(store, 'albert-heijn', items)).toEqual({
+		expect(await fillBasket(store, NO_FILE, alice, 'albert-heijn', items)).toEqual({
 			links: [{ url: 'https://www.ah.nl/mijnlijst/add-multiple?p=58169:5&p=7%26x:1', productCount: 2 }]
 		});
 		const different = items.map((item) => (item.key === 'item 4' ? { ...item, packCount: 3 } : item));
-		expect(await failure(fillBasket(store, 'albert-heijn', different))).toMatchObject({
+		expect(await failure(fillBasket(store, NO_FILE, alice, 'albert-heijn', different))).toMatchObject({
 			status: 400,
 			message: 'Items with the same product must have the same "packCount"'
 		});
@@ -581,7 +581,9 @@ describe('fill basket', () => {
 		const files = { 'config/sous.toml': ON, '.shopping-list': 'milk{1%l}\n./Pasta\n  ? parmesan{50%g}\n' };
 		const store = await setup(files);
 		const items = reviewed(await basketReview(store, NO_FILE, 'albert-heijn'), () => ['1', 1]);
-		await expect(fillBasket(store, 'albert-heijn', items.toReversed())).resolves.toMatchObject({ links: [{ productCount: 1 }] });
+		await expect(fillBasket(store, NO_FILE, alice, 'albert-heijn', items.toReversed())).resolves.toMatchObject({
+			links: [{ productCount: 1 }]
+		});
 		for (const list of [
 			files['.shopping-list'].replace('1%l', '2%l'),
 			files['.shopping-list'].replace('50%g', '60%g'),
@@ -589,7 +591,7 @@ describe('fill basket', () => {
 			files['.shopping-list'].replace('milk{1%l}\n', '')
 		]) {
 			const changed = await setup({ ...files, '.shopping-list': list });
-			expect(await failure(fillBasket(changed, 'albert-heijn', items)), list).toMatchObject({
+			expect(await failure(fillBasket(changed, NO_FILE, alice, 'albert-heijn', items)), list).toMatchObject({
 				status: 409,
 				message: 'The shopping list changed after this review. Check the items again.'
 			});
@@ -600,9 +602,12 @@ describe('fill basket', () => {
 		const store = await withItems(1);
 		const review = await basketReview(store, NO_FILE, 'albert-heijn');
 		const none = reviewed(review, () => [null, 1]);
-		expect(await failure(fillBasket(store, 'albert-heijn', none))).toMatchObject({ status: 400, message: 'Select at least one item' });
+		expect(await failure(fillBasket(store, NO_FILE, alice, 'albert-heijn', none))).toMatchObject({
+			status: 400,
+			message: 'Select at least one item'
+		});
 		const off = await setup();
-		expect(await failure(fillBasket(off, 'albert-heijn', none))).toMatchObject({ status: 409 });
+		expect(await failure(fillBasket(off, NO_FILE, alice, 'albert-heijn', none))).toMatchObject({ status: 409 });
 	});
 });
 
@@ -623,6 +628,8 @@ describe('confirm a fill', () => {
 		await expect(
 			fillBasket(
 				store,
+				NO_FILE,
+				alice,
 				'albert-heijn',
 				reviewed(review, () => ['1', 1])
 			)

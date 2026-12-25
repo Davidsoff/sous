@@ -62,8 +62,6 @@ export interface BasketReview {
 	blockedUntil: string | null;
 	// The user can paste the address of a product.
 	takesAddress: boolean;
-	// Sous can fill the basket of this supermarket.
-	canFill: boolean;
 }
 
 export interface ProductSearch {
@@ -103,4 +101,19 @@ export interface BasketLink {
 // The user opens each link in this order.
 export interface BasketFill {
 	links: BasketLink[];
+}
+
+export interface ProductProblem {
+	productId: string;
+	// Why Sous did not mark the items of this product as in basket.
+	reason: string;
+}
+
+// The result at a supermarket where Sous adds the products itself.
+export interface DirectFill {
+	// The products that are now in the basket.
+	addedCount: number;
+	problems: ProductProblem[];
+	// The products that Sous did not send, because it stopped after the last problem.
+	notSentCount: number;
 }

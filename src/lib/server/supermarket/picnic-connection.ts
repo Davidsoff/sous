@@ -55,6 +55,8 @@ export class PicnicConnection {
 	#problem: string | null = null;
 	#blockedUntil = 0;
 	readonly results = new PicnicResults();
+	// One fill at a time. A fill has more than one request, so other requests can run between them.
+	readonly fills = new Mutex();
 
 	constructor({ key, dir }: SecretsConfig, open: OpenPicnic) {
 		this.#open = open;
