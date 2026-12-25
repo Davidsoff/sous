@@ -65,7 +65,6 @@
 		</Checkbox>
 		{#if date && others > 0}
 			<Collapsible class="text">
-				<!-- eslint-disable-next-line sonarjs/no-use-of-empty-return-value -- a snippet has no result, and @render only shows it -->
 				{@render summary()}
 				<!-- The closed list stays in the page, because the printed list shows it. -->
 				<CollapsiblePanel keepMounted>
@@ -96,7 +95,6 @@
 			</Collapsible>
 		{:else}
 			<div class="text">
-				<!-- eslint-disable-next-line sonarjs/no-use-of-empty-return-value -- a snippet has no result, and @render only shows it -->
 				{@render summary()}
 			</div>
 		{/if}
