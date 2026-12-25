@@ -1,62 +1,167 @@
 import { render, screen, waitFor } from '@testing-library/svelte';
 import { createAgent } from '@ui-sdk/svelte/agent';
+import { OverlayHost } from '@ui-sdk/svelte/overlays';
+import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { ReviewItem } from '#lib/cooklang/supermarket.ts';
 import { layoutData } from '../../../test-layout-data';
-import { shoppingItem } from '../../../../test/fixtures/shopping-item';
+import { reviewItem } from '../../../../test/fixtures/shopping-item';
 import Page from './+page.svelte';
 
-afterEach(() => vi.restoreAllMocks());
+const kit = vi.hoisted(() => ({ refresh: vi.fn(async () => {}), refreshSync: vi.fn(async () => {}) }));
+vi.mock('#lib/ui/kit.ts', () => kit);
 
-const agent = createAgent({ allow: () => true });
+let isApproved = true;
+afterEach(() => {
+	isApproved = true;
+	toast.dismiss();
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+	vi.clearAllMocks();
+});
+
+const agent = createAgent({ allow: (step) => !step.confirm || isApproved });
 const visible = () => agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more' && entry.component !== 'closed');
+const supermarket = { id: 'albert-heijn' as const, name: 'Albert Heijn' };
 
 function show(items: ReviewItem[]) {
-	const review = { supermarket: { id: 'albert-heijn' as const, name: 'Albert Heijn' }, items };
-	render(Page, { data: { ...layoutData(), review }, params: { supermarket: 'albert-heijn' }, form: undefined });
+	render(OverlayHost);
+	render(Page, {
+		data: { ...layoutData(), review: { supermarket, items } },
+		params: { supermarket: 'albert-heijn' },
+		form: undefined
+	});
+}
+
+function answerWith(...responses: Response[]) {
+	const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
+	for (const response of responses) fetch.mockResolvedValueOnce(response);
+	vi.stubGlobal('fetch', fetch);
+	return () => fetch.mock.calls.map(([url, init]) => [url, JSON.parse(init.body as string) as unknown]);
+}
+
+async function act(ref: string, action: string, ...values: unknown[]) {
+	const result = await agent.act({ steps: [{ ref, action, args: values }] });
+	expect(result.ok, result.error?.message).toBe(true);
 }
 
 const kilos = (value: number) => ({ value: { kind: 'number' as const, value }, unit: 'kg', scalable: true });
+const potatoes = reviewItem('Potatoes', { quantities: [kilos(2)], sources: ['Stew'], pantry: '500 g' });
+const parmesan = reviewItem('Parmesan', { optionalOnly: true, sources: ['Pasta'] });
+const product = { id: '7', name: 'AH aardappelen', packSize: null };
+const fillButton = () => screen.getByRole('button', { name: 'Fill basket' });
+const reason = () => {
+	const id = CSS.escape(fillButton().getAttribute('aria-describedby') ?? '');
+	return document.querySelector(`#${id}`)?.textContent;
+};
 
 test('an agent takes an item out of the fill and puts it back, and reads why it cannot fill the basket', async () => {
-	show([
-		shoppingItem('Potatoes', { quantities: [kilos(2)], sources: ['Stew'], pantry: '500 g' }),
-		shoppingItem('Parmesan', { optionalOnly: true, sources: ['Pasta'] })
-	]);
+	show([potatoes, parmesan]);
 	expect(screen.getByRole('heading', { level: 1, name: 'Fill basket at Albert Heijn' })).toBeTruthy();
 	expect(screen.getByText('2 of 2 items selected')).toBeTruthy();
-	for (const entry of visible()) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
-	expect(visible().map((entry) => [entry.component, entry.label, entry.row])).toEqual([
-		['checkbox', 'Potatoes', '2 kg · For Stew · In pantry: 500 g'],
-		['checkbox', 'Parmesan', 'Optional · For Pasta'],
-		['button', 'Fill basket', undefined],
-		['text', 'No product is chosen yet.', undefined]
+	expect(visible().map((entry) => [entry.component, entry.label])).toEqual([
+		['checkbox', 'Potatoes'],
+		['button', 'Choose product for Potatoes'],
+		['checkbox', 'Parmesan'],
+		['button', 'Choose product for Parmesan'],
+		['button', 'Fill basket'],
+		['text', 'Choose a product for 2 items, or deselect them.']
 	]);
+	expect(visible()[0]?.row).toContain('2 kg · For Stew · In pantry: 500 g');
 	const box = () => screen.getByRole('checkbox', { name: 'Parmesan' }).getAttribute('aria-checked');
 	expect(box()).toBe('true');
-
-	const off = await agent.act({ steps: [{ ref: 'Parmesan', action: 'setChecked', args: [false] }] });
-	expect(off.ok, off.error?.message).toBe(true);
+	await act('Parmesan', 'setChecked', false);
 	expect(await screen.findByText('1 of 2 items selected')).toBeTruthy();
 	expect(box()).toBe('false');
-	const on = await agent.act({ steps: [{ ref: 'Parmesan', action: 'setChecked', args: [true] }] });
-	expect(on.ok, on.error?.message).toBe(true);
+	expect(reason()).toBe('Choose a product for 1 item, or deselect it.');
+	await act('Parmesan', 'setChecked', true);
 	expect(await screen.findByText('2 of 2 items selected')).toBeTruthy();
-
-	const fill = screen.getByRole('button', { name: 'Fill basket' });
-	const reason = () => {
-		const id = CSS.escape(fill.getAttribute('aria-describedby') ?? '');
-		return document.querySelector(`#${id}`)?.textContent;
-	};
-	expect(fill.getAttribute('aria-disabled')).toBe('true');
-	expect(reason()).toBe('No product is chosen yet.');
+	expect(fillButton().getAttribute('aria-disabled')).toBe('true');
 
 	vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
 	dispatchEvent(new Event('offline'));
 	await waitFor(() => {
 		expect(reason()).toBe('You’re offline. Reconnect to fill a basket.');
 	});
-	expect(fill.getAttribute('aria-disabled')).toBe('true');
+	expect(fillButton().getAttribute('aria-disabled')).toBe('true');
+});
+
+test('an agent chooses products, and fills the basket after a person approves it', async () => {
+	const url = '/api/supermarkets/albert-heijn';
+	const matched = { ...potatoes, product };
+	const changed = { ...potatoes, product: { ...product, id: '8' } };
+	const answers = [matched, matched, changed].map((item) => Response.json({ supermarket, items: [parmesan, item] }));
+	const link = { url: 'https://www.ah.nl/mijnlijst/add-multiple?p=8:2', productCount: 1 };
+	const calls = answerWith(...answers, Response.json({ links: [link] }));
+	show([potatoes, parmesan]);
+	const choose = async (button: string, address: string) => {
+		await act(button, 'press');
+		await screen.findByRole('dialog', { name: 'Match Potatoes with a product' });
+		await act('Product address', 'setValue', address);
+		await act('Match Potatoes with a product', 'press', 'Use this product');
+	};
+	await choose('Choose product for Potatoes', 'first');
+	expect(await screen.findByText('AH aardappelen')).toBeTruthy();
+	expect(kit.refreshSync).toHaveBeenCalledTimes(1);
+	await waitFor(() => {
+		expect(document.activeElement?.textContent).toContain('Change product for Potatoes');
+	});
+	await act('Parmesan', 'setChecked', false);
+	await waitFor(() => {
+		expect(fillButton().getAttribute('aria-disabled')).toBeNull();
+	});
+	expect(fillButton().getAttribute('aria-describedby')).toBeNull();
+	expect(fillButton().dataset['agentConfirm']).toBe('Fills the basket at Albert Heijn');
+
+	const packs = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Packs for Potatoes' }).value;
+	await act('Packs for Potatoes', 'setValue', 5);
+	expect(packs()).toBe('5');
+	await choose('Change product for Potatoes', 'second');
+	await waitFor(() => {
+		expect(packs()).toBe('1');
+	});
+	await choose('Change product for Potatoes', 'third');
+	await act('Packs for Potatoes', 'setValue', 2);
+
+	isApproved = false;
+	const refused = await agent.act({ steps: [{ ref: 'Fill basket', action: 'press' }] });
+	expect(refused.ok).toBe(false);
+	expect(calls()).toHaveLength(3);
+	isApproved = true;
+	await act('Fill basket', 'press');
+	const open = await screen.findByRole('link', { name: 'Open Albert Heijn' });
+	expect(open.getAttribute('href')).toBe(link.url);
+	expect(calls()).toEqual([
+		[url, { action: 'match', key: 'potatoes', address: 'first' }],
+		[url, { action: 'match', key: 'potatoes', address: 'second' }],
+		[url, { action: 'match', key: 'potatoes', address: 'third' }],
+		[
+			url,
+			{
+				action: 'fill',
+				items: [
+					{ key: 'parmesan', quantities: [], optionalQuantities: [], productId: null, packCount: 1 },
+					{ key: 'potatoes', quantities: ['2%kg'], optionalQuantities: [], productId: '8', packCount: 2 }
+				]
+			}
+		]
+	]);
+	await act('Back to the review', 'press');
+	expect(await screen.findByText('1 of 2 items selected')).toBeTruthy();
+	expect(packs()).toBe('2');
+	expect(document.activeElement).toBe(fillButton());
+});
+
+test('the review loads the list again after a change, but not after a different failure', async () => {
+	const message = 'The shopping list changed after this review. Check the items again.';
+	answerWith(Response.json({ message: 'Broken' }, { status: 500 }), Response.json({ message }, { status: 409 }));
+	show([{ ...potatoes, product }]);
+	await act('Fill basket', 'press');
+	expect(await screen.findByText('Broken')).toBeTruthy();
+	expect(kit.refresh).not.toHaveBeenCalled();
+	await act('Fill basket', 'press');
+	expect(await screen.findByText(message)).toBeTruthy();
+	expect(kit.refresh).toHaveBeenCalledTimes(1);
 });
 
 test('an agent finds the way back when nothing is left to buy', () => {

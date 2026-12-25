@@ -5,16 +5,10 @@ import {
 	type HouseholdSettings,
 	type PantrySubtraction
 } from '../../cooklang/household';
-import { errorMessage } from '../errors';
+import { firstLine } from '../errors';
 import type { Author } from '../git';
 import { HOUSEHOLD_SETTINGS_FILE } from '../paths';
 import { StoreError, type RecipeStore } from '../store';
-
-function firstLine(error: unknown): string {
-	// A split with a limit of 1 always gives one string.
-	const [line] = errorMessage(error).split('\n', 1) as [string];
-	return line;
-}
 
 interface HouseholdSettingsView {
 	settings: HouseholdSettings;

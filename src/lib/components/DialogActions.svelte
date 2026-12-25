@@ -34,6 +34,7 @@
 	.error {
 		color: var(--ui-destructive);
 		font-weight: 600;
+		overflow-wrap: anywhere;
 	}
 
 	.buttons {

@@ -31,7 +31,7 @@ npm run test:mutation                     # Stryker on all files
     - Sous makes one commit per author. A failed commit stays pending and shows in `syncStatus().lastError`.
   - `services/` (plan, pantry, household) holds the read/modify/write logic. `api/actions.ts` validates JSON bodies (`input.ts`) and dispatches actions.
   - `shopping/` is the shopping list module. `index.ts` is its interface: one function per operation, and `shoppingView(store)`. Each operation returns the shopping view that Sous built under the same store lock as the change. The browser imports only the view types (`src/lib/cooklang/shopping-view.ts`).
-  - `supermarket/` is the supermarket module: the review of the shopping items that are left to buy, for one supermarket. `index.ts` is its interface. Each supermarket has one adapter (`adapter.ts`), and the other files do not know which supermarket they handle. The browser imports only `src/lib/cooklang/supermarket.ts`.
+  - `supermarket/` is the supermarket module: the review of the shopping items that are left to buy, the product matches and the fill, for one supermarket. `index.ts` is its interface. Each supermarket has one adapter (`adapter.ts`), and the other files do not know which supermarket they handle. The browser imports only `supermarket.ts` and `pack-count.ts` from `src/lib/cooklang/`.
   - `import/` holds the URL import (SSRF-safe fetch, JSON-LD to Cooklang). It also holds an optional LLM import through the Vercel AI SDK. The LLM import works with any provider (`LLM_MODEL=provider:model`).
   - `context.ts` builds the app context from `process.env` (`config.ts`). `hooks.server.ts` authenticates every request except `/healthz`. It also maps thrown errors to statuses (`errors.ts`).
 - `src/lib/ui/`: browser helpers (`api()` fetch wrapper, recipe display, search, editor snippets, timers).
@@ -41,10 +41,11 @@ npm run test:mutation                     # Stryker on all files
   - `data.aiEnabled` (true when an LLM model is set)
   - `data.sync` (`store.syncStatus()`)
   - `data.today` (the date of the server) and `data.currentWeeks` (the week menu of the current week; see "Today and the current week" in `docs/ui-building-blocks.md`)
-- Files in the recipe repository: `*.cook` (+ a `.jpg/.jpeg/.png/.webp/.heic` photo with the same name), `.shopping-list`, `.shopping-checked` (a log of check-offs that Sous appends to, `merge=union`), `config/aisle.conf`, `config/pantry.conf`, `config/sous.toml`, `Plans/<YYYY-Www>.menu`.
+- Files in the recipe repository: `*.cook` (+ a `.jpg/.jpeg/.png/.webp/.heic` photo with the same name), `.shopping-list`, `.shopping-checked` (a log of check-offs that Sous appends to, `merge=union`), `config/aisle.conf`, `config/pantry.conf`, `config/sous.toml`, `config/product-matches.toml`, `Plans/<YYYY-Www>.menu`.
 - `config/sous.toml` holds the household settings. Each key is optional. If the file has a wrong value or is not TOML, Sous uses the default of each key, and `GET /api/settings` gives the reason in `error`. These are the keys:
   - `pantry_subtraction` (`show` or `subtract`, default `show`): the pantry subtraction mode.
   - `supermarkets` (a list of ids, for example `["albert-heijn"]`, default empty): the supermarkets that are on.
+- `config/product-matches.toml` holds the product matches, one table for each supermarket and ingredient: `[albert-heijn.courgette]` with `id`, `name` and an optional `pack_size`. The ingredient is the common name. If the file is wrong, the review answers 409 and Sous does not change the file. Sous keeps the keys that it does not know (`src/lib/cooklang/product-matches.ts`).
 - Dinner servings in a week menu: the front matter keeps `dinner servings: 3` (the week default) and `dinner servings by day:` (overrides, ISO dates as keys). Sous also writes the result as `%servings` on each dinner recipe entry (`src/lib/cooklang/dinner.ts`). A new week file gets the default of the most recent earlier week file that has one.
 
 ## Conventions & Patterns
