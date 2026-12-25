@@ -53,7 +53,14 @@ export default defineConfig({
 	],
 	overrides: [
 		{
-			filename: ['src/lib/cooklang/**', 'src/lib/server/import/**', 'src/lib/ui/history.test.ts'],
+			filename: [
+				'src/lib/cooklang/**',
+				'src/lib/server/import/**',
+				'src/lib/server/supermarket/**',
+				'src/lib/ui/history.test.ts',
+				'src/test/fixtures/albert-heijn-products.ts',
+				'scripts/browser/{product-file,seed}.mjs'
+			],
 			dictionaries: ['nl-nl']
 		},
 		{

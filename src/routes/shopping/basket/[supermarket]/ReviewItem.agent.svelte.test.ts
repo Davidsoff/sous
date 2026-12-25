@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/svelte';
 import { createAgent } from '@ui-sdk/svelte/agent';
 import { expect, test, vi } from 'vitest';
+import type { Product } from '#lib/cooklang/supermarket.ts';
 import { reviewItem } from '../../../../test/fixtures/shopping-item';
 import ReviewItem from './ReviewItem.svelte';
 
@@ -19,7 +20,8 @@ test('an agent selects a new item without notes, chooses a product and sets the 
 		packCount: 1,
 		onToggle: vi.fn(),
 		onPackCount: vi.fn(),
-		onChoose: vi.fn()
+		onChoose: vi.fn(),
+		onAccept: vi.fn<(product: Product) => Promise<void>>(async () => {})
 	});
 	render(ReviewItem, props);
 	expect(labels()).toEqual([
@@ -47,4 +49,32 @@ test('an agent selects a new item without notes, chooses a product and sets the 
 	const packs = await agent.act({ steps: [{ ref: 'Packs for Salt', action: 'setValue', args: [3] }] });
 	expect(packs.ok, packs.error?.message).toBe(true);
 	expect(props.onPackCount).toHaveBeenLastCalledWith(3);
+});
+
+test('an agent accepts a proposal, and reads that the old product is gone', async () => {
+	const proposals = [
+		{ id: '1', name: 'AH zout', packSize: '500 g', price: 0.39 },
+		{ id: '2', name: 'AH zeezout', packSize: '1 kg' }
+	];
+	const onAccept = vi.fn<(product: Product) => Promise<void>>(async () => {});
+	render(ReviewItem, {
+		item: reviewItem('Salt', { proposals, goneProduct: 'AH tafelzout' }),
+		selected: true,
+		packCount: 1,
+		onToggle: vi.fn(),
+		onPackCount: vi.fn(),
+		onChoose: vi.fn(),
+		onAccept
+	});
+	expect(labels()).toEqual([
+		['checkbox', 'Salt'],
+		['button', 'Use AH zout 500 g · €0.39 for Salt'],
+		['button', 'Use AH zeezout 1 kg for Salt'],
+		['button', 'Choose product for Salt']
+	]);
+	expect(screen.getByRole('group', { name: 'Proposed products for Salt' })).toBeTruthy();
+	expect(screen.getByText('The supermarket no longer lists AH tafelzout. Choose a different product.')).toBeTruthy();
+	const result = await agent.act({ steps: [{ ref: 'Use AH zeezout 1 kg for Salt', action: 'press' }] });
+	expect(result.ok, result.error?.message).toBe(true);
+	expect(onAccept.mock.calls).toEqual([[proposals[1]]]);
 });

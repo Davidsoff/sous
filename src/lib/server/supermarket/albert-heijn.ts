@@ -1,6 +1,6 @@
 import { groupsOf } from '../../cooklang/defined';
 import type { BasketLink, Product } from '../../cooklang/supermarket';
-import type { ProductPacks, SupermarketAdapter } from './adapter';
+import type { CatalogResult, ProductCatalog, ProductPacks, ProductSources, SupermarketAdapter } from './adapter';
 
 const HOSTS = new Set(['ah.nl', 'www.ah.nl']);
 // Clients report that Albert Heijn drops the products after the 25th without a message.
@@ -40,7 +40,18 @@ function linksFor(packs: ProductPacks[]): BasketLink[] {
 	return links;
 }
 
+async function openCatalog({ productFile }: ProductSources): Promise<CatalogResult> {
+	const { products, problem } = await productFile();
+	if (!products) return { catalog: null, problem };
+	const catalog: ProductCatalog = {
+		search: () => Promise.resolve(products.values()),
+		find: (id) => Promise.resolve(products.get(id))
+	};
+	return { catalog, problem: null };
+}
+
 export const albertHeijn: SupermarketAdapter = {
 	name: 'Albert Heijn',
+	openCatalog,
 	webLinks: { productAt, exampleAddress: 'https://www.ah.nl/producten/product/wi58169', linksFor }
 };

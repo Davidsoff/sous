@@ -4,20 +4,27 @@ import {
 	SUPERMARKETS,
 	type BasketFill,
 	type BasketReview,
+	type Product,
+	type ProductSearch,
 	type ReviewedItem,
 	type SupermarketChoice,
 	type SupermarketId
 } from '../../cooklang/supermarket';
 import type { Author } from '../git';
 import { InputError } from '../input';
+import type { ShoppingItem } from '../../cooklang/shopping-view';
 import { changeHouseholdSettings, readHouseholdSettings } from '../services/household';
 import { shoppingView } from '../shopping';
 import { StoreError, type RecipeStore } from '../store';
-import type { WebLinks } from './adapter';
+import type { ProductCatalog, ProductSources, WebLinks } from './adapter';
 import { ADAPTERS } from './adapters';
 import { productsToFill, requireSameList } from './fill';
 import { productFinder, saveMatch } from './matches';
+import { productChoice, searchResults } from './proposals';
 import { itemsToBuy, reviewItems } from './review';
+
+export { createProductFile } from './product-file';
+export type { ProductSources } from './adapter';
 
 export async function supermarketChoices(store: RecipeStore): Promise<SupermarketChoice[]> {
 	const { settings } = await readHouseholdSettings(store);
@@ -52,22 +59,50 @@ function requireWebLinks(id: SupermarketId): WebLinks {
 	return webLinks;
 }
 
-export async function basketReview(store: RecipeStore, supermarket: string): Promise<BasketReview> {
-	const id = await requireOn(store, supermarket);
-	const productOf = await productFinder(store, id);
-	return { supermarket: { id, name: ADAPTERS[id].name }, items: reviewItems(await shoppingView(store), productOf) };
+async function isOrganicPreferred(store: RecipeStore): Promise<boolean> {
+	const { settings } = await readHouseholdSettings(store);
+	return settings.preferOrganic;
 }
 
-// Saves the product of a pasted address as the product match of the shopping item. Gives the new review.
+async function requireItemToBuy(store: RecipeStore, key: string): Promise<ShoppingItem> {
+	const item = itemsToBuy(await shoppingView(store)).find((each) => each.key === key);
+	if (!item) throw new StoreError('That item is no longer left to buy', 404);
+	return item;
+}
+
+export async function basketReview(store: RecipeStore, sources: ProductSources, supermarket: string): Promise<BasketReview> {
+	const id = await requireOn(store, supermarket);
+	const matchOf = await productFinder(store, id);
+	const { catalog, problem } = await ADAPTERS[id].openCatalog(sources);
+	const isOrganicFirst = await isOrganicPreferred(store);
+	const items = await reviewItems(await shoppingView(store), (item) => productChoice(catalog, item, matchOf(item.name), isOrganicFirst));
+	return { supermarket: { id, name: ADAPTERS[id].name }, items, proposalProblem: problem };
+}
+
+// Saves the product match of a shopping item. Gives the new review.
+async function confirmProduct(
+	store: RecipeStore,
+	sources: ProductSources,
+	author: Author,
+	id: SupermarketId,
+	item: ShoppingItem,
+	product: Product
+): Promise<BasketReview> {
+	await saveMatch(store, author, id, item.name, product, `Match ${item.name} with ${product.name} at ${ADAPTERS[id].name}`);
+	return basketReview(store, sources, id);
+}
+
+// For the product of a pasted address. A product in the catalog gets its name and its pack size from there.
 export async function matchProduct(
 	store: RecipeStore,
+	sources: ProductSources,
 	author: Author,
 	supermarket: string,
 	key: string,
 	address: string
 ): Promise<BasketReview> {
 	const id = await requireOn(store, supermarket);
-	const { name } = ADAPTERS[id];
+	const { name, openCatalog } = ADAPTERS[id];
 	const { productAt, exampleAddress } = requireWebLinks(id);
 	const product = productAt(address);
 	if (!product) {
@@ -75,10 +110,46 @@ export async function matchProduct(
 			`This is not the address of a product at ${name}. Open the page of the product and copy its address, for example ${exampleAddress}.`
 		);
 	}
-	const item = itemsToBuy(await shoppingView(store)).find((each) => each.key === key);
-	if (!item) throw new StoreError('That item is no longer left to buy', 404);
-	await saveMatch(store, author, id, item.name, product, `Match ${item.name} with ${product.name} at ${name}`);
-	return basketReview(store, id);
+	const item = await requireItemToBuy(store, key);
+	const { catalog } = await openCatalog(sources);
+	return confirmProduct(store, sources, author, id, item, (await catalog?.find(product.id)) ?? product);
+}
+
+async function requireCatalog(id: SupermarketId, sources: ProductSources): Promise<ProductCatalog> {
+	const { catalog, problem } = await ADAPTERS[id].openCatalog(sources);
+	if (!catalog) throw new StoreError(problem, 502);
+	return catalog;
+}
+
+// For a proposal or a search result.
+export async function acceptProduct(
+	store: RecipeStore,
+	sources: ProductSources,
+	author: Author,
+	supermarket: string,
+	key: string,
+	productId: string
+): Promise<BasketReview> {
+	const id = await requireOn(store, supermarket);
+	const item = await requireItemToBuy(store, key);
+	const catalog = await requireCatalog(id, sources);
+	const product = await catalog.find(productId);
+	if (!product) throw new StoreError(`${ADAPTERS[id].name} no longer has that product. Choose a different one.`, 404);
+	return confirmProduct(store, sources, author, id, item, product);
+}
+
+// The ranking needs the amounts of the shopping item.
+export async function searchProducts(
+	store: RecipeStore,
+	sources: ProductSources,
+	supermarket: string,
+	key: string,
+	words: string
+): Promise<ProductSearch> {
+	const id = await requireOn(store, supermarket);
+	const item = await requireItemToBuy(store, key);
+	const catalog = await requireCatalog(id, sources);
+	return { products: await searchResults(catalog, item, words, await isOrganicPreferred(store)) };
 }
 
 // `reviewed` has each item of the review, also the deselected ones. Sous sends nothing itself: the user opens the links.

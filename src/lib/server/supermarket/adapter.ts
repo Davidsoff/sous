@@ -1,4 +1,21 @@
 import type { BasketLink, Product } from '../../cooklang/supermarket';
+import type { ProductFile } from './product-file';
+
+// The outside sources of products. The app context has them.
+export interface ProductSources {
+	productFile: ProductFile;
+}
+
+// The products that Sous can search at one supermarket now.
+export interface ProductCatalog {
+	// Gives at least each product with the words in its name. The ranking leaves out the others.
+	search: (words: string) => Promise<Iterable<Product>>;
+	// Undefined when the supermarket no longer has the product.
+	find: (id: string) => Promise<Product | undefined>;
+}
+
+// `problem` says why there is no catalog.
+export type CatalogResult = { catalog: ProductCatalog; problem: null } | { catalog: null; problem: string };
 
 // A product with the packs of all its rows in the review.
 export interface ProductPacks {
@@ -17,5 +34,6 @@ export interface WebLinks {
 // All that the other files of this module know about one supermarket.
 export interface SupermarketAdapter {
 	name: string;
+	openCatalog: (sources: ProductSources) => Promise<CatalogResult>;
 	webLinks?: WebLinks;
 }

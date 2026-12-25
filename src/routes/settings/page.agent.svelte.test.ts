@@ -53,6 +53,18 @@ test('an agent can edit and save the aisles, choose default units and sync', asy
 	expect(kit.refresh).toHaveBeenCalled();
 });
 
+test('an agent can turn on Prefer organic', async () => {
+	const fetch = vi.fn(async () => Response.json(householdView('show')));
+	vi.stubGlobal('fetch', fetch);
+	render(Page, { data: pageData(), params: {}, form: undefined });
+	const result = await agent.act({ steps: [{ ref: 'Prefer organic', action: 'setChecked', args: [true] }] });
+	expect(result.ok, result.error?.message).toBe(true);
+	expect(fetch).toHaveBeenCalledWith(
+		'/api/settings',
+		expect.objectContaining({ body: JSON.stringify({ action: 'set-prefer-organic', on: true }) })
+	);
+});
+
 test('an agent can turn on pantry subtraction for the household', async () => {
 	const fetch = vi.fn(async () => Response.json(householdView('subtract')));
 	vi.stubGlobal('fetch', fetch);

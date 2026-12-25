@@ -4,7 +4,7 @@ import { asObject, hasFlag, integer, InputError, oneOf, optionalText, quantity, 
 import { fileNameFor, recipePath } from '../paths';
 import type { RecipeStore } from '../store';
 import { addToPlan, checkDate, moveInPlan, removeFromPlan, setDinnerServings } from '../services/plan';
-import { setPantrySubtraction } from '../services/household';
+import { setPantrySubtraction, setPreferOrganic } from '../services/household';
 import { deletePantryItem, saveAisleText, savePantryItem, setAisle } from '../services/pantry';
 import {
 	addLooseItems,
@@ -18,14 +18,14 @@ import {
 	setQuantity,
 	uncheck
 } from '../shopping';
-import { fillBasket, matchProduct, setSupermarket } from '../supermarket';
+import { acceptProduct, fillBasket, matchProduct, searchProducts, setSupermarket, type ProductSources } from '../supermarket';
 import { MAX_SERVINGS } from '../../cooklang/dinner';
 import { PANTRY_SUBTRACTION_MODES } from '../../cooklang/household';
 import { mealLabelProblem } from '../../cooklang/menu';
 import { MAX_PACK_COUNT, MIN_PACK_COUNT } from '../../cooklang/pack-count';
 import { parsePantryDate, type PantryItem } from '../../cooklang/pantry';
 import type { ShoppingView } from '../../cooklang/shopping-view';
-import { SUPERMARKETS, type BasketFill, type BasketReview, type ReviewedItem } from '../../cooklang/supermarket';
+import { SUPERMARKETS, type BasketFill, type BasketReview, type ProductSearch, type ReviewedItem } from '../../cooklang/supermarket';
 
 const MAX_RECIPE = 500_000;
 
@@ -217,7 +217,7 @@ export async function pantryAction(store: RecipeStore, author: Author, body: Bod
 	}
 }
 
-const SETTINGS_ACTIONS = ['set-pantry-subtraction', 'set-supermarket'] as const;
+const SETTINGS_ACTIONS = ['set-pantry-subtraction', 'set-supermarket', 'set-prefer-organic'] as const;
 
 export async function settingsAction(store: RecipeStore, author: Author, body: Body): Promise<void> {
 	switch (oneOf(body, 'action', SETTINGS_ACTIONS)) {
@@ -227,10 +227,13 @@ export async function settingsAction(store: RecipeStore, author: Author, body: B
 		case 'set-supermarket': {
 			return setSupermarket(store, author, oneOf(body, 'supermarket', SUPERMARKETS), hasFlag(body, 'on'));
 		}
+		case 'set-prefer-organic': {
+			return setPreferOrganic(store, author, hasFlag(body, 'on'));
+		}
 	}
 }
 
-const SUPERMARKET_ACTIONS = ['match', 'fill'] as const;
+const SUPERMARKET_ACTIONS = ['match', 'accept', 'search', 'fill'] as const;
 
 function reviewedItem(value: unknown): ReviewedItem {
 	const item = asObject(value, 'Each item');
@@ -247,13 +250,20 @@ function reviewedItem(value: unknown): ReviewedItem {
 
 export async function supermarketAction(
 	store: RecipeStore,
+	sources: ProductSources,
 	author: Author,
 	supermarket: string,
 	body: Body
-): Promise<BasketReview | BasketFill> {
+): Promise<BasketReview | ProductSearch | BasketFill> {
 	switch (oneOf(body, 'action', SUPERMARKET_ACTIONS)) {
 		case 'match': {
-			return matchProduct(store, author, supermarket, itemKey(body), text(body, 'address', { max: 2000 }));
+			return matchProduct(store, sources, author, supermarket, itemKey(body), text(body, 'address', { max: 2000 }));
+		}
+		case 'accept': {
+			return acceptProduct(store, sources, author, supermarket, itemKey(body), text(body, 'productId', { max: 100 }));
+		}
+		case 'search': {
+			return searchProducts(store, sources, supermarket, itemKey(body), text(body, 'words', { max: 200 }));
 		}
 		case 'fill': {
 			const { items } = body;

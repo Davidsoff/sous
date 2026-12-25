@@ -1,8 +1,15 @@
 import { MIN_PACK_COUNT } from '../cooklang/pack-count';
-import { neededAmounts, type ReviewedItem, type ReviewItem, type SupermarketId } from '../cooklang/supermarket';
+import { neededAmounts, type Product, type ReviewedItem, type ReviewItem, type SupermarketId } from '../cooklang/supermarket';
 
 export function basketUrl(id: SupermarketId): string {
 	return `/shopping/basket/${id}`;
+}
+
+const EUROS = new Intl.NumberFormat('en', { style: 'currency', currency: 'EUR' });
+
+// The pack size and the price, for example "1 kg · €0.99".
+export function productDetails({ packSize, price }: Product): string {
+	return [packSize, price === undefined ? null : EUROS.format(price)].filter(Boolean).join(' · ');
 }
 
 export function fillProblem(isOnline: boolean): string | null {

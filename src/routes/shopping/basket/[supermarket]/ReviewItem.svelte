@@ -2,9 +2,12 @@
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Checkbox, CheckboxIndicator } from '@ui-sdk/svelte/checkbox';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
-	import type { ReviewItem } from '#lib/cooklang/supermarket.ts';
+	import WarningText from '#lib/components/WarningText.svelte';
+	import type { Product, ReviewItem } from '#lib/cooklang/supermarket.ts';
+	import { productDetails } from '#lib/ui/basket.ts';
 	import { itemNotes } from '#lib/ui/shopping.ts';
 	import PackCountInput from './PackCountInput.svelte';
+	import ProductList from './ProductList.svelte';
 
 	interface Props {
 		item: ReviewItem;
@@ -13,9 +16,11 @@
 		onToggle: () => void;
 		onPackCount: (count: number) => void;
 		onChoose: () => void;
+		// Accepts a proposal.
+		onAccept: (product: Product) => Promise<void>;
 	}
 
-	let { item, selected, packCount, onToggle, onPackCount, onChoose }: Props = $props();
+	let { item, selected, packCount, onToggle, onPackCount, onChoose, onAccept }: Props = $props();
 
 	const notes = $derived(itemNotes(item));
 </script>
@@ -36,11 +41,29 @@
 		{#if item.product}
 			<p class="product-name">
 				{item.product.name}
-				{#if item.product.packSize}
-					<span class="pack-size">{item.product.packSize}</span>
-				{/if}
+				<span class="pack-size">{productDetails(item.product)}</span>
 			</p>
 			<PackCountInput label={`Packs for ${item.name}`} {packCount} onChange={onPackCount} />
+		{:else}
+			{#if item.goneProduct}
+				<p class="product-name">
+					<WarningText text={`The supermarket no longer lists ${item.goneProduct}. Choose a different product.`} />
+				</p>
+			{/if}
+			{#if item.proposals.length > 0}
+				<ProductList label={`Proposed products for ${item.name}`} products={item.proposals}>
+					{#snippet button(product: Product)}
+						<Button
+							data-size="sm"
+							data-variant={product === item.proposals[0] ? 'solid' : undefined}
+							data-proposal-key={item.key}
+							onclick={() => onAccept(product)}
+						>
+							Use <span class="visually-hidden">{product.name} {productDetails(product)} for {item.name}</span>
+						</Button>
+					{/snippet}
+				</ProductList>
+			{/if}
 		{/if}
 		<!-- One button for both texts, so that it keeps the focus after the user chose a product. -->
 		<Button data-size="sm" data-choose-key={item.key} onclick={onChoose}>

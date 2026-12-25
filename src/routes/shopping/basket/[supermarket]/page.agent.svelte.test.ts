@@ -24,10 +24,10 @@ const agent = createAgent({ allow: (step) => !step.confirm || isApproved });
 const visible = () => agent.snapshot().filter((entry) => !entry.offPage && entry.component !== 'more' && entry.component !== 'closed');
 const supermarket = { id: 'albert-heijn' as const, name: 'Albert Heijn' };
 
-function show(items: ReviewItem[]) {
+function show(items: ReviewItem[], proposalProblem: string | null = null) {
 	render(OverlayHost);
 	render(Page, {
-		data: { ...layoutData(), review: { supermarket, items } },
+		data: { ...layoutData(), review: { supermarket, items, proposalProblem } },
 		params: { supermarket: 'albert-heijn' },
 		form: undefined
 	});
@@ -90,7 +90,7 @@ test('an agent chooses products, and fills the basket after a person approves it
 	const url = '/api/supermarkets/albert-heijn';
 	const matched = { ...potatoes, product };
 	const changed = { ...potatoes, product: { ...product, id: '8' } };
-	const answers = [matched, matched, changed].map((item) => Response.json({ supermarket, items: [parmesan, item] }));
+	const answers = [matched, matched, changed].map((item) => Response.json({ supermarket, items: [parmesan, item], proposalProblem: null }));
 	const link = { url: 'https://www.ah.nl/mijnlijst/add-multiple?p=8:2', productCount: 1 };
 	const calls = answerWith(...answers, Response.json({ links: [link] }));
 	show([potatoes, parmesan]);
@@ -150,6 +150,65 @@ test('an agent chooses products, and fills the basket after a person approves it
 	expect(await screen.findByText('1 of 2 items selected')).toBeTruthy();
 	expect(packs()).toBe('2');
 	expect(document.activeElement).toBe(fillButton());
+});
+
+const proposal = (id: string) => ({ id, name: `Product ${id}`, packSize: null });
+const focused = () => document.activeElement?.textContent.replaceAll(/\s+/gv, ' ').trim();
+
+test('an agent accepts proposals one after the other, and uses a search result', async () => {
+	const [a, b, c] = ['A', 'B', 'C'].map((name, index) => reviewItem(name, { proposals: [proposal(String(index + 1))] })) as [
+		ReviewItem,
+		ReviewItem,
+		ReviewItem
+	];
+	const done = (item: ReviewItem) => ({ ...item, product: proposal('9'), proposals: [] });
+	const review = (...items: ReviewItem[]) => Response.json({ supermarket, items, proposalProblem: null });
+	const calls = answerWith(
+		Response.json({ message: 'Gone' }, { status: 404 }),
+		review(a, c, done(b)),
+		review(a, done(b), done(c)),
+		review(done(a), done(b), done(c)),
+		Response.json({ products: [proposal('8')] }),
+		review({ ...a, product: proposal('8') }, done(b), done(c))
+	);
+	show([a, b, c]);
+	await act('Use Product 2 for B', 'press');
+	expect(await screen.findByText('Couldn’t match B')).toBeTruthy();
+	expect(screen.getByText('Gone')).toBeTruthy();
+	for (const [button, next] of [
+		['Use Product 2 for B', 'Use Product 3 for C'],
+		['Use Product 3 for C', 'Use Product 1 for A'],
+		['Use Product 1 for A', 'Change product for A']
+	] as const) {
+		await act(button, 'press');
+		await waitFor(() => {
+			expect(focused()).toBe(next);
+		});
+	}
+	expect(fillButton().getAttribute('aria-disabled')).toBeNull();
+
+	await act('Change product for A', 'press');
+	await act('Search words', 'setValue', 'melk');
+	await act('Find products', 'press');
+	await screen.findByRole('group', { name: 'Search results' });
+	await act('Match A with a product', 'press', 'Use Product 8');
+	expect(await screen.findByText('Product 8')).toBeTruthy();
+	const url = '/api/supermarkets/albert-heijn';
+	expect(calls()).toEqual([
+		[url, { action: 'accept', key: 'b', productId: '2' }],
+		[url, { action: 'accept', key: 'b', productId: '2' }],
+		[url, { action: 'accept', key: 'c', productId: '3' }],
+		[url, { action: 'accept', key: 'a', productId: '1' }],
+		[url, { action: 'search', key: 'a', words: 'melk' }],
+		[url, { action: 'accept', key: 'a', productId: '8' }]
+	]);
+});
+
+test('the review says why Sous cannot propose products', () => {
+	show([potatoes], 'Sous could not get the products');
+	const notice = screen.getByRole('status', { name: 'Sous cannot propose products now' });
+	expect(notice.textContent).toContain('Sous could not get the products');
+	expect(notice.textContent).toContain('You can paste the address of each product instead.');
 });
 
 test('the review loads the list again after a change, but not after a different failure', async () => {

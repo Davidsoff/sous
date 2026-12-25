@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RecipeStore } from '../store';
 import { alice, git } from '../test-helpers';
-import { readHouseholdSettings, setPantrySubtraction } from './household';
+import { readHouseholdSettings, setPantrySubtraction, setPreferOrganic } from './household';
 import { seededStore } from './test-store';
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -18,10 +18,13 @@ async function setup(files: Record<string, string> = {}): Promise<RecipeStore> {
 describe('household settings service', () => {
 	it('reads the mode, and gives show and says why when the file cannot be read', async () => {
 		const subtract = await setup({ 'config/sous.toml': 'pantry_subtraction = "subtract"\n' });
-		expect(await readHouseholdSettings(subtract)).toEqual({ settings: { pantrySubtraction: 'subtract', supermarkets: [] }, error: null });
+		expect(await readHouseholdSettings(subtract)).toEqual({
+			settings: { pantrySubtraction: 'subtract', supermarkets: [], preferOrganic: false },
+			error: null
+		});
 		const store = await setup({ 'config/sous.toml': 'pantry_subtraction = "hide"\n' });
 		expect(await readHouseholdSettings(store)).toEqual({
-			settings: { pantrySubtraction: 'show', supermarkets: [] },
+			settings: { pantrySubtraction: 'show', supermarkets: [], preferOrganic: false },
 			error:
 				'config/sous.toml cannot be read, so all household settings are off: pantry_subtraction is "hide", but it must be "show" or "subtract"'
 		});
@@ -33,15 +36,22 @@ describe('household settings service', () => {
 
 	it('reads show when the file is missing, and writes the mode and commits it as the user at once', async () => {
 		const store = await setup();
-		expect(await readHouseholdSettings(store)).toEqual({ settings: { pantrySubtraction: 'show', supermarkets: [] }, error: null });
+		expect(await readHouseholdSettings(store)).toEqual({
+			settings: { pantrySubtraction: 'show', supermarkets: [], preferOrganic: false },
+			error: null
+		});
 		await setPantrySubtraction(store, alice, 'subtract');
 		expect(await store.readData('config/sous.toml')).toBe('pantry_subtraction = "subtract"\n');
 		expect(git(store.root, 'log', '-1', '--format=%an <%ae>|%s').trim()).toBe('Alice <alice@test>|Turn on pantry subtraction');
 		expect(git(store.root, 'status', '--porcelain', 'config')).toBe('');
 		await setPantrySubtraction(store, alice, 'show');
 		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Turn off pantry subtraction');
+		await setPreferOrganic(store, alice, true);
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Turn on organic products first');
 		const { settings } = await readHouseholdSettings(store);
-		expect(settings).toEqual({ pantrySubtraction: 'show', supermarkets: [] });
+		expect(settings).toEqual({ pantrySubtraction: 'show', supermarkets: [], preferOrganic: true });
+		await setPreferOrganic(store, alice, false);
+		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Turn off organic products first');
 	});
 
 	it('replaces a bad mode, never overwrites a file that is not TOML or has a different wrong key, and passes a failed read on', async () => {

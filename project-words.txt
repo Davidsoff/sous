@@ -94,9 +94,16 @@ archivo
 # Dutch product names at Albert Heijn
 aardappelen
 ahorn
+arla
+aviko
 bananen
+boursin
 controle
+croky
+drogheria
+euroma
 halfvolle
+kopsoep
 kruimige
 melk
 naam
@@ -104,5 +111,11 @@ padano
 producten
 regels
 rijst
+tafelzout
 voor
+vriesdroog
+zeezout
 zout
+# The vowels in the ranking of products
+aeiou
+aeou

@@ -91,6 +91,13 @@
 					change={(isOn: boolean) => ({ action: 'set-supermarket', supermarket: supermarket.id, on: isOn })}
 				/>
 			{/each}
+			<HouseholdSwitch
+				label="Prefer organic"
+				description="When it is on, Sous proposes organic products first. The products that you already chose stay the same."
+				on={household.settings.preferOrganic}
+				failure="Couldn’t change Prefer organic"
+				change={(isOn: boolean) => ({ action: 'set-prefer-organic', on: isOn })}
+			/>
 		</div>
 		{#if household.error}
 			<div class="problems">

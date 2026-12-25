@@ -65,6 +65,8 @@ jsdom has no layout and no painted colors, so no test sees a change of size, pos
 | `npm run browser:findings -- <report.json> [<baseline report.json>]` | The findings of a report. With a baseline, which is the report of the base branch, it lists only the new findings.                                                                                                 |
 | `npm run browser:serve -- <port> [<seed option>...]`                 | A server for your own Playwright script. It prints the process ID, the URL and the data directory. Run `npm run build` first. Stop the server with `kill <process ID>`, then remove the data directory.            |
 
+These servers do not use the network: `scripts/browser/product-file.mjs` answers each HTTPS request with a small product file.
+
 `browser:serve` accepts these seed options:
 
 | Option               | Use                                                                                         |

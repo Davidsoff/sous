@@ -41,10 +41,11 @@ trap 'exit 129' HUP
 
 data="$(mktemp -d "${TMPDIR:-/tmp}/sous-browser-XXXXXX")"
 node scripts/browser/seed.mjs "$data/recipes" "$@" >"$data/seed.json"
+# product-file.mjs keeps the server off the network.
 # The seed counts the days in UTC, so the server uses UTC too.
 TZ=UTC GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 AUTH_MODE=none DEV_USER=alex DEV_USER_NAME='Alex Morgan' \
 	RECIPES_DIR="$data/recipes" ORIGIN="$url" PORT="$port" HOST=127.0.0.1 \
-	setsid nohup node build >"$data/server.log" 2>&1 </dev/null &
+	setsid nohup node --import ./scripts/browser/product-file.mjs build >"$data/server.log" 2>&1 </dev/null &
 pid=$!
 
 for _ in $(seq 100); do
