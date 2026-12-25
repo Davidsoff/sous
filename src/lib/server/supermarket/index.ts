@@ -4,6 +4,7 @@ import {
 	SUPERMARKETS,
 	type BasketFill,
 	type BasketReview,
+	type PicnicStatus,
 	type Product,
 	type ProductSearch,
 	type ReviewedItem,
@@ -16,19 +17,28 @@ import type { ShoppingItem } from '../../cooklang/shopping-view';
 import { changeHouseholdSettings, readHouseholdSettings } from '../services/household';
 import { shoppingView } from '../shopping';
 import { StoreError, type RecipeStore } from '../store';
-import type { ProductCatalog, ProductSources, WebLinks } from './adapter';
+import type { OpenCatalog, ProductCatalog, ProductSources, WebLinks } from './adapter';
 import { ADAPTERS } from './adapters';
 import { productsToFill, requireSameList } from './fill';
 import { matchFinder, saveMatch, saveNeverHere } from './matches';
 import { productChoice, searchResults } from './proposals';
+import type { PicnicConnection } from './picnic-connection';
 import { itemsToBuy, reviewItems } from './review';
 
+export { openPicnicConnection, type PicnicConnection } from './picnic-connection';
 export { createProductFile } from './product-file';
 export type { ProductSources } from './adapter';
 
 export async function supermarketChoices(store: RecipeStore): Promise<SupermarketChoice[]> {
 	const { settings } = await readHouseholdSettings(store);
-	return SUPERMARKETS.map((id) => ({ id, name: ADAPTERS[id].name, on: settings.supermarkets.includes(id) }));
+	return SUPERMARKETS.map((id) => {
+		return {
+			id,
+			name: ADAPTERS[id].name,
+			on: settings.supermarkets.includes(id),
+			hasReview: ADAPTERS[id].openCatalog !== undefined
+		};
+	});
 }
 
 export async function setSupermarket(store: RecipeStore, author: Author, id: SupermarketId, isOn: boolean): Promise<void> {
@@ -53,6 +63,14 @@ async function requireOn(store: RecipeStore, id: string): Promise<SupermarketId>
 	return id;
 }
 
+// For the operations of the review, before they change anything.
+async function requireReview(store: RecipeStore, supermarket: string): Promise<{ id: SupermarketId; openCatalog: OpenCatalog }> {
+	const id = await requireOn(store, supermarket);
+	const { name, openCatalog } = ADAPTERS[id];
+	if (!openCatalog) throw new StoreError(`Sous cannot fill a basket at ${name} yet`, 409);
+	return { id, openCatalog };
+}
+
 function requireWebLinks(id: SupermarketId): WebLinks {
 	const { name, webLinks } = ADAPTERS[id];
 	if (!webLinks) throw new StoreError(`Sous cannot fill a basket at ${name} yet`, 409);
@@ -71,9 +89,9 @@ async function requireItemToBuy(store: RecipeStore, key: string): Promise<Shoppi
 }
 
 export async function basketReview(store: RecipeStore, sources: ProductSources, supermarket: string): Promise<BasketReview> {
-	const id = await requireOn(store, supermarket);
+	const { id, openCatalog } = await requireReview(store, supermarket);
 	const matchOf = await matchFinder(store, id);
-	const { catalog, problem } = await ADAPTERS[id].openCatalog(sources);
+	const { catalog, problem } = await openCatalog(sources);
 	const isOrganicFirst = await isOrganicPreferred(store);
 	const items = await reviewItems(await shoppingView(store), (item) => productChoice(catalog, item, matchOf(item.name), isOrganicFirst));
 	return { supermarket: { id, name: ADAPTERS[id].name }, items, proposalProblem: problem };
@@ -101,8 +119,8 @@ export async function matchProduct(
 	key: string,
 	address: string
 ): Promise<BasketReview> {
-	const id = await requireOn(store, supermarket);
-	const { name, openCatalog } = ADAPTERS[id];
+	const { id, openCatalog } = await requireReview(store, supermarket);
+	const { name } = ADAPTERS[id];
 	const { productAt, exampleAddress } = requireWebLinks(id);
 	const product = productAt(address);
 	if (!product) {
@@ -115,8 +133,8 @@ export async function matchProduct(
 	return confirmProduct(store, sources, author, id, item, (await catalog?.find(product.id)) ?? product);
 }
 
-async function requireCatalog(id: SupermarketId, sources: ProductSources): Promise<ProductCatalog> {
-	const { catalog, problem } = await ADAPTERS[id].openCatalog(sources);
+async function requireCatalog(openCatalog: OpenCatalog, sources: ProductSources): Promise<ProductCatalog> {
+	const { catalog, problem } = await openCatalog(sources);
 	if (!catalog) throw new StoreError(problem, 502);
 	return catalog;
 }
@@ -130,9 +148,9 @@ export async function acceptProduct(
 	key: string,
 	productId: string
 ): Promise<BasketReview> {
-	const id = await requireOn(store, supermarket);
+	const { id, openCatalog } = await requireReview(store, supermarket);
 	const item = await requireItemToBuy(store, key);
-	const catalog = await requireCatalog(id, sources);
+	const catalog = await requireCatalog(openCatalog, sources);
 	const product = await catalog.find(productId);
 	if (!product) throw new StoreError(`${ADAPTERS[id].name} no longer has that product. Choose a different one.`, 404);
 	return confirmProduct(store, sources, author, id, item, product);
@@ -146,9 +164,9 @@ export async function searchProducts(
 	key: string,
 	words: string
 ): Promise<ProductSearch> {
-	const id = await requireOn(store, supermarket);
+	const { openCatalog } = await requireReview(store, supermarket);
 	const item = await requireItemToBuy(store, key);
-	const catalog = await requireCatalog(id, sources);
+	const catalog = await requireCatalog(openCatalog, sources);
 	return { products: await searchResults(catalog, item, words, await isOrganicPreferred(store)) };
 }
 
@@ -161,7 +179,7 @@ export async function setNeverHere(
 	key: string,
 	isNeverHere: boolean
 ): Promise<BasketReview> {
-	const id = await requireOn(store, supermarket);
+	const { id } = await requireReview(store, supermarket);
 	const { name } = await requireItemToBuy(store, key);
 	const message = isNeverHere ? `Never buy ${name} at ${ADAPTERS[id].name}` : `Buy ${name} at ${ADAPTERS[id].name} again`;
 	await saveNeverHere(store, author, id, name, isNeverHere, message);
@@ -175,4 +193,23 @@ export async function fillBasket(store: RecipeStore, supermarket: string, review
 	const packs = productsToFill(reviewed);
 	requireSameList(reviewed, itemsToBuy(await shoppingView(store)));
 	return { links: linksFor(packs) };
+}
+
+export function picnicStatus(picnic: PicnicConnection): PicnicStatus {
+	return picnic.status();
+}
+
+export async function connectPicnic(store: RecipeStore, picnic: PicnicConnection, email: string, password: string): Promise<void> {
+	await requireOn(store, 'picnic');
+	await picnic.connect(email, password);
+}
+
+export async function confirmPicnicCode(store: RecipeStore, picnic: PicnicConnection, code: string): Promise<void> {
+	await requireOn(store, 'picnic');
+	await picnic.confirmCode(code);
+}
+
+// Works also while Picnic is off, so that a user can always delete the session key.
+export async function disconnectPicnic(picnic: PicnicConnection): Promise<void> {
+	await picnic.disconnect();
 }

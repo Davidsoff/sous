@@ -50,7 +50,7 @@ export function pageData(view: ShoppingView = shoppingView()) {
 		view,
 		aisles: ['Produce', 'Dairy', 'Bakery'],
 		servings: new Map([['Mains/Stew', 4]]),
-		supermarkets: [{ id: 'albert-heijn' as const, name: 'Albert Heijn', on: true }]
+		supermarkets: [{ id: 'albert-heijn' as const, name: 'Albert Heijn', on: true, hasReview: true }]
 	};
 }
 

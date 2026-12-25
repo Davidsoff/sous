@@ -3,18 +3,18 @@ import { call, storeWith } from '../test-route';
 import { load } from './+page.server';
 import type { PageData } from './$types';
 
-it('loads the list, the aisles, the servings of listed recipes and the supermarkets that are on', async () => {
+it('loads the list, the aisles, the servings of listed recipes and the supermarkets that are on and have a review', async () => {
 	const store = await storeWith({
 		'Pasta.cook': '---\nservings: 2\n---\nCook @spaghetti{200%g}.\n',
 		'Soup.cook': '---\nservings: 4\n---\nBoil @carrots{4}.\n',
 		'__proto__.cook': '---\nservings: 3\n---\nStir @rice{1%kg}.\n',
 		'.shopping-list': './Pasta{4%servings}\n./__proto__\nmilk{1%l}\n',
 		'config/aisle.conf': '[produce]\ncarrots\n\n[dairy]\nmilk\n',
-		'config/sous.toml': 'supermarkets = ["albert-heijn"]\n'
+		'config/sous.toml': 'supermarkets = ["albert-heijn", "picnic"]\n'
 	});
 	const data = (await call(load, { locals: { app: { store } } })) as PageData;
 	expect(data.aisles).toEqual(['produce', 'dairy']);
-	expect(data.supermarkets).toEqual([{ id: 'albert-heijn', name: 'Albert Heijn', on: true }]);
+	expect(data.supermarkets).toEqual([{ id: 'albert-heijn', name: 'Albert Heijn', on: true, hasReview: true }]);
 	expect(data.servings).toEqual(
 		new Map([
 			['Pasta', 2],

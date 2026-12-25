@@ -17,6 +17,8 @@ export interface ProductCatalog {
 // `problem` says why there is no catalog.
 export type CatalogResult = { catalog: ProductCatalog; problem: null } | { catalog: null; problem: string };
 
+export type OpenCatalog = (sources: ProductSources) => Promise<CatalogResult>;
+
 // A product with the packs of all its rows in the review.
 export interface ProductPacks {
 	productId: string;
@@ -34,6 +36,7 @@ export interface WebLinks {
 // All that the other files of this module know about one supermarket.
 export interface SupermarketAdapter {
 	name: string;
-	openCatalog: (sources: ProductSources) => Promise<CatalogResult>;
+	// Without it, Sous cannot fill a basket there yet, and the supermarket is only in Settings.
+	openCatalog?: OpenCatalog;
 	webLinks?: WebLinks;
 }

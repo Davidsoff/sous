@@ -321,7 +321,7 @@ mixed_berries = { quantity = "500%g" }
 rye_bread = { quantity = "2%slices", expire = "${day(1)}" }
 `
 );
-write('config/sous.toml', `pantry_subtraction = "${values.subtract ? 'subtract' : 'show'}"\nsupermarkets = ["albert-heijn"]\n`);
+write('config/sous.toml', `pantry_subtraction = "${values.subtract ? 'subtract' : 'show'}"\nsupermarkets = ["albert-heijn", "picnic"]\n`);
 write(
 	'config/product-matches.toml',
 	`[albert-heijn.bananas]\nid = "1001"\nname = "AH bananen"\n\n[albert-heijn.potatoes]\nid = "1002"\nname = "AH kruimige aardappelen met een lange naam voor de controle van de regels"\npack_size = "3 kg"\n\n[albert-heijn.butter]\nid = "1003"\nname = "AH boter die niet meer in het bestand staat"\npack_size = "250 g"\n\n[albert-heijn.feta]\nnever_here = true\n`

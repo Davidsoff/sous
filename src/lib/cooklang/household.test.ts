@@ -6,10 +6,10 @@ describe('household settings file', () => {
 		for (const [text, message] of [
 			['pantry_subtraction = "hide"\n', 'pantry_subtraction is "hide", but it must be "show" or "subtract"'],
 			['pantry_subtraction = true\n', 'pantry_subtraction is true, but it must be "show" or "subtract"'],
-			['supermarkets = "albert-heijn"\n', 'supermarkets is "albert-heijn", but it must be a list of these names: "albert-heijn"'],
+			['supermarkets = "albert-heijn"\n', 'supermarkets is "albert-heijn", but it must be a list of these names: "albert-heijn", "picnic"'],
 			[
 				'supermarkets = ["albert-heijn", "aldi"]\n',
-				'supermarkets is ["albert-heijn","aldi"], but it must be a list of these names: "albert-heijn"'
+				'supermarkets is ["albert-heijn","aldi"], but it must be a list of these names: "albert-heijn", "picnic"'
 			],
 			['prefer_organic = "yes"\n', 'prefer_organic is "yes", but it must be true or false']
 		] as const) {

@@ -17,9 +17,9 @@ import {
 	supermarketChoices,
 	type ProductSources
 } from '.';
-import { albertHeijn as adapter } from './albert-heijn';
 
 const albertHeijn = { id: 'albert-heijn', name: 'Albert Heijn' };
+const picnicOff = { id: 'picnic', name: 'Picnic', on: false, hasReview: false };
 const ON = 'supermarkets = ["albert-heijn"]\n';
 const NO_FILE: ProductSources = { productFile: async () => ({ products: null, problem: 'No file' }) };
 
@@ -65,12 +65,12 @@ async function withItems(count: number): Promise<RecipeStore> {
 describe('turn on a supermarket', () => {
 	it('has each supermarket off at first, and turns one on and off for the household as the user', async () => {
 		const store = await setup({ 'config/sous.toml': 'pantry_subtraction = "subtract"\n' });
-		expect(await supermarketChoices(store)).toEqual([{ ...albertHeijn, on: false }]);
+		expect(await supermarketChoices(store)).toEqual([{ ...albertHeijn, on: false, hasReview: true }, picnicOff]);
 
 		await setSupermarket(store, alice, 'albert-heijn', true);
 		expect(await store.readData('config/sous.toml')).toBe('pantry_subtraction = "subtract"\nsupermarkets = [ "albert-heijn" ]\n');
 		expect(git(store.root, 'log', '-1', '--format=%an|%s').trim()).toBe('Alice|Turn on Albert Heijn');
-		expect(await supermarketChoices(store)).toEqual([{ ...albertHeijn, on: true }]);
+		expect(await supermarketChoices(store)).toEqual([{ ...albertHeijn, on: true, hasReview: true }, picnicOff]);
 
 		await setSupermarket(store, alice, 'albert-heijn', false);
 		expect(await store.readData('config/sous.toml')).toBe('pantry_subtraction = "subtract"\n');
@@ -138,6 +138,7 @@ describe('review', () => {
 				409,
 				/^config\/sous\.toml cannot be read, so all household settings are off: supermarkets is "all"/v
 			],
+			['supermarkets = ["picnic"]\n', 'picnic', 409, 'Sous cannot fill a basket at Picnic yet'],
 			[ON, 'constructor', 404, 'Sous has no supermarket "constructor"']
 		] as const;
 		for (const [file, id, status, message] of cases) {
@@ -596,13 +597,11 @@ describe('fill basket', () => {
 		const off = await setup();
 		expect(await failure(fillBasket(off, 'albert-heijn', none))).toMatchObject({ status: 409 });
 
-		const { webLinks } = adapter;
-		delete adapter.webLinks;
-		onTestFinished(() => {
-			Object.assign(adapter, { webLinks });
-		});
-		const problem = { status: 409, message: 'Sous cannot fill a basket at Albert Heijn yet' };
-		expect(await failure(fillBasket(store, 'albert-heijn', none))).toMatchObject(problem);
-		expect(await failure(matchProduct(store, NO_FILE, alice, 'albert-heijn', 'item 1', '1'))).toMatchObject(problem);
+		const picnic = await setup({ 'config/sous.toml': 'supermarkets = ["picnic"]\n' });
+		const problem = { status: 409, message: 'Sous cannot fill a basket at Picnic yet' };
+		expect(await failure(fillBasket(picnic, 'picnic', none))).toMatchObject(problem);
+		expect(await failure(matchProduct(picnic, NO_FILE, alice, 'picnic', 'item 1', '1'))).toMatchObject(problem);
+		expect(await failure(setNeverHere(picnic, NO_FILE, alice, 'picnic', 'milk', true))).toMatchObject(problem);
+		expect(picnic.dataExists('config/product-matches.toml')).toBe(false);
 	});
 });

@@ -34,6 +34,7 @@ npm run test:mutation                     # Stryker on all files
   - `supermarket/` is the supermarket module: the review of the shopping items that are left to buy, the product matches and the fill, for one supermarket. `index.ts` is its interface. Each supermarket has one adapter (`adapter.ts`), and the other files do not know which supermarket they handle. The browser imports only `supermarket.ts` and `pack-count.ts` from `src/lib/cooklang/`.
   - `supermarket/` is the supermarket module, and `index.ts` is its interface. `adapter.ts` says what Sous knows about one supermarket. `ranking.ts` finds the products for the words of an ingredient. `product-file.ts` downloads the public daily product file of Checkjebon and keeps the Albert Heijn part in memory. The download occurs only when a user opens or changes a review, or searches, and the copy is older than 24 hours.
   - `import/` holds the URL import (SSRF-safe fetch, JSON-LD to Cooklang). It also holds an optional LLM import through the Vercel AI SDK. The LLM import works with any provider (`LLM_MODEL=provider:model`).
+  - `supermarket/` is the supermarket module, with `index.ts` as its interface. `picnic-client.ts` is the only file that imports `picnic-api`. `picnic-connection.ts` holds the Picnic account and its session key, in an encrypted file outside the recipe repository (`secret-file.ts`, ADR 0012).
   - `context.ts` builds the app context from `process.env` (`config.ts`). `hooks.server.ts` authenticates every request except `/healthz`. It also maps thrown errors to statuses (`errors.ts`).
 - `src/lib/ui/`: browser helpers (`api()` fetch wrapper, recipe display, search, editor snippets, timers).
 - `src/lib/components/`: Svelte components that use ui-sdk parts. The shared components include `AppShell`, `PageHeader`, `EmptyState`, `RecipeImage`, `DayLabel`, `Notice`, `WarningText`, `ConfirmDialog` and `Icon` (see `docs/ui-building-blocks.md` for all of them). `AppShell` holds the header, the nav, the sync indicator and the week rail. Only the root layout uses `AppShell`.
@@ -70,6 +71,7 @@ npm run test:mutation                     # Stryker on all files
   - Only `src/lib/server`, `*.server.ts`, `+server.ts`, `hooks.server.ts`, `app.d.ts` and tests import `src/lib/server`.
   - Outside `src/lib/server`, import `src/lib/cooklang/shopping-view.ts` only with type-only imports (`import type` or `import { type X }`).
   - No circular imports and no orphan modules. Entry points and tests are not orphans.
+  - Only `src/lib/server/supermarket/picnic-client.ts` imports `picnic-api`.
   - Production code does not import a devDependency. Svelte and `@sveltejs/kit` are the exceptions.
   - Every import resolves, and every package is in `package.json` once.
   - No deprecated Node.js core modules and no deprecated npm packages.

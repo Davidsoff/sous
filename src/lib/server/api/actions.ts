@@ -18,7 +18,19 @@ import {
 	setQuantity,
 	uncheck
 } from '../shopping';
-import { acceptProduct, fillBasket, matchProduct, searchProducts, setNeverHere, setSupermarket, type ProductSources } from '../supermarket';
+import {
+	acceptProduct,
+	confirmPicnicCode,
+	connectPicnic,
+	disconnectPicnic,
+	fillBasket,
+	matchProduct,
+	searchProducts,
+	setNeverHere,
+	setSupermarket,
+	type PicnicConnection,
+	type ProductSources
+} from '../supermarket';
 import { MAX_SERVINGS } from '../../cooklang/dinner';
 import { PANTRY_SUBTRACTION_MODES } from '../../cooklang/household';
 import { mealLabelProblem } from '../../cooklang/menu';
@@ -217,9 +229,16 @@ export async function pantryAction(store: RecipeStore, author: Author, body: Bod
 	}
 }
 
-const SETTINGS_ACTIONS = ['set-pantry-subtraction', 'set-supermarket', 'set-prefer-organic'] as const;
+const SETTINGS_ACTIONS = [
+	'set-pantry-subtraction',
+	'set-supermarket',
+	'set-prefer-organic',
+	'connect-picnic',
+	'confirm-picnic-code',
+	'disconnect-picnic'
+] as const;
 
-export async function settingsAction(store: RecipeStore, author: Author, body: Body): Promise<void> {
+export async function settingsAction(store: RecipeStore, picnic: PicnicConnection, author: Author, body: Body): Promise<void> {
 	switch (oneOf(body, 'action', SETTINGS_ACTIONS)) {
 		case 'set-pantry-subtraction': {
 			return setPantrySubtraction(store, author, oneOf(body, 'mode', PANTRY_SUBTRACTION_MODES));
@@ -229,6 +248,17 @@ export async function settingsAction(store: RecipeStore, author: Author, body: B
 		}
 		case 'set-prefer-organic': {
 			return setPreferOrganic(store, author, hasFlag(body, 'on'));
+		}
+		case 'connect-picnic': {
+			// Not trimmed: a password can start or end with a space.
+			const password = text(body, 'password', { max: 1000 });
+			return connectPicnic(store, picnic, text(body, 'email', { max: 320 }).trim(), password);
+		}
+		case 'confirm-picnic-code': {
+			return confirmPicnicCode(store, picnic, text(body, 'code', { max: 20 }).replaceAll(/\s/gv, ''));
+		}
+		case 'disconnect-picnic': {
+			return disconnectPicnic(picnic);
 		}
 	}
 }
