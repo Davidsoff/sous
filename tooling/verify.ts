@@ -16,7 +16,8 @@ function planSteps(scripts: Record<string, string>) {
 		return { name, command: command.replace(/^svelte-kit sync && /v, '') };
 	};
 	const lints = Object.keys(scripts).filter((name) => /^lint(?::|$)/v.test(name));
-	const locked = (name: string, options = '') => ({ name, command: `bash scripts/lock.sh ${step(name).command}${options}` });
+	// exec, because sh does not pass a signal on to its command.
+	const locked = (name: string, options = '') => ({ name, command: `exec bash scripts/lock.sh ${step(name).command}${options}` });
 	return {
 		light: ['format:check', ...lints, 'check', 'check:strict'].map((name) => step(name)),
 		// The timing tests fail on a loaded machine, so these steps run one at a time and after the light steps.

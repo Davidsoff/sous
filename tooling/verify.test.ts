@@ -14,7 +14,7 @@ const scripts = {
 	'test:mutation': 'stryker run'
 };
 const lightCommands = ['prettier --check .', 'eslint .', 'depcruise src', 'svelte-check && tsc', 'svelte-check --strict'];
-const heavyCommands = ['bash scripts/lock.sh vitest run --coverage', 'bash scripts/lock.sh vite build'];
+const heavyCommands = ['exec bash scripts/lock.sh vitest run --coverage', 'exec bash scripts/lock.sh vite build'];
 
 // Runs verify with commands that end only when the test ends them.
 function start(packageScripts: Record<string, string>) {
@@ -64,7 +64,7 @@ test('every step runs after a failure, and the last line names each step that fa
 	const { lines, failed, end } = start(scripts);
 	const failures = new Map([
 		['eslint .', 'a.ts: unused variable\n'],
-		['bash scripts/lock.sh vitest run --coverage', '1 test failed\n']
+		['exec bash scripts/lock.sh vitest run --coverage', '1 test failed\n']
 	]);
 	for (const command of ['svelte-kit sync', ...lightCommands, ...heavyCommands]) {
 		await end(command, failures.has(command) ? 2 : 0, failures.get(command) ?? 'fine\n');

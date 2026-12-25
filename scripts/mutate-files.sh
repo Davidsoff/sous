@@ -28,4 +28,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 # Not npx: npx passes the arguments through a shell, which expands the bracket globs.
-bash scripts/lock.sh node_modules/.bin/stryker run --mutate "$mutate" --force --incrementalFile "$work/stryker-incremental.json"
+bash scripts/lock.sh node_modules/.bin/stryker run --mutate "$mutate" --force --incrementalFile "$work/stryker-incremental.json" &
+# Bash handles a signal only after a foreground command ends, and Stryker would keep the lock until then.
+trap 'kill "$!"' TERM HUP
+wait "$!"
