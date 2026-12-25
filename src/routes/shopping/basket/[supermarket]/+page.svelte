@@ -10,7 +10,7 @@
 	import type { BasketFill, BasketReview, Product, ProductSearch, ReviewItem as Item } from '#lib/cooklang/supermarket.ts';
 	import { api, ApiError } from '#lib/ui/api.ts';
 	import { showFailure } from '#lib/ui/background.ts';
-	import { packCountOf, reviewedItems, reviewProblem } from '#lib/ui/basket.ts';
+	import { packsByItem, reviewedItems, reviewProblem } from '#lib/ui/basket.ts';
 	import { refresh, refreshSync } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
 	import { createOnline } from '#lib/ui/online.svelte.ts';
@@ -38,7 +38,7 @@
 	const id = $props.id();
 
 	const selected = $derived(items.filter((item) => isSelected(item)));
-	const deselected = $derived(new Set(items.filter((item) => !isSelected(item)).map((item) => item.key)));
+	const packs = $derived(packsByItem(selected, packCounts));
 	const description = $derived(
 		!fill && items.length > 0 ? `${String(selected.length)} of ${String(items.length)} items selected` : undefined
 	);
@@ -64,7 +64,7 @@
 
 	// No toast on failure: ProductDialog shows the error.
 	async function chooseProduct(key: string, address: string) {
-		await showReview(key, await send<BasketReview>({ action: 'match', key, address }));
+		await showReview(await send<BasketReview>({ action: 'match', key, address }));
 	}
 
 	function accept(key: string, product: Product) {
@@ -76,10 +76,8 @@
 		return products;
 	}
 
-	async function showReview(key: string, next: BasketReview) {
+	async function showReview(next: BasketReview) {
 		review = next;
-		// The count was for the packs of the old product.
-		packCounts.delete(key);
 		await refreshSync();
 	}
 
@@ -89,7 +87,7 @@
 		await mutate(() => accept(item.key, product), {
 			failure: `Couldn’t match ${item.name}`,
 			after: async (next) => {
-				await showReview(item.key, next);
+				await showReview(next);
 				await tick();
 				const undecided = next.items.filter((each) => each.product === null && !each.neverHere);
 				const { key } = undecided.at(place) ?? undecided.at(-1) ?? item;
@@ -116,7 +114,7 @@
 
 	async function fillBasket() {
 		try {
-			const reviewed = reviewedItems(items, deselected, packCounts);
+			const reviewed = reviewedItems(items, packs);
 			const { links } = await send<BasketFill>({ action: 'fill', items: reviewed });
 			fill = openFill(links, reviewed);
 		} catch (error) {
@@ -192,13 +190,13 @@
 			<ReviewItem
 				{item}
 				selected={isSelected(item)}
-				packCount={packCountOf(item, packCounts)}
+				packs={packs.get(item.key)}
 				supermarket={supermarket.name}
 				onToggle={() => {
 					toggle(item);
 				}}
-				onPackCount={(count: number) => {
-					packCounts.set(item.key, count);
+				onPackCount={(packsId: string, count: number) => {
+					packCounts.set(packsId, count);
 				}}
 				onChoose={() => {
 					startChoose(item);
@@ -234,7 +232,7 @@
 		supermarket={supermarket.name}
 		onSearch={(words: string) => search(key, words)}
 		onAccept={async (product: Product) => {
-			await showReview(key, await accept(key, product));
+			await showReview(await accept(key, product));
 		}}
 		onChoose={(address: string) => chooseProduct(key, address)}
 		finalFocus={() => chooseButton(key)}

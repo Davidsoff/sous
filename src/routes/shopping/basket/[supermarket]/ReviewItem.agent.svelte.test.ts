@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/svelte';
 import { createAgent } from '@ui-sdk/svelte/agent';
 import { expect, test, vi } from 'vitest';
 import type { Product } from '#lib/cooklang/supermarket.ts';
+import type { ProductPacks } from '#lib/ui/basket.ts';
 import { reviewItem } from '../../../../test/fixtures/shopping-item';
 import ReviewItem from './ReviewItem.svelte';
 
@@ -17,7 +18,7 @@ test('an agent selects a new item without notes, chooses a product and sets the 
 	const props = $state({
 		item: reviewItem('Salt'),
 		selected: false,
-		packCount: 1,
+		packs: undefined as ProductPacks | undefined,
 		supermarket: 'Albert Heijn',
 		onToggle: vi.fn(),
 		onPackCount: vi.fn(),
@@ -43,6 +44,10 @@ test('an agent selects a new item without notes, chooses a product and sets the 
 
 	props.item = reviewItem('Salt', { product: { id: '1', name: 'AH zout', packSize: '500 g' } });
 	await screen.findByText('500 g');
+	// A deselected item has a product, but no packs.
+	expect(screen.queryByRole('textbox')).toBeNull();
+	props.packs = { id: 'packs', productId: '1', count: 1, needsCheck: false, items: ['Salt'] };
+	await screen.findByRole('textbox');
 	expect(screen.getByText('AH zout')).toBeTruthy();
 	expect(labels()).toEqual([
 		['checkbox', 'Salt'],
@@ -52,7 +57,7 @@ test('an agent selects a new item without notes, chooses a product and sets the 
 	]);
 	const packs = await agent.act({ steps: [{ ref: 'Packs for Salt', action: 'setValue', args: [3] }] });
 	expect(packs.ok, packs.error?.message).toBe(true);
-	expect(props.onPackCount).toHaveBeenLastCalledWith(3);
+	expect(props.onPackCount).toHaveBeenLastCalledWith('packs', 3);
 });
 
 test('an agent accepts a proposal, and reads that the old product is gone', async () => {
@@ -64,7 +69,7 @@ test('an agent accepts a proposal, and reads that the old product is gone', asyn
 	render(ReviewItem, {
 		item: reviewItem('Salt', { proposals, goneProduct: 'AH tafelzout' }),
 		selected: true,
-		packCount: 1,
+		packs: undefined,
 		supermarket: 'Albert Heijn',
 		onToggle: vi.fn(),
 		onPackCount: vi.fn(),

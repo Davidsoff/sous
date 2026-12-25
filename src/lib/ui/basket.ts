@@ -1,4 +1,4 @@
-import { MIN_PACK_COUNT } from '../cooklang/pack-count';
+import { calculatePackCount, MIN_PACK_COUNT } from '../cooklang/pack-count';
 import { neededAmounts, type Product, type ReviewedItem, type ReviewItem, type SupermarketId } from '../cooklang/supermarket';
 
 export function basketUrl(id: SupermarketId): string {
@@ -26,18 +26,46 @@ export function reviewProblem(isOnline: boolean, selected: ReviewItem[]): string
 		: `Choose a product for ${String(withoutProduct)} items, or deselect them.`;
 }
 
-// `packCounts` has the counts that the user changed. Each other item has one pack.
-export function packCountOf(item: ReviewItem, packCounts: ReadonlyMap<string, number>): number {
-	return packCounts.get(item.key) ?? MIN_PACK_COUNT;
+// The packs of one product. The selected items with the same product share them.
+export interface ProductPacks {
+	id: string;
+	productId: string;
+	count: number;
+	// Sous could not calculate the count, and the user did not change it.
+	needsCheck: boolean;
+	// The names of the items, in the order of the review.
+	items: string[];
 }
 
-export function reviewedItems(
-	items: ReviewItem[],
-	deselected: ReadonlySet<string>,
-	packCounts: ReadonlyMap<string, number>
-): ReviewedItem[] {
+// The same product for the same items and amounts has the same id, so a count of the user never applies to a different need.
+function packsId(productId: string, items: ReviewItem[]): string {
+	return JSON.stringify([productId, ...items.map((item) => [item.key, neededAmounts(item)])]);
+}
+
+// `userCounts` has the counts that the user changed, under `ProductPacks.id`. The result has each selected item with a product.
+export function packsByItem(selected: ReviewItem[], userCounts: ReadonlyMap<string, number>): Map<string, ProductPacks> {
+	const byProduct = new Map<string, { packSize: string | null; sharing: ReviewItem[] }>();
+	for (const item of selected) {
+		if (!item.product) continue;
+		const { id, packSize } = item.product;
+		const before = byProduct.get(id);
+		// The match of one item can miss the pack size that the match of another item has.
+		byProduct.set(id, { packSize: before?.packSize ?? packSize, sharing: [...(before?.sharing ?? []), item] });
+	}
+	const packs = new Map<string, ProductPacks>();
+	for (const [productId, { packSize, sharing }] of byProduct) {
+		const id = packsId(productId, sharing);
+		const count = userCounts.get(id) ?? calculatePackCount(packSize, sharing);
+		const names = sharing.map((item) => item.name);
+		const shared = { id, productId, count: count ?? MIN_PACK_COUNT, needsCheck: count === null, items: names };
+		for (const { key } of sharing) packs.set(key, shared);
+	}
+	return packs;
+}
+
+export function reviewedItems(items: ReviewItem[], packs: ReadonlyMap<string, ProductPacks>): ReviewedItem[] {
 	return items.map((item) => {
-		const product = deselected.has(item.key) ? null : item.product;
-		return { key: item.key, ...neededAmounts(item), productId: product?.id ?? null, packCount: packCountOf(item, packCounts) };
+		const { productId = null, count = MIN_PACK_COUNT } = packs.get(item.key) ?? {};
+		return { key: item.key, ...neededAmounts(item), productId, packCount: count };
 	});
 }

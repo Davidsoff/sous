@@ -45,11 +45,11 @@ The products of Albert Heijn come from the public daily file of [Checkjebon](htt
 | `key`                              | `ReviewItem.key`                                                                                                           |
 | `quantities`, `optionalQuantities` | The amounts of the review as Cooklang text, for example `["200%g"]` (`neededAmounts` in `src/lib/cooklang/supermarket.ts`) |
 | `productId`                        | The id of the product, or `null` for a deselected item                                                                     |
-| `packCount`                        | A whole number from 1 to 99                                                                                                |
+| `packCount`                        | A whole number from 1 to 99. Items with the same product share one pack count, so each of them has the same number         |
 
-If the items or their amounts are not the same as on the current shopping list, the answer is 409. The user then does the review again. If each `productId` is `null`, the answer is 400.
+If the items or their amounts are not the same as on the current shopping list, the answer is 409. The user then does the review again. If each `productId` is `null`, or if items with the same product have different pack counts, the answer is 400.
 
-`BasketFill.links` has the links that the user opens, in their order. Each link has a `url` and a `productCount` of at most 25 at Albert Heijn. Two items with the same product make one entry, with the sum of their pack counts. Sous sends nothing to Albert Heijn itself.
+`BasketFill.links` has the links that the user opens, in their order. Each link has a `url` and a `productCount` of at most 25 at Albert Heijn. Items with the same product make one entry, with the pack count that they share. Sous sends nothing to Albert Heijn itself.
 
 After the user opened the last link, the page asks if the products are in the basket. "Yes" sends `confirm`. Its `items` are the selected items of the fill, each with `key`, `quantities` and `optionalQuantities`. Sous marks at most the amount that is still left to buy. It ignores an item that is no longer left to buy. The browser keeps the open question in its storage (`src/lib/ui/open-fill.ts`), so the question comes back after a reload.
 

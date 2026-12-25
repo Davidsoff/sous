@@ -97,6 +97,7 @@ ahorn
 arla
 aviko
 bananen
+bloem
 boursin
 controle
 croky
@@ -105,12 +106,15 @@ euroma
 halfvolle
 kopsoep
 kruimige
+meer
 melk
 naam
 padano
 producten
 regels
 rijst
+stuk
+stuks
 tafelzout
 voor
 vriesdroog

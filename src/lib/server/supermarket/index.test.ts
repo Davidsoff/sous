@@ -545,7 +545,7 @@ describe('never here', () => {
 });
 
 describe('fill basket', () => {
-	it('makes links of at most 25 products, with one entry for the rows of the same product', async () => {
+	it('makes links of at most 25 products, with one entry for the items of the same product', async () => {
 		const linksFor = async (count: number) => {
 			const store = await withItems(count);
 			const items = reviewed(await basketReview(store, NO_FILE, 'albert-heijn'), (key) => [key.replace('item ', ''), 2]);
@@ -560,14 +560,19 @@ describe('fill basket', () => {
 
 		const store = await withItems(4);
 		const chosen = new Map<string, [string | null, number]>([
-			['item 1', ['58169', 2]],
+			['item 1', ['58169', 5]],
 			['item 2', ['7&x', 1]],
 			['item 3', [null, 4]],
-			['item 4', ['58169', 3]]
+			['item 4', ['58169', 5]]
 		]);
 		const items = reviewed(await basketReview(store, NO_FILE, 'albert-heijn'), (key) => chosen.get(key) ?? [null, 1]);
 		expect(await fillBasket(store, 'albert-heijn', items)).toEqual({
 			links: [{ url: 'https://www.ah.nl/mijnlijst/add-multiple?p=58169:5&p=7%26x:1', productCount: 2 }]
+		});
+		const different = items.map((item) => (item.key === 'item 4' ? { ...item, packCount: 3 } : item));
+		expect(await failure(fillBasket(store, 'albert-heijn', different))).toMatchObject({
+			status: 400,
+			message: 'Items with the same product must have the same "packCount"'
 		});
 	});
 

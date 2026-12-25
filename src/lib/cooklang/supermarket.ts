@@ -81,6 +81,7 @@ export interface NeededItem extends NeededAmounts {
 // An item of the review as the user saw it. The product id is null when the user deselected the item.
 export interface ReviewedItem extends NeededItem {
 	productId: string | null;
+	// Items with the same product share one count.
 	packCount: number;
 }
 
