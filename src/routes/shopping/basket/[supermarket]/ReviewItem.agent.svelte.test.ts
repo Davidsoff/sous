@@ -18,14 +18,17 @@ test('an agent selects a new item without notes, chooses a product and sets the 
 		item: reviewItem('Salt'),
 		selected: false,
 		packs: undefined as ProductPacks | undefined,
+		supermarket: 'Albert Heijn',
 		onToggle: vi.fn(),
 		onPackCount: vi.fn(),
-		onChoose: vi.fn()
+		onChoose: vi.fn(),
+		onNeverHere: vi.fn()
 	});
 	render(ReviewItem, props);
 	expect(labels()).toEqual([
 		['checkbox', 'Salt'],
-		['button', 'Choose product for Salt']
+		['button', 'Choose product for Salt'],
+		['menu', 'Actions for Salt']
 	]);
 	const result = await agent.act({
 		steps: [
@@ -47,7 +50,8 @@ test('an agent selects a new item without notes, chooses a product and sets the 
 	expect(labels()).toEqual([
 		['checkbox', 'Salt'],
 		['number-input', 'Packs for Salt'],
-		['button', 'Change product for Salt']
+		['button', 'Change product for Salt'],
+		['menu', 'Actions for Salt']
 	]);
 	const packs = await agent.act({ steps: [{ ref: 'Packs for Salt', action: 'setValue', args: [3] }] });
 	expect(packs.ok, packs.error?.message).toBe(true);

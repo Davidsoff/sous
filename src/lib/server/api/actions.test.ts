@@ -313,13 +313,15 @@ describe('supermarket actions', () => {
 		expect(await act({ action: 'match', key: 'rice', address })).toMatchObject({
 			items: [{ key: 'rice', product: { id: '1', name: 'Rijst' } }]
 		});
+		expect(await act({ action: 'set-never-here', key: 'rice', neverHere: true })).toMatchObject({ items: [{ neverHere: true }] });
 
 		const item = { key: 'rice', quantities: ['1%kg'], optionalQuantities: [], productId: '1', packCount: 99 };
 		expect(await act({ action: 'fill', items: [item] })).toEqual({
 			links: [{ url: 'https://www.ah.nl/mijnlijst/add-multiple?p=1:99', productCount: 1 }]
 		});
 		for (const [body, message] of [
-			[{ action: 'order' }, '"action" must be one of: match, fill'],
+			[{ action: 'order' }, '"action" must be one of: match, set-never-here, fill'],
+			[{ action: 'set-never-here', key: 'rice', neverHere: 1 }, '"neverHere" must be true or false'],
 			[{ action: 'match', key: 'rice', address: tooLong(2000) }, '"address" is longer than 2000 characters'],
 			[{ action: 'fill' }, '"items" must list 1 to 2000 items'],
 			[{ action: 'fill', items: [] }, '"items" must list 1 to 2000 items'],

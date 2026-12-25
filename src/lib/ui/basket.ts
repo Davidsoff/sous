@@ -36,14 +36,10 @@ function packsId(productId: string, items: ReviewItem[]): string {
 }
 
 // `userCounts` has the counts that the user changed, under `ProductPacks.id`. The result has each selected item with a product.
-export function packsByItem(
-	items: ReviewItem[],
-	deselected: ReadonlySet<string>,
-	userCounts: ReadonlyMap<string, number>
-): Map<string, ProductPacks> {
+export function packsByItem(selected: ReviewItem[], userCounts: ReadonlyMap<string, number>): Map<string, ProductPacks> {
 	const byProduct = new Map<string, { packSize: string | null; sharing: ReviewItem[] }>();
-	for (const item of items) {
-		if (!item.product || deselected.has(item.key)) continue;
+	for (const item of selected) {
+		if (!item.product) continue;
 		const { id, packSize } = item.product;
 		const before = byProduct.get(id);
 		// The match of one item can miss the pack size that the match of another item has.

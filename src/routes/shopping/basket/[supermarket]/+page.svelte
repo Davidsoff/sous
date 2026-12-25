@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Button } from '@ui-sdk/svelte/button';
 	import { tick } from 'svelte';
-	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+	import { SvelteMap } from 'svelte/reactivity';
 	import AgentText from '#lib/components/AgentText.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -10,6 +10,7 @@
 	import { showFailure } from '#lib/ui/background.ts';
 	import { packsByItem, reviewedItems, reviewProblem } from '#lib/ui/basket.ts';
 	import { refresh, refreshSync } from '#lib/ui/kit.ts';
+	import { mutate } from '#lib/ui/mutate.ts';
 	import { createOnline } from '#lib/ui/online.svelte.ts';
 	import type { PageProps } from './$types';
 	import BasketLinks from './BasketLinks.svelte';
@@ -22,21 +23,23 @@
 	const serverReview = $derived(data.review);
 	let review = $derived(serverReview);
 	const { items, supermarket } = $derived(review);
-	const deselected = new SvelteSet<string>();
+	// The items that the user selected or deselected. Each other item starts selected, unless it is marked as never here.
+	const choices = new SvelteMap<string, boolean>();
+	const isSelected = (item: Item) => choices.get(item.key) ?? !item.neverHere;
 	const packCounts = new SvelteMap<string, number>();
-	const packs = $derived(packsByItem(items, deselected, packCounts));
 	let fill = $state.raw<BasketFill | null>(null);
 	let choosing = $state.raw<Item | null>(null);
 	let isChooseOpen = $state(false);
 	const online = createOnline();
 	const id = $props.id();
 
-	const selected = $derived(items.filter((item) => !deselected.has(item.key)));
+	const selected = $derived(items.filter((item) => isSelected(item)));
+	const packs = $derived(packsByItem(selected, packCounts));
 	const description = $derived(items.length > 0 ? `${String(selected.length)} of ${String(items.length)} items selected` : undefined);
 	const problem = $derived(reviewProblem(online.current, selected));
 
-	function toggle(key: string) {
-		if (!deselected.delete(key)) deselected.add(key);
+	function toggle(item: Item) {
+		choices.set(item.key, !isSelected(item));
 	}
 
 	function send<T>(json: object): Promise<T> {
@@ -52,6 +55,22 @@
 	async function chooseProduct(key: string, address: string) {
 		review = await send<BasketReview>({ action: 'match', key, address });
 		await refreshSync();
+	}
+
+	async function setNeverHere({ key, name, neverHere }: Item) {
+		await mutate(() => send<BasketReview>({ action: 'set-never-here', key, neverHere: !neverHere }), {
+			failure: `Couldn’t change ${name}`,
+			after: async (next) => {
+				review = next;
+				choices.delete(key);
+				await tick();
+				// A row that moves loses the focus.
+				if (document.activeElement === document.body) {
+					document.querySelector<HTMLElement>(`[data-actions-key="${CSS.escape(key)}"]`)?.focus();
+				}
+				await refreshSync();
+			}
+		});
 	}
 
 	async function fillBasket() {
@@ -94,10 +113,11 @@
 		{#each items as item (item.key)}
 			<ReviewItem
 				{item}
-				selected={!deselected.has(item.key)}
+				selected={isSelected(item)}
 				packs={packs.get(item.key)}
+				supermarket={supermarket.name}
 				onToggle={() => {
-					toggle(item.key);
+					toggle(item);
 				}}
 				onPackCount={(packsId: string, count: number) => {
 					packCounts.set(packsId, count);
@@ -105,6 +125,7 @@
 				onChoose={() => {
 					startChoose(item);
 				}}
+				onNeverHere={() => setNeverHere(item)}
 			/>
 		{/each}
 	</ul>

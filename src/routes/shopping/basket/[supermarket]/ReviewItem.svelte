@@ -2,6 +2,8 @@
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Checkbox, CheckboxIndicator } from '@ui-sdk/svelte/checkbox';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
+	import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/svelte/menu';
+	import Icon from '#lib/components/Icon.svelte';
 	import type { ReviewItem } from '#lib/cooklang/supermarket.ts';
 	import type { ProductPacks } from '#lib/ui/basket.ts';
 	import { itemNotes } from '#lib/ui/shopping.ts';
@@ -12,14 +14,17 @@
 		selected: boolean;
 		// Undefined for an item without a product and for a deselected item.
 		packs: ProductPacks | undefined;
+		supermarket: string;
 		onToggle: () => void;
 		onPackCount: (packsId: string, count: number) => void;
 		onChoose: () => void;
+		onNeverHere: () => void;
 	}
 
-	let { item, selected, packs, onToggle, onPackCount, onChoose }: Props = $props();
+	let { item, selected, packs, supermarket, onToggle, onPackCount, onChoose, onNeverHere }: Props = $props();
 
-	const notes = $derived(itemNotes(item));
+	const mark = $derived(`Never at ${supermarket}`);
+	const notes = $derived([...(item.neverHere ? [mark] : []), ...itemNotes(item)]);
 </script>
 
 <li class="item">
@@ -34,28 +39,42 @@
 			{/if}
 		</div>
 	</Field>
-	<div class="product">
-		{#if item.product}
-			<p class="product-name">
-				{item.product.name}
-				{#if item.product.packSize}
-					<span class="pack-size">{item.product.packSize}</span>
-				{/if}
-			</p>
-		{/if}
-		{#if packs}
-			<PackCountInput item={item.name} {packs} onChange={onPackCount} />
-		{/if}
-		<!-- One button for both texts, so that it keeps the focus after the user chose a product. -->
-		<Button data-size="sm" data-choose-key={item.key} onclick={onChoose}>
-			{item.product ? 'Change' : 'Choose'} product <span class="visually-hidden">for {item.name}</span>
-		</Button>
+	<!-- A marked item needs no product until the user selects it. -->
+	{#if selected || !item.neverHere}
+		<div class="product">
+			{#if item.product}
+				<p class="product-name">
+					{item.product.name}
+					{#if item.product.packSize}
+						<span class="pack-size">{item.product.packSize}</span>
+					{/if}
+				</p>
+			{/if}
+			{#if packs}
+				<PackCountInput item={item.name} {packs} onChange={onPackCount} />
+			{/if}
+			<!-- One button for both texts, so that it keeps the focus after the user chose a product. -->
+			<Button data-size="sm" data-choose-key={item.key} onclick={onChoose}>
+				{item.product ? 'Change' : 'Choose'} product <span class="visually-hidden">for {item.name}</span>
+			</Button>
+		</div>
+	{/if}
+	<div class="actions">
+		<Menu onAction={onNeverHere}>
+			<MenuTrigger aria-label={`Actions for ${item.name}`} data-actions-key={item.key} data-variant="ghost" data-size="sm">
+				<Icon name="more" class="more-icon" />
+			</MenuTrigger>
+			<MenuContent align="end">
+				<MenuItem value="never-here">{item.neverHere ? `Remove “${mark}”` : mark}</MenuItem>
+			</MenuContent>
+		</Menu>
 	</div>
 </li>
 
 <style>
 	.item {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
 		gap: 0.5rem 1.5rem;
 		padding: 0.75rem 0;
 		border-bottom: 1px solid var(--ui-border);
@@ -100,7 +119,18 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.5rem 0.75rem;
+		grid-column: 1 / -1;
 		padding-left: 1.75rem;
+	}
+
+	.actions {
+		grid-row: 1;
+		grid-column: -2 / -1;
+	}
+
+	.actions :global(.more-icon) {
+		width: 1.25rem;
+		height: 1.25rem;
 	}
 
 	.product-name {
@@ -116,10 +146,11 @@
 
 	@media (width > 40rem) {
 		.item {
-			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
 		}
 
 		.product {
+			grid-column: 2;
 			padding-left: 0;
 		}
 	}

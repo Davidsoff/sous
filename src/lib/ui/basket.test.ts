@@ -22,7 +22,6 @@ it('gives the reason why a review cannot fill the basket yet', () => {
 	expect(reviewProblem(true, [milk])).toBeNull();
 });
 
-const none = new Set<string>();
 const amounts = (...texts: string[]) => texts.map((text) => parseQuantity(text)).filter((each): each is Quantity => each !== null);
 const flour = (name: string, packSize: string | null, ...texts: string[]) =>
 	reviewItem(name, { quantities: amounts(...texts), product: { id: 'bloem', name: 'AH bloem', packSize } });
@@ -57,7 +56,7 @@ it.each<[needed: string[], packSize: string | null, packCount: number | 'check']
 	[['700%g'], '500 g extra', 'check'],
 	[['3'], 'per stuk of meer', 'check']
 ])('calculates the pack count for %j with a pack of %s', (needed, packSize, packCount) => {
-	expect(packsByItem([flour('Flour', packSize, ...needed)], none, new Map()).get('flour')).toMatchObject(
+	expect(packsByItem([flour('Flour', packSize, ...needed)], new Map()).get('flour')).toMatchObject(
 		packCount === 'check' ? { count: 1, needsCheck: true } : { count: packCount, needsCheck: false }
 	);
 });
@@ -70,7 +69,7 @@ it('gives the selected items with the same product one pack count, also when the
 		milk,
 		salt
 	];
-	const both = packsByItem(items, none, new Map());
+	const both = packsByItem(items, new Map());
 	expect(both.get('flour')).toMatchObject({ count: 1, needsCheck: false, items: ['Flour', 'Patent flour'] });
 	expect(both.get('patent flour')).toEqual(both.get('flour'));
 	expect(both.get('milk')).toMatchObject({ productId: '1', count: 1, needsCheck: true, items: ['Milk'] });
@@ -81,22 +80,22 @@ it('gives the selected items with the same product one pack count, also when the
 		[both.get('flour')?.id ?? '', 4],
 		[both.get('milk')?.id ?? '', 2]
 	]);
-	expect(packsByItem(items, none, changed).get('patent flour')).toMatchObject({ count: 4 });
-	expect(packsByItem(items, none, changed).get('milk')).toMatchObject({ count: 2, needsCheck: false });
-	const one = packsByItem(items, new Set(['flour']), changed);
+	expect(packsByItem(items, changed).get('patent flour')).toMatchObject({ count: 4 });
+	expect(packsByItem(items, changed).get('milk')).toMatchObject({ count: 2, needsCheck: false });
+	const one = packsByItem(items.slice(1), changed);
 	expect(one.get('patent flour')).toMatchObject({ count: 1, items: ['Patent flour'] });
 	expect(one.has('flour')).toBe(false);
-	expect(packsByItem([...items, flour('Rye flour', '500 g')], none, changed).get('flour')).toMatchObject({ count: 1, needsCheck: true });
+	expect(packsByItem([...items, flour('Rye flour', '500 g')], changed).get('flour')).toMatchObject({ count: 1, needsCheck: true });
 	const more = [flour('Flour', '500 g', '900%g'), ...items.slice(1)];
-	expect(packsByItem(more, none, changed).get('flour')).toMatchObject({ count: 3 });
+	expect(packsByItem(more, changed).get('flour')).toMatchObject({ count: 3 });
 });
 
 it('sends each item as the user saw it, and a deselected item without its product', () => {
 	const butter = reviewItem('Butter', { optionalQuantities: milk.quantities, product });
 	const items = [salt, milk, butter];
-	const deselected = new Set(['butter']);
-	const milkPacks = packsByItem(items, deselected, new Map()).get('milk');
-	const packs = packsByItem(items, deselected, new Map([[milkPacks?.id ?? '', 3]]));
+	const selected = [salt, milk];
+	const milkPacks = packsByItem(selected, new Map()).get('milk');
+	const packs = packsByItem(selected, new Map([[milkPacks?.id ?? '', 3]]));
 	expect(reviewedItems(items, packs)).toEqual([
 		{ key: 'salt', quantities: [], optionalQuantities: [], productId: null, packCount: 1 },
 		{ key: 'milk', quantities: ['2%l'], optionalQuantities: [], productId: '1', packCount: 3 },
