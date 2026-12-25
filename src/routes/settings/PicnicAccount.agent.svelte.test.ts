@@ -84,6 +84,8 @@ test('an agent needs a person to disconnect Picnic', async () => {
 	const { bodies } = setup({ status: CONNECTED });
 	expect(snapshot().map((entry) => entry.label)).toEqual(['Picnic is connected for the whole household.', 'Disconnect']);
 	expect(await didAct({ ref: 'Disconnect', action: 'press' })).toBe(true);
+	expect(await didAct({ ref: 'Disconnect Picnic?', action: 'press', args: ['Cancel'] })).toBe(true);
+	expect(await didAct({ ref: 'Disconnect', action: 'press' })).toBe(true);
 	const confirm = { ref: 'Disconnect Picnic?', action: 'press', args: ['Disconnect the account'] };
 	isApproved = false;
 	expect(await didAct(confirm)).toBe(false);
