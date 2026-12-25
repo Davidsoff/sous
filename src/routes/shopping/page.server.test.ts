@@ -12,7 +12,6 @@ it('loads the list, the aisles and the servings of listed recipes', async () => 
 		'config/aisle.conf': '[produce]\ncarrots\n\n[dairy]\nmilk\n'
 	});
 	const data = (await call(load, { locals: { app: { store } } })) as PageData;
-	expect(data.today).toMatch(/^\d{4}-\d{2}-\d{2}$/v);
 	expect(data.aisles).toEqual(['produce', 'dairy']);
 	expect(data.servings).toEqual(
 		new Map([

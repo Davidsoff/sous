@@ -5,18 +5,23 @@
 	import Logo from './Logo.svelte';
 	import OfflineBanner from './OfflineBanner.svelte';
 	import SyncIndicator from './SyncIndicator.svelte';
+	import WeekRail from './WeekRail.svelte';
 	import { hidesChrome, initials, NAV_ITEMS, navCurrent, type SyncState } from '../ui/shell';
+	import { railPlace, type PlannedWeek } from '../ui/week-rail';
 
 	interface Props {
 		pathname: string;
 		user: { name: string; email: string };
 		sync: SyncState;
+		currentWeeks: { weeks: PlannedWeek[]; error: string | null };
+		today: string;
 		children: Snippet;
 	}
 
-	let { pathname, user, sync, children }: Props = $props();
+	let { pathname, user, sync, currentWeeks, today, children }: Props = $props();
 
 	const isBare = $derived(hidesChrome(pathname));
+	const rail = $derived(railPlace(pathname));
 </script>
 
 {#if !isBare}
@@ -60,10 +65,14 @@
 	</header>
 {/if}
 
-<main id="main" class="main" tabindex="-1" data-bare={isBare || undefined}>
-	<OfflineBanner />
-	{@render children()}
-</main>
+<div class="body">
+	{#if rail}<WeekRail {currentWeeks} {today} place={rail} />{/if}
+
+	<main id="main" class="main" tabindex="-1" data-bare={isBare || undefined}>
+		<OfflineBanner />
+		{@render children()}
+	</main>
+</div>
 
 <style>
 	.skip-link {
@@ -170,20 +179,35 @@
 		font-weight: 700;
 	}
 
-	.main {
-		width: 100%;
+	.body {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 1.25rem 2rem;
 		max-width: var(--sous-page-width);
 		margin-inline: auto;
 		padding: 1.5rem max(var(--sous-gutter), env(safe-area-inset-right)) calc(2rem + var(--sous-tabbar-height))
 			max(var(--sous-gutter), env(safe-area-inset-left));
 	}
 
-	.main[data-bare] {
+	.body:has(.main[data-bare]) {
+		max-width: 72rem;
 		padding-top: 1rem;
+	}
+
+	/* The page next to the week rail is never narrower than a page without it at 769px. */
+	@media (width > 68rem) {
+		.body:has(> :global(.week-rail)) {
+			grid-template-columns: clamp(17rem, 21vw, 19rem) minmax(0, 1fr);
+		}
 	}
 
 	:global(:root:has(#main[data-bare])) {
 		--sous-tabbar-height: 0px;
+	}
+
+	.main {
+		/* "Skip to content" puts the top of the page below the sticky header. */
+		scroll-margin-top: 5.25rem;
 	}
 
 	.main:focus {
