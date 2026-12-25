@@ -112,6 +112,7 @@ describe('connect Picnic', () => {
 
 describe('disconnect Picnic', () => {
 	it('deletes the session key, signs out and keeps the device id', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const { store, picnic, start, signIn, opened, requests } = await setup();
 		await signIn();
 		await disconnectPicnic(picnic);
@@ -128,6 +129,7 @@ describe('disconnect Picnic', () => {
 		await disconnectPicnic(restarted);
 		expect(picnicStatus(restarted)).toEqual(DISCONNECTED);
 		expect(requests).toHaveLength(sent);
+		expect(warn).not.toHaveBeenCalled();
 	});
 
 	it('is disconnected also if the sign-out at Picnic fails, and logs why', async () => {
