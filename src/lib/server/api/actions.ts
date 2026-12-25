@@ -18,7 +18,7 @@ import {
 	setQuantity,
 	uncheck
 } from '../shopping';
-import { acceptProduct, fillBasket, matchProduct, searchProducts, setSupermarket, type ProductSources } from '../supermarket';
+import { acceptProduct, fillBasket, matchProduct, searchProducts, setNeverHere, setSupermarket, type ProductSources } from '../supermarket';
 import { MAX_SERVINGS } from '../../cooklang/dinner';
 import { PANTRY_SUBTRACTION_MODES } from '../../cooklang/household';
 import { mealLabelProblem } from '../../cooklang/menu';
@@ -233,7 +233,7 @@ export async function settingsAction(store: RecipeStore, author: Author, body: B
 	}
 }
 
-const SUPERMARKET_ACTIONS = ['match', 'accept', 'search', 'fill'] as const;
+const SUPERMARKET_ACTIONS = ['match', 'accept', 'search', 'set-never-here', 'fill'] as const;
 
 function reviewedItem(value: unknown): ReviewedItem {
 	const item = asObject(value, 'Each item');
@@ -264,6 +264,9 @@ export async function supermarketAction(
 		}
 		case 'search': {
 			return searchProducts(store, sources, supermarket, itemKey(body), text(body, 'words', { max: 200 }));
+		}
+		case 'set-never-here': {
+			return setNeverHere(store, sources, author, supermarket, itemKey(body), hasFlag(body, 'neverHere'));
 		}
 		case 'fill': {
 			const { items } = body;

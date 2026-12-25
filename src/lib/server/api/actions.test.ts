@@ -317,6 +317,7 @@ describe('supermarket actions', () => {
 		expect(await act({ action: 'match', key: 'rice', address })).toMatchObject({
 			items: [{ key: 'rice', product: { id: '1', name: 'Rijst' } }]
 		});
+		expect(await act({ action: 'set-never-here', key: 'rice', neverHere: true })).toMatchObject({ items: [{ neverHere: true }] });
 
 		expect(await act({ action: 'search', key: 'rice', words: 'rijst' })).toMatchObject({ products: [{ id: '7' }] });
 		expect(await act({ action: 'accept', key: 'rice', productId: '7' })).toMatchObject({ items: [{ product: { name: 'AH Rijst' } }] });
@@ -326,9 +327,10 @@ describe('supermarket actions', () => {
 			links: [{ url: 'https://www.ah.nl/mijnlijst/add-multiple?p=1:99', productCount: 1 }]
 		});
 		for (const [body, message] of [
-			[{ action: 'order' }, '"action" must be one of: match, accept, search, fill'],
+			[{ action: 'order' }, '"action" must be one of: match, accept, search, set-never-here, fill'],
 			[{ action: 'accept', key: 'rice', productId: tooLong(100) }, '"productId" is longer than 100 characters'],
 			[{ action: 'search', key: 'rice', words: tooLong(200) }, '"words" is longer than 200 characters'],
+			[{ action: 'set-never-here', key: 'rice', neverHere: 1 }, '"neverHere" must be true or false'],
 			[{ action: 'match', key: 'rice', address: tooLong(2000) }, '"address" is longer than 2000 characters'],
 			[{ action: 'fill' }, '"items" must list 1 to 2000 items'],
 			[{ action: 'fill', items: [] }, '"items" must list 1 to 2000 items'],

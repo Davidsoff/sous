@@ -32,8 +32,10 @@ export interface ReviewItem extends Pick<
 	ShoppingItem,
 	'key' | 'name' | 'quantities' | 'optionalQuantities' | 'optionalOnly' | 'sources' | 'loose' | 'pantry'
 > {
-	// The product match, or null for a new item.
+	// The product match, or null for an item without one.
 	product: Product | null;
+	// The household never buys this ingredient at this supermarket, so the item starts deselected.
+	neverHere: boolean;
 	// For a new item: the best product first, then the next best ones.
 	proposals: Product[];
 	// The name of the matched product that the supermarket no longer has. The item is then new again.

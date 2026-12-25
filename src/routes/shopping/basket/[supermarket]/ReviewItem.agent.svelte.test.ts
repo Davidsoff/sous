@@ -18,15 +18,18 @@ test('an agent selects a new item without notes, chooses a product and sets the 
 		item: reviewItem('Salt'),
 		selected: false,
 		packCount: 1,
+		supermarket: 'Albert Heijn',
 		onToggle: vi.fn(),
 		onPackCount: vi.fn(),
 		onChoose: vi.fn(),
-		onAccept: vi.fn<(product: Product) => Promise<void>>(async () => {})
+		onAccept: vi.fn<(product: Product) => Promise<void>>(async () => {}),
+		onNeverHere: vi.fn()
 	});
 	render(ReviewItem, props);
 	expect(labels()).toEqual([
 		['checkbox', 'Salt'],
-		['button', 'Choose product for Salt']
+		['button', 'Choose product for Salt'],
+		['menu', 'Actions for Salt']
 	]);
 	const result = await agent.act({
 		steps: [
@@ -44,7 +47,8 @@ test('an agent selects a new item without notes, chooses a product and sets the 
 	expect(labels()).toEqual([
 		['checkbox', 'Salt'],
 		['number-input', 'Packs for Salt'],
-		['button', 'Change product for Salt']
+		['button', 'Change product for Salt'],
+		['menu', 'Actions for Salt']
 	]);
 	const packs = await agent.act({ steps: [{ ref: 'Packs for Salt', action: 'setValue', args: [3] }] });
 	expect(packs.ok, packs.error?.message).toBe(true);
@@ -61,19 +65,22 @@ test('an agent accepts a proposal, and reads that the old product is gone', asyn
 		item: reviewItem('Salt', { proposals, goneProduct: 'AH tafelzout' }),
 		selected: true,
 		packCount: 1,
+		supermarket: 'Albert Heijn',
 		onToggle: vi.fn(),
 		onPackCount: vi.fn(),
 		onChoose: vi.fn(),
-		onAccept
+		onAccept,
+		onNeverHere: vi.fn()
 	});
 	expect(labels()).toEqual([
 		['checkbox', 'Salt'],
 		['button', 'Use AH zout 500 g · €0.39 for Salt'],
 		['button', 'Use AH zeezout 1 kg for Salt'],
-		['button', 'Choose product for Salt']
+		['button', 'Choose product for Salt'],
+		['menu', 'Actions for Salt']
 	]);
 	expect(screen.getByRole('group', { name: 'Proposed products for Salt' })).toBeTruthy();
-	expect(screen.getByText('The supermarket no longer lists AH tafelzout. Choose a different product.')).toBeTruthy();
+	expect(screen.getByText('Albert Heijn no longer lists AH tafelzout. Choose a different product.')).toBeTruthy();
 	const result = await agent.act({ steps: [{ ref: 'Use AH zeezout 1 kg for Salt', action: 'press' }] });
 	expect(result.ok, result.error?.message).toBe(true);
 	expect(onAccept.mock.calls).toEqual([[proposals[1]]]);

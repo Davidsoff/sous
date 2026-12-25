@@ -62,8 +62,10 @@ test('an agent takes an item out of the fill and puts it back, and reads why it 
 	expect(visible().map((entry) => [entry.component, entry.label])).toEqual([
 		['checkbox', 'Potatoes'],
 		['button', 'Choose product for Potatoes'],
+		['menu', 'Actions for Potatoes'],
 		['checkbox', 'Parmesan'],
 		['button', 'Choose product for Parmesan'],
+		['menu', 'Actions for Parmesan'],
 		['button', 'Fill basket'],
 		['text', 'Choose a product for 2 items, or deselect them.']
 	]);
@@ -209,6 +211,48 @@ test('the review says why Sous cannot propose products', () => {
 	const notice = screen.getByRole('status', { name: 'Sous cannot propose products now' });
 	expect(notice.textContent).toContain('Sous could not get the products');
 	expect(notice.textContent).toContain('You can paste the address of each product instead.');
+});
+
+test('an agent marks an item as never bought here, selects it for one fill, and removes the mark', async () => {
+	const url = '/api/supermarkets/albert-heijn';
+	const marked = { ...parmesan, neverHere: true };
+	const matched = { ...potatoes, product };
+	const calls = answerWith(
+		Response.json({ message: 'Broken' }, { status: 500 }),
+		Response.json({ supermarket, items: [matched, marked], proposalProblem: null }),
+		Response.json({ supermarket, items: [parmesan, matched], proposalProblem: null })
+	);
+	show([parmesan, matched]);
+	const setMark = (item: string) => act('Actions for Parmesan', 'press', item);
+	await setMark('Never at Albert Heijn');
+	expect(await screen.findByText('Couldn’t change Parmesan')).toBeTruthy();
+	expect(screen.getByText('2 of 2 items selected')).toBeTruthy();
+
+	await setMark('Never at Albert Heijn');
+	expect(await screen.findByText('1 of 2 items selected')).toBeTruthy();
+	expect(visible().map((entry) => entry.label)).not.toContain('Choose product for Parmesan');
+	expect(visible().find((entry) => entry.label === 'Parmesan')?.row).toContain('Never at Albert Heijn · Optional');
+	// The row moved, so the page puts the focus back.
+	await waitFor(() => {
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Actions for Parmesan' }));
+	});
+	expect(fillButton().getAttribute('aria-disabled')).toBeNull();
+
+	await act('Parmesan', 'setChecked', true);
+	expect(await screen.findByText('2 of 2 items selected')).toBeTruthy();
+	expect(reason()).toBe('Choose a product for 1 item, or deselect it.');
+	expect(visible().map((entry) => entry.label)).toContain('Choose product for Parmesan');
+	await act('Parmesan', 'setChecked', false);
+
+	await setMark('Remove “Never at Albert Heijn”');
+	expect(await screen.findByText('2 of 2 items selected')).toBeTruthy();
+	expect(screen.queryByText(/Never at Albert Heijn/v)).toBeNull();
+	expect(kit.refreshSync).toHaveBeenCalledTimes(2);
+	expect(calls()).toEqual([
+		[url, { action: 'set-never-here', key: 'parmesan', neverHere: true }],
+		[url, { action: 'set-never-here', key: 'parmesan', neverHere: true }],
+		[url, { action: 'set-never-here', key: 'parmesan', neverHere: false }]
+	]);
 });
 
 test('the review loads the list again after a change, but not after a different failure', async () => {

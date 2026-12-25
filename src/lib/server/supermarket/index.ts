@@ -19,7 +19,7 @@ import { StoreError, type RecipeStore } from '../store';
 import type { ProductCatalog, ProductSources, WebLinks } from './adapter';
 import { ADAPTERS } from './adapters';
 import { productsToFill, requireSameList } from './fill';
-import { productFinder, saveMatch } from './matches';
+import { matchFinder, saveMatch, saveNeverHere } from './matches';
 import { productChoice, searchResults } from './proposals';
 import { itemsToBuy, reviewItems } from './review';
 
@@ -72,7 +72,7 @@ async function requireItemToBuy(store: RecipeStore, key: string): Promise<Shoppi
 
 export async function basketReview(store: RecipeStore, sources: ProductSources, supermarket: string): Promise<BasketReview> {
 	const id = await requireOn(store, supermarket);
-	const matchOf = await productFinder(store, id);
+	const matchOf = await matchFinder(store, id);
 	const { catalog, problem } = await ADAPTERS[id].openCatalog(sources);
 	const isOrganicFirst = await isOrganicPreferred(store);
 	const items = await reviewItems(await shoppingView(store), (item) => productChoice(catalog, item, matchOf(item.name), isOrganicFirst));
@@ -150,6 +150,22 @@ export async function searchProducts(
 	const item = await requireItemToBuy(store, key);
 	const catalog = await requireCatalog(id, sources);
 	return { products: await searchResults(catalog, item, words, await isOrganicPreferred(store)) };
+}
+
+// Marks the ingredient of a shopping item as never bought at this supermarket, or removes the mark. Gives the new review.
+export async function setNeverHere(
+	store: RecipeStore,
+	sources: ProductSources,
+	author: Author,
+	supermarket: string,
+	key: string,
+	isNeverHere: boolean
+): Promise<BasketReview> {
+	const id = await requireOn(store, supermarket);
+	const { name } = await requireItemToBuy(store, key);
+	const message = isNeverHere ? `Never buy ${name} at ${ADAPTERS[id].name}` : `Buy ${name} at ${ADAPTERS[id].name} again`;
+	await saveNeverHere(store, author, id, name, isNeverHere, message);
+	return basketReview(store, sources, id);
 }
 
 // `reviewed` has each item of the review, also the deselected ones. Sous sends nothing itself: the user opens the links.
