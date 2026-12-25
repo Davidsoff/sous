@@ -5,6 +5,7 @@ import { reviewItem } from '../../test/fixtures/shopping-item';
 import { clockTime } from './history';
 import {
 	basketUrl,
+	damagedFillNotice,
 	directFillProblems,
 	fillProblem,
 	proposalProblems,
@@ -155,4 +156,13 @@ it('sends each item as the user saw it, and a deselected item without its produc
 		{ key: 'milk', quantities: ['2%l'], optionalQuantities: [], productId: '1', packCount: 3 },
 		{ key: 'butter', quantities: [], optionalQuantities: ['2%l'], productId: null, packCount: 1 }
 	]);
+});
+
+it('asks the user to check the basket if the stored fill is damaged', () => {
+	expect(damagedFillNotice('Picnic')).toEqual({
+		title: 'Sous lost the last fill at Picnic',
+		messages: [
+			'This browser has a fill that Sous cannot read. The products can be in your basket. Check the basket at Picnic before you fill it again.'
+		]
+	});
 });
