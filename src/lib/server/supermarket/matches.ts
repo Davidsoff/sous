@@ -5,9 +5,10 @@ import {
 	isNeverHere,
 	parseProductMatches,
 	removeNeverHere,
-	serializeProductMatch
+	serializeProductMatch,
+	type ProductMatch
 } from '../../cooklang/product-matches';
-import type { Product, ReviewItem, SupermarketId } from '../../cooklang/supermarket';
+import type { SupermarketId } from '../../cooklang/supermarket';
 import { firstLine } from '../errors';
 import type { Author } from '../git';
 import { AISLE_FILE, PRODUCT_MATCHES_FILE } from '../paths';
@@ -22,7 +23,7 @@ function readable<T>(read: () => T): T {
 	}
 }
 
-export type MatchFinder = (commonName: string) => Pick<ReviewItem, 'product' | 'neverHere'>;
+export type MatchFinder = (commonName: string) => { match: ProductMatch | null; neverHere: boolean };
 
 // Finds the product match of an ingredient under its common name first, and then under each synonym. A mark counts under each name.
 export async function matchFinder(store: RecipeStore, supermarket: SupermarketId): Promise<MatchFinder> {
@@ -31,7 +32,7 @@ export async function matchFinder(store: RecipeStore, supermarket: SupermarketId
 	const aisles = parseAisle(aisleText);
 	return (commonName) => {
 		const names = ingredientNames(aisles, commonName);
-		return { product: findProductMatch(matches, names), neverHere: isNeverHere(matches, names) };
+		return { match: findProductMatch(matches, names), neverHere: isNeverHere(matches, names) };
 	};
 }
 
@@ -40,14 +41,14 @@ export async function saveMatch(
 	author: Author,
 	supermarket: SupermarketId,
 	commonName: string,
-	product: Product,
+	match: ProductMatch,
 	message: string
 ): Promise<void> {
 	await store.update(author, async (tx) => {
 		const current = await tx.read(PRODUCT_MATCHES_FILE);
 		await tx.write(
 			PRODUCT_MATCHES_FILE,
-			readable(() => serializeProductMatch(current, supermarket, commonName, product)),
+			readable(() => serializeProductMatch(current, supermarket, commonName, match)),
 			message
 		);
 	});

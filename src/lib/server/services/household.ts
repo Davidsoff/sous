@@ -15,10 +15,21 @@ interface HouseholdSettingsView {
 	error: string | null;
 }
 
+function wrongValueText(problems: string[]): string {
+	return `${HOUSEHOLD_SETTINGS_FILE} has a wrong value: ${problems.join('; ')}.`;
+}
+
+function errorFor(problems: string[]): string | null {
+	return problems.length > 0 ? `${wrongValueText(problems)} Sous uses the default instead.` : null;
+}
+
 // Reads the text of config/sous.toml. The shopping list reads the file in its own transaction.
-export function householdSettingsFrom(text: string): HouseholdSettingsView {
+// With `only`, a wrong value of a different setting is not an error.
+export function householdSettingsFrom(text: string, only?: keyof HouseholdSettings): HouseholdSettingsView {
 	try {
-		return { settings: parseHouseholdSettings(text), error: null };
+		const { settings, problems } = parseHouseholdSettings(text);
+		const relevant = [...problems].filter(([name]) => only === undefined || name === only);
+		return { settings, error: errorFor(relevant.map(([, problem]) => problem)) };
 	} catch (error) {
 		return {
 			settings: { ...DEFAULT_HOUSEHOLD_SETTINGS },
@@ -27,28 +38,36 @@ export function householdSettingsFrom(text: string): HouseholdSettingsView {
 	}
 }
 
-export async function readHouseholdSettings(store: RecipeStore): Promise<HouseholdSettingsView> {
-	return householdSettingsFrom(await store.readData(HOUSEHOLD_SETTINGS_FILE));
+export async function readHouseholdSettings(store: RecipeStore, only?: keyof HouseholdSettings): Promise<HouseholdSettingsView> {
+	return householdSettingsFrom(await store.readData(HOUSEHOLD_SETTINGS_FILE), only);
 }
 
-// `change` gets the text of the file. A change can replace a wrong value of its own key only.
+function requireNoProblems(problems: string[]): void {
+	if (problems.length > 0) throw new StoreError(`${wrongValueText(problems)} Fix the file in git first.`, 409);
+}
+
+// `change` gets the settings of the file. A change can replace a wrong value of its own key only, unless the change needs that value.
 export async function changeHouseholdSettings(
 	store: RecipeStore,
 	author: Author,
-	change: (current: string) => Partial<HouseholdSettings>,
-	message: string
+	change: (current: HouseholdSettings) => Partial<HouseholdSettings>,
+	message: string,
+	needs?: keyof HouseholdSettings
 ): Promise<void> {
 	await store.update(
 		author,
 		async (tx) => {
 			const current = await tx.read(HOUSEHOLD_SETTINGS_FILE);
-			let text: string;
+			let before: ReturnType<typeof parseHouseholdSettings>;
 			try {
-				text = serializeHouseholdSettings(change(current), current);
-				parseHouseholdSettings(text);
+				before = parseHouseholdSettings(current);
 			} catch (error) {
 				throw new StoreError(`${HOUSEHOLD_SETTINGS_FILE} cannot be read: ${firstLine(error)}. Fix the file in git first.`, 409);
 			}
+			const needed = needs === undefined ? undefined : before.problems.get(needs);
+			requireNoProblems(needed === undefined ? [] : [needed]);
+			const text = serializeHouseholdSettings(change(before.settings), current);
+			requireNoProblems(parseHouseholdSettings(text).problems.values().toArray());
 			await tx.write(HOUSEHOLD_SETTINGS_FILE, text, message);
 		},
 		'now'

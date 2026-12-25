@@ -45,7 +45,7 @@ import {
 	type BasketFill,
 	type BasketReview,
 	type DirectFill,
-	type NeededItem,
+	type FilledItem,
 	type ProductSearch,
 	type ReviewedItem
 } from '../../cooklang/supermarket';
@@ -289,7 +289,7 @@ function itemsOf({ items }: Body): Body[] {
 	return items.map((item) => asObject(item, 'Each item'));
 }
 
-function neededItem(item: Body): NeededItem {
+function filledItem(item: Body): FilledItem {
 	return { key: itemKey(item), quantities: textList(item, 'quantities'), optionalQuantities: textList(item, 'optionalQuantities') };
 }
 
@@ -297,7 +297,7 @@ function reviewedItem(item: Body): ReviewedItem {
 	const packCount = integer(item, 'packCount', MIN_PACK_COUNT);
 	if (packCount > MAX_PACK_COUNT) throw new InputError(`"packCount" must be ${String(MAX_PACK_COUNT)} or less`);
 	return {
-		...neededItem(item),
+		...filledItem(item),
 		productId: optionalText(item, 'productId', { max: 100 }),
 		packCount
 	};
@@ -338,7 +338,7 @@ export async function supermarketAction(
 				sources,
 				author,
 				supermarket,
-				itemsOf(body).map((item) => neededItem(item))
+				itemsOf(body).map((item) => filledItem(item))
 			);
 		}
 	}

@@ -1,4 +1,4 @@
-import type { CatalogResult, ProductPacks, ProductSources, SupermarketAdapter } from './adapter';
+import type { CatalogResult, ProductToFill, ProductSources, SupermarketAdapter } from './adapter';
 import { PicnicError } from './picnic-client';
 
 function openCatalog({ picnic }: ProductSources): Promise<CatalogResult> {
@@ -19,7 +19,7 @@ function openCatalog({ picnic }: ProductSources): Promise<CatalogResult> {
 	});
 }
 
-async function add({ picnic }: ProductSources, { productId, packCount }: ProductPacks): Promise<string | null> {
+async function add({ picnic }: ProductSources, { productId, packCount }: ProductToFill): Promise<string | null> {
 	try {
 		await picnic.request((client) => client.addToBasket(productId, packCount));
 		return null;

@@ -1,32 +1,23 @@
 <script lang="ts">
 	import { Button } from '@ui-sdk/svelte/button';
-	import { toast } from '@ui-sdk/svelte/toast';
-	import { onMount, tick, untrack } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import AgentText from '#lib/components/AgentText.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import {
-		MAX_PROPOSALS,
-		type BasketFill,
-		type BasketReview,
-		type DirectFill,
-		type Product,
-		type ProductSearch,
-		type ReviewedItem,
-		type ReviewItem as Item
-	} from '#lib/cooklang/supermarket.ts';
-	import { api, ApiError, errorMessage } from '#lib/ui/api.ts';
-	import { inBackground, showFailure } from '#lib/ui/background.ts';
-	import { countProducts, directFillProblems, packsByItem, proposalProblems, reviewedItems, reviewProblem } from '#lib/ui/basket.ts';
-	import { refresh, refreshSync } from '#lib/ui/kit.ts';
+	import type * as Supermarket from '#lib/cooklang/supermarket.ts';
+	import { api } from '#lib/ui/api.ts';
+	import { packsByItem, proposalProblems, reviewedItems, reviewProblem } from '#lib/ui/basket.ts';
+	import { takeFocus } from '#lib/ui/focus.ts';
+	import { refreshSync } from '#lib/ui/kit.ts';
 	import { mutate, refreshOnStatus } from '#lib/ui/mutate.ts';
 	import { createOnline } from '#lib/ui/online.svelte.ts';
-	import { didKeepFill, forgetFill, openFill, readFill, type OpenFill } from '#lib/ui/open-fill.ts';
 	import type { PageProps } from './$types';
 	import BasketLinks from './BasketLinks.svelte';
+	import { FillFlow } from './fill-flow.svelte.ts';
 	import ProductDialog from './ProductDialog.svelte';
+	import { ProposalSearch } from './proposal-search.svelte.ts';
 	import ReviewItem from './ReviewItem.svelte';
 
 	let { data }: PageProps = $props();
@@ -35,208 +26,123 @@
 	const serverReview = $derived(data.review);
 	let review = $derived(serverReview);
 	const { supermarket } = $derived(review);
-	// The proposals that this page searched, by the key of the item. The review has none if Sous must ask the supermarket for them.
-	const found = new SvelteMap<string, Product[]>();
-	const items = $derived(review.items.map((item) => ({ ...item, proposals: item.proposals ?? found.get(item.key) ?? null })));
-	// The items that the user selected or deselected. Each other item starts selected, unless it is marked as never here.
-	const choices = new SvelteMap<string, boolean>();
-	const isSelected = (item: Item) => choices.get(item.key) ?? !item.neverHere;
-	const packCounts = new SvelteMap<string, number>();
-	let fill = $state.raw<OpenFill | null>(null);
-	let choosing = $state.raw<Item | null>(null);
-	let isChooseOpen = $state(false);
-	const storage = () => localStorage;
 	const online = createOnline();
 	const id = $props.id();
 
-	const selected = $derived(items.filter((item) => isSelected(item)));
-	const packs = $derived(packsByItem(selected, packCounts));
-	const description = $derived(
-		!fill && items.length > 0 ? `${String(selected.length)} of ${String(items.length)} items selected` : undefined
-	);
-	let isFilling = $state(false);
-	// Why the last fill did not put each product in the basket.
-	let fillResult = $state.raw<{ title: string; messages: string[] } | null>(null);
-	const problem = $derived(isFilling ? 'The fill is in progress. It can take a minute.' : reviewProblem(online.current, selected));
+	// The items that the user selected or deselected. Each other item starts selected, unless it is marked as never here.
+	const choices = new SvelteMap<string, boolean>();
+	const isSelected = (item: Supermarket.ReviewItem) => choices.get(item.key) ?? !item.neverHere;
+	const isUndecided = (item: Supermarket.ReviewItem) => item.product === null && (!item.neverHere || isSelected(item));
+	const packCounts = new SvelteMap<string, number>();
 
 	const noProposals = $derived(proposalProblems(review));
-	let searchProblem = $state('');
-	let isSearching = $state(false);
-	const canSearch = $derived(noProposals.length === 0 && !searchProblem && online.current);
-	const shouldSearch = (item: Item) => canSearch && item.product === null && item.proposals === null && isSelected(item);
-	const nextSearch = $derived(isSearching ? undefined : items.find((item) => shouldSearch(item)));
-
-	// One search at a time, after the review shows.
-	$effect(() => {
-		if (!nextSearch) return;
-		const item = nextSearch;
-		untrack(() => {
-			inBackground(searchProposals(item), `Couldn’t search ${supermarket.name}`);
-		});
+	const proposalSearch = new ProposalSearch({
+		items: () => review.items,
+		isOnline: () => online.current,
+		hasReason: () => noProposals.length > 0,
+		isSelected,
+		search,
+		supermarket: () => supermarket.name
 	});
+	const items = $derived(review.items.map((item) => ({ ...item, proposals: proposalSearch.proposalsOf(item) })));
 
-	async function searchProposals({ key, name }: Item) {
-		isSearching = true;
-		try {
-			const products = await search(key, name);
-			found.set(key, products.slice(0, MAX_PROPOSALS));
-		} catch (error) {
-			// The review can now have the reason itself.
-			if (noProposals.length === 0) searchProblem = errorMessage(error);
+	const selected = $derived(items.filter((item) => isSelected(item)));
+	const packs = $derived(packsByItem(selected, packCounts));
+	const flow = new FillFlow({
+		review: () => review,
+		send: (reviewed) => send({ action: 'fill', items: reviewed }),
+		onReview: async () => {
+			await tick();
+			// The button of the links page, or of a list that is now empty, is gone.
+			if (document.activeElement === document.body) mainButton()?.focus();
 		}
-		isSearching = false;
-	}
-
-	function searchAgain() {
-		searchProblem = '';
-		// The button goes away, so the focus goes to the first item without proposals.
-		const item = items.find((each) => shouldSearch(each));
-		if (item) chooseButton(item.key)?.focus();
-	}
-
-	// The phone can close the page while the supermarket is open.
-	onMount(() => {
-		fill = readFill(storage, supermarket.id);
 	});
+	const description = $derived(
+		!flow.fill && items.length > 0 ? `${String(selected.length)} of ${String(items.length)} items selected` : undefined
+	);
+	const problem = $derived(flow.isSending ? 'The fill is in progress. It can take a minute.' : reviewProblem(online.current, selected));
 
-	function toggle(item: Item) {
-		choices.set(item.key, !isSelected(item));
-	}
+	// The item of the product dialog, and its place in the review.
+	let choosing = $state.raw<{ item: Supermarket.ReviewItem; place: number } | null>(null);
+	let isChooseOpen = $state(false);
+	let isNewItemDone = false;
+
+	onMount(() => {
+		flow.restore();
+	});
 
 	function send<T>(json: object): Promise<T> {
 		return api<T>(`/api/supermarkets/${supermarket.id}`, { json });
 	}
 
-	function startChoose(item: Item) {
-		choosing = item;
-		isChooseOpen = true;
-	}
-
-	// No toast on failure: ProductDialog shows the error.
-	async function chooseProduct(key: string, address: string) {
-		await showReview(await send<BasketReview>({ action: 'match', key, address }));
-	}
-
-	function accept(key: string, product: Product) {
-		return send<BasketReview>({ action: 'accept', key, productId: product.id });
-	}
-
 	async function search(key: string, words: string) {
 		// The review then says if Sous must wait or connect again, or no longer has the item.
-		const { products } = await refreshOnStatus([404, 409, 503], () => send<ProductSearch>({ action: 'search', key, words }));
+		const { products } = await refreshOnStatus([404, 409, 503], () => send<Supermarket.ProductSearch>({ action: 'search', key, words }));
 		return products;
 	}
 
-	async function showReview(next: BasketReview) {
+	function searchAgain() {
+		// The button goes away, so the focus goes to the first item without proposals.
+		const item = proposalSearch.startAgain();
+		if (item) chooseButton(item.key)?.focus();
+	}
+
+	async function showReview(next: Supermarket.BasketReview) {
 		review = next;
 		await refreshSync();
 	}
 
-	// The matched item moves down, so the focus goes to the new item that takes its place.
-	async function acceptProposal(item: Item, product: Product) {
+	function accept(key: string, product: Supermarket.Product) {
+		return send<Supermarket.BasketReview>({ action: 'accept', key, productId: product.id });
+	}
+
+	async function acceptProposal(item: Supermarket.ReviewItem, product: Supermarket.Product) {
 		const place = items.indexOf(item);
 		await mutate(() => accept(item.key, product), {
 			failure: `Couldn’t match ${item.name}`,
 			after: async (next) => {
 				await showReview(next);
 				await tick();
-				const undecided = next.items.filter((each) => each.product === null && !each.neverHere);
-				const { key } = undecided.at(place) ?? undecided.at(-1) ?? item;
-				(proposalButton(key) ?? chooseButton(key))?.focus();
+				(nextNewButton(place) ?? chooseButton(item.key))?.focus();
 			}
 		});
 	}
 
-	async function setNeverHere({ key, name, neverHere }: Item) {
-		await mutate(() => send<BasketReview>({ action: 'set-never-here', key, neverHere: !neverHere }), {
+	function startChoose(item: Supermarket.ReviewItem) {
+		choosing = { item, place: items.indexOf(item) };
+		isNewItemDone = false;
+		isChooseOpen = true;
+	}
+
+	// No toast on failure: ProductDialog shows the error.
+	async function finishChoose(item: Supermarket.ReviewItem, request: Promise<Supermarket.BasketReview>) {
+		await showReview(await request);
+		isNewItemDone = item.product === null;
+	}
+
+	async function setNeverHere(item: Supermarket.ReviewItem) {
+		const { key, name, neverHere } = item;
+		const place = items.indexOf(item);
+		await mutate(() => send<Supermarket.BasketReview>({ action: 'set-never-here', key, neverHere: !neverHere }), {
 			failure: `Couldn’t change ${name}`,
 			after: async (next) => {
 				review = next;
 				choices.delete(key);
 				await tick();
-				// A row that moves loses the focus.
-				if (document.activeElement === document.body) {
-					document.querySelector<HTMLElement>(`[data-actions-key="${CSS.escape(key)}"]`)?.focus();
-				}
+				const nextButton = !neverHere && item.product === null ? nextNewButton(place) : null;
+				// An item that moves loses the focus.
+				if (nextButton) nextButton.focus();
+				else if (document.activeElement === document.body) actionsButton(key)?.focus();
 				await refreshSync();
 			}
 		});
 	}
 
-	async function fillBasket() {
-		fillResult = null;
-		isFilling = true;
-		try {
-			await sendFill(reviewedItems(items, packs), selected);
-		} finally {
-			isFilling = false;
-		}
-	}
-
-	async function sendFill(reviewed: ReviewedItem[], sent: Item[]) {
-		let result: BasketFill | DirectFill;
-		try {
-			result = await send({ action: 'fill', items: reviewed });
-		} catch (error) {
-			await showFillFailure(error);
-			return;
-		}
-		if ('links' in result) fill = openFill(result.links, reviewed);
-		else await showDirectFill(result, sent);
-	}
-
-	async function showDirectFill(result: DirectFill, sent: Item[]) {
-		if (result.problems.length === 0) {
-			toast.success(`Sous put ${countProducts(result.addedCount)} in the basket at ${supermarket.name}`);
-		} else {
-			fillResult = { title: `Not every product is in the basket at ${supermarket.name}`, messages: directFillProblems(result, sent) };
-		}
-		await refresh();
-		await tick();
-		// Without items, the button is gone.
-		if (document.activeElement === document.body) mainButton()?.focus();
-	}
-
-	async function showFillFailure(error: unknown) {
-		const isRefused = error instanceof ApiError && error.status >= 400 && error.status < 500;
-		// With web links, Sous sends nothing itself. Without them, the fill can go on after the connection stopped.
-		if (!isRefused && !review.takesAddress) {
-			fillResult = {
-				title: 'Sous gave no result for this fill',
-				messages: [
-					errorMessage(error),
-					`Some products can be in the basket at ${supermarket.name}. Check the basket before you fill it again.`
-				]
-			};
-			return;
-		}
-		showFailure('Couldn’t fill the basket', error);
-		// The list changed, so show the new amounts.
-		if (error instanceof ApiError && error.status === 409) await refresh();
-	}
-
-	// The message can be far above the "Fill basket" button.
-	function takeFocus(element: HTMLElement) {
-		element.focus();
-	}
-
-	function openPart(current: OpenFill, part: number) {
-		fill = { ...current, opened: [...current.opened, part] };
-		if (!didKeepFill(storage, supermarket.id, fill)) {
-			toast.error('This browser won’t keep this fill. Come back to this page before you close it.');
-		}
-	}
-
-	async function backToReview() {
-		forgetFill(storage, supermarket.id);
-		fill = null;
-		await tick();
-		mainButton()?.focus();
-	}
-
-	async function finishFill() {
-		await refresh();
-		await backToReview();
+	// A new item goes away from its place when the user decides. The focus then goes to the next one,
+	// which takes its place, so that the page does not scroll away.
+	function nextNewButton(place: number) {
+		const next = items.slice(place).find((item) => isUndecided(item)) ?? items.findLast((item) => isUndecided(item));
+		return next ? (proposalButton(next.key) ?? chooseButton(next.key)) : null;
 	}
 
 	function mainButton() {
@@ -250,26 +156,36 @@
 	function chooseButton(key: string) {
 		return document.querySelector<HTMLElement>(`[data-choose-key="${CSS.escape(key)}"]`);
 	}
+
+	function actionsButton(key: string) {
+		return document.querySelector<HTMLElement>(`[data-actions-key="${CSS.escape(key)}"]`);
+	}
 </script>
 
 <PageHeader title={`Fill basket at ${supermarket.name}`} {description} />
 
-{#if fillResult}
+<!-- The browser can restore a scroll position below a message, so each message takes the focus. -->
+{#if flow.damaged}
 	<div class="notice" tabindex="-1" {@attach takeFocus}>
-		<Notice role="alert" {...fillResult} forAgents />
+		<Notice role="alert" {...flow.damaged} forAgents />
+	</div>
+{/if}
+{#if flow.result}
+	<div class="notice" tabindex="-1" {@attach takeFocus}>
+		<Notice role="alert" {...flow.result} forAgents />
 	</div>
 {/if}
 
-{#if fill}
-	{@const current = fill}
+{#if flow.fill}
+	{@const current = flow.fill}
 	<BasketLinks
 		fill={current}
 		{supermarket}
 		onOpen={(part: number) => {
-			openPart(current, part);
+			flow.openPart(current, part);
 		}}
-		onBack={backToReview}
-		onAnswered={finishFill}
+		onBack={() => flow.end()}
+		onAnswered={() => flow.finish()}
 	/>
 {:else if items.length === 0}
 	<EmptyState
@@ -286,9 +202,9 @@
 		<div class="notice">
 			<Notice role="status" title="Sous cannot propose products now" messages={noProposals} />
 		</div>
-	{:else if searchProblem}
+	{:else if proposalSearch.problem}
 		<div class="notice">
-			<Notice role="status" title="Sous stopped the search for products" messages={[searchProblem]} />
+			<Notice role="status" title="Sous stopped the search for products" messages={[proposalSearch.problem]} />
 			<Button data-size="sm" onclick={searchAgain}>Search again</Button>
 		</div>
 	{/if}
@@ -299,9 +215,9 @@
 				selected={isSelected(item)}
 				packs={packs.get(item.key)}
 				supermarket={supermarket.name}
-				isSearching={shouldSearch(item)}
+				isSearching={proposalSearch.isWaiting(item)}
 				onToggle={() => {
-					toggle(item);
+					choices.set(item.key, !isSelected(item));
 				}}
 				onPackCount={(packsId: string, count: number) => {
 					packCounts.set(packsId, count);
@@ -309,7 +225,7 @@
 				onChoose={() => {
 					startChoose(item);
 				}}
-				onAccept={(product: Product) => acceptProposal(item, product)}
+				onAccept={(product: Supermarket.Product) => acceptProposal(item, product)}
 				onNeverHere={() => setNeverHere(item)}
 			/>
 		{/each}
@@ -322,7 +238,7 @@
 			focusableWhenDisabled
 			aria-describedby={problem ? `${id}-problem` : undefined}
 			data-agent-confirm={`Fills the basket at ${supermarket.name}`}
-			onclick={fillBasket}
+			onclick={() => flow.start(reviewedItems(items, packs), selected)}
 		>
 			Fill basket
 		</Button>
@@ -333,17 +249,15 @@
 {/if}
 
 {#if choosing}
-	{@const { key, name } = choosing}
+	{@const { item, place } = choosing}
 	<ProductDialog
 		bind:open={isChooseOpen}
-		item={name}
+		item={item.name}
 		supermarket={supermarket.name}
-		onSearch={(words: string) => search(key, words)}
-		onAccept={async (product: Product) => {
-			await showReview(await accept(key, product));
-		}}
-		onChoose={review.takesAddress ? (address: string) => chooseProduct(key, address) : undefined}
-		finalFocus={() => chooseButton(key)}
+		onSearch={(words: string) => search(item.key, words)}
+		onAccept={(product: Supermarket.Product) => finishChoose(item, accept(item.key, product))}
+		onChoose={review.takesAddress ? (address: string) => finishChoose(item, send({ action: 'match', key: item.key, address })) : undefined}
+		finalFocus={() => (isNewItemDone ? nextNewButton(place) : null) ?? chooseButton(item.key)}
 	/>
 {/if}
 

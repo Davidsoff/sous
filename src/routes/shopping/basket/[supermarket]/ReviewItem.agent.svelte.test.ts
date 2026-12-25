@@ -84,7 +84,6 @@ test('an agent accepts a proposal, and reads that the old product is gone', asyn
 		['button', 'Choose product for Salt'],
 		['menu', 'Actions for Salt']
 	]);
-	expect(screen.getByRole('group', { name: 'Proposed products for Salt' })).toBeTruthy();
 	expect(screen.getByText('Albert Heijn no longer lists AH tafelzout. Choose a different product.')).toBeTruthy();
 	const result = await agent.act({ steps: [{ ref: 'Use AH zeezout 1 kg for Salt', action: 'press' }] });
 	expect(result.ok, result.error?.message).toBe(true);

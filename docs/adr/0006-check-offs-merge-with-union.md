@@ -4,7 +4,7 @@ Sous writes each check-off as a new `+ name` or `- name` line in `.shopping-chec
 
 ## The in-basket log
 
-`.shopping-in-basket` is a second log with `merge=union`, for the same reasons. Sous adds a missing line to `.gitattributes` at each start, so an existing recipe repository gets the rule too. Each line has a sign, the id of the supermarket and the name of the shopping item:
+`.shopping-in-basket` is a second log with `merge=union`, for the same reasons. Sous adds its line to `.gitattributes` in the commit that first writes the log. Thus a household without a supermarket gets no line. Each line has a sign, the id of the supermarket and the name of the shopping item:
 
 | Line                       | Meaning                                                                                                                                     |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |

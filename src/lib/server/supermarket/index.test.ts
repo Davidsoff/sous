@@ -80,14 +80,18 @@ describe('turn on a supermarket', () => {
 	});
 
 	it('does not change a settings file with a wrong value', async () => {
-		const file = 'pantry_subtraction = "hide"\n';
-		const store = await setup({ 'config/sous.toml': file });
-		expect(await failure(setSupermarket(store, alice, 'albert-heijn', true))).toMatchObject({
-			status: 409,
-			message:
-				'config/sous.toml cannot be read: pantry_subtraction is "hide", but it must be "show" or "subtract". Fix the file in git first.'
-		});
-		expect(await store.readData('config/sous.toml')).toBe(file);
+		for (const [file, problem] of [
+			['pantry_subtraction = "hide"\n', 'pantry_subtraction is "hide", but it must be "show" or "subtract"'],
+			// Without the refusal, the change would remove the id that this version of Sous does not know.
+			['supermarkets = ["jumbo"]\n', 'supermarkets is ["jumbo"], but it must be a list of these names: "albert-heijn", "picnic"']
+		] as const) {
+			const store = await setup({ 'config/sous.toml': file });
+			expect(await failure(setSupermarket(store, alice, 'albert-heijn', true))).toMatchObject({
+				status: 409,
+				message: `config/sous.toml has a wrong value: ${problem}. Fix the file in git first.`
+			});
+			expect(await store.readData('config/sous.toml')).toBe(file);
+		}
 	});
 });
 
@@ -138,8 +142,10 @@ describe('review', () => {
 				'supermarkets = "all"\n',
 				'albert-heijn',
 				409,
-				/^config\/sous\.toml cannot be read, so all household settings are off: supermarkets is "all"/v
+				/^config\/sous\.toml has a wrong value: supermarkets is "all", .* Sous uses the default instead\.$/v
 			],
+			['pantry_subtraction = "hide"\n', 'albert-heijn', 409, 'Albert Heijn is off. Turn it on in Settings.'],
+			['supermarkets = \n', 'albert-heijn', 409, /^config\/sous\.toml cannot be read, so all household settings are off: \S/v],
 			[ON, 'constructor', 404, 'Sous has no supermarket "constructor"']
 		] as const;
 		for (const [file, id, status, message] of cases) {
@@ -164,11 +170,15 @@ describe('product match', () => {
 		const review = await matchProduct(store, NO_FILE, alice, 'albert-heijn', 'courgette', address);
 		const product = { id: '58169', name: 'AH courgette', packSize: null };
 		expect(review).toMatchObject({ supermarket: albertHeijn, items: [{ key: 'courgette', product }] });
-		expect(await store.readData('config/product-matches.toml')).toBe('[albert-heijn.courgette]\nid = "58169"\nname = "AH courgette"\n');
+		expect(await store.readData('config/product-matches.toml')).toBe(
+			'[albert-heijn.courgette]\nid = "58169"\nname = "AH courgette"\nfrom_address = true\n'
+		);
 		expect(await basketReview(store, NO_FILE, 'albert-heijn')).toEqual(review);
 
 		await matchProduct(store, NO_FILE, alice, 'albert-heijn', 'courgette', 'https://www.ah.nl/producten/product/wi7/courgette-bio');
-		expect(await store.readData('config/product-matches.toml')).toBe('[albert-heijn.courgette]\nid = "7"\nname = "Courgette bio"\n');
+		expect(await store.readData('config/product-matches.toml')).toBe(
+			'[albert-heijn.courgette]\nid = "7"\nname = "Courgette bio"\nfrom_address = true\n'
+		);
 		await store.flush();
 		expect(git(store.root, 'log', '-1', '--format=%an|%s', '--name-only').trim()).toBe(
 			'Alice|Match courgette with AH courgette at Albert Heijn; Match courgette with Courgette bio at Albert Heijn\n\nconfig/product-matches.toml'
@@ -309,12 +319,13 @@ describe('proposals', () => {
 		expect(await foundIn('ei{}', 'Ei', 'Ei', 'Ei', 'Ei', 'Ei')).toHaveLength(4);
 	});
 
-	it('proposes nothing for an ingredient that the household never buys here', async () => {
+	it('proposes products also for an ingredient that the household never buys here, because a user can select it', async () => {
 		const store = await setup({ 'config/sous.toml': ON, '.shopping-list': 'uien{}\n' });
+		const proposals = [{ name: 'AH Gele uien' }, {}, {}, {}];
 		const marked = await setNeverHere(store, withProducts(), alice, 'albert-heijn', 'uien', true);
-		expect(marked.items).toMatchObject([{ product: null, neverHere: true, proposals: [] }]);
+		expect(marked.items).toMatchObject([{ product: null, neverHere: true, proposals }]);
 		const unmarked = await setNeverHere(store, withProducts(), alice, 'albert-heijn', 'uien', false);
-		expect(unmarked.items).toMatchObject([{ neverHere: false, proposals: [{ name: 'AH Gele uien' }, {}, {}, {}] }]);
+		expect(unmarked.items).toMatchObject([{ neverHere: false, proposals }]);
 	});
 
 	it('puts organic products first when the household prefers them, and gives the next best product when there is none', async () => {
@@ -341,18 +352,20 @@ describe('proposals', () => {
 	it('keeps a confirmed match and shows its price, and makes the item new again when the product is gone', async () => {
 		const store = await setup({
 			'config/sous.toml': `${ON}prefer_organic = true\n`,
-			'.shopping-list': 'halfvolle melk{1%l}\ntomaten{}\nuien{}\n',
-			'config/product-matches.toml': `[albert-heijn."halfvolle melk"]\n${matchText('1525', 'pack_size = "1 l"\n')}[albert-heijn.uien]\n${matchText('99', 'pack_size = "1 l"\n')}[albert-heijn.tomaten]\n${matchText('98', '')}`
+			'.shopping-list': 'halfvolle melk{1%l}\ntomaten{}\nuien{}\nei{}\n',
+			'config/product-matches.toml': `[albert-heijn.ei]\n${matchText('97', '')}[albert-heijn."halfvolle melk"]\n${matchText('1525', 'pack_size = "1 l"\n')}[albert-heijn.uien]\n${matchText('99', 'pack_size = "1 l"\n')}[albert-heijn.tomaten]\n${matchText('98', 'from_address = true\n')}`
 		});
 		const { items } = await basketReview(store, withProducts(), 'albert-heijn');
 		expect(items).toMatchObject([
+			// The file had this product without a pack size.
+			{ name: 'ei', product: null, goneProduct: 'Melk' },
 			{ name: 'uien', product: null, goneProduct: 'Melk', proposals: [{ name: 'AH Gele uien' }, {}, {}, {}] },
 			{ name: 'halfvolle melk', product: { id: '1525', name: 'Melk', packSize: '1 l', price: 1.29 }, goneProduct: null, proposals: [] },
 			// The product of a pasted address that the file never had.
 			{ name: 'tomaten', product: { id: '98', packSize: null }, goneProduct: null, proposals: [] }
 		]);
 		const withoutFile = await basketReview(store, NO_FILE, 'albert-heijn');
-		expect(withoutFile).toMatchObject({ proposalProblem: 'No file', items: [{}, {}, { product: { id: '99' }, goneProduct: null }] });
+		expect(withoutFile).toMatchObject({ proposalProblem: 'No file', items: [{}, {}, {}, { product: { id: '99' }, goneProduct: null }] });
 	});
 
 	it('saves the name and the pack size of an accepted proposal, and of a pasted address that is in the file', async () => {
@@ -451,9 +464,12 @@ describe('product file', () => {
 		text.mockImplementation(() => {
 			throw new Error('offline');
 		});
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		vi.advanceTimersByTime(24 * HOUR);
 		expect(await review()).toMatchObject(good);
 		expect(text).toHaveBeenCalledTimes(3);
+		expect(warn.mock.calls).toEqual([[`${failed}offline. Sous uses the old copy.`]]);
+		warn.mockRestore();
 	});
 
 	it('keeps the products that it can read, and refuses a file without products', async () => {
@@ -541,7 +557,7 @@ describe('never here', () => {
 		const address = 'https://www.ah.nl/producten/product/wi1/melk';
 		expect(states(await matchProduct(store, NO_FILE, alice, 'albert-heijn', 'milk', address))).toEqual([['milk', true, 'Melk']]);
 		expect(states(await setNeverHere(store, NO_FILE, alice, 'albert-heijn', 'milk', false))).toEqual([['milk', false, 'Melk']]);
-		expect(await store.readData(FILE)).toBe('[albert-heijn.milk]\nid = "1"\nname = "Melk"\n');
+		expect(await store.readData(FILE)).toBe('[albert-heijn.milk]\nid = "1"\nname = "Melk"\nfrom_address = true\n');
 	});
 });
 
@@ -551,7 +567,7 @@ describe('fill basket', () => {
 			const store = await withItems(count);
 			const items = reviewed(await basketReview(store, NO_FILE, 'albert-heijn'), (key) => [key.replace('item ', ''), 2]);
 			const fill = (await fillBasket(store, NO_FILE, alice, 'albert-heijn', items)) as BasketFill;
-			return fill.links.map(({ url, productCount }) => [url.match(/[&?]p=/gv)?.length, productCount]);
+			return fill.links.map(({ url, productIds }) => [url.match(/[&?]p=/gv)?.length, productIds.length]);
 		};
 		expect(await linksFor(25)).toEqual([[25, 25]]);
 		expect(await linksFor(26)).toEqual([
@@ -568,7 +584,7 @@ describe('fill basket', () => {
 		]);
 		const items = reviewed(await basketReview(store, NO_FILE, 'albert-heijn'), (key) => chosen.get(key) ?? [null, 1]);
 		expect(await fillBasket(store, NO_FILE, alice, 'albert-heijn', items)).toEqual({
-			links: [{ url: 'https://www.ah.nl/mijnlijst/add-multiple?p=58169:5&p=7%26x:1', productCount: 2 }]
+			links: [{ url: 'https://www.ah.nl/mijnlijst/add-multiple?p=58169:5&p=7%26x:1', productIds: ['58169', '7&x'] }]
 		});
 		const different = items.map((item) => (item.key === 'item 4' ? { ...item, packCount: 3 } : item));
 		expect(await failure(fillBasket(store, NO_FILE, alice, 'albert-heijn', different))).toMatchObject({
@@ -582,7 +598,7 @@ describe('fill basket', () => {
 		const store = await setup(files);
 		const items = reviewed(await basketReview(store, NO_FILE, 'albert-heijn'), () => ['1', 1]);
 		await expect(fillBasket(store, NO_FILE, alice, 'albert-heijn', items.toReversed())).resolves.toMatchObject({
-			links: [{ productCount: 1 }]
+			links: [{ productIds: ['1'] }]
 		});
 		for (const list of [
 			files['.shopping-list'].replace('1%l', '2%l'),
@@ -633,7 +649,7 @@ describe('confirm a fill', () => {
 				'albert-heijn',
 				reviewed(review, () => ['1', 1])
 			)
-		).resolves.toMatchObject({ links: [{ productCount: 1 }] });
+		).resolves.toMatchObject({ links: [{ productIds: ['1'] }] });
 
 		const off = await setup();
 		expect(await failure(confirmFill(off, NO_FILE, alice, 'albert-heijn', items))).toMatchObject({ status: 409 });

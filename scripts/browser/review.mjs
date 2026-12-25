@@ -23,12 +23,33 @@ const pages = [
 	['plan', `/plan/${reviewWeek}`],
 	['shopping', '/shopping'],
 	['basket', '/shopping/basket/albert-heijn'],
+	['basket-links', '/shopping/basket/albert-heijn'],
 	['basket-picnic', '/shopping/basket/picnic'],
 	['pantry', '/pantry'],
 	['history', `/history/${recipes.sauce}`],
 	['settings', '/settings'],
 	['error', '/recipes/Nope/Missing']
 ];
+
+// After the other pages, because one server has one Picnic connection.
+const connectedPages = [
+	['basket-picnic-connected', '/shopping/basket/picnic'],
+	['settings-picnic-connected', '/settings']
+];
+
+// The page `basket-links` shows this fill, as if the user opened part 1 of 2 and came back.
+const OPEN_FILL_KEY = 'sous:open-fill:albert-heijn';
+const openFill = {
+	links: [
+		{ url: 'https://www.ah.nl/mijnlijst/add-multiple?p=2001:1', productIds: ['2001'] },
+		{ url: 'https://www.ah.nl/mijnlijst/add-multiple?p=2006:1', productIds: ['2006'] }
+	],
+	opened: [1],
+	items: [
+		{ key: 'garlic', productId: '2001', quantities: ['2'], optionalQuantities: [] },
+		{ key: 'butter', productId: '2006', quantities: ['50%g'], optionalQuantities: [] }
+	]
+};
 
 /**
 @typedef {{ x: number, y: number, width: number, height: number }} Box
@@ -649,10 +670,26 @@ async function reviewPage(page, errors, { name, path, vpName, scheme }) {
 const browser = await chromium.launch();
 const report = {};
 /**
+@param {any} page
+@param {string} name
+*/
+async function setOpenFill(page, name) {
+	const value = name === 'basket-links' ? JSON.stringify(openFill) : null;
+	await page.evaluate(
+		([key, text]) => {
+			if (text === null) localStorage.removeItem(key);
+			else localStorage.setItem(key, text);
+		},
+		[OPEN_FILL_KEY, value]
+	);
+}
+
+/**
 @param {{ name: string, size: Size, mobile: boolean }} viewport
 @param {string} scheme
+@param {string[][]} targets
 */
-async function reviewMode(viewport, scheme) {
+async function reviewMode(viewport, scheme, targets) {
 	let findingCount = 0;
 	const context = await browser.newContext(contextOptions(viewport, scheme));
 	const page = await context.newPage();
@@ -663,7 +700,9 @@ async function reviewMode(viewport, scheme) {
 	page.on('console', (m) => {
 		if (m.type() === 'error') errors.push(m.text());
 	});
-	for (const [name, path] of pages) {
+	await page.goto(base);
+	for (const [name, path] of targets) {
+		await setOpenFill(page, name);
 		const { prefix, entry, count } = await reviewPage(page, errors, { name, path, vpName: viewport.name, scheme });
 		report[prefix] = entry;
 		findingCount += count;
@@ -672,7 +711,19 @@ async function reviewMode(viewport, scheme) {
 	return findingCount;
 }
 // Each mode has its own browser context, so the modes run at the same time.
-const counts = await Promise.all(viewports.flatMap((viewport) => schemes.map((scheme) => reviewMode(viewport, scheme))));
+/**
+@param {string[][]} targets
+*/
+const reviewModes = (targets) =>
+	Promise.all(viewports.flatMap((viewport) => schemes.map((scheme) => reviewMode(viewport, scheme, targets))));
+const counts = await reviewModes(pages);
+const connected = await fetch(`${base}/api/settings`, {
+	method: 'POST',
+	headers: { 'content-type': 'application/json', origin: base },
+	body: JSON.stringify({ action: 'connect-picnic', email: 'cook@example.com', password: 'secret' })
+});
+if (!connected.ok) throw new Error(`Sous did not connect the stub of Picnic: ${await connected.text()}`);
+counts.push(...(await reviewModes(connectedPages)));
 let findingCount = 0;
 for (const count of counts) findingCount += count;
 await browser.close();

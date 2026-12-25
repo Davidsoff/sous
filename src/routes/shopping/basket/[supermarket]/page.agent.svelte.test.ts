@@ -98,7 +98,7 @@ test('an agent chooses products, and fills the basket after a person approves it
 	const matched = { ...potatoes, product };
 	const changed = { ...potatoes, product: { ...product, id: '8' } };
 	const answers = [matched, changed].map((item) => Response.json(reviewOf([parmesan, item])));
-	const link = { url: 'https://www.ah.nl/mijnlijst/add-multiple?p=8:3', productCount: 1 };
+	const link = { url: 'https://www.ah.nl/mijnlijst/add-multiple?p=8:3', productIds: ['8'] };
 	const calls = answerWith(...answers, Response.json({ links: [link] }));
 	show([potatoes, parmesan]);
 	const choose = async (button: string, address: string) => {
@@ -111,7 +111,8 @@ test('an agent chooses products, and fills the basket after a person approves it
 	expect(await screen.findByText('AH aardappelen')).toBeTruthy();
 	expect(kit.refreshSync).toHaveBeenCalledTimes(1);
 	await waitFor(() => {
-		expect(document.activeElement?.textContent).toContain('Change product for Potatoes');
+		// Potatoes went down, so the focus goes to the new item in its place.
+		expect(focused()).toBe('Choose product for Parmesan');
 	});
 	await act('Parmesan', 'setChecked', false);
 	await waitFor(() => {
@@ -126,6 +127,7 @@ test('an agent chooses products, and fills the basket after a person approves it
 	await choose('Change product for Potatoes', 'second');
 	await waitFor(() => {
 		expect(packs()).toBe('2');
+		expect(focused()).toBe('Change product for Potatoes');
 	});
 	await act('Packs for Potatoes', 'setValue', 3);
 
@@ -245,6 +247,7 @@ test('an agent gets proposals from a supermarket that Sous must ask, for one sel
 	await waitFor(() => {
 		expect(calls().at(-1)).toEqual(search('b', 'B'));
 	});
+	expect(calls()).toHaveLength(3);
 
 	// The proposals stay after an accepted product.
 	const accepted = act('Use Product 2 for A', 'press');
@@ -266,6 +269,14 @@ test('an agent gets proposals from a supermarket that Sous must ask, for one sel
 	await screen.findByRole('dialog', { name: 'Match B with a product' });
 	expect(screen.queryByRole('textbox', { name: 'Product address' })).toBeNull();
 	expect(screen.queryByRole('button', { name: 'Use this product' })).toBeNull();
+});
+
+test('an agent gets proposals for an item that is marked as never bought here, only after it selects the item', async () => {
+	const calls = answerWith(Response.json({ products: [proposal('6')] }));
+	show([unknown('A', { neverHere: true })], picnic);
+	await act('A', 'setChecked', true);
+	await screen.findByRole('group', { name: 'Proposed products for A' });
+	expect(calls()).toEqual([search('a', 'A')]);
 });
 
 test('a failed search stops the others until the user searches again', async () => {
@@ -363,6 +374,33 @@ test('an agent marks an item as never bought here, selects it for one fill, and 
 	]);
 });
 
+test('after the mark "never here" on a new item, the focus goes to the next new item', async () => {
+	const [a, b, c] = [reviewItem('A'), reviewItem('B'), reviewItem('C')];
+	const [markedA, markedB, markedC] = [a, b, c].map((item) => ({ ...item, neverHere: true })) as [ReviewItem, ReviewItem, ReviewItem];
+	const reviews = [
+		[a, c, markedB],
+		[c, markedA, markedB],
+		[markedA, markedB, markedC]
+	];
+	answerWith(...reviews.map((items) => Response.json(reviewOf(items))));
+	show([a, b, c]);
+	for (const [name, next] of [
+		['B', 'Choose product for C'],
+		['A', 'Choose product for C']
+	] as const) {
+		await act(`Actions for ${name}`, 'press', 'Never at Albert Heijn');
+		await waitFor(() => {
+			expect(focused()).toBe(next);
+		});
+	}
+	// The user selected A for this fill, so A needs a product too.
+	await act('A', 'setChecked', true);
+	await act('Actions for C', 'press', 'Never at Albert Heijn');
+	await waitFor(() => {
+		expect(focused()).toBe('Choose product for A');
+	});
+});
+
 test('the review loads the list again after a change, but not after a different failure', async () => {
 	const message = 'The shopping list changed after this review. Check the items again.';
 	answerWith(Response.json({ message: 'Broken' }, { status: 500 }), Response.json({ message }, { status: 409 }));
@@ -384,7 +422,7 @@ test('an agent finds the way back when nothing is left to buy', () => {
 
 test('an agent changes the one pack count of two items with the same product, and the fill sends it for both', async () => {
 	const url = 'https://www.ah.nl/mijnlijst/add-multiple?p=7:4';
-	const calls = answerWith(Response.json({ links: [{ url, productCount: 1 }] }));
+	const calls = answerWith(Response.json({ links: [{ url, productIds: ['7'] }] }));
 	show([
 		{ ...potatoes, product },
 		{ ...parmesan, product: { ...product, packSize: null } }
@@ -417,8 +455,8 @@ test('an agent changes the one pack count of two items with the same product, an
 const stored = () => localStorage.getItem('sous:open-fill:albert-heijn');
 const question = 'Are the products in your basket at Albert Heijn?';
 const parts = [
-	{ url: 'https://www.ah.nl/1', productCount: 25 },
-	{ url: 'https://www.ah.nl/2', productCount: 1 }
+	{ url: 'https://www.ah.nl/1', productIds: ['7'] },
+	{ url: 'https://www.ah.nl/2', productIds: ['9'] }
 ];
 
 test('the review keeps the open parts after a reload, asks about the basket after the last one, and marks the items', async () => {
@@ -457,14 +495,27 @@ test('the review keeps the open parts after a reload, asks about the basket afte
 	expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Open the shopping list' }));
 });
 
-test('"No" and "Back to the review" end the fill, and the review says when the browser cannot keep it', async () => {
-	const calls = answerWith(Response.json({ links: parts }), Response.json({ links: parts.slice(1) }));
-	show([{ ...potatoes, product }]);
+test('the question about a part marks only its items, "No" ends the fill, and the review says when the browser cannot keep it', async () => {
+	const answered = Response.json(reviewOf([]));
+	const calls = answerWith(Response.json({ links: parts }), answered, Response.json({ links: parts.slice(1) }));
+	show([
+		{ ...potatoes, product },
+		{ ...parmesan, product: { ...product, id: '9' } }
+	]);
 	await act('Fill basket', 'press');
 	await screen.findByRole('link', { name: 'Open part 1 of 2' });
 	await act('Open part 1 of 2', 'press');
 	await act('Back to the review', 'press');
-	expect(await screen.findByText('1 of 1 items selected')).toBeTruthy();
+	const asked = await screen.findByRole('group', { name: 'Are the products of part 1 in your basket at Albert Heijn?' });
+	expect(asked.parentElement).toBe(document.activeElement);
+	expect(screen.queryByRole('button', { name: 'Back to the review' })).toBeNull();
+	expect(stored()).not.toBeNull();
+	await act('Yes, mark as in basket', 'press');
+	expect(await screen.findByText('2 of 2 items selected')).toBeTruthy();
+	expect(calls().at(-1)).toEqual([
+		'/api/supermarkets/albert-heijn',
+		{ action: 'confirm', items: [{ key: 'potatoes', quantities: ['2%kg'], optionalQuantities: [] }] }
+	]);
 	expect(stored()).toBeNull();
 
 	vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
@@ -478,7 +529,22 @@ test('"No" and "Back to the review" end the fill, and the review says when the b
 	await waitFor(() => {
 		expect(document.activeElement).toBe(fillButton());
 	});
-	expect(calls()).toHaveLength(2);
+	expect(calls()).toHaveLength(3);
+});
+
+test('the review tells the user to check the basket when it cannot read the stored fill, until the next fill', async () => {
+	answerWith(Response.json({ message: 'Broken' }, { status: 500 }));
+	localStorage.setItem('sous:open-fill:albert-heijn', '{');
+	show([{ ...potatoes, product }]);
+	const message = await screen.findByRole('alert', { name: 'Sous lost the last fill at Albert Heijn' });
+	expect(document.activeElement?.contains(message)).toBe(true);
+	expect(document.activeElement).not.toBe(document.body);
+	expect(visible().map((entry) => entry.label)).toContainEqual(expect.stringMatching(/^This browser has a fill that Sous cannot read\./v));
+	expect(stored()).toBeNull();
+	await act('Fill basket', 'press');
+	await waitFor(() => {
+		expect(screen.queryByRole('alert', { name: 'Sous lost the last fill at Albert Heijn' })).toBeNull();
+	});
 });
 
 const picnicMilk = reviewItem('Milk', { product: { id: 's1', name: 'Melk', packSize: '1 l' } });

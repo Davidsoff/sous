@@ -16,6 +16,7 @@ import {
 	confirmPicnicCode,
 	disconnectPicnic,
 	openPicnicConnection,
+	setSupermarket,
 	picnicStatus,
 	type PicnicConnection
 } from '.';
@@ -162,7 +163,7 @@ describe('disconnect Picnic', () => {
 		next.error = new PicnicError('blocked');
 		await disconnectPicnic(picnic);
 		expect(picnicStatus(picnic).state).toBe('disconnected');
-		expect(picnicStatus(await start())).toEqual(DISCONNECTED);
+		expect(picnicStatus(await start())).toMatchObject({ state: 'disconnected' });
 		expect(warn.mock.calls).toEqual([
 			['Sous deleted the Picnic session key, but it could not sign out at Picnic: Picnic blocks Sous at the moment. Try again in one hour.']
 		]);
@@ -238,7 +239,7 @@ describe('the session key', () => {
 			writeFileSync(secrets.dir, '');
 		};
 		block();
-		const problem = 'Sous cannot write the Picnic session key (EEXIST). Check SECRETS_DIR on the server.';
+		const problem = 'Sous cannot save the Picnic connection (EEXIST). Check SECRETS_DIR on the server.';
 		await opened.at(0)?.onSessionKey('KEY-new');
 		expect(picnicStatus(picnic)).toEqual({ ...CONNECTED, problem });
 		expect(error.mock.calls).toEqual([[problem]]);
@@ -461,6 +462,23 @@ describe('fill the basket at Picnic', () => {
 		expect(requests).toEqual(['add 2 x s1', 'sign out with no key']);
 	});
 
+	it('sends nothing more after a user turns Picnic off, also for a fill that waits for its turn', async () => {
+		const { store, picnic, fill, requests, during } = await setupFill();
+		const off = 'Picnic is off. Turn it on in Settings.';
+		const turns = vi.spyOn(picnic.fills, 'run');
+		let waiting: Promise<unknown> | undefined;
+		during.add = async () => {
+			waiting = failure(fill({ name: 'Bob', email: 'bob@test' }));
+			await vi.waitFor(() => {
+				expect(turns).toHaveBeenCalledTimes(2);
+			});
+			await setSupermarket(store, alice, 'picnic', false);
+		};
+		expect(await fill()).toEqual({ addedCount: 1, problems: [{ productId: 's2', reason: off }], notSentCount: 1 });
+		expect(await waiting).toMatchObject({ status: 409, message: off });
+		expect(requests).toEqual(['add 2 x s1']);
+	});
+
 	it('refuses the second of two fills at the same moment, because the first one put the items in basket', async () => {
 		const { fill, requests, leftToBuy } = await setupFill();
 		const results = await Promise.allSettled([fill(), fill({ name: 'Bob', email: 'bob@test' })]);
@@ -540,6 +558,38 @@ describe('a block', () => {
 		await signIn();
 		await search('milk', 'milk');
 		expect(requests.slice(sent)).toEqual(['sign in with no key', 'send code', 'confirm code', 'search "milk"']);
+	});
+
+	it('continues after a restart and after a disconnect, also before the first sign-in', async () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-25T14:00:00Z') });
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const { store, picnic, signIn, start, next, requests, opened, search, file } = await setup({ files: LIST });
+		const blockedUntil = '2026-12-25T15:00:00.000Z';
+		next.error = new PicnicError('blocked');
+		expect(await failure(connectPicnic(store, picnic, EMAIL, PASSWORD))).toMatchObject({ status: 503 });
+		const first = await start();
+		expect(picnicStatus(first)).toEqual({ ...DISCONNECTED, blockedUntil });
+		expect(await failure(connectPicnic(store, first, EMAIL, PASSWORD))).toMatchObject({ status: 503 });
+		expect(requests).toHaveLength(1);
+
+		vi.advanceTimersByTime(60 * 60_000);
+		expect(picnicStatus(first)).toEqual(DISCONNECTED);
+		await signIn();
+		next.error = new PicnicError('blocked');
+		expect(await failure(search('melk', 'melk'))).toMatchObject({ status: 503 });
+		const later = { blockedUntil: '2026-12-25T16:00:00.000Z' };
+		expect(picnicStatus(await start())).toEqual({ ...CONNECTED, ...later });
+		expect(opened.at(-1)?.sessionKey).toBe('KEY-1');
+		await disconnectPicnic(picnic);
+		expect(picnicStatus(await start())).toEqual({ ...DISCONNECTED, ...later });
+
+		// Sous keeps a file that it cannot read, because the old encryption key can come back.
+		vi.advanceTimersByTime(60 * 60_000);
+		const content = readFileSync(file);
+		const unreadable = await start({ key: randomBytes(32) });
+		next.error = new PicnicError('blocked');
+		expect(await failure(connectPicnic(store, unreadable, EMAIL, PASSWORD))).toMatchObject({ status: 503 });
+		expect(readFileSync(file).equals(content)).toBe(true);
 	});
 
 	it('holds between the steps of a sign-in', async () => {

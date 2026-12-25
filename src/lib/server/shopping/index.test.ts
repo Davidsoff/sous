@@ -104,7 +104,7 @@ describe('list entries', () => {
 		expect(item(view, 'spaghetti')?.loose).toBe(false);
 		expect(amounts(view, 'spaghetti')).toEqual([grams(400)]);
 		expect(item(view, 'salt')?.pantry).toBe('1 kg');
-		expect(git(store.root, 'log', '--format=%s').split('\n', 1)[0]).toBe('Merge shopping logs from every device');
+		expect(git(store.root, 'log', '--format=%s').split('\n', 1)[0]).toBe('Merge shopping check-offs from every device');
 		await store.flush();
 		expect(lastCommit(store)).toBe('Add Soup, 2026-W49 to the shopping list; Add milk, carrots to the shopping list');
 		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Plans/2026-W49.menu\nmilk{2%l}\ncarrots\n');
@@ -930,13 +930,13 @@ describe('the pantry', () => {
 		}
 	});
 
-	it('uses Show mode and warns when config/sous.toml cannot be read', async () => {
+	it('uses Show mode and warns when config/sous.toml has a wrong mode', async () => {
 		const store = await setup({ ...files, 'config/sous.toml': 'pantry_subtraction = "hide"\n' });
 		const view = await shoppingView(store);
 		expect(view.atHome).toEqual([]);
 		expect(item(view, 'spaghetti')).toMatchObject({ pantry: '500 g' });
 		expect(view.warnings).toEqual([
-			'config/sous.toml cannot be read, so all household settings are off: pantry_subtraction is "hide", but it must be "show" or "subtract"'
+			'config/sous.toml has a wrong value: pantry_subtraction is "hide", but it must be "show" or "subtract". Sous uses the default instead.'
 		]);
 	});
 
@@ -1174,7 +1174,9 @@ describe('in basket', () => {
 		await markInBasket(store, alice, AH, [needs('spaghetti', ['200%g'])]);
 		await markInBasket(store, alice, 'picnic', [needs('zucchini', ['9'])]);
 		await store.flush();
-		expect(git(store.root, 'log', '-1', '--format=%an|%s', '--name-only').trim()).toBe(`Alice|Mark items as in basket\n\n${LOG}`);
+		expect(git(store.root, 'log', '-1', '--format=%an|%s', '--name-only').trim()).toBe(
+			`Alice|Mark items as in basket\n\n.gitattributes\n${LOG}`
+		);
 		await markInBasket(store, alice, AH, [needs('gone', ['1'])]);
 		expect(store.syncStatus().pendingChanges).toBe(0);
 		expect(await store.readData(LOG)).toMatch(/\}\n\+ picnic zucchini\{2\}\n$/v);
@@ -1203,7 +1205,9 @@ describe('in basket', () => {
 			`${files[LOG]}+ picnic leek{4}\n+ picnic zucchini{5}\n+ picnic eggs\n+ picnic milk{1%l}\n+ picnic salt{1%g}\n`
 		);
 		await store.flush();
-		expect(git(store.root, 'log', '-1', '--format=%an|%s', '--name-only').trim()).toBe(`Alice|Mark items as in basket\n\n${LOG}`);
+		expect(git(store.root, 'log', '-1', '--format=%an|%s', '--name-only').trim()).toBe(
+			`Alice|Mark items as in basket\n\n.gitattributes\n${LOG}`
+		);
 		await recordInBasket(store, alice, 'picnic', [needs('gone', ['1'])]);
 		expect(store.syncStatus().pendingChanges).toBe(0);
 	});
@@ -1265,7 +1269,7 @@ describe('in basket', () => {
 	it('shows an item as already at home when the amount that arrived covers a need that became smaller', async () => {
 		const store = await setup({ '.shopping-list': 'eggs{5}\n', [LOG]: '+ albert-heijn eggs{3}\n= albert-heijn eggs\n' });
 		const view = await setQuantity(store, alice, 0, count(3));
-		expect(view).toMatchObject({ aisles: [], inBasket: [], atHome: [{ name: 'eggs', checked: false }] });
+		expect(view).toMatchObject({ aisles: [], inBasket: [], atHome: [{ name: 'eggs', checked: false, uses: [{ covered: false }] }] });
 		const larger = await setQuantity(store, alice, 0, count(4));
 		expect(amounts(larger, 'eggs')).toEqual([count(1)]);
 	});

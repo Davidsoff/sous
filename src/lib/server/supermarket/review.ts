@@ -1,11 +1,7 @@
 import type { ShoppingItem, ShoppingView } from '../../cooklang/shopping-view';
 import type { ReviewItem } from '../../cooklang/supermarket';
+import { itemsToBuy } from '../shopping';
 import type { ProductChoice } from './proposals';
-
-// The shopping items that are left to buy. The shopping view already keeps the items at home apart.
-export function itemsToBuy(view: ShoppingView): ShoppingItem[] {
-	return view.aisles.flatMap((aisle) => aisle.items).filter((item) => !item.checked);
-}
 
 function reviewItem(item: ShoppingItem, choice: ProductChoice): ReviewItem {
 	const { key, name, quantities, optionalQuantities, optionalOnly, sources, loose, pantry } = item;
