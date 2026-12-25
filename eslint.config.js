@@ -89,7 +89,8 @@ export default defineConfig(
 						{
 							name: '@ui-sdk/svelte/alert-dialog',
 							importNames: ['confirm'],
-							message: 'Use ConfirmDialog and createConfirmDialog from #lib/components/ConfirmDialog.svelte.'
+							message:
+								'Use ConfirmDialog from #lib/components/ConfirmDialog.svelte and createConfirmDialog from #lib/components/confirm-dialog.svelte.ts.'
 						}
 					],
 					patterns: [

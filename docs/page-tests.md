@@ -1,6 +1,6 @@
 # How to test a page
 
-This file tells you how to write the component tests and the agent tests of a page or a component.
+This file tells you how to write the component tests and the agent tests of a page or a component. It also tells you how to [check a page in a real browser](#check-a-page-in-a-real-browser) and how to find redundant tests.
 
 `src/test/setup.ts` runs before every `*.svelte.test.ts`. It does these things:
 
@@ -56,18 +56,26 @@ test('an agent can add a recipe to the shopping list', async () => {
 
 ## Check a page in a real browser
 
-jsdom has no layout and no painted colors, so no test sees a change of size, position or contrast. For a change that a user can see, run these commands. Each one builds Sous, starts it on a new seed of recipes and stops it at the end. Agents in different worktrees can run them at the same time.
+jsdom has no layout and no painted colors, so no test sees a change of size, position or contrast. For a change that a user can see, run `browser:shots` and `browser:review`. Each of the two builds Sous, starts it on a new seed of recipes and stops it at the end. Agents in different worktrees can run them at the same time.
 
-| Command                                              | Result                                                                                                                                                                                                    |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run browser:shots`                              | A screenshot of each page at 390px and 1280px, light and dark, in `reports/browser/shots/`. Look at the pages that you changed. For some pages only, use `npm run browser:shots -- <out dir> plan=/plan`. |
-| `npm run browser:review`                             | A report on overflow, keyboard focus, contrast, popups and dialogs in `reports/browser/review/report.json`. It takes about 3 minutes. Exit code 1 means that it found an issue.                           |
-| `npm run browser:findings -- <report.json> [<base>]` | The findings of a report. With the report of the base branch, it lists only the new findings.                                                                                                             |
-| `npm run browser:serve -- <port>`                    | A server for your own Playwright script. It prints the process ID, the URL and the data folder. It needs `npm run build`. Stop it with `kill <process ID>`.                                               |
+| Command                                                              | Result                                                                                                                                                                                                             |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run browser:shots`                                              | A screenshot of each page at 390px and 1280px, light and dark, in `reports/browser/shots/`. Look at the pages that you changed. For some pages only, use `npm run browser:shots -- <output directory> plan=/plan`. |
+| `npm run browser:review`                                             | A report on overflow, keyboard focus, contrast, popups and dialogs in `reports/browser/review/report.json`. It takes about 3 minutes. Exit code 1 means that it has a finding.                                     |
+| `npm run browser:findings -- <report.json> [<baseline report.json>]` | The findings of a report. With a baseline, which is the report of the base branch, it lists only the new findings.                                                                                                 |
+| `npm run browser:serve -- <port> [<seed option>...]`                 | A server for your own Playwright script. It prints the process ID, the URL and the data directory. Run `npm run build` first. Stop the server with `kill <process ID>`, then remove the data directory.            |
+
+`browser:serve` accepts these seed options:
+
+| Option               | Use                                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------------- |
+| `--many <number>`    | Adds this number of recipes. Use it to see a long library.                                  |
+| `--subtract`         | Sets the pantry subtraction mode to `subtract`. Without it, the mode is `show`.             |
+| `--today YYYY-MM-DD` | Makes the dates of the seed relative to this day. The server keeps the date of the machine. |
 
 The review loads each page fresh, so it does not see a style that stays after a client navigation. `npm run lint:global-classes` finds that problem.
 
-If you change the text of a control that `flows` in `scripts/browser/review.mjs` names, change it there too. The review fails if a flow does not find its control. `scripts/browser/seed.mjs` makes the recipes, and its dates are relative to today.
+If you change the text of a control that `flows` in `scripts/browser/review.mjs` names, change it there too. The review fails if a flow does not find its control. `scripts/browser/seed.mjs` makes the recipes. Its dates are relative to today.
 
 ## The redundancy report
 
