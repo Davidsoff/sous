@@ -47,9 +47,9 @@ export default defineConfig(
 			globals: { ...globals.browser, ...globals.node },
 			parserOptions: {
 				projectService: {
-					allowDefaultProject: ['*.js', '*.mjs', '*.cjs', '.*.cjs', '.*.mjs', 'scripts/*.mjs'],
-					// The default of 8 is too low for the root configs and scripts/*.mjs together.
-					maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 16
+					allowDefaultProject: ['*.js', '*.mjs', '*.cjs', '.*.cjs', '.*.mjs', 'scripts/*.mjs', 'scripts/browser/*.mjs'],
+					// The default of 8 is too low for the root configs and the scripts together.
+					maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 24
 				},
 				tsconfigRootDir: import.meta.dirname,
 				extraFileExtensions: ['.svelte']
@@ -89,7 +89,8 @@ export default defineConfig(
 						{
 							name: '@ui-sdk/svelte/alert-dialog',
 							importNames: ['confirm'],
-							message: 'Use ConfirmDialog and createConfirmDialog from #lib/components/ConfirmDialog.svelte.'
+							message:
+								'Use ConfirmDialog from #lib/components/ConfirmDialog.svelte and createConfirmDialog from #lib/components/confirm-dialog.svelte.ts.'
 						}
 					],
 					patterns: [
@@ -188,7 +189,9 @@ export default defineConfig(
 			// Top-level variables of a component script are per-instance state, not module state.
 			'unicorn/no-top-level-assignment-in-function': 'off',
 			// Sous has no paths.base, and most hrefs come from helpers (recipeUrl, NAV_ITEMS) that the rule cannot read.
-			'svelte/no-navigation-without-resolve': ['error', { ignoreLinks: true }]
+			'svelte/no-navigation-without-resolve': ['error', { ignoreLinks: true }],
+			// {@render snippet()} is how Svelte shows a snippet, and a snippet returns nothing.
+			'sonarjs/no-use-of-empty-return-value': 'off'
 		}
 	},
 	{

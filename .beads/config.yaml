@@ -73,6 +73,8 @@
 
 export:
     auto: true
+    # Export after each change. The default of 60s lets a commit hold an old status of a bead. bd reads 0s as the default.
+    interval: 1ms
 sync:
     remote: "git+https://github.com/Davidsoff/sous.git"
 
