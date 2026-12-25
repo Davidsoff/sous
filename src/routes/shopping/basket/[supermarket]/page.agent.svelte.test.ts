@@ -220,7 +220,7 @@ test('an agent changes the one pack count of two items with the same product, an
 	const calls = answerWith(Response.json({ links: [{ url, productCount: 1 }] }));
 	show([
 		{ ...potatoes, product },
-		{ ...parmesan, product }
+		{ ...parmesan, product: { ...product, packSize: null } }
 	]);
 	const field = () => screen.getByRole<HTMLInputElement>('textbox', { name: /^Packs for/v });
 	expect(field().getAttribute('aria-label')).toBe('Packs for Potatoes');
