@@ -188,7 +188,9 @@ export default defineConfig(
 			// Top-level variables of a component script are per-instance state, not module state.
 			'unicorn/no-top-level-assignment-in-function': 'off',
 			// Sous has no paths.base, and most hrefs come from helpers (recipeUrl, NAV_ITEMS) that the rule cannot read.
-			'svelte/no-navigation-without-resolve': ['error', { ignoreLinks: true }]
+			'svelte/no-navigation-without-resolve': ['error', { ignoreLinks: true }],
+			// {@render snippet()} is how Svelte shows a snippet, and a snippet returns nothing.
+			'sonarjs/no-use-of-empty-return-value': 'off'
 		}
 	},
 	{
