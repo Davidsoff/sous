@@ -83,7 +83,7 @@ browser ──> Traefik ──forward auth──> Authelia
 | `.shopping-checked`                                          | check-offs, one line for each                                                             | grouped                                                                             |
 | `config/aisle.conf`                                          | aisles, to sort the shopping list                                                         | grouped                                                                             |
 | `config/pantry.conf`                                         | pantry stock                                                                              | grouped                                                                             |
-| `config/sous.toml`                                           | the household settings (pantry subtraction)                                               | immediately                                                                         |
+| `config/sous.toml`                                           | the household settings (pantry subtraction, the supermarkets that are on)                 | immediately                                                                         |
 | `Plans/<YYYY-Www>.menu`                                      | the week menu of one week (`PLANS_DIR` changes the folder)                                | grouped                                                                             |
 | `.gitattributes`                                             | the line `.shopping-checked merge=union`, so that check-offs from different devices merge | at start, if the line is not there                                                  |
 

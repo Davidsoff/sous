@@ -18,11 +18,13 @@ import {
 	setQuantity,
 	uncheck
 } from '../shopping';
+import { setSupermarket } from '../supermarket';
 import { MAX_SERVINGS } from '../../cooklang/dinner';
 import { PANTRY_SUBTRACTION_MODES } from '../../cooklang/household';
 import { mealLabelProblem } from '../../cooklang/menu';
 import { parsePantryDate, type PantryItem } from '../../cooklang/pantry';
 import type { ShoppingView } from '../../cooklang/shopping-view';
+import { SUPERMARKETS } from '../../cooklang/supermarket';
 
 const MAX_RECIPE = 500_000;
 
@@ -214,9 +216,15 @@ export async function pantryAction(store: RecipeStore, author: Author, body: Bod
 	}
 }
 
-const SETTINGS_ACTIONS = ['set-pantry-subtraction'] as const;
+const SETTINGS_ACTIONS = ['set-pantry-subtraction', 'set-supermarket'] as const;
 
 export async function settingsAction(store: RecipeStore, author: Author, body: Body): Promise<void> {
-	oneOf(body, 'action', SETTINGS_ACTIONS);
-	return setPantrySubtraction(store, author, oneOf(body, 'mode', PANTRY_SUBTRACTION_MODES));
+	switch (oneOf(body, 'action', SETTINGS_ACTIONS)) {
+		case 'set-pantry-subtraction': {
+			return setPantrySubtraction(store, author, oneOf(body, 'mode', PANTRY_SUBTRACTION_MODES));
+		}
+		case 'set-supermarket': {
+			return setSupermarket(store, author, oneOf(body, 'supermarket', SUPERMARKETS), hasFlag(body, 'on'));
+		}
+	}
 }

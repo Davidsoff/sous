@@ -29,6 +29,7 @@ const seedPages = [
 	['plan', '/plan'],
 	['plan-w49', `/plan/${reviewWeek}`],
 	['shopping', '/shopping'],
+	['basket', '/shopping/basket/albert-heijn'],
 	['pantry', '/pantry'],
 	['history', `/history/${recipes.sauce}`],
 	['settings', '/settings'],

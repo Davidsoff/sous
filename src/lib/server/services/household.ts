@@ -16,7 +16,7 @@ function firstLine(error: unknown): string {
 	return line;
 }
 
-interface HouseholdSettingsView {
+export interface HouseholdSettingsView {
 	settings: HouseholdSettings;
 	error: string | null;
 }
@@ -28,7 +28,7 @@ export function householdSettingsFrom(text: string): HouseholdSettingsView {
 	} catch (error) {
 		return {
 			settings: { ...DEFAULT_HOUSEHOLD_SETTINGS },
-			error: `${HOUSEHOLD_SETTINGS_FILE} cannot be read, so pantry subtraction is off: ${firstLine(error)}`
+			error: `${HOUSEHOLD_SETTINGS_FILE} cannot be read, so all household settings are off: ${firstLine(error)}`
 		};
 	}
 }
@@ -37,19 +37,31 @@ export async function readHouseholdSettings(store: RecipeStore): Promise<Househo
 	return householdSettingsFrom(await store.readData(HOUSEHOLD_SETTINGS_FILE));
 }
 
-export async function setPantrySubtraction(store: RecipeStore, author: Author, mode: PantrySubtraction): Promise<void> {
+// `change` gets the text of the file. A change can replace a wrong value of its own key only.
+export async function changeHouseholdSettings(
+	store: RecipeStore,
+	author: Author,
+	change: (current: string) => Partial<HouseholdSettings>,
+	message: string
+): Promise<void> {
 	await store.update(
 		author,
 		async (tx) => {
 			const current = await tx.read(HOUSEHOLD_SETTINGS_FILE);
 			let text: string;
 			try {
-				text = serializeHouseholdSettings({ pantrySubtraction: mode }, current);
+				text = serializeHouseholdSettings(change(current), current);
+				parseHouseholdSettings(text);
 			} catch (error) {
-				throw new StoreError(`${HOUSEHOLD_SETTINGS_FILE} is not valid TOML: ${firstLine(error)}. Fix the file in git first.`, 409);
+				throw new StoreError(`${HOUSEHOLD_SETTINGS_FILE} cannot be read: ${firstLine(error)}. Fix the file in git first.`, 409);
 			}
-			await tx.write(HOUSEHOLD_SETTINGS_FILE, text, `Turn ${mode === 'subtract' ? 'on' : 'off'} pantry subtraction`);
+			await tx.write(HOUSEHOLD_SETTINGS_FILE, text, message);
 		},
 		'now'
 	);
+}
+
+export async function setPantrySubtraction(store: RecipeStore, author: Author, mode: PantrySubtraction): Promise<void> {
+	const message = `Turn ${mode === 'subtract' ? 'on' : 'off'} pantry subtraction`;
+	await changeHouseholdSettings(store, author, () => ({ pantrySubtraction: mode }), message);
 }

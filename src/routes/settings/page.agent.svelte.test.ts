@@ -72,3 +72,22 @@ test('an agent can turn on pantry subtraction for the household', async () => {
 	);
 	expect(kit.refresh).toHaveBeenCalled();
 });
+
+test('an agent can turn on a supermarket for the household', async () => {
+	const fetch = vi.fn(async () => Response.json(householdView('show')));
+	vi.stubGlobal('fetch', fetch);
+	render(OverlayHost);
+	render(Page, { data: pageData(), params: {}, form: undefined });
+
+	const result = await agent.act({ steps: [{ ref: 'Albert Heijn', action: 'toggle' }] });
+	expect(result.ok, result.error?.message).toBe(true);
+	await screen.findByText('Albert Heijn is on');
+	expect(fetch).toHaveBeenCalledWith(
+		'/api/settings',
+		expect.objectContaining({
+			method: 'POST',
+			body: JSON.stringify({ action: 'set-supermarket', supermarket: 'albert-heijn', on: true })
+		})
+	);
+	expect(kit.refresh).toHaveBeenCalled();
+});
