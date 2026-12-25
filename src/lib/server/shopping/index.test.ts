@@ -932,7 +932,7 @@ describe('the pantry', () => {
 		expect(view.atHome).toEqual([]);
 		expect(item(view, 'spaghetti')).toMatchObject({ pantry: '500 g' });
 		expect(view.warnings).toEqual([
-			'config/sous.toml cannot be read, so pantry subtraction is off: pantry_subtraction is "hide", but it must be "show" or "subtract"'
+			'config/sous.toml cannot be read, so all household settings are off: pantry_subtraction is "hide", but it must be "show" or "subtract"'
 		]);
 	});
 

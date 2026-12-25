@@ -7,6 +7,7 @@
 	import { toast } from '@ui-sdk/svelte/toast';
 	import { onMount } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
+	import AgentText from '#lib/components/AgentText.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import { createConfirmDialog } from '#lib/components/confirm-dialog.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -21,9 +22,11 @@
 	import type * as View from '#lib/cooklang/shopping-view.ts';
 	import { recipeUrl } from '#lib/ui/api.ts';
 	import { inBackground } from '#lib/ui/background.ts';
+	import { basketUrl, fillProblem } from '#lib/ui/basket.ts';
 	import { refresh, refreshSync } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
 	import { weekTitle } from '#lib/cooklang/calendar.ts';
+	import { createOnline } from '#lib/ui/online.svelte.ts';
 	import { planUrl, servingsQuantity } from '#lib/ui/plan.ts';
 	import {
 		aisleOf,
@@ -60,6 +63,8 @@
 	let isMoveOpen = $state(false);
 	const ask = createConfirmDialog();
 	const today = createToday(() => data.today);
+	const online = createOnline();
+	const id = $props.id();
 
 	const groups = $derived(arrangeGroups(view.aisles, overrides, isHideChecked));
 	const atHomeGroup = $derived({ name: AT_HOME, items: view.atHome });
@@ -75,6 +80,7 @@
 		if (counts.total > 0) return 'Everything is checked off.';
 		return view.atHome.length > 0 ? 'The pantry covers the whole list.' : 'Nothing to buy yet.';
 	});
+	const fillOff = $derived(data.supermarkets.length > 0 ? fillProblem(online.current) : null);
 	const listed = $derived(view.entries.filter((entry) => entry.kind !== 'item'));
 	const problems = $derived([
 		...view.missing.map((path) => `Can’t find the recipe ${path}. Remove it from the list, or restore the recipe.`),
@@ -208,6 +214,14 @@
 <PageHeader title="Shopping list" {description}>
 	{#snippet actions()}
 		{#if !isEmpty}
+			{#each data.supermarkets as supermarket (supermarket.id)}
+				<Button disabled={fillOff !== null} focusableWhenDisabled aria-describedby={fillOff ? `${id}-fill-off` : undefined}>
+					<!-- Without the preload on hover: Sous asks a supermarket for products only when a user opens the review. -->
+					{#snippet render({ props })}
+						<a {...props} href={basketUrl(supermarket.id)} data-sveltekit-preload-data="false">Fill basket at {supermarket.name}</a>
+					{/snippet}
+				</Button>
+			{/each}
 			<Button
 				disabled={checkedCount === 0}
 				onclick={() => {
@@ -223,6 +237,9 @@
 			>
 				Clear list
 			</Button>
+			{#if fillOff}
+				<p id={`${id}-fill-off`} class="hint"><AgentText>{fillOff}</AgentText></p>
+			{/if}
 		{/if}
 	{/snippet}
 </PageHeader>
@@ -488,6 +505,7 @@
 	}
 
 	.hint {
+		margin: 0;
 		color: var(--ui-muted-foreground);
 		font-size: 0.875rem;
 	}

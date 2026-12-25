@@ -22,6 +22,7 @@ const pages = [
 	['import', '/import'],
 	['plan', `/plan/${reviewWeek}`],
 	['shopping', '/shopping'],
+	['basket', '/shopping/basket/albert-heijn'],
 	['pantry', '/pantry'],
 	['history', `/history/${recipes.sauce}`],
 	['settings', '/settings'],

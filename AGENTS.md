@@ -31,6 +31,7 @@ npm run test:mutation                     # Stryker on all files
     - Sous makes one commit per author. A failed commit stays pending and shows in `syncStatus().lastError`.
   - `services/` (plan, pantry, household) holds the read/modify/write logic. `api/actions.ts` validates JSON bodies (`input.ts`) and dispatches actions.
   - `shopping/` is the shopping list module. `index.ts` is its interface: one function per operation, and `shoppingView(store)`. Each operation returns the shopping view that Sous built under the same store lock as the change. The browser imports only the view types (`src/lib/cooklang/shopping-view.ts`).
+  - `supermarket/` is the supermarket module: the review of the shopping items that are left to buy, for one supermarket. `index.ts` is its interface. Each supermarket has one adapter (`adapter.ts`), and the other files do not know which supermarket they handle. The browser imports only `src/lib/cooklang/supermarket.ts`.
   - `import/` holds the URL import (SSRF-safe fetch, JSON-LD to Cooklang). It also holds an optional LLM import through the Vercel AI SDK. The LLM import works with any provider (`LLM_MODEL=provider:model`).
   - `context.ts` builds the app context from `process.env` (`config.ts`). `hooks.server.ts` authenticates every request except `/healthz`. It also maps thrown errors to statuses (`errors.ts`).
 - `src/lib/ui/`: browser helpers (`api()` fetch wrapper, recipe display, search, editor snippets, timers).
@@ -41,7 +42,9 @@ npm run test:mutation                     # Stryker on all files
   - `data.sync` (`store.syncStatus()`)
   - `data.today` (the date of the server) and `data.currentWeeks` (the week menu of the current week; see "Today and the current week" in `docs/ui-building-blocks.md`)
 - Files in the recipe repository: `*.cook` (+ a `.jpg/.jpeg/.png/.webp/.heic` photo with the same name), `.shopping-list`, `.shopping-checked` (a log of check-offs that Sous appends to, `merge=union`), `config/aisle.conf`, `config/pantry.conf`, `config/sous.toml`, `Plans/<YYYY-Www>.menu`.
-- `config/sous.toml` holds the household settings. Its first key is `pantry_subtraction` (`show` or `subtract`), the pantry subtraction mode. If the file or the key is missing, Sous uses `show`. If Sous cannot read the file, it uses `show`, and `GET /api/settings` gives the reason in `error`.
+- `config/sous.toml` holds the household settings. Each key is optional. If the file has a wrong value or is not TOML, Sous uses the default of each key, and `GET /api/settings` gives the reason in `error`. These are the keys:
+  - `pantry_subtraction` (`show` or `subtract`, default `show`): the pantry subtraction mode.
+  - `supermarkets` (a list of ids, for example `["albert-heijn"]`, default empty): the supermarkets that are on.
 - Dinner servings in a week menu: the front matter keeps `dinner servings: 3` (the week default) and `dinner servings by day:` (overrides, ISO dates as keys). Sous also writes the result as `%servings` on each dinner recipe entry (`src/lib/cooklang/dinner.ts`). A new week file gets the default of the most recent earlier week file that has one.
 
 ## Conventions & Patterns
@@ -69,7 +72,9 @@ npm run test:mutation                     # Stryker on all files
   - No deprecated Node.js core modules and no deprecated npm packages.
 - **Regex timing tests.** To test that a regex runs in linear time, call `expectLinear(run, size?, label?)` from `src/test/linear.ts`.
 - **Errors:** Throw `StoreError`/`InputError`/`ImportError` with a status. Never swallow errors silently. Write user-facing text in plain, specific English.
-- **Privacy:** Never send user data (names, emails, recipes) to outside services. The only exception is the LLM provider that the operator configured for imports.
+- **Privacy:** Never send user data (names, emails, recipes) to outside services. The exceptions are:
+  - The LLM provider that the operator configured for imports.
+  - A supermarket that the household turned on. Sous may send it ingredient names, product ids and pack counts, only when a user opens the review, searches or fills a basket. The Picnic sign-in may send the email address and the password. Recipes and names of users never go out.
 - **Git:** Follow "Git and beads" below.
 
 ## Task docs

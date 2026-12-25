@@ -104,6 +104,10 @@ Phones are `(width <= 40rem)`. `data-print-hide` removes an element from print. 
 - `plannedDates(data.currentWeeks.weeks, today.date, path)` (from `#lib/ui/plan.ts`) gives the days of the current week on which a recipe is planned. It compares the path of the recipe.
 - The shopping view gives each date on which a shopping item is needed (`ShoppingItem.uses`, see `docs/http-api.md`). `neededOn(item, today.date)` (from `#lib/ui/shopping.ts`) gives the last one, or `null` if that date is before today. `otherDays(item)` gives the number of other days, and `useNotes(use)` gives the amounts of one day as text.
 
+## Without a connection
+
+`createOnline().current` (from `#lib/ui/online.svelte.ts`) is `false` while the browser is offline. If a button cannot work offline, give it `disabled`, `focusableWhenDisabled` and an `aria-describedby` that points to the reason. Show the reason in `AgentText`, so that an agent reads it too. The basket buttons do this (`fillProblem` in `#lib/ui/basket.ts`).
+
 ## Mutations
 
 - After a mutation, call `refresh()` from `#lib/ui/kit.ts`. Then the page data and the sync indicator in the header update.

@@ -202,3 +202,26 @@ test('an agent needs a person to clear the list', async () => {
 	});
 	expect(await screen.findByRole('heading', { name: 'Your shopping list is empty' })).toBeTruthy();
 });
+
+test('an agent sees the button of each supermarket that is on, and reads why it is off without a connection', async () => {
+	const button = () => agent.snapshot().find((entry) => entry.label === 'Fill basket at Albert Heijn');
+	const data = pageData();
+	const { rerender } = render(Page, { data, params: {}, form: undefined });
+	const link = screen.getByRole('link', { name: 'Fill basket at Albert Heijn' });
+	expect(link.getAttribute('href')).toBe('/shopping/basket/albert-heijn');
+	expect(button()?.actions).toContain('press');
+
+	const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+	dispatchEvent(new Event('offline'));
+	await waitFor(() => {
+		expect(button()?.['disabled']).toBe(true);
+	});
+	const id = CSS.escape(link.getAttribute('aria-describedby') ?? '');
+	expect(document.querySelector(`#${id}`)?.textContent).toBe('You’re offline. Reconnect to fill a basket.');
+	expect(agent.snapshot().map((entry) => entry.label)).toContain('You’re offline. Reconnect to fill a basket.');
+
+	await rerender({ data: { ...data, supermarkets: [] } });
+	expect(button()).toBeUndefined();
+	expect(screen.queryByText('You’re offline. Reconnect to fill a basket.')).toBeNull();
+	onLine.mockRestore();
+});

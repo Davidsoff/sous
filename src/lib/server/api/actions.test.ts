@@ -282,6 +282,18 @@ describe('settings actions', () => {
 			expect(store.dataExists('config/sous.toml')).toBe(false);
 		}
 	});
+
+	it('turns a supermarket on and off, and rejects a wrong supermarket or value', async () => {
+		const store = await setup();
+		const set = (supermarket: string, on: unknown) => settingsAction(store, alice, { action: 'set-supermarket', supermarket, on });
+		await expect(set('aldi', true)).rejects.toMatchObject({ status: 400, message: '"supermarket" must be one of: albert-heijn' });
+		await expect(set('albert-heijn', 'yes')).rejects.toMatchObject({ status: 400, message: '"on" must be true or false' });
+		expect(store.dataExists('config/sous.toml')).toBe(false);
+		await set('albert-heijn', true);
+		expect(await store.readData('config/sous.toml')).toBe('supermarkets = [ "albert-heijn" ]\n');
+		await set('albert-heijn', false);
+		expect(await store.readData('config/sous.toml')).toBe('\n');
+	});
 });
 
 describe('field limits', () => {

@@ -3,6 +3,7 @@ import { groupsOf } from '../cooklang/defined';
 import { isServingsUnit } from '../cooklang/dinner';
 import { firstNumber, quantityText } from '../cooklang/quantity';
 import type { AisleGroup, ShoppingItem, ShoppingUse } from '../cooklang/shopping-view';
+import type { ReviewItem } from '../cooklang/supermarket';
 import type { Quantity } from '../cooklang/types';
 import { isPlanWeek } from './plan';
 
@@ -77,7 +78,7 @@ export function useNotes(use: ShoppingUse): string[] {
 	return notes;
 }
 
-export function itemNotes(item: ShoppingItem): string[] {
+export function itemNotes(item: ReviewItem): string[] {
 	const notes: string[] = [];
 	const amount = quantitiesText(item.quantities);
 	const optional = quantitiesText(item.optionalQuantities);

@@ -1,19 +1,18 @@
 <script lang="ts">
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
-	import { Switch, SwitchThumb } from '@ui-sdk/svelte/switch';
 	import { Textarea } from '@ui-sdk/svelte/textarea';
 	import { toast } from '@ui-sdk/svelte/toast';
 	import Notice from '#lib/components/Notice.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import UnitsField from '#lib/components/UnitsField.svelte';
 	import { api } from '#lib/ui/api.ts';
-	import { inBackground } from '#lib/ui/background.ts';
 	import { absoluteTime, relativeTime } from '#lib/ui/history.ts';
 	import { refresh } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
 	import { aiModelText, aisleProblems, aislesSavedText, pendingText } from '#lib/ui/settings.ts';
 	import type { PageProps } from './$types';
+	import HouseholdSwitch from './HouseholdSwitch.svelte';
 
 	let { data }: PageProps = $props();
 
@@ -22,8 +21,6 @@
 	const sync = $derived(data.sync);
 	const problems = $derived(aisleProblems(savedText));
 	const household = $derived(data.household);
-	const isSavedSubtract = $derived(household.settings.pantrySubtraction === 'subtract');
-	let isSubtract = $derived(isSavedSubtract);
 
 	interface PantryView {
 		aisles: { text: string; categories: unknown[] };
@@ -34,14 +31,6 @@
 			failure: 'Couldn’t save the aisles',
 			success: (view) => aislesSavedText(view.aisles.categories.length)
 		});
-	}
-
-	async function setPantrySubtraction(isOn: boolean) {
-		const isSaved = await mutate(
-			() => api('/api/settings', { json: { action: 'set-pantry-subtraction', mode: isOn ? 'subtract' : 'show' } }),
-			{ failure: 'Couldn’t change pantry subtraction', success: `Pantry subtraction is ${isOn ? 'on' : 'off'}` }
-		);
-		if (!isSaved) isSubtract = isSavedSubtract;
 	}
 
 	async function syncNow() {
@@ -85,23 +74,24 @@
 		<p class="help">
 			These settings apply to everyone in the household, on every device. Sous saves them to config/sous.toml in the recipe repository.
 		</p>
-		<Field class="switch-field">
-			<div>
-				<FieldLabel>Pantry subtraction</FieldLabel>
-				<FieldDescription>
-					When it is on, Sous takes the pantry quantities off the shopping items from recipes and week menus. When it is off, the pantry
-					only adds a note to each shopping item.
-				</FieldDescription>
-			</div>
-			<Switch
-				bind:checked={isSubtract}
-				onCheckedChange={(isOn) => {
-					inBackground(setPantrySubtraction(isOn), 'Couldn’t change pantry subtraction');
-				}}
-			>
-				<SwitchThumb />
-			</Switch>
-		</Field>
+		<div class="switches">
+			<HouseholdSwitch
+				label="Pantry subtraction"
+				description="When it is on, Sous takes the pantry quantities off the shopping items from recipes and week menus. When it is off, the pantry only adds a note to each shopping item."
+				on={household.settings.pantrySubtraction === 'subtract'}
+				failure="Couldn’t change pantry subtraction"
+				change={(isOn: boolean) => ({ action: 'set-pantry-subtraction', mode: isOn ? 'subtract' : 'show' })}
+			/>
+			{#each data.supermarkets as supermarket (supermarket.id)}
+				<HouseholdSwitch
+					label={supermarket.name}
+					description={`When it is on, the shopping list has a button to fill your basket at ${supermarket.name}.`}
+					on={supermarket.on}
+					failure={`Couldn’t change ${supermarket.name}`}
+					change={(isOn: boolean) => ({ action: 'set-supermarket', supermarket: supermarket.id, on: isOn })}
+				/>
+			{/each}
+		</div>
 		{#if household.error}
 			<div class="problems">
 				<Notice role="status" title="Problem in the household settings" messages={[household.error]} />
@@ -187,6 +177,11 @@
 
 	section :global(.aisle-field textarea) {
 		font-family: ui-monospace, monospace;
+	}
+
+	.switches {
+		display: grid;
+		gap: 1.25rem;
 	}
 
 	.problems {
