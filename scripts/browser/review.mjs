@@ -1,7 +1,9 @@
-// Real-browser review: overflow, keyboard reach and painted contrast on every page.
-// Usage: node scripts/browser-review.mjs [baseUrl] [outDir]  (server running with seeded data)
+// Reviews overflow, keyboard focus and painted contrast on each page of a server with the seed: [<base URL>] [<output directory>].
+// Exit code 1 means that the review has a finding. A flow that does not find its control is a finding.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { pageFindings } from './report.mjs';
+import { contextOptions, recipes, reviewWeek, schemes, viewports } from './shared.mjs';
 
 // Playwright is installed globally (NODE_PATH), not as a project dependency.
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -10,27 +12,21 @@ const base = process.argv[2] ?? 'http://localhost:3000';
 const out = process.argv[3] ?? 'review-out';
 mkdirSync(out, { recursive: true });
 
-const recipe = 'Mains/Spaghetti al Pomodoro';
 const pages = [
 	['home', '/'],
-	['recipe', `/recipes/${recipe}`],
-	['recipe-long', '/recipes/Mains/Lemon Roast Chicken with a Very Long Title for Wrapping Checks'],
-	['cook', `/cook/${recipe}`],
-	['edit', `/edit/${recipe}`],
+	['recipe', `/recipes/${recipes.pomodoro}`],
+	['recipe-long', `/recipes/${recipes.longTitle}`],
+	['cook', `/cook/${recipes.pomodoro}`],
+	['edit', `/edit/${recipes.pomodoro}`],
 	['new', '/new'],
 	['import', '/import'],
-	['plan', '/plan/2026-W49'],
+	['plan', `/plan/${reviewWeek}`],
 	['shopping', '/shopping'],
 	['pantry', '/pantry'],
-	['history', '/history/Basics/Tomato Sauce'],
+	['history', `/history/${recipes.sauce}`],
 	['settings', '/settings'],
 	['error', '/recipes/Nope/Missing']
 ];
-const viewports = [
-	{ name: 'phone', size: { width: 390, height: 844 }, mobile: true },
-	{ name: 'desktop', size: { width: 1280, height: 800 }, mobile: false }
-];
-const schemes = ['light', 'dark'];
 
 /**
 @typedef {{ x: number, y: number, width: number, height: number }} Box
@@ -60,6 +56,14 @@ const schemes = ['light', 'dark'];
 */
 function isInside(box, size) {
 	return box !== null && box.x >= 0 && box.y >= 0 && box.x + box.width <= size.width + 1 && box.y + box.height <= size.height + 1;
+}
+
+/**
+@param {Box | null} box
+@param {Box | null} frame
+*/
+function isInsideWidth(box, frame) {
+	return box !== null && frame !== null && box.x >= frame.x && box.x + box.width <= frame.x + frame.width;
 }
 
 /**
@@ -236,9 +240,13 @@ function overflow() {
 	return { scrollWidth: document.documentElement.scrollWidth, width: w, wide: wide.slice(0, 8) };
 }
 
-function focusInfo() {
+async function focusInfo() {
 	const element = document.activeElement;
 	if (!element || element === document.body) return null;
+	// app.css gives each style change a transition of 0.01ms in reduced motion, so the focus styles apply one frame late.
+	await new Promise((resolve) => {
+		requestAnimationFrame(() => requestAnimationFrame(resolve));
+	});
 	const { dataset } = /** @type {HTMLElement} */ (element);
 	const s = getComputedStyle(element);
 	const name =
@@ -407,7 +415,11 @@ async function checkComboboxes(page, dialog, prefix, flow, viewport, result) {
 		await page.waitForTimeout(250);
 		const list = page.locator('[role=listbox]:visible').last();
 		if (await list.count()) {
-			result.comboboxInViewport = isInside(await list.boundingBox(), viewport);
+			// The list can be higher than its popup, which scrolls.
+			const popup = await page.locator('[data-slot=combobox-content]:visible').last().boundingBox();
+			const frame = await dialog.boundingBox();
+			result.comboboxInViewport = isInside(popup, viewport);
+			result.comboboxInDialog = isInsideWidth(popup, frame);
 			const listIssues = await inScope(page, list);
 			result.issues.push(...listIssues.map((x) => ({ state: 'combobox', ...x })));
 			await page.screenshot({ path: `${out}/${prefix}-${flow.name}-combobox.png` });
@@ -464,8 +476,8 @@ async function checkDatePicker(page, dialog, prefix, flow, viewport, result) {
 
 const flows = [
 	{ name: 'pantry-add', path: '/pantry', open: [{ role: 'button', name: 'Add item' }] },
-	{ name: 'plan-add', path: '/plan/2026-W49', open: [{ role: 'button', name: 'Add meal on Monday' }] },
-	{ name: 'recipe-plan', path: `/recipes/${recipe}`, open: [{ role: 'button', name: 'Add to plan' }] },
+	{ name: 'plan-add', path: `/plan/${reviewWeek}`, open: [{ role: 'button', name: 'Add dish on Monday' }] },
+	{ name: 'recipe-plan', path: `/recipes/${recipes.pomodoro}`, open: [{ role: 'button', name: 'Add to plan' }] },
 	{
 		name: 'shopping-aisle',
 		path: '/shopping',
@@ -474,7 +486,7 @@ const flows = [
 			{ role: 'menuitem', name: 'Move to aisle…' }
 		]
 	},
-	{ name: 'cook-steps', path: `/cook/${recipe}`, open: [{ role: 'button', name: 'All steps' }] }
+	{ name: 'cook-steps', path: `/cook/${recipes.pomodoro}`, open: [{ role: 'button', name: 'All steps' }] }
 ];
 
 /**
@@ -601,6 +613,11 @@ async function reviewPage(page, errors, { name, path, vpName, scheme }) {
 	@type {unknown[]}
 	*/
 	const popupResults = await popups(page, prefix);
+	/**
+	@type {FlowResult[]}
+	*/
+	const flowResults = [];
+	if (name === 'error') for (const flow of flows) flowResults.push(await dialogFlow(page, `${vpName}-${scheme}`, flow));
 	const entry = {
 		overflow: overflowInfo,
 		contrast: painted.filter((x) => x.kind !== 'text-disabled'),
@@ -610,56 +627,45 @@ async function reviewPage(page, errors, { name, path, vpName, scheme }) {
 		noIndicator: tab.filter((t) => !t.indicator && !t.hidden),
 		hover,
 		popups: popupResults,
+		flows: flowResults,
 		errors: errors.filter((e) => !/404|Not Found/v.test(e) || name !== 'error')
 	};
-	/**
-	@type {FlowResult[]}
-	*/
-	const flowResults = [];
-	if (name === 'error') {
-		for (const flow of flows) flowResults.push(await dialogFlow(page, `${vpName}-${scheme}`, flow));
-		entry.flows = flowResults;
-	}
-	const flowIssues = flowResults.reduce((sum, f) => sum + f.issues.length + (f.error ? 1 : 0), 0);
-	const count =
-		flowIssues +
-		entry.contrast.length +
-		entry.hover.length +
-		entry.unnamed.length +
-		entry.noIndicator.length +
-		(entry.overflow.wide.length > 0 ? 1 : 0);
-	console.log(`${prefix}: ${String(count)} issue(s), ${String(entry.tab.length)} tab stops, ${String(entry.popups.length)} popups`);
-	return { prefix, entry };
+	const count = pageFindings(entry).length;
+	console.log(`${prefix}: ${String(count)} finding(s), ${String(entry.tab.length)} tab stops, ${String(entry.popups.length)} popups`);
+	return { prefix, entry, count };
 }
 
 const browser = await chromium.launch();
 const report = {};
-for (const { name: vpName, size, mobile } of viewports) {
-	for (const scheme of schemes) {
-		const context = await browser.newContext({
-			viewport: size,
-			deviceScaleFactor: 1,
-			colorScheme: scheme,
-			hasTouch: mobile,
-			isMobile: mobile,
-			reducedMotion: 'reduce'
-		});
-		const page = await context.newPage();
-		const errors = [];
-		page.on('pageerror', (e) => {
-			errors.push(String(e));
-		});
-		page.on('console', (m) => {
-			if (m.type() === 'error') errors.push(m.text());
-		});
-		for (const [name, path] of pages) {
-			const { prefix, entry } = await reviewPage(page, errors, { name, path, vpName, scheme });
-			report[prefix] = entry;
-		}
-		await context.close();
+/**
+@param {{ name: string, size: Size, mobile: boolean }} viewport
+@param {string} scheme
+*/
+async function reviewMode(viewport, scheme) {
+	let findingCount = 0;
+	const context = await browser.newContext(contextOptions(viewport, scheme));
+	const page = await context.newPage();
+	const errors = [];
+	page.on('pageerror', (e) => {
+		errors.push(String(e));
+	});
+	page.on('console', (m) => {
+		if (m.type() === 'error') errors.push(m.text());
+	});
+	for (const [name, path] of pages) {
+		const { prefix, entry, count } = await reviewPage(page, errors, { name, path, vpName: viewport.name, scheme });
+		report[prefix] = entry;
+		findingCount += count;
 	}
+	await context.close();
+	return findingCount;
 }
+// Each mode has its own browser context, so the modes run at the same time.
+const counts = await Promise.all(viewports.flatMap((viewport) => schemes.map((scheme) => reviewMode(viewport, scheme))));
+let findingCount = 0;
+for (const count of counts) findingCount += count;
 await browser.close();
 writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 2));
-console.log(`report: ${out}/report.json`);
+console.log(`${String(findingCount)} finding(s) on ${String(Object.keys(report).length)} page states, report: ${out}/report.json`);
+if (findingCount > 0) process.exitCode = 1;
 /* eslint-enable sonarjs/no-fixed-wait-in-tests -- the end of the script. */

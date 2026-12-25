@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AisleGroup, ShoppingItem } from '../cooklang/shopping-view';
+import type { AisleGroup, ShoppingUse } from '../cooklang/shopping-view';
 import type { Quantity } from '../cooklang/types';
 import {
 	aisleOf,
@@ -12,26 +12,15 @@ import {
 	menuWeek,
 	quantitiesText,
 	itemNotes,
+	neededOn,
+	otherDays,
 	splitItems,
-	startAutoRefresh
+	startAutoRefresh,
+	useNotes
 } from './shopping';
+import { shoppingItem, shoppingUse } from '../../test/fixtures/shopping-item';
 
 const q = (value: number, unit: string | null = null): Quantity => ({ value: { kind: 'number', value }, unit, scalable: true });
-
-function shoppingItem(name: string, extra: Partial<ShoppingItem> = {}): ShoppingItem {
-	return {
-		key: name.toLowerCase(),
-		name,
-		quantities: [],
-		optionalQuantities: [],
-		sources: [],
-		loose: false,
-		optionalOnly: false,
-		checked: false,
-		pantry: null,
-		...extra
-	};
-}
 
 describe('splitItems', () => {
 	it('splits on new lines, semicolons and commas followed by a space', () => {
@@ -41,6 +30,23 @@ describe('splitItems', () => {
 	it('keeps decimal commas and drops blank parts', () => {
 		expect(splitItems('  1,5 kg flour ;; , \n  ')).toEqual(['1,5 kg flour']);
 		expect(splitItems('')).toEqual([]);
+	});
+});
+
+describe('neededOn and otherDays', () => {
+	it('gives the last date on which the shopping item is needed, no date when that day is in the past, and the number of other days', () => {
+		const cases: [(string | null)[], string | null, number][] = [
+			[['2026-12-21', '2026-12-23', null], '2026-12-23', 1],
+			[['2026-12-21', '2027-01-01'], '2027-01-01', 1],
+			[['2026-12-22'], '2026-12-22', 0],
+			[['2026-12-20', '2026-12-21', null], null, 1],
+			[[null], null, 0]
+		];
+		for (const [dates, expected, others] of cases) {
+			const item = shoppingItem('Cream', { uses: dates.map((date) => shoppingUse(date)) });
+			expect(neededOn(item, '2026-12-22'), dates.join(',')).toBe(expected);
+			expect(otherDays(item), dates.join(',')).toBe(others);
+		}
 	});
 });
 
@@ -113,6 +119,24 @@ describe('quantitiesText and itemNotes', () => {
 	it('marks an item only some recipes may want as optional', () => {
 		expect(itemNotes(shoppingItem('Chives', { optionalOnly: true }))).toEqual(['Optional']);
 		expect(itemNotes(shoppingItem('Salt'))).toEqual([]);
+	});
+});
+
+describe('useNotes', () => {
+	it('gives the amounts to buy, the amounts at home, and which amounts are optional', () => {
+		const cases: [Partial<ShoppingUse>, string[]][] = [
+			[{ quantities: [q(200, 'ml'), q(1)] }, ['200 ml + 1']],
+			[{ quantities: [q(200, 'ml')], atHome: [q(100, 'ml')] }, ['200 ml to buy', '100 ml at home']],
+			[{ atHome: [q(100, 'ml')], covered: true }, ['100 ml at home']],
+			[{ optionalQuantities: [q(20, 'g')], optionalAtHome: [q(30, 'g')], optionalOnly: true }, ['20 g optional', '30 g optional, at home']],
+			[{ optionalQuantities: [q(20, 'g')], optionalOnly: true }, ['20 g optional']],
+			[{ optionalAtHome: [q(30, 'g')], optionalOnly: true, covered: true }, ['30 g optional, at home']],
+			[{ atHome: [q(100, 'ml')], optionalAtHome: [q(30, 'g')], covered: true }, ['100 ml at home', '30 g optional, at home']],
+			[{ optionalOnly: true, covered: true }, ['Optional', 'At home']],
+			[{ covered: true }, ['At home']],
+			[{}, []]
+		];
+		for (const [extra, expected] of cases) expect(useNotes(shoppingUse(null, extra))).toEqual(expected);
 	});
 });
 

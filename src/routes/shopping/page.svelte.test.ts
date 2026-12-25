@@ -6,11 +6,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ShoppingView } from '#lib/cooklang/shopping-view.ts';
 import Page from './+page.svelte';
 import { atHomeView, pageData, partlyLooseView, shoppingView } from './fixtures';
+import { shoppingUse } from '../../test/fixtures/shopping-item';
 
 const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(async () => {}), refreshSync: vi.fn(async () => {}) }));
 vi.mock('#lib/ui/kit.ts', () => kit);
 
 afterEach(() => {
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	vi.clearAllMocks();
 	toast.dismiss();
@@ -107,6 +109,23 @@ describe('shopping list page', () => {
 		expect(screen.getByText('Second view')).toBeTruthy();
 		await page.rerender({ data: pageData(shoppingView()) });
 		expect(screen.queryByText('Second view')).toBeNull();
+	});
+
+	it('compares the date of a label with the date of the browser, also when the server is a day behind', async () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 23, 0, 30) });
+		const uses = ['2026-12-22', '2026-12-23'].map((date) => shoppingUse(date, { sources: ['Beef stew'] }));
+		const view = atHomeView();
+		view.aisles.at(0)!.items.at(0)!.uses = uses.slice(0, 1);
+		view.aisles.at(0)!.items.at(1)!.uses = uses;
+		view.atHome.at(0)!.uses = uses;
+		show(view);
+		await userEvent.setup().click(screen.getByRole('button', { name: 'Already at home' }));
+		const labels = screen.getAllByText(/^\w{3} \d+ \w{3}$/v).map((label) => {
+			const name = label.closest('li')?.querySelector('label')?.textContent;
+			return `${name ?? 'line'}: ${label.textContent}${label.closest('[data-gray]') ? ', gray' : ''}`;
+		});
+		const lines = ['line: Tue 22 Dec, gray', 'line: Wed 23 Dec'];
+		expect(labels).toEqual(['Potatoes: Wed 23 Dec', ...lines, 'Rice: Wed 23 Dec', ...lines]);
 	});
 
 	it('unchecks an item, and puts it back when saving fails', async () => {
@@ -351,7 +370,8 @@ describe('shopping list page', () => {
 		const notice = screen.getByRole('region', { name: 'Problems with this list' });
 		expect(within(notice).getByText('Can’t find the recipe Old/Gone. Remove it from the list, or restore the recipe.')).toBeTruthy();
 		expect(within(notice).getByText('No yield in loaf to scale Bread by')).toBeTruthy();
-		expect(screen.getByText('Not found')).toBeTruthy();
+		expect(notice.querySelector('svg')).toBeTruthy();
+		expect(screen.getByText('Not found').querySelector('svg')).toBeTruthy();
 		expect(screen.queryByRole('link', { name: 'Beef stew' })).toBeNull();
 		expect(screen.queryByRole('textbox', { name: 'Servings for Beef stew' })).toBeNull();
 	});

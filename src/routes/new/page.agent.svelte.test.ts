@@ -5,6 +5,7 @@ import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, expect, test, vi } from 'vitest';
 import { parseRecipe } from '#lib/server/cooklang/parse.ts';
 import { NEW_RECIPE } from '#lib/ui/editor.ts';
+import { layoutData } from '../test-layout-data';
 import Page from './+page.svelte';
 import type { PageProps } from './$types';
 
@@ -20,9 +21,7 @@ afterEach(() => {
 const agent = createAgent({ allow: () => true });
 
 const data = {
-	user: { name: 'Ada', email: 'ada@example.com' },
-	aiEnabled: false,
-	sync: { remote: false, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
+	...layoutData(),
 	folders: ['Drinks', 'Mains'],
 	maxImageBytes: 15 * 1024 * 1024,
 	draft: false

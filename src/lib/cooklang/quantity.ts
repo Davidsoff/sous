@@ -213,15 +213,15 @@ export function quantityText(quantity: Quantity | null): string {
 	return formatted.unit ? `${formatted.amount} ${formatted.unit}` : formatted.amount;
 }
 
-type Bounds = [number, number];
+export type Bounds = [number, number];
 
-function bounds(value: QuantityValue): Bounds | null {
+export function bounds(value: QuantityValue): Bounds | null {
 	if (value.kind === 'number') return [value.value, value.value];
 	if (value.kind === 'range') return [value.start, value.end];
 	return null;
 }
 
-function fromBounds([start, end]: Bounds): QuantityValue {
+export function fromBounds([start, end]: Bounds): QuantityValue {
 	return start === end ? { kind: 'number', value: start } : { kind: 'range', start, end };
 }
 

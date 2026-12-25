@@ -4,47 +4,21 @@ Sous is a self-hosted, web-only recipe manager, similar to crouton.app. Recipes 
 
 ## Build & Test
 
+Run `npm run verify` before handoff. It runs every check, the tests with coverage and the build, also after a failure, in about 3 minutes. It shows the output of each step that failed, and its last line names them. To run one check, use its script in `package.json`, for example `npm run lint:deps`.
+
 ```bash
-npm run check                    # svelte-kit sync + svelte-check; must report 0 errors and 0 warnings
-npx vitest run                   # all tests: project "server" (node, *.test.ts) and "client" (jsdom, *.svelte.test.ts)
-npx vitest run --project client  # only component and agent tests
-npx vitest run src/lib/ui        # one folder
-npm run build                    # adapter-node build into build/
-npx stryker run                  # mutation testing; break threshold 80%, CI fails below it
-npm run test:mutation:files -- <file>...  # Stryker on the named files only; reports/stryker-incremental.json stays the same
-npm run report:redundancy        # the redundant tests, in reports/redundancy/report.txt; about 2 hours (Stryker with every killer)
-npm run verify                   # every check below, then the tests with coverage, then the build
-npm run tools:install            # install the pinned Python and binary lint tools into .tools/
+npm run tools:install                     # the pinned tools for lint:infra and lint:editorconfig; run it before the first verify
+npx vitest run --project client           # only the component and agent tests; the other project is "server"
+npx vitest run src/lib/ui                 # one folder
+npx vitest run --coverage                 # names each file and metric below the threshold
+npm run test:mutation:files -- <file>...  # Stryker on the named files only
+npm run test:mutation                     # Stryker on all files
 ```
 
-Run `npm run verify` before handoff. It stops at the first failing step. To run one check, use its script:
-
-| Script                      | Check                                                                                                                           |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run format:check`      | Prettier                                                                                                                        |
-| `npm run lint`              | ESLint with `--max-warnings 0`                                                                                                  |
-| `npm run lint:deps`         | dependency-cruiser layer rules (see "Conventions & Patterns")                                                                   |
-| `npm run lint:unused`       | knip: unused files, exports and dependencies                                                                                    |
-| `npm run lint:md`           | markdownlint                                                                                                                    |
-| `npm run lint:spell`        | cspell                                                                                                                          |
-| `npm run lint:secrets`      | secretlint                                                                                                                      |
-| `npm run lint:editorconfig` | editorconfig-checker (needs `npm run tools:install`)                                                                            |
-| `npm run lint:css`          | stylelint                                                                                                                       |
-| `npm run lint:html`         | html-validate on `src/app.html`                                                                                                 |
-| `npm run lint:manifest`     | the web app manifest                                                                                                            |
-| `npm run lint:lockfile`     | lockfile-lint                                                                                                                   |
-| `npm run lint:licenses`     | the licenses of the dependencies                                                                                                |
-| `npm run lint:infra`        | hadolint, checkov, kubeconform, kube-linter, actionlint, zizmor, yamllint, shellcheck and shfmt (needs `npm run tools:install`) |
-| `npm run lint:skills`       | the skill names in `.prettierignore`, `.editorconfig-checker.json` and `lefthook.yml` agree with `skills-lock.json`             |
-| `npm run check:strict`      | svelte-check and the service-worker `tsc` with the stricter compiler options in `tsconfig.strict.json`                          |
-
-`npm run tools:install` installs the Python lint tools and the prebuilt binary lint tools into `.tools/`. It checks each download against a pinned SHA-256. It needs Python 3.11 or later, Linux or macOS on amd64 or arm64, and network access to PyPI and github.com. Lefthook runs a pre-commit hook (`lefthook.yml`) on the staged files. `npm run prepare` installs the hook. Run `npm run verify` as well.
-
-Each file in the coverage report needs 100% statements, branches, functions and lines. This includes the Svelte files and the rune files. `vite.config.ts` holds the thresholds. `vitest run --coverage` fails below a threshold and names the file and the metric.
-
-CI runs the `lint`, `image`, `test` and `mutation` jobs (`.github/workflows/ci.yml`). The workflow sets `LEFTHOOK=0`. The weekly Redundancy report workflow (`.github/workflows/redundancy.yml`) runs `npm run report:redundancy` and uploads the report. It does not gate pull requests. To make the report for a branch, start the workflow by hand and choose the branch in "Use workflow from". The run on GitHub does not stop when an agent session stops.
-
-`vite.config.ts` sets `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1` for the tests that use git. To smoke-test the built server, run `AUTH_MODE=none RECIPES_DIR=<tmp dir> ORIGIN=http://localhost:3000 node build`.
+- **Thresholds.** Each file in the coverage report needs 100% statements, branches, functions and lines, the Svelte files and the rune files included. CI fails if the Stryker score is below 80%.
+- **Machine lock.** The tests and the build of `npm run verify`, the two Stryker scripts and `npm run report:redundancy` hold one lock for the whole machine (`scripts/lock.sh`). Thus they wait for each other, also from different worktrees. Start Stryker with these scripts, not with `npx stryker`, which does not take the lock.
+- **Redundancy report.** `npm run report:redundancy` finds the redundant tests in about 2 hours. To make the report for a branch on GitHub, start the Redundancy report workflow by hand. Choose the branch in "Use workflow from". That run does not stop when an agent session stops.
+- **Smoke test of the built server.** Run `AUTH_MODE=none RECIPES_DIR=<tmp dir> ORIGIN=http://localhost:3000 node build`.
 
 ## Architecture Overview
 
@@ -60,11 +34,12 @@ CI runs the `lint`, `image`, `test` and `mutation` jobs (`.github/workflows/ci.y
   - `import/` holds the URL import (SSRF-safe fetch, JSON-LD to Cooklang). It also holds an optional LLM import through the Vercel AI SDK. The LLM import works with any provider (`LLM_MODEL=provider:model`).
   - `context.ts` builds the app context from `process.env` (`config.ts`). `hooks.server.ts` authenticates every request except `/healthz`. It also maps thrown errors to statuses (`errors.ts`).
 - `src/lib/ui/`: browser helpers (`api()` fetch wrapper, recipe display, search, editor snippets, timers).
-- `src/lib/components/`: Svelte components that use ui-sdk parts. The shared components are `AppShell`, `PageHeader`, `EmptyState`, `RecipeImage`, `ConfirmDialog` and `Icon` (see `docs/ui-building-blocks.md`). `AppShell` holds the header, the nav and the sync indicator. Only the root layout uses `AppShell`.
+- `src/lib/components/`: Svelte components that use ui-sdk parts. The shared components include `AppShell`, `PageHeader`, `EmptyState`, `RecipeImage`, `DayLabel`, `Notice`, `WarningText`, `ConfirmDialog` and `Icon` (see `docs/ui-building-blocks.md` for all of them). `AppShell` holds the header, the nav, the sync indicator and the week rail. Only the root layout uses `AppShell`.
 - `src/routes/+layout.server.ts` gives every page these values:
   - `data.user` (`{ name, email }`)
   - `data.aiEnabled` (true when an LLM model is set)
   - `data.sync` (`store.syncStatus()`)
+  - `data.today` (the date of the server) and `data.currentWeeks` (the week menu of the current week; see "Today and the current week" in `docs/ui-building-blocks.md`)
 - Files in the recipe repository: `*.cook` (+ a `.jpg/.jpeg/.png/.webp/.heic` photo with the same name), `.shopping-list`, `.shopping-checked` (a log of check-offs that Sous appends to, `merge=union`), `config/aisle.conf`, `config/pantry.conf`, `config/sous.toml`, `Plans/<YYYY-Www>.menu`.
 - `config/sous.toml` holds the household settings. Its first key is `pantry_subtraction` (`show` or `subtract`), the pantry subtraction mode. If the file or the key is missing, Sous uses `show`. If Sous cannot read the file, it uses `show`, and `GET /api/settings` gives the reason in `error`.
 - Dinner servings in a week menu: the front matter keeps `dinner servings: 3` (the week default) and `dinner servings by day:` (overrides, ISO dates as keys). Sous also writes the result as `%servings` on each dinner recipe entry (`src/lib/cooklang/dinner.ts`). A new week file gets the default of the most recent earlier week file that has one.
@@ -92,16 +67,6 @@ CI runs the `lint`, `image`, `test` and `mutation` jobs (`.github/workflows/ci.y
   - Production code does not import a devDependency. Svelte and `@sveltejs/kit` are the exceptions.
   - Every import resolves, and every package is in `package.json` once.
   - No deprecated Node.js core modules and no deprecated npm packages.
-- **ESLint decisions.**
-  - The core `no-useless-escape` allows `\&`. A lone `&` in a `v`-flag character class needs the escape, because TypeScript reports error TS1508 for it.
-  - `regexp/no-useless-escape` is on. It is off only for `src/lib/v-flag-regex.test.ts`, which tests that escape.
-  - `@typescript-eslint/no-floating-promises` has `ignoreVoid: false`, so `void task()` is an error. Use one of these:
-    - `await` the promise.
-    - In a component or a page, call `inBackground(task(), failure)` from `#lib/ui/background.ts`. If the task fails, it shows an error toast with the `failure` title ("Couldn’t delete Pasta").
-    - Write `void task().catch(handler)` with a handler that reports the error.
-    - If the function catches all of its errors, write a disable comment that names where the errors go.
-  - `no-restricted-syntax` lets `src/lib/cooklang/shopping-view.ts` export types only.
-  - typescript-eslint cannot read named exports of `.svelte` files. For this reason, `createConfirmDialog` is in `confirm-dialog.svelte.ts` and the icon paths are in `icon-paths.ts`.
 - **Regex timing tests.** To test that a regex runs in linear time, call `expectLinear(run, size?, label?)` from `src/test/linear.ts`.
 - **Errors:** Throw `StoreError`/`InputError`/`ImportError` with a status. Never swallow errors silently. Write user-facing text in plain, specific English.
 - **Privacy:** Never send user data (names, emails, recipes) to outside services. The only exception is the LLM provider that the operator configured for imports.
@@ -111,7 +76,8 @@ CI runs the `lint`, `image`, `test` and `mutation` jobs (`.github/workflows/ci.y
 
 - Before you use ui-sdk: follow the ui-sdk skill (`.agents/skills/ui-sdk`) and read `node_modules/@ui-sdk/svelte/docs/llms.txt`. To build a new component, also search `node_modules/@ui-sdk/svelte/docs/core.md` by heading, and read `rendering.md` in the same folder.
 - Before you write or change a `.svelte` or `.svelte.ts` file: read `docs/ui-building-blocks.md` (the Svelte and ui-sdk rules, the shared components, the theme tokens and the mutation pattern).
-- Before you write or change a `*.svelte.test.ts` file: read `docs/page-tests.md` (the test setup, the mocks and the agent test skeleton).
+- Before you write or change a `*.svelte.test.ts` file, or change how a page looks: read `docs/page-tests.md` (the test setup, the mocks, the agent test skeleton, and the review and screenshots in a real browser).
+- Before you fix an ESLint error: read `docs/eslint.md` (the alternatives for `void task()`, an `&` in a `v`-flag regex, and the exports that ESLint limits).
 - Before you add, change or call a route: read `docs/http-api.md` (the HTTP routes and their JSON bodies).
 - Before you write or change a Markdown document, a bead description or a full-sentence code comment: read `docs/writing-documentation.md` (the Simplified Technical English rules).
 - Before you write code, review a change or add a review rule: read `CODING_STANDARDS.md` (the judgement-call rules for tests, names and comments).
@@ -129,7 +95,7 @@ This section is the only source of git authority for agents in the code reposito
 - Under `/implement-spec`, make each implementer worktree with `scripts/worktree.sh <new branch> <integration branch>`. It starts from the current tip of the integration branch, installs `node_modules`, links `.tools` and prints the path. It does not claim the bead.
 - A cloud session also has a Stop hook from the cloud environment, outside the code repository. When the tree has changes, the hook asks the session to commit and push. The table above gives the branch.
 - Issues are beads (`bd`). Agents write beads in this repository, not in a separate planning repository. The SessionStart hook (`scripts/session-start.sh`, its comments give the steps) gives each session a current beads database and prints `.beads/PRIME.md`.
-- Beads travel between clones only in `.beads/issues.jsonl`. `bd` exports this file after each change. Commit the export with the work.
+- Beads travel between clones only in `.beads/issues.jsonl`. `bd` exports this file after each change (`export.interval` in `.beads/config.yaml`). Commit the export with the work.
 - Keep the `sync.remote` line in `.beads/config.yaml`: without it, `bd` warns on each write. The code repository holds no Dolt data.
 - Do not run `bd dolt remote add`, `bd dolt push` or `bd dolt pull`, even when `bd` suggests it. A cloud session can push only to its own branch, so GitHub refuses a push to `refs/dolt/data` with HTTP 403 (sous-yzq).
 

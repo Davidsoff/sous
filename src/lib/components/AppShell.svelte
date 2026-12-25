@@ -5,18 +5,24 @@
 	import Logo from './Logo.svelte';
 	import OfflineBanner from './OfflineBanner.svelte';
 	import SyncIndicator from './SyncIndicator.svelte';
+	import WeekRail from './WeekRail.svelte';
 	import { hidesChrome, initials, NAV_ITEMS, navCurrent, type SyncState } from '../ui/shell';
+	import type { CurrentWeeks } from '../ui/plan';
+	import { railPlace } from '../ui/week-rail';
 
 	interface Props {
 		pathname: string;
 		user: { name: string; email: string };
 		sync: SyncState;
+		currentWeeks: CurrentWeeks;
+		today: string;
 		children: Snippet;
 	}
 
-	let { pathname, user, sync, children }: Props = $props();
+	let { pathname, user, sync, currentWeeks, today, children }: Props = $props();
 
 	const isBare = $derived(hidesChrome(pathname));
+	const rail = $derived(railPlace(pathname));
 </script>
 
 {#if !isBare}
@@ -60,10 +66,14 @@
 	</header>
 {/if}
 
-<main id="main" class="main" tabindex="-1" data-bare={isBare || undefined}>
-	<OfflineBanner />
-	{@render children()}
-</main>
+<div class="body">
+	{#if rail}<WeekRail {currentWeeks} {today} place={rail} />{/if}
+
+	<main id="main" class="main" tabindex="-1" data-bare={isBare || undefined}>
+		<OfflineBanner />
+		{@render children()}
+	</main>
+</div>
 
 <style>
 	.skip-link {
@@ -90,9 +100,13 @@
 		z-index: 20;
 		display: flex;
 		align-items: center;
-		gap: 1rem;
-		min-height: 3.5rem;
-		padding: 0.5rem max(var(--sous-gutter), env(safe-area-inset-right)) 0.5rem max(var(--sous-gutter), env(safe-area-inset-left));
+		gap: 1.5rem;
+		min-height: 3.75rem;
+		padding-block: 0.5rem;
+
+		/* The header lines up with the page below it. */
+		padding-inline: max(var(--sous-gutter), env(safe-area-inset-left), (100% - var(--sous-page-width)) / 2 + var(--sous-gutter))
+			max(var(--sous-gutter), env(safe-area-inset-right), (100% - var(--sous-page-width)) / 2 + var(--sous-gutter));
 		border-bottom: 1px solid var(--ui-border);
 		background: var(--ui-background);
 	}
@@ -109,26 +123,34 @@
 
 	.nav ul {
 		display: flex;
-		gap: 0.25rem;
+		gap: 1.375rem;
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 
 	.nav-link {
-		border-color: transparent;
+		padding: 0.25rem 0 0;
+		border: 0;
+		border-bottom: 4px solid transparent;
+		border-radius: 0;
+		background: transparent;
+		color: var(--ui-muted-foreground);
+		font-weight: 600;
+	}
+
+	.nav-link:hover {
 		background: transparent;
 		color: var(--ui-foreground);
 	}
 
-	.nav-link:hover {
-		background: var(--ui-muted);
+	.nav-link[aria-current] {
+		border-color: currentcolor;
+		color: var(--ui-foreground);
 	}
 
-	.nav-link[aria-current] {
-		background: var(--sous-accent-soft);
-		color: var(--ui-primary);
-		font-weight: 700;
+	.nav-link :global(svg) {
+		display: none;
 	}
 
 	.tools {
@@ -158,20 +180,35 @@
 		font-weight: 700;
 	}
 
-	.main {
-		width: 100%;
+	.body {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 1.25rem 2rem;
 		max-width: var(--sous-page-width);
 		margin-inline: auto;
 		padding: 1.5rem max(var(--sous-gutter), env(safe-area-inset-right)) calc(2rem + var(--sous-tabbar-height))
 			max(var(--sous-gutter), env(safe-area-inset-left));
 	}
 
-	.main[data-bare] {
+	.body:has(.main[data-bare]) {
+		max-width: 72rem;
 		padding-top: 1rem;
+	}
+
+	/* The page next to the week rail is never narrower than a page without it at 769px. */
+	@media (width > 68rem) {
+		.body:has(> :global(.week-rail)) {
+			grid-template-columns: clamp(17rem, 21vw, 19rem) minmax(0, 1fr);
+		}
 	}
 
 	:global(:root:has(#main[data-bare])) {
 		--sous-tabbar-height: 0px;
+	}
+
+	.main {
+		/* "Skip to content" puts the top of the page below the sticky header. */
+		scroll-margin-top: 5.25rem;
 	}
 
 	.main:focus {
@@ -179,6 +216,11 @@
 	}
 
 	@media (width <= 60rem) {
+		/* The header is 89px high when it has two rows. */
+		.main {
+			scroll-margin-top: 7.0625rem;
+		}
+
 		.header {
 			flex-wrap: wrap;
 			row-gap: 0.25rem;
@@ -233,25 +275,16 @@
 			gap: 0.125rem;
 			width: 100%;
 			height: 100%;
-			padding: 0.25rem 0;
-			border-radius: 0;
-			font-size: 0.6875rem;
+			padding: 0 0 0.25rem;
+			border-top: 4px solid transparent;
+			border-bottom: 0;
+			font-size: 0.75rem;
 		}
 
 		.nav-link :global(svg) {
+			display: block;
 			width: 1.375rem;
 			height: 1.375rem;
-			padding: 0.125rem 0.75rem;
-			box-sizing: content-box;
-			border-radius: 999px;
-		}
-
-		.nav-link[aria-current] {
-			background: transparent;
-		}
-
-		.nav-link[aria-current] :global(svg) {
-			background: var(--sous-accent-soft);
 		}
 
 		.new {

@@ -1,6 +1,7 @@
 import { indexAisle, normalizeName, parseAisle, type AisleIndex } from '../../cooklang/aisle';
+import { addDays, isIsoWeek, isoWeek, toIsoDate, weekDates } from '../../cooklang/calendar';
 import { parseIngredientLine } from '../../cooklang/ingredient-line';
-import { parseMenu, type Menu } from '../../cooklang/menu';
+import { menuRecipes, parseMenu, type Menu } from '../../cooklang/menu';
 import { parsePantry } from '../../cooklang/pantry';
 import {
 	checkLine,
@@ -27,6 +28,7 @@ import {
 import { householdSettingsFrom } from '../services/household';
 import { putInAisle } from '../services/pantry';
 import { itemAt } from '../services/item-at';
+import { dateDays, weekFile } from '../services/plan';
 import { StoreError, type DataEdit, type RecipeStore } from '../store';
 import { buildShoppingList } from './build';
 import { isChecked, mergeNeeds, type MergedItem } from './items';
@@ -46,7 +48,27 @@ async function readMenu(files: Files, path: string): Promise<Menu | null> {
 	} catch {
 		return null;
 	}
-	return isWeekMenuFile(file) && files.exists(file) ? parseMenu(await files.read(file)) : null;
+	if (!isWeekMenuFile(file) || !files.exists(file)) return null;
+	const menu = parseMenu(await files.read(file));
+	const week = entryLabel(file);
+	return isIsoWeek(week) ? dateDays(menu, week) : menu;
+}
+
+// The last date in this week and the next week on which each recipe is planned.
+// "This week" comes from `today`, the UTC date of the server, as in pantry subtraction. The browser compares the dates with its own date.
+async function lastPlannedDates(files: Files, plansDirectory: string, today: Date): Promise<Map<string, string>> {
+	const date = toIsoDate(today);
+	const planned = new Map<string, string>();
+	for (const week of [isoWeek(date), isoWeek(addDays(date, 7))]) {
+		const menu = await readMenu(files, weekFile(plansDirectory, week));
+		if (!menu) continue;
+		// The dates go up, so a later date replaces an earlier one.
+		for (const each of weekDates(week)) {
+			const recipes = menuRecipes({ ...menu, days: menu.days.filter((day) => day.date === each) });
+			for (const { path } of recipes) planned.set(path, each);
+		}
+	}
+	return planned;
 }
 
 function loader(store: RecipeStore, files: Files): ShoppingLoader {
@@ -107,7 +129,8 @@ async function buildView(store: RecipeStore, files: Files, today: Date): Promise
 		files.read(HOUSEHOLD_SETTINGS_FILE)
 	]);
 	const household = householdSettingsFrom(householdText);
-	const { needs, missing, warnings } = await collectNeeds(entries, loader(store, files));
+	const planned = await lastPlannedDates(files, store.options.plansDir, today);
+	const { needs, missing, warnings } = await collectNeeds(entries, loader(store, files), planned);
 	let pantry: ReturnType<typeof parsePantry> = [];
 	try {
 		pantry = parsePantry(pantryText);
@@ -199,7 +222,8 @@ export async function removeEntry(store: RecipeStore, author: Author, index: num
 }
 
 async function mergedItems(store: RecipeStore, files: Files, entries: ShoppingEntry[], aisle: AisleIndex): Promise<MergedItem[]> {
-	const { needs } = await collectNeeds(entries, loader(store, files));
+	// The dates do not change which needs one shopping item merges.
+	const { needs } = await collectNeeds(entries, loader(store, files), new Map());
 	return mergeNeeds(needs, aisle);
 }
 

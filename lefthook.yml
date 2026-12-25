@@ -18,6 +18,10 @@ pre-commit:
     - name: stylelint
       glob: '*.{css,svelte}'
       run: npx stylelint {staged_files}
+    # A class in one file can be a problem in another file, so the job checks all the files.
+    - name: global-classes
+      glob: '*.svelte'
+      run: node scripts/check-global-classes.mjs
     - name: editorconfig-checker
       run: .tools/bin/editorconfig-checker -no-color {staged_files}
     - name: yamllint

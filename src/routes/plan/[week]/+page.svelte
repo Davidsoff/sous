@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { createDialogController } from '@ui-sdk/svelte/dialog';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
@@ -9,6 +8,7 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import PlanDay from '#lib/components/PlanDay.svelte';
 	import ServingsInput from '#lib/components/ServingsInput.svelte';
+	import WarningText from '#lib/components/WarningText.svelte';
 	import { servingsLabel } from '#lib/cooklang/dinner.ts';
 	import { api, recipeUrl } from '#lib/ui/api.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
@@ -17,7 +17,6 @@
 		currentWeek,
 		dinnerServingsBody,
 		entryAmount,
-		localIsoDate,
 		mealHeading,
 		mealLabels,
 		planUrl,
@@ -25,23 +24,18 @@
 		shortDate,
 		weekRange
 	} from '#lib/ui/plan.ts';
+	import { createToday } from '#lib/ui/today.svelte.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	// The server's clock may be in another time zone than the browser's.
-	let browserToday = $state<string | null>(null);
-	onMount(() => {
-		browserToday = localIsoDate();
-	});
-	const today = $derived(browserToday ?? data.today);
+	const today = createToday(() => data.today);
 
 	const view = $derived(data.view);
 	const title = $derived(weekTitle(view.week));
-	const thisWeek = $derived(currentWeek(new Date(`${today}T12:00:00`)));
+	const thisWeek = $derived(currentWeek(new Date(`${today.date}T12:00:00`)));
 	const labels = $derived(mealLabels([...view.days, ...view.other].flatMap((day) => day.meals.map((meal) => meal.label))));
 	const planned = $derived(plannedCount(view.days) + plannedCount(view.other));
-	const servingsOf = $derived(new Map(data.recipes.map((recipe) => [recipe.path, recipe.servings])));
 
 	const mover = createDialogController<MovePayload>();
 	const confirmRemove = createConfirmDialog();
@@ -119,9 +113,8 @@
 			week={view.week}
 			weekServings={view.dinnerServings}
 			{day}
-			today={day.date === today}
+			today={day.date === today.date}
 			recipes={data.recipes}
-			{servingsOf}
 			{labels}
 			{mover}
 			{confirmRemove}
@@ -141,7 +134,7 @@
 						<p>
 							<span class="label">{mealHeading(meal.label)}:</span>
 							{#each meal.entries as entry, e (`${String(e)}-${entry.path ?? entry.name}`)}
-								{const amount = $derived(entryAmount(entry.kind, entry.quantity, entry.path ? (servingsOf.get(entry.path) ?? null) : null))}
+								{const amount = $derived(entryAmount(entry.kind, entry.quantity, entry.recipeServings))}
 								{#if e > 0},{/if}
 								{#if entry.kind === 'recipe' && entry.found && entry.path}
 									<a href={recipeUrl(entry.path)}>{entry.title}</a>
@@ -149,7 +142,7 @@
 									{entry.title}
 								{/if}
 								{#if amount}<span class="amount">({amount})</span>{/if}
-								{#if !entry.found}<span class="missing">(recipe not found)</span>{/if}
+								{#if !entry.found}<WarningText text="Recipe not found" />{/if}
 							{/each}
 						</p>
 					{/each}
@@ -230,11 +223,6 @@
 	}
 
 	.label {
-		font-weight: 600;
-	}
-
-	.missing {
-		color: var(--sous-warning);
 		font-weight: 600;
 	}
 </style>

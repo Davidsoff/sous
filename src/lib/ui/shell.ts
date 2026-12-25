@@ -17,7 +17,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
 	{ href: '/settings', label: 'Settings', icon: 'settings' }
 ];
 
-function isWithin(pathname: string, base: string): boolean {
+export function isWithin(pathname: string, base: string): boolean {
 	return pathname === base || pathname.startsWith(`${base}/`);
 }
 

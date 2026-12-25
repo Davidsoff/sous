@@ -29,7 +29,7 @@
 		position: relative;
 		overflow: hidden;
 		aspect-ratio: var(--sous-image-aspect);
-		border-radius: var(--ui-radius);
+		border-radius: min(var(--sous-radius-panel), 12%);
 		background: var(--ui-muted);
 	}
 
@@ -44,10 +44,7 @@
 		place-items: center;
 		width: 100%;
 		height: 100%;
-		background:
-			radial-gradient(circle at 30% 25%, var(--sous-accent-soft), transparent 60%),
-			linear-gradient(135deg, var(--ui-muted), var(--sous-accent-soft));
-		color: color-mix(in oklab, var(--ui-primary) 55%, transparent);
+		color: var(--ui-muted-foreground);
 	}
 
 	.placeholder :global(svg) {

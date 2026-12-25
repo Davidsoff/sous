@@ -159,15 +159,17 @@
 	.preview {
 		padding: 1rem 1.25rem;
 		border: 1px solid var(--ui-border);
-		border-radius: calc(var(--ui-radius) * 2);
+		border-radius: var(--sous-radius-panel);
+		background: var(--sous-surface);
 		display: grid;
 		gap: 1rem;
 	}
 
 	.preview-title {
 		font-family: var(--sous-font-display);
-		font-size: 1.5rem;
-		font-weight: 600;
+		font-size: 1.625rem;
+		font-stretch: var(--sous-heading-width);
+		font-weight: var(--sous-heading-weight);
 	}
 
 	@media (width >= 40.0625rem) {

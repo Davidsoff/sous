@@ -1,13 +1,12 @@
 import type { Draft } from '#lib/ui/import.ts';
+import { layoutData } from '../test-layout-data';
 import type { PageProps } from './$types';
 
 type Data = PageProps['data'];
 
 export function pageData(overrides: Partial<Data> = {}): Data {
 	return {
-		user: { name: 'Ada Lovelace', email: 'ada@example.com' },
-		aiEnabled: true,
-		sync: { remote: true, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
+		...layoutData({ aiEnabled: true }),
 		sharedUrl: null,
 		origin: 'https://sous.example',
 		...overrides

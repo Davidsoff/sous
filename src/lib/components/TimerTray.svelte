@@ -91,7 +91,7 @@
 		gap: 0.5rem;
 		padding: 0.75rem 1rem;
 		border: 1px solid var(--ui-border);
-		border-radius: calc(var(--ui-radius) * 2);
+		border-radius: var(--sous-radius-panel);
 		background: var(--sous-surface);
 		box-shadow: var(--ui-shadow);
 	}
@@ -137,7 +137,7 @@
 
 	.timer :global([data-slot='progress-track']) {
 		height: 0.375rem;
-		border-radius: 999px;
+		border-radius: var(--sous-radius-label);
 		background: var(--ui-muted);
 		overflow: hidden;
 	}

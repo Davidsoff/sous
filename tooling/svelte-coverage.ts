@@ -58,10 +58,11 @@ function removePageTitleFallbacks(assignment: Node) {
 }
 
 // In dev mode, Svelte wraps each component call: $.add_svelte_meta(() => Child(anchor, { get label() { return `…` } }), 'component', …).
+// It wraps {@render snippet()} the same way, and a snippet without arguments gets only the anchor.
 function removeGetterFallbacks(meta: Node) {
 	const [render] = meta.arguments as [Node];
-	const [, properties] = (render.body as Node).arguments as [Node, Node];
-	if (properties.type !== 'ObjectExpression') return;
+	const [, properties] = (render.body as Node).arguments as [Node, Node?];
+	if (properties?.type !== 'ObjectExpression') return;
 	for (const property of properties.properties as Node[]) {
 		if (property.kind !== 'get') continue;
 		const [statement] = ((property.value as Node).body as Node).body as [Node];

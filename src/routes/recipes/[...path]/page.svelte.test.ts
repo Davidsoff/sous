@@ -4,6 +4,7 @@ import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { parseRecipe } from '#lib/server/cooklang/parse.ts';
+import { layoutData } from '../../test-layout-data';
 import Page from './+page.svelte';
 import type { PageProps } from './$types';
 
@@ -23,9 +24,7 @@ Fry for ~{3%minutes}.
 function pageData(source = text, servings: number | null = null): PageProps['data'] {
 	const parsed = parseRecipe(source);
 	return {
-		user: { name: 'Ada', email: 'ada@example.com' },
-		aiEnabled: false,
-		sync: { remote: false, lastSync: null, lastError: null, pendingChanges: 0, syncing: false },
+		...layoutData({ today: '2026-12-05' }),
 		path: 'Breakfast/Pancakes',
 		text: source,
 		parsed,

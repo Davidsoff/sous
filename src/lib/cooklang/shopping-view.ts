@@ -9,6 +9,23 @@ export interface ListEntry {
 	found: boolean;
 }
 
+// What the household needs of a shopping item on one date.
+export interface ShoppingUse {
+	// An ISO date. Null for a loose item, and for a recipe or a planned dish without a date.
+	date: string | null;
+	// The amounts to buy. In the mode subtract, the uses add up to the amounts of the shopping item.
+	quantities: Quantity[];
+	optionalQuantities: Quantity[];
+	// The part that the pantry covers in the mode subtract.
+	atHome: Quantity[];
+	optionalAtHome: Quantity[];
+	// True when the pantry covers the whole use, also a use without an amount.
+	covered: boolean;
+	sources: string[];
+	loose: boolean;
+	optionalOnly: boolean;
+}
+
 export interface ShoppingItem {
 	key: string;
 	name: string;
@@ -21,6 +38,8 @@ export interface ShoppingItem {
 	optionalOnly: boolean;
 	checked: boolean;
 	pantry: string | null;
+	// One for each date, in the order of the dates. The use without a date is the last one.
+	uses: ShoppingUse[];
 }
 
 export interface AisleGroup {

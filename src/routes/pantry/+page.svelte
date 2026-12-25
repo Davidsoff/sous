@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Input } from '@ui-sdk/svelte/input';
@@ -7,18 +6,30 @@
 	import { toast } from '@ui-sdk/svelte/toast';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import { createConfirmDialog } from '#lib/components/confirm-dialog.svelte.ts';
+	import DayLabel from '#lib/components/DayLabel.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import Notice from '#lib/components/Notice.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import PantryItemDialog from '#lib/components/PantryItemDialog.svelte';
+	import WarningText from '#lib/components/WarningText.svelte';
 	import type { PantryItem } from '#lib/cooklang/pantry.ts';
 	import { quantityText } from '#lib/cooklang/quantity.ts';
 	import { api } from '#lib/ui/api.ts';
 	import { inBackground } from '#lib/ui/background.ts';
 	import { refresh } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
-	import { actionLabel, groupPantry, itemId, pantryBadges, pantryDetails, sectionNames, type PantryItemBody } from '#lib/ui/pantry.ts';
-	import { localIsoDate } from '#lib/ui/plan.ts';
+	import {
+		actionLabel,
+		groupPantry,
+		itemId,
+		pantryWarnings,
+		pantryDetails,
+		sectionNames,
+		useByDate,
+		type PantryItemBody
+	} from '#lib/ui/pantry.ts';
+	import { createToday } from '#lib/ui/today.svelte.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -32,12 +43,8 @@
 	const isLocked = $derived(data.pantry.error !== null);
 	const groups = $derived(groupPantry(items, filter));
 	const sections = $derived(sectionNames(items));
-	// The server's clock may be in another time zone than the browser's.
-	let browserToday = $state<string | null>(null);
-	onMount(() => {
-		browserToday = localIsoDate();
-	});
-	const today = $derived(new Date(`${browserToday ?? data.today}T00:00:00Z`));
+	const browserToday = createToday(() => data.today);
+	const today = $derived(new Date(`${browserToday.date}T00:00:00Z`));
 
 	function openEditor(item: PantryItem | null) {
 		editing = item;
@@ -89,14 +96,12 @@
 </PageHeader>
 
 {#if data.pantry.error}
-	<div class="problem" role="alert">
-		<Icon name="alert" />
-		<div>
-			<h2>The pantry file can’t be read</h2>
-			<p class="message">{data.pantry.error}</p>
-			<p>Fix config/pantry.conf in the recipe repository. Editing is off until then.</p>
-		</div>
-	</div>
+	<Notice
+		role="alert"
+		tone="error"
+		title="The pantry file can’t be read"
+		messages={[data.pantry.error, 'Fix config/pantry.conf in the recipe repository. Editing is off until then.']}
+	/>
 {:else if items.length === 0}
 	<EmptyState
 		icon="pantry"
@@ -123,46 +128,50 @@
 		<EmptyState icon="search" title={`Nothing matches “${filter.trim()}”`} description="Try another name or section." />
 	{/if}
 
-	{#each groups as group, index (group.name)}
-		<section class="section" aria-labelledby={`pantry-section-${String(index)}`}>
-			<h2 id={`pantry-section-${String(index)}`}>{group.name}</h2>
-			<ul>
-				{#each group.items as item (itemId(item))}
-					{const badges = $derived(pantryBadges(item, today))}
-					{const details = $derived(pantryDetails(item))}
-					<li class="item">
-						<div class="text">
-							<div class="title">
-								<span class="name">{item.name}</span>
-								{#if item.quantity}
-									<span class="quantity">{quantityText(item.quantity)}</span>
+	<div class="places">
+		{#each groups as group, index (group.name)}
+			<section class="section" aria-labelledby={`pantry-section-${String(index)}`}>
+				<h2 id={`pantry-section-${String(index)}`}>{group.name}</h2>
+				<ul>
+					{#each group.items as item (itemId(item))}
+						{const warnings = $derived(pantryWarnings(item, today))}
+						{const useBy = $derived(useByDate(item, today))}
+						{const details = $derived(pantryDetails(item))}
+						<li class="item">
+							<div class="text">
+								<div class="title">
+									<span class="name">{item.name}</span>
+									{#if item.quantity}
+										<span class="quantity">{quantityText(item.quantity)}</span>
+									{/if}
+									{#each warnings as warning (warning.text)}
+										<WarningText text={warning.text} tone={warning.tone} />
+									{/each}
+								</div>
+								{#if details.length > 0}
+									<p class="details">{details.join(' · ')}</p>
 								{/if}
-								{#each badges as badge (badge.text)}
-									<span class="badge" data-tone={badge.tone}>{badge.text}</span>
-								{/each}
 							</div>
-							{#if details.length > 0}
-								<p class="details">{details.join(' · ')}</p>
-							{/if}
-						</div>
-						<Menu
-							onAction={(action) => {
-								run(action as PantryAction, item);
-							}}
-						>
-							<MenuTrigger aria-label={actionLabel(item, items)} data-variant="ghost" data-size="sm">
-								<Icon name="more" class="more-icon" />
-							</MenuTrigger>
-							<MenuContent align="end">
-								<MenuItem value="edit">Edit</MenuItem>
-								<MenuItem value="delete" destructive>Delete</MenuItem>
-							</MenuContent>
-						</Menu>
-					</li>
-				{/each}
-			</ul>
-		</section>
-	{/each}
+							{#if useBy}<DayLabel date={useBy} meaning="Use by" />{/if}
+							<Menu
+								onAction={(action) => {
+									run(action as PantryAction, item);
+								}}
+							>
+								<MenuTrigger aria-label={actionLabel(item, items)} data-variant="ghost" data-size="sm">
+									<Icon name="more" class="more-icon" />
+								</MenuTrigger>
+								<MenuContent align="end">
+									<MenuItem value="edit">Edit</MenuItem>
+									<MenuItem value="delete" destructive>Delete</MenuItem>
+								</MenuContent>
+							</Menu>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/each}
+	</div>
 {/if}
 
 <PantryItemDialog bind:open={isEditorOpen} item={editing} {sections} onSave={save} />
@@ -170,46 +179,27 @@
 <ConfirmDialog ask={confirmDelete} />
 
 <style>
-	.problem {
-		display: flex;
-		gap: 0.75rem;
-		padding: 1rem 1.25rem;
-		border: 1px solid var(--ui-destructive);
-		border-radius: calc(var(--ui-radius) * 2);
-		background: var(--sous-surface);
-	}
-
-	.problem :global(svg) {
-		flex: none;
-		color: var(--ui-destructive);
-	}
-
-	.problem h2 {
-		font-size: 1.125rem;
-		margin-bottom: 0.25rem;
-	}
-
-	.message {
-		font-family: ui-monospace, monospace;
-		font-size: 0.875rem;
-		overflow-wrap: anywhere;
-		margin-bottom: 0.5rem;
-	}
-
 	.filter {
 		max-width: 22rem;
 		margin-bottom: 1.5rem;
 	}
 
+	/* The columns come from the width of the page area. Tab goes down the first column and then down the second. */
+	.places {
+		columns: 2 21rem;
+		column-gap: 1.25rem;
+	}
+
 	.section {
-		margin-bottom: 2rem;
+		break-inside: avoid;
+		margin-bottom: 1.25rem;
+		padding: 1rem 1.25rem 0.375rem;
+		border-radius: var(--sous-radius-panel);
+		background: var(--sous-surface);
 	}
 
 	.section h2 {
-		font-size: 1.25rem;
 		text-transform: capitalize;
-		padding-bottom: 0.375rem;
-		border-bottom: 1px solid var(--ui-border);
 	}
 
 	ul {
@@ -220,11 +210,14 @@
 
 	.item {
 		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: 0.5rem;
-		padding: 0.625rem 0;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 0.6875rem 0;
 		border-bottom: 1px solid var(--ui-border);
+	}
+
+	.item:last-child {
+		border-bottom: none;
 	}
 
 	.item :global(.more-icon) {
@@ -234,8 +227,10 @@
 
 	.text {
 		display: grid;
+		flex: 1;
 		gap: 0.125rem;
 		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 
 	.title {
@@ -246,6 +241,7 @@
 	}
 
 	.name {
+		font-size: 1.125rem;
 		font-weight: 600;
 	}
 
@@ -256,18 +252,5 @@
 
 	.details {
 		font-size: 0.875rem;
-	}
-
-	.badge {
-		padding: 0.0625rem 0.5rem;
-		border: 1px solid currentcolor;
-		border-radius: 999px;
-		font-size: 0.75rem;
-		font-weight: 600;
-		color: var(--sous-warning);
-	}
-
-	.badge[data-tone='danger'] {
-		color: var(--ui-destructive);
 	}
 </style>

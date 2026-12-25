@@ -68,6 +68,14 @@ _Avoid_: Meal, plan entry, entry
 The number of servings to cook for the dinner of one day in a **week menu**. The week default applies to each day, and a day override replaces it for one date.
 _Avoid_: Portions, people count, guests
 
+**Day label**:
+A label that shows one date in the color of its day of the week, for example "Thu 24". It always has the short name of the day, and it looks the same on each page.
+_Avoid_: Day tag, date badge, chip, pill
+
+**Week rail**:
+The view of the current week next to a page. It has one label for each day, with the **planned dishes** of that day.
+_Avoid_: Sidebar, week strip, week overview
+
 ## Shopping
 
 **Shopping list**:
@@ -86,6 +94,10 @@ _Avoid_: Free item, free text, plain ingredient, manual item
 One line to buy, made from the ingredients of one or more **list entries**, for example "Onions, 3".
 _Avoid_: Item (alone), row, need
 
+**Use**:
+The part of a **shopping item** that the **household** needs on one date, with its amounts and its **recipes**. One use of a **shopping item** can have no date.
+_Avoid_: Need, occurrence, planned day
+
 **Aisle**:
 The part of the shop where the **household** buys an ingredient. Sous groups **shopping items** by aisle.
 _Avoid_: Category, section
@@ -102,6 +114,40 @@ _Avoid_: Alias, alternative name
 The record that a **shopping item** is bought, or is no longer bought. A later check-off for the same item replaces an earlier one.
 _Avoid_: Tick, checked state, done
 
+## Supermarkets
+
+**Supermarket**:
+A shop chain where the **household** can buy **shopping items** online, for example Albert Heijn or Picnic.
+_Avoid_: Store, shop (for the chain), retailer, provider
+
+**Product**:
+One thing that a **supermarket** sells, in one pack size. An ingredient or a **shopping item** is not a product.
+_Avoid_: Article, SKU, item
+
+**Product match**:
+The **product** that the **household** confirmed for one ingredient at one **supermarket**. Sous uses it again for later **shopping items** of that ingredient.
+_Avoid_: Mapping, link, preference
+
+**Pack count**:
+The number of packs of a **product** that Sous puts in the **basket** for one **shopping item**.
+_Avoid_: Quantity (that is the amount of the ingredient), number
+
+**Basket**:
+The **products** that wait in the **household**'s account at a **supermarket** for an order. It is not in Sous, and a **user** places the order at the **supermarket**.
+_Avoid_: Cart, trolley, order
+
+**Fill basket**:
+To add the **products** for the selected **shopping items** to the **basket** of one **supermarket**.
+_Avoid_: Export, order, send
+
+**In basket**:
+The state of a **shopping item** whose amount Sous put in the **basket** of a **supermarket**, but that is not yet at home. A **check-off** ends it. If the needed amount grows, only the missing amount is left to buy.
+_Avoid_: Ordered, exported, pending
+
+**Product preference**:
+A **household** setting that moves some **products** up among the proposals for a new **product match**, for example organic products first. It does not change a confirmed **product match**.
+_Avoid_: Filter, default product
+
 ## Pantry
 
 **Pantry**:
@@ -117,7 +163,7 @@ The state of a **pantry** item whose quantity is at or below its low mark.
 _Avoid_: Depleted, out of stock
 
 **Pantry subtraction**:
-A **household** setting. When it is on (`subtract`), Sous subtracts the **pantry** quantities from the **shopping items** that come from **recipes** and **week menus**. When it is off (`show`), the **pantry** only adds a note to each **shopping item**.
+A **household** setting. When it is on (`subtract`), Sous subtracts the **pantry** quantities from the **shopping items** that come from **recipes** and **week menus**. The **use** with the earliest date from today gets the **pantry** quantity first. When it is off (`show`), the **pantry** only adds a note to each **shopping item**.
 _Avoid_: Pantry deduction, stock tracking
 
 **Already at home**:

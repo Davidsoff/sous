@@ -493,9 +493,13 @@ export class RecipeStore {
 		return this.repo.show(hash, recipeFile(path));
 	}
 
+	readExistingData(file: string): Promise<string> {
+		return readFile(nodePath.join(this.root, file), 'utf8');
+	}
+
 	async readData(file: string): Promise<string> {
 		try {
-			return await readFile(nodePath.join(this.root, file), 'utf8');
+			return await this.readExistingData(file);
 		} catch {
 			return '';
 		}
