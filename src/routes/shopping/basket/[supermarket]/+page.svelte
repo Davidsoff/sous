@@ -164,11 +164,13 @@
 
 <PageHeader title={`Fill basket at ${supermarket.name}`} {description} />
 
+<!-- The browser can restore a scroll position below a message, so each message takes the focus. -->
 {#if flow.damaged}
-	<div class="notice"><Notice role="alert" {...flow.damaged} forAgents /></div>
+	<div class="notice" tabindex="-1" {@attach takeFocus}>
+		<Notice role="alert" {...flow.damaged} forAgents />
+	</div>
 {/if}
 {#if flow.result}
-	<!-- The message can be far above the "Fill basket" button. -->
 	<div class="notice" tabindex="-1" {@attach takeFocus}>
 		<Notice role="alert" {...flow.result} forAgents />
 	</div>

@@ -536,7 +536,9 @@ test('the review tells the user to check the basket when it cannot read the stor
 	answerWith(Response.json({ message: 'Broken' }, { status: 500 }));
 	localStorage.setItem('sous:open-fill:albert-heijn', '{');
 	show([{ ...potatoes, product }]);
-	expect(await screen.findByRole('alert', { name: 'Sous lost the last fill at Albert Heijn' })).toBeTruthy();
+	const message = await screen.findByRole('alert', { name: 'Sous lost the last fill at Albert Heijn' });
+	expect(document.activeElement?.contains(message)).toBe(true);
+	expect(document.activeElement).not.toBe(document.body);
 	expect(visible().map((entry) => entry.label)).toContainEqual(expect.stringMatching(/^This browser has a fill that Sous cannot read\./v));
 	expect(stored()).toBeNull();
 	await act('Fill basket', 'press');
