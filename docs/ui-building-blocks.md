@@ -6,7 +6,7 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
 
 - Use runes only.
 - Put `interface Props` above `let { ... }: Props = $props()`.
-- Do not use module-level `$state`. Put shared state in a class, and provide the class through context.
+- Put shared state in a class, and provide the class through context.
 - Key every `{#each}` by id.
 
 ## ui-sdk

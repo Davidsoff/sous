@@ -1,4 +1,4 @@
-import { AST_NODE_TYPES, ASTUtils, ESLintUtils, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, ASTUtils, ESLintUtils, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type { Rule } from 'eslint';
 import ts from 'typescript';
 
@@ -111,7 +111,53 @@ const noPlainObjectLookup: TSESLint.RuleModule<'prototypeLookup'> = {
 	}
 };
 
+const MODULE_SCRIPT = 'SvelteScriptElement:has(SvelteAttribute[key.name="module"])';
+const CLASS_TYPES = new Set([AST_NODE_TYPES.ClassDeclaration, AST_NODE_TYPES.ClassExpression]);
+const STATE_CALL = 'CallExpression:matches([callee.name="$state"], [callee.object.name="$state"][callee.property.name="raw"])';
+
+const noModuleState: TSESLint.RuleModule<'moduleState'> = {
+	meta: {
+		type: 'problem',
+		docs: { description: 'Disallow $state, and an instance of a class with a $state field, at module level.' },
+		messages: {
+			moduleState:
+				'Module-level state is one instance for all requests and components. Put the state in a class, and provide an instance through context, as src/lib/ui/current-weeks.svelte.ts does.'
+		},
+		schema: []
+	},
+	create(context) {
+		const { sourceCode } = context;
+		// The instance script and the markup of a component have the module scope too, but run once for each component.
+		const root = context.filename.endsWith('.svelte') ? MODULE_SCRIPT : 'Program';
+		const stateClasses = new Set<TSESTree.Node | null | undefined>();
+		const isModuleLevel = (node: TSESTree.Node) => sourceCode.getScope(node).variableScope.type === TSESLint.Scope.ScopeType.module;
+		return {
+			[`${root} ${STATE_CALL}`](node: TSESTree.CallExpression) {
+				if (isModuleLevel(node)) {
+					context.report({ node, messageId: 'moduleState' });
+					return;
+				}
+				const ancestors = sourceCode.getAncestors(node);
+				// Svelte allows $state only in a variable, in a class field and in an assignment to a field in the constructor.
+				const holder = ancestors.findLast(({ type }) => !type.startsWith('TS'));
+				if (holder?.type !== AST_NODE_TYPES.VariableDeclarator)
+					stateClasses.add(ancestors.findLast((ancestor) => CLASS_TYPES.has(ancestor.type)));
+			},
+			// A class comes before its module-level instances, so the set is complete here.
+			[`${root} NewExpression[callee.type="Identifier"]`](node: TSESTree.NewExpression & { callee: TSESTree.Identifier }) {
+				const definition = ASTUtils.findVariable(sourceCode.getScope(node), node.callee)?.defs[0]?.node;
+				const instanceClass = definition?.type === AST_NODE_TYPES.VariableDeclarator ? definition.init : definition;
+				if (isModuleLevel(node) && stateClasses.has(instanceClass)) context.report({ node, messageId: 'moduleState' });
+			}
+		};
+	}
+};
+
 // The typescript-eslint plugin type accepts the rules of ESLint and of typescript-eslint.
 export const plugin: TSESLint.FlatConfig.Plugin = {
-	rules: { 'coverage-ignore-reason': coverageIgnoreReason, 'no-plain-object-lookup': noPlainObjectLookup }
+	rules: {
+		'coverage-ignore-reason': coverageIgnoreReason,
+		'no-module-state': noModuleState,
+		'no-plain-object-lookup': noPlainObjectLookup
+	}
 };

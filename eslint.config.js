@@ -197,6 +197,14 @@ export default defineConfig(
 		}
 	},
 	{
+		files: ['**/*.svelte', '**/*.svelte.ts'],
+		ignores: testFiles,
+		rules: {
+			// The server shares the state of a module between all requests, a bug that only the review of PR #28 found.
+			'sous/no-module-state': 'error'
+		}
+	},
+	{
 		files: ['src/lib/v-flag-regex.test.ts'],
 		rules: {
 			// This test proves that \& is valid in a v-flag class, which regexp/no-useless-escape cannot allow.
