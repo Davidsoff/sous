@@ -7,6 +7,7 @@
 	import SyncIndicator from './SyncIndicator.svelte';
 	import WeekRail from './WeekRail.svelte';
 	import { hidesChrome, initials, NAV_ITEMS, navCurrent, type SyncState } from '../ui/shell';
+	import { provideLoadedWeeks } from '../ui/current-weeks.svelte';
 	import type { CurrentWeeks } from '../ui/plan';
 	import { railPlace } from '../ui/week-rail';
 
@@ -20,6 +21,8 @@
 	}
 
 	let { pathname, user, sync, currentWeeks, today, children }: Props = $props();
+
+	provideLoadedWeeks();
 
 	const isBare = $derived(hidesChrome(pathname));
 	const rail = $derived(railPlace(pathname));

@@ -35,10 +35,6 @@ export interface PantryItemBody {
 	bought: string | null;
 }
 
-export function itemId(item: { name: string; section: string }): string {
-	return `${item.section.trim()}\n${normalizeName(item.name)}`;
-}
-
 export function sectionNames(items: PantryItem[]): string[] {
 	return [...new Set(items.map((item) => item.section))];
 }
@@ -136,7 +132,7 @@ export function pantryBody(form: PantryForm): PantryItemBody {
 
 export function formProblem(form: PantryForm): string | null {
 	if (!form.name.trim()) return 'Name the item.';
-	if (!form.section.trim()) return 'Pick a section or type a new one.';
+	if (!form.section.trim()) return 'Pick a storage place or type a new one.';
 	if (/[\n\{\}]/v.test(form.quantity + form.low)) return 'Amounts can’t contain { or }.';
 	return null;
 }

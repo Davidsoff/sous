@@ -178,10 +178,6 @@
 			align-items: start;
 		}
 
-		:global(.workspace > .pane[hidden]) {
-			display: block;
-		}
-
 		.preview {
 			position: sticky;
 			top: 1rem;
@@ -191,6 +187,15 @@
 
 		:global(.workspace .preview .recipe-body) {
 			grid-template-columns: 1fr;
+		}
+	}
+
+	/* ui-sdk hides a closed panel with an important rule in its layer, so only a rule in that layer can show it. */
+	@layer ui-sdk {
+		@media (width >= 40.0625rem) {
+			:global(.workspace > .pane[hidden]) {
+				display: block !important;
+			}
 		}
 	}
 

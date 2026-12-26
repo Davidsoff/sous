@@ -38,14 +38,14 @@ memory, not from the Crouton documentation. Thus, it is not an accurate descript
   pantry stock next to it. If pantry subtraction is on, Sous subtracts the pantry stock from the
   items of recipes and week menus. An item that the pantry covers completely goes to the group
   "Already at home".
-- **Pantry**: The food you have at home, with quantities and sections. The pantry shows the items
+- **Pantry**: The food you have at home, with quantities and storage places. The pantry shows the items
   that are low and the items that expire soon.
 - **Settings**: The pantry subtraction switch, the aisle list, the default units, the sync status (last sync, last error, pending
   changes) and a "Sync now" button.
 - **PWA and print**: You can install Sous as a PWA. A printed recipe does not include the app's
   navigation.
 - **Offline (read-only)**: A service worker keeps the app shell and approximately the last 50 recipes
-  that you opened: the pages, the recipe data and the photos. Thus, the library and cook mode continue to
+  that you opened: the pages, the recipe data and the photos. A recipe that you opened also opens in cook mode. Thus, the library and cook mode continue to
   work when the Wi-Fi connection stops. The header and a banner tell you when you are offline. To
   save a change, you need a connection; Sous tells you this. The service worker never caches sign-in
   redirects or errors. Each deploy deletes the caches of the previous version.
@@ -110,7 +110,7 @@ At start, Sous prepares the working copy in `RECIPES_DIR`:
 - If `RECIPES_DIR` is empty and `GIT_REMOTE_URL` is set, Sous clones `GIT_REMOTE_URL` into it.
 - If `RECIPES_DIR` is not a git repository yet in other conditions, Sous runs `git init`. If
   `GIT_REMOTE_URL` is set, Sous also adds the remote.
-- If a crash left uncommitted edits to data files, Sous commits them as `GIT_COMMITTER_NAME`
+- If a crash left uncommitted edits to recipes, their photos or data files, Sous commits them as `GIT_COMMITTER_NAME`
   before the first sync. Sous does not commit other uncommitted files.
 
 If a remote is set, Sous syncs at these times:

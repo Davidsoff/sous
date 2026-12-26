@@ -12,6 +12,7 @@ const empty: ImportedRecipe = {
 	sourceUrl: null,
 	image: null,
 	servings: null,
+	yield: null,
 	prepMinutes: null,
 	cookMinutes: null,
 	totalMinutes: null,
@@ -21,10 +22,6 @@ const empty: ImportedRecipe = {
 	ingredients: [],
 	sections: []
 };
-
-function servingsMatter(value: string): string {
-	return frontMatter({ ...empty, servings: value });
-}
 
 describe('escapeStep', () => {
 	it('removes characters Cooklang would read as markup', () => {
@@ -130,13 +127,14 @@ describe('annotateSteps', () => {
 describe('frontMatter', () => {
 	it('writes only what is known', () => {
 		expect(frontMatter(empty)).toBe('');
-		expect(frontMatter({ ...empty, title: 'Soup', servings: '4', sourceUrl: 'https://x', totalMinutes: 30, tags: ['a'] })).toBe(
+		expect(frontMatter({ ...empty, title: 'Soup', servings: 4, sourceUrl: 'https://x', totalMinutes: 30, tags: ['a'] })).toBe(
 			'---\ntitle: Soup\nsource: https://x\nservings: 4\ntime: 30 minutes\ntags:\n  - a\n---\n\n'
 		);
 		expect(
 			frontMatter({
 				...empty,
-				servings: '2 loaves',
+				servings: 2,
+				yield: '2 loaves',
 				sourceUrl: 'https://x',
 				sourceName: 'X',
 				prepMinutes: 5,
@@ -147,14 +145,10 @@ describe('frontMatter', () => {
 				cuisine: 'Thai'
 			})
 		).toBe(
-			'---\ndescription: Nice\nauthor: Jo\nsource:\n  name: X\n  url: https://x\nservings: 2 loaves\nprep time: 5 minutes\ncourse: Main\ncuisine: Thai\n---\n\n'
+			'---\ndescription: Nice\nauthor: Jo\nsource:\n  name: X\n  url: https://x\nservings: 2\nyield: 2 loaves\nprep time: 5 minutes\ncourse: Main\ncuisine: Thai\n---\n\n'
 		);
 		expect(frontMatter({ ...empty, cookMinutes: 10, totalMinutes: 30 })).toBe('---\ncook time: 10 minutes\n---\n\n');
 		expect(frontMatter({ ...empty, title: '', sourceName: 'X' })).toBe('');
-	});
-	it('keeps servings as a number only when it is one', () => {
-		expect(servingsMatter(' 12 ')).toBe('---\nservings: 12\n---\n\n');
-		expect(servingsMatter('Serves 4')).toBe('---\nservings: Serves 4\n---\n\n');
 	});
 	it('does not fold long text', () => {
 		const description = 'A slow Sunday stew of beef, red wine and root vegetables that feeds a crowd and tastes better the next day.';
@@ -167,7 +161,7 @@ describe('toCooklang', () => {
 		const text = toCooklang({
 			...empty,
 			title: 'Pancakes',
-			servings: '4',
+			servings: 4,
 			ingredients: ['For the batter:', '200 g flour', '2 eggs', '300 ml milk', 'butter, for frying'],
 			sections: [
 				{ name: null, steps: ['Whisk the flour, eggs and milk.', 'Rest for 30 minutes.'] },

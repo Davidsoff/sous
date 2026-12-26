@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
 	daysUntilExpiry,
 	displayName,
-	findPantryItem,
+	pantryItemId,
+	pantryItemsOf,
 	formatPantryDate,
 	isDepleted,
 	itemKey,
@@ -102,17 +103,25 @@ describe('serializePantry', () => {
 	});
 });
 
+const id = (name: string, section: string) => pantryItemId({ name, section });
+
 describe('names', () => {
 	it('maps between keys and display names', () => {
 		expect(displayName('olive_oil')).toBe('olive oil');
 		expect(itemKey(' olive  oil ')).toBe('olive_oil');
 	});
 
+	it('gives one ID to the same item in the same storage place', () => {
+		expect(id(' Olive_Oil ', ' cupboard ')).toBe(id('olive oil', 'cupboard'));
+		expect(id('milk', 'fridge')).not.toBe(id('milk', 'freezer'));
+		expect(id('milk', 'fridge')).not.toBe(id('cream', 'fridge'));
+	});
+
 	it('finds items loosely', () => {
 		const items = parsePantry(config);
-		expect(findPantryItem(items, 'Olive Oil')?.section).toBe('pantry');
-		expect(findPantryItem(items, 'olive_oil')?.name).toBe('olive oil');
-		expect(findPantryItem(items, 'saffron')).toBeNull();
+		expect(pantryItemsOf(items, ['saffron', 'Olive Oil']).map(({ section }) => section)).toEqual(['pantry']);
+		expect(pantryItemsOf(items, ['olive_oil']).map(({ name }) => name)).toEqual(['olive oil']);
+		expect(pantryItemsOf(items, ['saffron'])).toEqual([]);
 	});
 });
 

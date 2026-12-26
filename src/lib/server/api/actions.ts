@@ -5,7 +5,7 @@ import { fileNameFor, recipePath } from '../paths';
 import type { RecipeStore } from '../store';
 import { addToPlan, checkDate, moveInPlan, removeFromPlan, setDinnerServings } from '../services/plan';
 import { setPantrySubtraction, setPreferOrganic } from '../services/household';
-import { deletePantryItem, saveAisleText, savePantryItem, setAisle } from '../services/pantry';
+import { deletePantryItem, saveAisleText, savePantryItem, setAisle, type PantryView } from '../services/pantry';
 import {
 	addLooseItems,
 	addRecipes,
@@ -229,7 +229,7 @@ function original(body: Body): { name: string; section: string } | null {
 	return { name: text(value, 'name', { max: 200 }), section: text(value, 'section', { max: 100 }) };
 }
 
-export async function pantryAction(store: RecipeStore, author: Author, body: Body): Promise<void> {
+export async function pantryAction(store: RecipeStore, author: Author, body: Body): Promise<PantryView> {
 	switch (oneOf(body, 'action', PANTRY_ACTIONS)) {
 		case 'save': {
 			const { item } = body;
@@ -239,8 +239,7 @@ export async function pantryAction(store: RecipeStore, author: Author, body: Bod
 			return deletePantryItem(store, author, { name: text(body, 'name', { max: 200 }), section: text(body, 'section', { max: 100 }) });
 		}
 		case 'aisles': {
-			await saveAisleText(store, author, text(body, 'text', { max: 200_000, allowEmpty: true }));
-			return;
+			return saveAisleText(store, author, text(body, 'text', { max: 200_000, allowEmpty: true }));
 		}
 		case 'set-aisle': {
 			return setAisle(store, author, text(body, 'ingredient', { max: 200 }), text(body, 'aisle', { max: 100 }));
@@ -318,7 +317,7 @@ export async function supermarketAction(
 			return acceptProduct(store, sources, author, supermarket, itemKey(body), text(body, 'productId', { max: 100 }));
 		}
 		case 'search': {
-			return searchProducts(store, sources, supermarket, itemKey(body), text(body, 'words', { max: 200 }));
+			return searchProducts(store, sources, supermarket, itemKey(body), optionalText(body, 'words', { max: 200 }));
 		}
 		case 'set-never-here': {
 			return setNeverHere(store, sources, author, supermarket, itemKey(body), hasFlag(body, 'neverHere'));

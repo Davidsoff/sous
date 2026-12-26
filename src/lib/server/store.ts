@@ -15,7 +15,8 @@ import {
 	recipePath,
 	LOG_FILES,
 	SHOPPING_CHECKED,
-	type ImageExtension
+	type ImageExtension,
+	recipeFileOf
 } from './paths';
 import { encodePath, summarize } from './summary';
 
@@ -121,14 +122,19 @@ export class RecipeStore {
 		await this.repo.commit('Merge shopping check-offs from every device', this.options.appAuthor, [GIT_ATTRIBUTES]);
 	}
 
-	// A crash leaves the data-file edits of the commit delay uncommitted, and Git refuses to rebase over them.
+	// A crash leaves edits uncommitted, and Git refuses to rebase over them.
 	// A crash in ensureAttributes() can also leave .gitattributes uncommitted.
-	private async commitUncommittedDataLocked(): Promise<void> {
+	private async commitUncommittedLocked(): Promise<void> {
 		const uncommitted = await this.repo.uncommittedPaths();
-		const paths = uncommitted.filter((path) => path === GIT_ATTRIBUTES || isDataFile(path, this.options.plansDir));
+		// An image is a photo only if its recipe exists or is one of the deleted files.
+		const isRecipeOrPhoto = (path: string) => {
+			const recipe = recipeFileOf(path);
+			return recipe !== null && (this.dataExists(recipe) || uncommitted.includes(recipe));
+		};
+		const paths = uncommitted.filter((path) => path === GIT_ATTRIBUTES || isRecipeOrPhoto(path) || isDataFile(path, this.options.plansDir));
 		if (paths.length === 0) return;
 		this.addPending(this.options.appAuthor, paths, ['Commit the changes that Sous did not commit before it stopped']);
-		await this.commitNow();
+		if ((await this.commitNow()) === 'commit') this.scheduleCommit();
 	}
 
 	// Runs under the lock, so a save or delete cannot fall between the walk and the clean-up.
@@ -333,7 +339,7 @@ export class RecipeStore {
 		await this.repo.init();
 		await this.lock.run(async () => {
 			await this.ensureAttributes();
-			await this.commitUncommittedDataLocked();
+			await this.commitUncommittedLocked();
 		});
 		await this.syncNow();
 		await this.reindex();

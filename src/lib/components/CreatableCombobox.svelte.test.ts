@@ -38,12 +38,22 @@ describe('CreatableCombobox', () => {
 		await waitFor(() => {
 			expect(screen.getByRole('option', { name: 'Dairy' })).toBeTruthy();
 		});
-		expect(screen.queryByText(/New aisle/v)).toBeNull();
 
 		await user.clear(input());
 		await user.type(input(), 'Herbs');
 		expect(props.query).toBe('Herbs');
-		expect(await screen.findByText('New aisle “Herbs”')).toBeTruthy();
-		expect(screen.queryByRole('option')).toBeNull();
+		// The popup can cover the button below it, so a click on the option must close it.
+		await user.click(await screen.findByRole('option', { name: 'New aisle “Herbs”' }));
+		expect(props.value).toBe('Herbs');
+		expect(props.query).toBe('Herbs');
+		await waitFor(() => {
+			expect(input().getAttribute('aria-expanded')).toBe('false');
+		});
+		await user.clear(input());
+		await user.type(input(), 'Spices{Enter}');
+		expect(props.value).toBe('Spices');
+		await waitFor(() => {
+			expect(input().getAttribute('aria-expanded')).toBe('false');
+		});
 	});
 });

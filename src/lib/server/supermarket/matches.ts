@@ -23,7 +23,7 @@ function readable<T>(read: () => T): T {
 	}
 }
 
-export type MatchFinder = (commonName: string) => { match: ProductMatch | null; neverHere: boolean };
+export type MatchFinder = (commonName: string) => { names: string[]; match: ProductMatch | null; neverHere: boolean };
 
 // Finds the product match of an ingredient under its common name first, and then under each synonym. A mark counts under each name.
 export async function matchFinder(store: RecipeStore, supermarket: SupermarketId): Promise<MatchFinder> {
@@ -32,7 +32,7 @@ export async function matchFinder(store: RecipeStore, supermarket: SupermarketId
 	const aisles = parseAisle(aisleText);
 	return (commonName) => {
 		const names = ingredientNames(aisles, commonName);
-		return { match: findProductMatch(matches, names), neverHere: isNeverHere(matches, names) };
+		return { names, match: findProductMatch(matches, names), neverHere: isNeverHere(matches, names) };
 	};
 }
 

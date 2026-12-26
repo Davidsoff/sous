@@ -504,9 +504,14 @@ describe('moving meals', () => {
 		{
 			const store = await setup({ 'Plans/2026-W49.menu': planned });
 			mkdirSync(path.join(store.root, 'Plans/2026-W50.menu'));
+			expect(await readWeek(store, 'Plans', '2026-W49')).toMatchObject({ problem: null });
+			const unreadable = await readWeek(store, 'Plans', '2026-W50');
+			expect(unreadable).toMatchObject({ exists: true, previous: '2026-W49', dinnerServings: null, other: [] });
+			expect(unreadable.problem).toMatch(/^The week menu cannot be read: EISDIR/v);
+			expect(unreadable.days.flatMap(({ meals }) => meals)).toEqual([]);
 			await expect(
 				moveInPlan(store, alice, 'Plans', { date: '2026-12-04', meal: 0, entry: 0 }, { date: '2026-12-10', label: null })
-			).rejects.toThrow();
+			).rejects.toMatchObject({ status: 500, message: unreadable.problem });
 			expect(await store.readData('Plans/2026-W49.menu')).toBe(planned);
 		}
 		{

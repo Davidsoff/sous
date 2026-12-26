@@ -15,9 +15,29 @@ export async function searchResults(
 	return rankProducts(await catalog.search(words), { words, item, isOrganicFirst }).slice(0, MAX_RESULTS);
 }
 
-function proposalsFor(catalog: ProductCatalog, item: ShoppingItem, isOrganicFirst: boolean): Product[] | null {
-	const products = catalog.known(item.name);
-	return products && rankProducts(products, { words: item.name, item, isOrganicFirst }).slice(0, MAX_PROPOSALS);
+// `names` has the common name and then the synonyms. The first name with a product gives the products.
+export async function searchByName(
+	catalog: ProductCatalog,
+	item: ShoppingItem,
+	names: string[],
+	isOrganicFirst: boolean
+): Promise<Product[]> {
+	for (const name of names) {
+		const products = await searchResults(catalog, item, name, isOrganicFirst);
+		if (products.length > 0) return products;
+	}
+	return [];
+}
+
+// The same, but only with the products that Sous knows. Null when Sous must ask the supermarket.
+function proposalsFor(catalog: ProductCatalog, item: ShoppingItem, names: string[], isOrganicFirst: boolean): Product[] | null {
+	for (const name of names) {
+		const known = catalog.known(name);
+		if (!known) return null;
+		const products = rankProducts(known, { words: name, item, isOrganicFirst });
+		if (products.length > 0) return products.slice(0, MAX_PROPOSALS);
+	}
+	return [];
 }
 
 export type ProductChoice = Pick<ReviewItem, 'product' | 'neverHere' | 'proposals' | 'goneProduct'>;
@@ -26,7 +46,7 @@ export type ProductChoice = Pick<ReviewItem, 'product' | 'neverHere' | 'proposal
 export async function productChoice(
 	catalog: ProductCatalog | null,
 	item: ShoppingItem,
-	{ match, neverHere }: ReturnType<MatchFinder>,
+	{ names, match, neverHere }: ReturnType<MatchFinder>,
 	isOrganicFirst: boolean
 ): Promise<ProductChoice> {
 	if (!catalog) return { product: match?.product ?? null, neverHere, proposals: [], goneProduct: null };
@@ -35,5 +55,10 @@ export async function productChoice(
 		const product = { ...match.product, ...(found?.price !== undefined && { price: found.price }) };
 		return { product, neverHere, proposals: [], goneProduct: null };
 	}
-	return { product: null, neverHere, proposals: proposalsFor(catalog, item, isOrganicFirst), goneProduct: match?.product.name ?? null };
+	return {
+		product: null,
+		neverHere,
+		proposals: proposalsFor(catalog, item, names, isOrganicFirst),
+		goneProduct: match?.product.name ?? null
+	};
 }

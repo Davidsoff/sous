@@ -59,6 +59,8 @@ export interface WeekView {
 	week: string;
 	file: string;
 	exists: boolean;
+	// Why Sous cannot read the week menu. The days are then empty, and Sous refuses each change of the week.
+	problem: string | null;
 	previous: string;
 	next: string;
 	dinnerServings: number | null;
@@ -123,17 +125,35 @@ export async function inheritedDinnerServings(store: RecipeStore, plansDirectory
 	return null;
 }
 
+interface WeekFile {
+	file: string;
+	menu: Menu;
+	exists: boolean;
+}
+
 // A week without a file starts with the dinner servings of the week before it.
-async function readWeekMenu(
-	store: RecipeStore,
-	plansDirectory: string,
-	week: string,
-	read = (file: string) => store.readData(file)
-): Promise<{ file: string; menu: Menu; exists: boolean }> {
-	const file = weekFile(plansDirectory, week);
-	if (store.dataExists(file)) return { file, menu: dateDays(parseMenu(await read(file)), week), exists: true };
+async function parseWeekFile(store: RecipeStore, plansDirectory: string, week: string, file: string): Promise<WeekFile> {
+	if (store.dataExists(file)) return { file, menu: dateDays(parseMenu(await store.readExistingData(file)), week), exists: true };
 	const servings = await inheritedDinnerServings(store, plansDirectory, week);
 	return { file, menu: { meta: withDinnerServings({ title: weekTitle(week) }, { week: servings, days: {} }), days: [] }, exists: false };
+}
+
+async function readWeekMenu(store: RecipeStore, plansDirectory: string, week: string): Promise<WeekFile> {
+	const file = weekFile(plansDirectory, week);
+	try {
+		return await parseWeekFile(store, plansDirectory, week, file);
+	} catch (error) {
+		throw new StoreError(`The week menu cannot be read: ${errorMessage(error)}`, 500, { cause: error });
+	}
+}
+
+async function readWeekOrProblem(store: RecipeStore, plansDirectory: string, week: string): Promise<WeekFile & { problem: string | null }> {
+	const file = weekFile(plansDirectory, week);
+	try {
+		return { ...(await readWeekMenu(store, plansDirectory, week)), problem: null };
+	} catch (error) {
+		return { file, menu: { meta: {}, days: [] }, exists: true, problem: errorMessage(error) };
+	}
 }
 
 function servingsKnown(store: RecipeStore): (path: string) => boolean {
@@ -146,14 +166,8 @@ function servingsKnown(store: RecipeStore): (path: string) => boolean {
 	return (path) => known.has(path);
 }
 
-// readData() gives an empty text for a file that Sous cannot read. Give `read` to get the error.
-export async function readWeek(
-	store: RecipeStore,
-	plansDirectory: string,
-	week: string,
-	read?: (file: string) => Promise<string>
-): Promise<WeekView> {
-	const { file, menu, exists } = await readWeekMenu(store, plansDirectory, week, read);
+export async function readWeek(store: RecipeStore, plansDirectory: string, week: string): Promise<WeekView> {
+	const { file, menu, exists, problem } = await readWeekOrProblem(store, plansDirectory, week);
 	const recipes = new Map(store.list().map((s) => [s.path, s]));
 	const viewMeal = (meal: Menu['days'][number]['meals'][number]): PlanMeal => {
 		return {
@@ -203,6 +217,7 @@ export async function readWeek(
 		week,
 		file,
 		exists,
+		problem,
 		previous: isoWeek(addDays(start, -7)),
 		next: isoWeek(addDays(start, 7)),
 		dinnerServings: dinner.week,
@@ -222,12 +237,9 @@ const HOUR_MS = 3_600_000;
 export async function readCurrentWeeks(store: RecipeStore, plansDirectory: string, now = new Date()): Promise<CurrentWeeks> {
 	const dates = [-12, 14].map((hours) => toIsoDate(new Date(now.getTime() + hours * HOUR_MS)));
 	const current = [...new Set(dates.map((date) => isoWeek(date)))];
-	try {
-		const weeks = await Promise.all(current.map((week) => readWeek(store, plansDirectory, week, (file) => store.readExistingData(file))));
-		return { weeks, error: null };
-	} catch (error) {
-		return { weeks: [], error: `The week menu cannot be read: ${errorMessage(error)}` };
-	}
+	const weeks = await Promise.all(current.map((week) => readWeek(store, plansDirectory, week)));
+	const error = weeks.find(({ problem }) => problem !== null)?.problem ?? null;
+	return { weeks: error === null ? weeks : [], error };
 }
 
 function checkEntry(store: RecipeStore, entry: MenuEntry): MenuEntry {

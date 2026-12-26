@@ -1,7 +1,7 @@
 const CACHE_PREFIX = 'sous-';
-// About 75 recipes: a page or its data and the recipe JSON each take an entry.
+// About 75 recipes: a page or its data, the data of cook mode and the recipe JSON each take an entry.
 // Photos stay in the HTTP cache (immutable for 1 year), not here.
-export const MAX_RUNTIME_ENTRIES = 150;
+export const MAX_RUNTIME_ENTRIES = 225;
 
 export type CacheStrategy = 'precache' | 'network-first' | 'none';
 
@@ -29,6 +29,23 @@ export function staleCaches(keys: readonly string[], version: string): string[] 
 	return keys.filter((key) => key.startsWith(CACHE_PREFIX) && !current.includes(key));
 }
 
+const DATA_SUFFIX = '/__data.json';
+
+// The one address for the data of cook mode for the recipe of a recipe page or a cook page. It has no servings,
+// and without the x-sveltekit-invalidated parameter the answer has the data of the layout and of the page.
+export function cookDataUrl(href: string): string | null {
+	const { origin, pathname } = new URL(href);
+	const recipe = /^\/(?:cook|recipes)\/(?<path>.+)$/v.exec(
+		pathname.endsWith(DATA_SUFFIX) ? pathname.slice(0, -DATA_SUFFIX.length) : pathname
+	);
+	return recipe?.groups?.['path'] === undefined ? null : `${origin}/cook/${recipe.groups['path']}${DATA_SUFFIX}`;
+}
+
+export function isCookData(href: string): boolean {
+	const { pathname } = new URL(href);
+	return pathname.startsWith('/cook/') && pathname.endsWith(DATA_SUFFIX);
+}
+
 function isUnder(pathname: string, base: string): boolean {
 	return pathname === base || pathname.startsWith(`${base}/`);
 }
@@ -39,7 +56,7 @@ export function cacheStrategy(request: RequestInfo, origin: string, precached: R
 	if (url.origin !== origin) return 'none';
 	if (precached.has(url.pathname)) return 'precache';
 	if (NEVER_CACHED.some((base) => isUnder(url.pathname, base))) return 'none';
-	if (request.mode === 'navigate' || url.pathname.endsWith('/__data.json')) return 'network-first';
+	if (request.mode === 'navigate' || url.pathname.endsWith(DATA_SUFFIX)) return 'network-first';
 	return isUnder(url.pathname, '/api/recipes') ? 'network-first' : 'none';
 }
 
@@ -76,7 +93,7 @@ export function savedPages(hrefs: readonly string[]): SavedPage[] {
 	const pages: SavedPage[] = [];
 	for (const href of hrefs.toReversed()) {
 		const { pathname } = new URL(href);
-		if (!pathname.startsWith('/recipes/') || pathname.endsWith('/__data.json') || seen.has(pathname)) continue;
+		if (!pathname.startsWith('/recipes/') || pathname.endsWith(DATA_SUFFIX) || seen.has(pathname)) continue;
 		seen.add(pathname);
 		const name = pathname.slice(pathname.lastIndexOf('/') + 1);
 		pages.push({ href: pathname, title: decodeURIComponent(name) });

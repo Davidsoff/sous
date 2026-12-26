@@ -10,7 +10,7 @@ interface ProposalSearchOptions {
 	// The review already says why Sous cannot search.
 	hasReason: () => boolean;
 	isSelected: (item: ReviewItem) => boolean;
-	search: (key: string, words: string) => Promise<Product[]>;
+	search: (key: string) => Promise<Product[]>;
 	supermarket: () => string;
 }
 
@@ -36,10 +36,10 @@ export class ProposalSearch {
 		});
 	}
 
-	async #run({ key, name }: ReviewItem): Promise<void> {
+	async #run({ key }: ReviewItem): Promise<void> {
 		this.#isRunning = true;
 		try {
-			const products = await this.#options.search(key, name);
+			const products = await this.#options.search(key);
 			this.#found.set(key, products.slice(0, MAX_PROPOSALS));
 		} catch (error) {
 			// After the failure, the review can have the reason itself.

@@ -63,6 +63,22 @@ describe('pantry service', () => {
 		}
 	});
 
+	it('answers each change with the data of that change, also when a later change waits', async () => {
+		const store = await setup({ 'config/pantry.conf': '[dry]\nrice = "1%kg"\n', 'config/aisle.conf': '[dairy]\nmilk\n' });
+		const views = await Promise.all([
+			savePantryItem(store, alice, item('flour', 'dry'), null),
+			deletePantryItem(store, alice, { name: 'rice', section: 'dry' }),
+			setAisle(store, alice, 'butter', 'dairy'),
+			saveAisleText(store, alice, '')
+		]);
+		expect(views.map(({ pantry, aisles }) => [pantry.items.map(({ name }) => name), aisles.text])).toEqual([
+			[['rice', 'flour'], '[dairy]\nmilk\n'],
+			[['flour'], '[dairy]\nmilk\n'],
+			[['flour'], '[dairy]\nmilk\nbutter\n'],
+			[['flour'], '']
+		]);
+	});
+
 	it('will not overwrite a broken file', async () => {
 		const store = await setup({ 'config/pantry.conf': '[dry\nrice = 1' });
 		const { items, error } = await readPantry(store);
@@ -76,7 +92,7 @@ describe('pantry service', () => {
 	it('says what is wrong in plain words', async () => {
 		const store = await setup({ 'config/pantry.conf': '[dry]\nrice = "1%kg"\n' });
 		await expect(savePantryItem(store, alice, item(' ', 'dry'), null)).rejects.toThrow('Name the item');
-		await expect(savePantryItem(store, alice, item('x', ' '), null)).rejects.toThrow('Pick a section for the item');
+		await expect(savePantryItem(store, alice, item('x', ' '), null)).rejects.toThrow('Pick a storage place for the item');
 		await expect(savePantryItem(store, alice, item('x', 'dry'), { name: 'Flour', section: 'dry' })).rejects.toThrow(
 			'Flour is no longer in the pantry'
 		);
@@ -115,7 +131,10 @@ describe('aisle service', () => {
 	it('edits the aisle file, also twice at the same time', async () => {
 		const store = await setup();
 		expect(await readAisles(store)).toEqual({ categories: [], text: '' });
-		expect(await saveAisleText(store, alice, '[produce]\napples')).toEqual([{ name: 'produce', items: [['apples']] }]);
+		expect(await saveAisleText(store, alice, '[produce]\napples')).toEqual({
+			pantry: { items: [], error: null },
+			aisles: { categories: [{ name: 'produce', items: [['apples']] }], text: '[produce]\napples\n' }
+		});
 		expect(await store.readData('config/aisle.conf')).toBe('[produce]\napples\n');
 		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Update aisles');
 		await saveAisleText(store, alice, '');

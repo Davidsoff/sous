@@ -38,9 +38,9 @@ export function holdRead(store: RecipeStore, file: string, skip = 0): { reached:
 	let reach!: () => void;
 	const gate = new Promise<void>((resolve) => (release = resolve));
 	const reached = new Promise<void>((resolve) => (reach = resolve));
-	const read = store.readData.bind(store);
+	const read = store.readExistingData.bind(store);
 	let reads = 0;
-	vi.spyOn(store, 'readData').mockImplementation(async (name) => {
+	vi.spyOn(store, 'readExistingData').mockImplementation(async (name) => {
 		const text = await read(name);
 		if (name === file && reads++ === skip) {
 			reach();
