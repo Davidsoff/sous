@@ -18,7 +18,7 @@ Delegate all hands-on work, including debugging, to subagents, each started with
 
 Communication to and from subagents should be sparse. Communicate primarily through **context pointers**: to the spec, tickets, research notes, and previous commits. Don't duplicate information already available via pointers.
 
-**Implementer subagents** should be run in the background where possible for maximum concurrency.
+Run **implementer subagents** in the background, at most 2 at one time. They share the CPUs and one test lock, so more of them mostly wait. Tickets that edit the same page or the same file run one after the other. If they are small, give them to one implementer, with one commit for each ticket.
 
 ## Prompt skeletons
 
@@ -45,14 +45,29 @@ To keep each prompt short, fill the blanks that are the same for all tickets one
 
 4. Use a fresh **implementer subagent** for each ticket, each in its own worktree on its own branch. Its prompt (IMPLEMENTER.md) gives its steps.
 
-5. Once an **implementer subagent** completes, merge its work to the integration branch with a **merger subagent**. Its prompt (MERGER.md) gives its steps.
+5. Once an **implementer subagent** completes, read the behaviour changes in its notes. If the spec forbids one, send the implementer back to remove it. Then make these two checks in the main checkout, for one branch at a time:
 
-6. If this changes the **frontier** of available tickets, kick off more **implementer subagents** to work on the new tickets. This allows for maximum concurrency.
+   ```bash
+   git diff --quiet {branch}...{integration} -- . ':!.beads' # exit code 0: the branch has all integration changes outside .beads/
+   git rev-parse {branch}                                    # the commit that the notes name as passed
+   ```
 
-7. Once all tickets are complete, call the Skill tool with `code-review` on the integration branch. Fix all issues raised by the code review in a single fresh **implementer subagent**.
+   - **Both checks are true**: merge on `{integration}`. Outside `.beads/`, the merged files are the files that passed, so do not run `{checks}` again.
+
+     ```bash
+     git merge --no-ff {branch} -m "Merge branch '{branch}' into {integration}" -m "<what the ticket changes> ({ticket})" -m "{trailers}"
+     ```
+
+   - **A check is false**: run `git merge-tree --write-tree {integration} {branch}`.
+     - Exit code 0, no conflict: send the same implementer back to do steps 6 to 8 of its prompt again. Leave the integration branch as it is until it reports.
+     - Exit code 1, a conflict: start a **merger subagent**. Its prompt (MERGER.md) gives its steps.
+
+6. If this changes the **frontier** of available tickets, start **implementer subagents** for the new tickets, up to the limit.
+
+7. Once all tickets are complete, call the Skill tool with `code-review` on the integration branch. Give its Spec sub-agent the spec, every ticket and the notes folder. Also give it this task: report each change of behaviour that a user or an API caller can see and that no ticket asks for or the spec forbids. Fix all issues raised by the code review in a single fresh **implementer subagent**.
 
 8. If a draft PR exists, rewrite its body (keeping the closing references), comment the code review's reports on it and mark it ready for review. Otherwise, resolve each ticket the way the issue tracker closes work, and report the integration branch.
 
-   Before you close a ticket, in this step or earlier, append its evidence to its bead: `bd update <id> --append-notes "<evidence>"`. The evidence is the main result of each check that the implementer and the merger reported. Include the negative checks, the Stryker scores, the redundancy results and the `npm run verify` result. Copy the text itself, not a path. The notes folder does not survive the cloud container, but the bead travels in `.beads/issues.jsonl`.
+   Before you close a ticket, in this step or earlier, append its evidence to its bead: `bd update <id> --append-notes "<evidence>"`. The evidence is the main result of each check in `{notes}/{ticket}.md`. A merger, if there was one, appended its results to that file. Include the negative checks, the Stryker scores, the redundancy results and the `npm run verify` result. Copy the text itself, not a path. The notes folder does not survive the cloud container, but the bead travels in `.beads/issues.jsonl`.
 
 9. Clean up all **implementer subagent** worktrees.
