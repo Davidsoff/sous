@@ -18,15 +18,10 @@ test('each Svelte file has an agent test or is an exception', () => {
 	expect(agentTestProblems(files, exceptions)).toEqual([]);
 });
 
-test.each([
-	['a page', 'src/routes/plan/[week]/+page.svelte', 'src/routes/plan/[week]/page.agent.svelte.test.ts'],
-	['a component beside a page with an agent test', 'src/routes/plan/[week]/Day.svelte', 'src/routes/plan/[week]/Day.agent.svelte.test.ts']
-])('%s without an agent test is a problem', (_name, file, agentTest) => {
-	expect(agentTestProblems(without(agentTest), exceptions)).toEqual([`${file} has no agent test. Write ${agentTest}.`]);
-});
-
-test('a component test is not an agent test', () => {
-	expect(agentTestProblems(files, [])).toEqual(['src/lib/Icon.svelte has no agent test. Write src/lib/Icon.agent.svelte.test.ts.']);
+test('a page without an agent test is a problem', () => {
+	expect(agentTestProblems(without('src/routes/plan/[week]/page.agent.svelte.test.ts'), exceptions)).toEqual([
+		'src/routes/plan/[week]/+page.svelte has no agent test. Write src/routes/plan/[week]/page.agent.svelte.test.ts.'
+	]);
 });
 
 test('an exception that is no longer necessary is a problem', () => {

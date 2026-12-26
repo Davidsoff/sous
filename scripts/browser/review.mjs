@@ -3,7 +3,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pageFindings } from './report.mjs';
-import { contextOptions, recipes, reviewWeek, schemes, viewports } from './shared.mjs';
+import { contextOptions, firstLine, recipes, reviewWeek, schemes, viewports } from './shared.mjs';
 
 // Playwright is installed globally (NODE_PATH), not as a project dependency.
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -58,6 +58,9 @@ const openFill = {
 @typedef {{ width: number, height: number }} Size
 */
 /**
+@typedef {[number, number, number, number]} Rgba
+*/
+/**
 @typedef {{ kind: string, el: string, ratio: number, need: number }} Issue
 */
 /**
@@ -89,13 +92,6 @@ function isInsideWidth(box, frame) {
 	return box !== null && frame !== null && box.x >= frame.x && box.x + box.width <= frame.x + frame.width;
 }
 
-/**
-@param {string} message
-*/
-function firstLine(message) {
-	return message.split('\n', 1)[0];
-}
-
 // Runs in the page: painted contrast of every visible text element and control edge.
 // Playwright ships this function to the page as text, so its helpers must stay inside it.
 /* eslint-disable unicorn/consistent-function-scoping -- the helpers must stay inside audit() so that they travel with it into the page. */
@@ -119,8 +115,8 @@ function audit(scope) {
 		return a === 0 ? [0, 0, 0, 0] : [r, g, b, a / 255];
 	};
 	/**
-	@param {[number, number, number, number]} top
-	@param {[number, number, number, number]} bottom
+	@param {Rgba} top
+	@param {Rgba} bottom
 	*/
 	const over = (top, bottom) => {
 		const a = top[3] + bottom[3] * (1 - top[3]);
@@ -134,12 +130,12 @@ function audit(scope) {
 		return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 	};
 	/**
-	@param {[number, number, number, number]} color
+	@param {Rgba} color
 	*/
 	const lum = ([r, g, b]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 	/**
-	@param {[number, number, number, number]} a
-	@param {[number, number, number, number]} b
+	@param {Rgba} a
+	@param {Rgba} b
 	*/
 	const ratio = (a, b) => {
 		const luminances = [lum(a), lum(b)];
@@ -364,7 +360,7 @@ async function dialogFlow(page, prefix, flow) {
 	try {
 		await runDialogFlow(page, prefix, flow, result);
 	} catch (error) {
-		result.error = firstLine(String(error));
+		result.error = firstLine(error);
 	}
 	result.issues = result.issues.filter((x) => x.kind !== 'text-disabled');
 	result.stops = result.stops.map(({ key: _key, ...rest }) => rest);
@@ -542,7 +538,7 @@ async function probeOrError(page, trigger, label, shot) {
 		return await probeTrigger(page, trigger, label, shot);
 	} catch (error) {
 		await pressEscape(page);
-		return { trigger: label, error: firstLine(String(error)) };
+		return { trigger: label, error: firstLine(error) };
 	}
 }
 
