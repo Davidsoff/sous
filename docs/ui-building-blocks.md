@@ -24,7 +24,7 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
 
 ## Shared components
 
-- **`AppShell`** `{ pathname, user, sync, currentWeeks, today, children }`: the header, the main nav, the week rail and `<main>`. Only the root layout uses it. On a wide screen the nav is a row of text links, with a thick line below the link of the current page. On a phone the nav is a tab bar with icons at the bottom, with the thick line at the top of the current tab. In cook mode it shows only the page.
+- **`AppShell`** `{ pathname, user, sync, currentWeeks, today, children }`: the header, the sync indicator, the main nav, the week rail and `<main>`. Only the root layout uses it. On a wide screen the nav is a row of text links, with a thick line below the link of the current page. On a phone the nav is a tab bar with icons at the bottom, with the thick line at the top of the current tab. In cook mode it shows only the page.
 - **`WeekRail`** `{ currentWeeks, today, place }`: the current week next to the page. Only `AppShell` uses it. `railPlace(pathname)` (from `src/lib/ui/week-rail.ts`) gives its `place`:
   - `always` (the library): a column on the left on a wide screen. On a screen of 68rem or less, it is a strip of seven days with the dishes of today below it.
   - `wide` (the other pages): the column, only on a wide screen.
@@ -98,6 +98,15 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
 - **Type**: Archivo is the only typeface. `src/routes/+layout.svelte` imports it from `@fontsource-variable/archivo`. The service worker saves the font files, so they also load offline. The global styles already make `<h1>` to `<h4>` condensed and heavy.
 
 Phones are `(width <= 40rem)`. `data-print-hide` removes an element from print. `.visually-hidden` hides text but keeps it for screen readers.
+
+## Page data
+
+`src/routes/+layout.server.ts` gives each page these values:
+
+- `data.user`: `{ name, email }`.
+- `data.aiEnabled`: true when an LLM model is set.
+- `data.sync`: the result of `store.syncStatus()`.
+- `data.today` and `data.currentWeeks`: see the next section.
 
 ## Today and the current week
 
