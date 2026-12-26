@@ -48,11 +48,11 @@ To keep each prompt short, fill the blanks that are the same for all tickets one
 5. Once an **implementer subagent** completes, read the behaviour changes in its notes. If the spec forbids one, send the implementer back to remove it. Then make these two checks in the main checkout, for one branch at a time:
 
    ```bash
-   git merge-base --is-ancestor {integration} {branch} # the branch contains the integration tip
-   git rev-parse {branch}                              # the commit that the notes name as passed
+   git diff --quiet {branch}...{integration} -- . ':!.beads' # exit code 0: the branch has all integration changes outside .beads/
+   git rev-parse {branch}                                    # the commit that the notes name as passed
    ```
 
-   - **Both checks are true**: merge on `{integration}`. The merged files are the files that passed, so do not run `{checks}` again.
+   - **Both checks are true**: merge on `{integration}`. Outside `.beads/`, the merged files are the files that passed, so do not run `{checks}` again.
 
      ```bash
      git merge --no-ff {branch} -m "Merge branch '{branch}' into {integration}" -m "<what the ticket changes> ({ticket})" -m "{trailers}"
@@ -61,8 +61,6 @@ To keep each prompt short, fill the blanks that are the same for all tickets one
    - **A check is false**: run `git merge-tree --write-tree {integration} {branch}`.
      - Exit code 0, no conflict: send the same implementer back to do steps 6 to 8 of its prompt again. Leave the integration branch as it is until it reports.
      - Exit code 1, a conflict: start a **merger subagent**. Its prompt (MERGER.md) gives its steps.
-
-   Commit the bead export immediately after a merge, because each commit moves the integration tip.
 
 6. If this changes the **frontier** of available tickets, start **implementer subagents** for the new tickets, up to the limit.
 
