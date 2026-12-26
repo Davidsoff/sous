@@ -1,13 +1,10 @@
 // Makes the screenshots <output directory>/<name>-<390|1280>-<light|dark>.png of the named pages, or of each page of the seed.
 // --viewport takes only the visible screen, for cook mode and the fixed bars.
 import { mkdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { launchBrowser } from './launch.mjs';
 import { contextOptions, firstLine, recipes, reviewWeek, schemes, viewports } from './shared.mjs';
-
-// Playwright is installed globally (NODE_PATH), not as a project dependency.
-const { chromium } = createRequire(import.meta.url)('playwright');
 
 const { values, positionals } = parseArgs({ options: { viewport: { type: 'boolean', default: false } }, allowPositionals: true });
 const isFullPage = !values.viewport;
@@ -86,7 +83,7 @@ async function takeShot(page, { name, url, size, file }) {
 }
 
 mkdirSync(out, { recursive: true });
-const browser = await chromium.launch();
+const browser = await launchBrowser();
 
 /**
 @param {{ name: string, url: string, viewport: { size: { width: number, height: number }, mobile: boolean }, scheme: string }} job

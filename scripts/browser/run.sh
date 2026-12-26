@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Usage: scripts/browser/run.sh review|shots [<output directory> [<argument>...]]. Builds Sous, starts it on a new seed,
-# runs review.mjs or shots.mjs on it, then stops the server. The default output directory is reports/browser/<review|shots>.
+# Usage: scripts/browser/run.sh review|shots|check [<output directory> [<argument>...]]. Builds Sous, starts it on a new seed,
+# runs review.mjs, shots.mjs or check.mjs on it, then stops the server. The default output directory is reports/browser/<review|shots|check>.
 set -euo pipefail
 
-if [[ "${1:-}" != review && "${1:-}" != shots ]]; then
-	echo "Usage: scripts/browser/run.sh review|shots [<output directory> [<argument>...]]" >&2
+if [[ "${1:-}" != review && "${1:-}" != shots && "${1:-}" != check ]]; then
+	echo "Usage: scripts/browser/run.sh review|shots|check [<output directory> [<argument>...]]" >&2
 	exit 2
 fi
 tool="$1"

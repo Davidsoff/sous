@@ -49,7 +49,7 @@ export default defineConfig(
 				projectService: {
 					allowDefaultProject: ['*.js', '*.mjs', '*.cjs', '.*.cjs', '.*.mjs', 'scripts/*.mjs', 'scripts/browser/*.mjs'],
 					// The default of 8 is too low for the root configs and the scripts together.
-					maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 24
+					maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 32
 				},
 				tsconfigRootDir: import.meta.dirname,
 				extraFileExtensions: ['.svelte']
