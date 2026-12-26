@@ -82,6 +82,43 @@ The review loads each page fresh, so it does not see a style that stays after a 
 
 If you change the text of a control that `flows` in `scripts/browser/review.mjs` names, change it there too. The review fails if a flow does not find its control. `scripts/browser/seed.mjs` makes the recipes. Its dates are relative to today.
 
+### Look at a page by hand
+
+Do not write your own network stubs. Use the first of these ways that shows the state that you need:
+
+1. If the page shows the state when it loads, run `browser:shots` with the name and the path of the page.
+2. If the state needs a click or typed text, start `browser:serve` and write only the steps of the browser.
+
+`browser:serve` loads the stubs of `scripts/browser/network.mjs` into the server, so your script needs none. For a product that the stubs do not have, add it to `products` in that file.
+
+This example makes a screenshot of the product dialog of the basket review. Run `npm run build` first. Playwright is a global package, so load it with `require`.
+
+```bash
+read -r pid url data < <(npm run --silent browser:serve -- 4173)
+mkdir -p reports/browser/look
+URL="$url" node --input-type=commonjs <<'JS'
+const { chromium } = require('playwright');
+(async () => {
+	const browser = await chromium.launch();
+	const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+	await page.goto(`${process.env.URL}/shopping/basket/albert-heijn`, { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Choose product for garlic' }).click();
+	await page.getByRole('dialog').waitFor();
+	await page.screenshot({ path: 'reports/browser/look/product-dialog.png' });
+	await browser.close();
+})();
+JS
+kill "$pid"
+rm -rf "$data"
+```
+
+The seed turns on Picnic but does not connect it. To see the pages with Picnic connected, send this request before you open the page. The stub accepts any account.
+
+```bash
+curl --fail "$url/api/settings" --header "Origin: $url" \
+  --json '{"action":"connect-picnic","email":"cook@example.com","password":"secret"}'
+```
+
 ## The redundancy report
 
 A test must kill a mutant or cover a statement, branch or function that no kept test of its module does. The redundancy report (`npm run report:redundancy`) lists each test that does not as redundant, in about 2 hours. The module of a page is its route folder. The module of a component is its own files.
