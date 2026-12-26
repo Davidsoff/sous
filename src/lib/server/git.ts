@@ -162,10 +162,10 @@ export class GitRepository {
 				},
 				(error, stdout, stderr) => {
 					if (error?.killed) {
-						reject(new GitError(`git ${arguments_[0]} took longer than ${String(timeoutMs / 1000)} s`, arguments_, stderr));
+						reject(new GitError(`git ${String(arguments_[0])} took longer than ${String(timeoutMs / 1000)} s`, arguments_, stderr));
 					} else if (error) {
 						const detail = stderr.trim() || error.message;
-						reject(new GitError(`git ${arguments_[0]} failed: ${detail}`, arguments_, stderr));
+						reject(new GitError(`git ${String(arguments_[0])} failed: ${detail}`, arguments_, stderr));
 					} else {
 						resolve(stdout);
 					}

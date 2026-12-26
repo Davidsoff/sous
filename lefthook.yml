@@ -22,6 +22,10 @@ pre-commit:
     - name: global-classes
       glob: '*.svelte'
       run: node scripts/check-global-classes.mjs
+    # An export in one file can lose its last use in another file, so the job checks all the files.
+    - name: knip
+      glob: '*.{js,mjs,cjs,ts,svelte,json,jsonc}'
+      run: npx knip
     - name: editorconfig-checker
       run: .tools/bin/editorconfig-checker -no-color {staged_files}
     - name: yamllint

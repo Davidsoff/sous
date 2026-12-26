@@ -119,30 +119,31 @@ function audit(scope) {
 		return a === 0 ? [0, 0, 0, 0] : [r, g, b, a / 255];
 	};
 	/**
-	@param {number[]} top
-	@param {number[]} bottom
+	@param {[number, number, number, number]} top
+	@param {[number, number, number, number]} bottom
 	*/
 	const over = (top, bottom) => {
 		const a = top[3] + bottom[3] * (1 - top[3]);
 		return a === 0 ? [0, 0, 0, 0] : [...[0, 1, 2].map((index) => (top[index] * top[3] + bottom[index] * bottom[3] * (1 - top[3])) / a), a];
 	};
 	/**
-	@param {number[]} color
+	@param {number} channel
 	*/
-	const lum = ([r, g, b]) => {
-		const c = [r, g, b].map((v) => {
-			v /= 255;
-			return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-		});
-		return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+	const linear = (channel) => {
+		const v = channel / 255;
+		return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 	};
 	/**
-	@param {number[]} a
-	@param {number[]} b
+	@param {[number, number, number, number]} color
+	*/
+	const lum = ([r, g, b]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+	/**
+	@param {[number, number, number, number]} a
+	@param {[number, number, number, number]} b
 	*/
 	const ratio = (a, b) => {
-		const [l1, l2] = [lum(a), lum(b)].toSorted((x, y) => y - x);
-		return Math.round(((l1 + 0.05) / (l2 + 0.05)) * 100) / 100;
+		const luminances = [lum(a), lum(b)];
+		return Math.round(((Math.max(...luminances) + 0.05) / (Math.min(...luminances) + 0.05)) * 100) / 100;
 	};
 	const pageBg = rgba(getComputedStyle(document.body).backgroundColor);
 	/**
@@ -195,7 +196,7 @@ function audit(scope) {
 			.replaceAll(/\s+/gv, ' ')
 			.slice(0, 40);
 		const slotText = slot ? `[${slot}]` : '';
-		const classText = element.className && typeof element.className === 'string' ? '.' + element.className.split(' ', 1)[0] : '';
+		const classText = element.className && typeof element.className === 'string' ? `.${String(element.className.split(' ', 1)[0])}` : '';
 		return `${element.tagName.toLowerCase()}${slotText}${classText} "${text}"`;
 	};
 	const root = scope ? document.querySelector(scope) : document.body;
@@ -256,7 +257,7 @@ function overflow() {
 				getComputedStyle(element).position !== 'fixed' &&
 				!element.closest('[data-slot=visually-hidden], .visually-hidden')
 			) {
-				wide.push(`${element.tagName.toLowerCase()}.${element.className.split(' ', 1)[0]} right=${String(Math.round(r.right))}`);
+				wide.push(`${element.tagName.toLowerCase()}.${String(element.className.split(' ', 1)[0])} right=${String(Math.round(r.right))}`);
 			}
 		}
 	}

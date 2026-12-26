@@ -103,7 +103,7 @@ async function runJob({ name, url, viewport, scheme }) {
 	try {
 		problems.push(...(await takeShot(page, { name, url, size, file: path.join(out, `${label}.png`) })));
 	} catch (error) {
-		problems.push(String(error).split('\n', 1)[0]);
+		problems.push(String(String(error).split('\n', 1)[0]));
 	}
 	await context.close();
 	for (const problem of problems) console.log(`${label}: ${problem}`);
