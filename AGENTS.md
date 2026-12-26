@@ -11,6 +11,7 @@ npm run tools:install                     # the pinned tools for lint:infra and 
 npx vitest run --project client           # only the component and agent tests; the other project is "server"
 npx vitest run src/lib/ui                 # one folder
 npx vitest run --coverage                 # names each file and metric below the threshold
+npm run browser:check                     # layout and offline facts in a real browser, not part of verify
 npm run test:mutation:files -- <file>...  # Stryker on the named files only
 npm run test:mutation                     # Stryker on all files
 ```

@@ -1,12 +1,9 @@
 // Reviews overflow, keyboard focus and painted contrast on each page of a server with the seed: [<base URL>] [<output directory>].
 // Exit code 1 means that the review has a finding. A flow that does not find its control is a finding.
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { pageFindings } from './report.mjs';
+import { launchBrowser } from './launch.mjs';
 import { contextOptions, firstLine, recipes, reviewWeek, schemes, viewports } from './shared.mjs';
-
-// Playwright is installed globally (NODE_PATH), not as a project dependency.
-const { chromium } = createRequire(import.meta.url)('playwright');
 
 const base = process.argv[2] ?? 'http://localhost:3000';
 const out = process.argv[3] ?? 'review-out';
@@ -664,7 +661,7 @@ async function reviewPage(page, errors, { name, path, vpName, scheme }) {
 	return { prefix, entry, count };
 }
 
-const browser = await chromium.launch();
+const browser = await launchBrowser();
 const report = {};
 /**
 @param {any} page
