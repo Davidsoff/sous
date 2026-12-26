@@ -67,6 +67,18 @@ test('lint finds each coverage ignore hint in any comment, also in a Svelte comp
 	expect(await lint(code, 'src/lib/components/Fixture.svelte')).toEqual([{ ruleId: RULE, line: 2, message: message('v8 ignore next') }]);
 });
 
+test('lint finds an unused disable comment in the markup of a Svelte component', async () => {
+	const markup = new ESLint({
+		overrideConfigFile: true,
+		overrideConfig: [...config, { languageOptions: { parserOptions: { projectService: false } } }],
+		ruleFilter: ({ ruleId }) => ['svelte/comment-directive', 'svelte/no-at-html-tags'].includes(ruleId)
+	});
+	const comment = '<!-- eslint-disable-next-line svelte/no-at-html-tags -- a reason -->';
+	const lines = ['<script lang="ts">', '\tconst one = 1;', '</script>', '', comment, '<p>{one}</p>', comment, '<p>{@html one}</p>', ''];
+	const [result] = await markup.lintText(lines.join('\n'), { filePath: 'src/lib/components/Fixture.svelte' });
+	expect(result?.messages).toMatchObject([{ ruleId: 'svelte/comment-directive', line: 5 }]);
+});
+
 // The lookup rule needs type information. The default project of the project service gives it to the fixture path.
 const LOOKUP_RULE = 'sous/no-plain-object-lookup';
 const LOOKUP_FIXTURE = 'tooling/lookup-fixture.ts';

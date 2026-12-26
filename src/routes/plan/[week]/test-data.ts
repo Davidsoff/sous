@@ -34,6 +34,7 @@ export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 		week: '2026-W49',
 		file: 'Plans/2026-W49.menu',
 		exists: true,
+		problem: null,
 		previous: '2026-W48',
 		next: '2026-W50',
 		dinnerServings: 4,

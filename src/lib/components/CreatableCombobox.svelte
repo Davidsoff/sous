@@ -2,7 +2,7 @@
 	import {
 		Combobox,
 		ComboboxContent,
-		ComboboxEmpty,
+		ComboboxCreate,
 		ComboboxInput,
 		ComboboxItem,
 		ComboboxLabel,
@@ -20,22 +20,29 @@
 	}
 
 	let { label, placeholder, noun, options, value = $bindable(), query = $bindable(), maxlength }: Props = $props();
+
+	let open = $state(false);
+
+	function create(typed: string) {
+		value = typed;
+		open = false;
+	}
 </script>
 
 <div class="field">
-	<Combobox allowCustomValue bind:value bind:query>
+	<Combobox allowCustomValue bind:value bind:query bind:open>
 		<ComboboxLabel>{label}</ComboboxLabel>
 		<ComboboxInput {placeholder} {maxlength} />
 		<ComboboxContent>
-			<ComboboxEmpty>
-				{#snippet children(state)}
-					New {noun} “{state.query}”
-				{/snippet}
-			</ComboboxEmpty>
 			<ComboboxList>
 				{#each options as option (option)}
 					<ComboboxItem value={option}>{option}</ComboboxItem>
 				{/each}
+				<ComboboxCreate onCreate={create}>
+					{#snippet children(state)}
+						New {noun} “{state.query}”
+					{/snippet}
+				</ComboboxCreate>
 			</ComboboxList>
 		</ComboboxContent>
 	</Combobox>

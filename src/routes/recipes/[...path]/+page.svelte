@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { latestWeeks } from '#lib/ui/current-weeks.svelte.ts';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/svelte/menu';
@@ -38,7 +39,8 @@
 	let units = $state<UnitSystem>('original');
 	const factor = $derived(servingsFactor(base, servings));
 	const today = createToday(() => data.today);
-	const planned = $derived(plannedDates(data.currentWeeks.weeks, today.date, path));
+	const currentWeeks = $derived(latestWeeks(data.currentWeeks));
+	const planned = $derived(plannedDates(currentWeeks.weeks, today.date, path));
 	const confirmDelete = createConfirmDialog();
 
 	async function addToShoppingList() {
@@ -118,9 +120,9 @@
 		{/each}
 	</ul>
 {/if}
-{#if data.currentWeeks.error}
+{#if currentWeeks.error}
 	<div class="plan-error" data-print-hide>
-		<WeekPlanProblem message={data.currentWeeks.error} />
+		<WeekPlanProblem message={currentWeeks.error} />
 	</div>
 {/if}
 

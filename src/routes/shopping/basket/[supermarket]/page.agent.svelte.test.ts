@@ -213,7 +213,7 @@ test('an agent accepts proposals one after the other, and uses a search result',
 
 const picnic: Partial<BasketReview> = { supermarket: { id: 'picnic', name: 'Picnic' }, takesAddress: false };
 const unknown = (name: string, extra: Partial<ReviewItem> = {}) => reviewItem(name, { proposals: null, ...extra });
-const search = (key: string, words: string) => ['/api/supermarkets/picnic', { action: 'search', key, words }];
+const search = (key: string) => ['/api/supermarkets/picnic', { action: 'search', key }];
 const searching = () => screen.queryAllByText('Searching Picnic…').length;
 
 test('an agent gets proposals from a supermarket that Sous must ask, for one selected new item at a time', async () => {
@@ -228,7 +228,7 @@ test('an agent gets proposals from a supermarket that Sous must ask, for one sel
 	const matched = unknown('Matched', { product, proposals: [] });
 	show([unknown('A'), unknown('B'), unknown('C'), unknown('Never', { neverHere: true }), matched], picnic);
 	await waitFor(() => {
-		expect(calls()).toEqual([search('a', 'A')]);
+		expect(calls()).toEqual([search('a')]);
 	});
 	expect(searching()).toBe(3);
 	await act('B', 'setChecked', false);
@@ -237,7 +237,7 @@ test('an agent gets proposals from a supermarket that Sous must ask, for one sel
 	await screen.findByRole('group', { name: 'Proposed products for A' });
 	expect(visible().filter((entry) => entry.label?.startsWith('Use'))).toHaveLength(4);
 	await waitFor(() => {
-		expect(calls()).toEqual([search('a', 'A'), search('c', 'C')]);
+		expect(calls()).toEqual([search('a'), search('c')]);
 	});
 	answers[1]?.(Response.json({ products: [] }));
 	await waitFor(() => {
@@ -245,7 +245,7 @@ test('an agent gets proposals from a supermarket that Sous must ask, for one sel
 	});
 	await act('B', 'setChecked', true);
 	await waitFor(() => {
-		expect(calls().at(-1)).toEqual(search('b', 'B'));
+		expect(calls().at(-1)).toEqual(search('b'));
 	});
 	expect(calls()).toHaveLength(3);
 
@@ -276,7 +276,7 @@ test('an agent gets proposals for an item that is marked as never bought here, o
 	show([unknown('A', { neverHere: true })], picnic);
 	await act('A', 'setChecked', true);
 	await screen.findByRole('group', { name: 'Proposed products for A' });
-	expect(calls()).toEqual([search('a', 'A')]);
+	expect(calls()).toEqual([search('a')]);
 });
 
 test('a failed search stops the others until the user searches again', async () => {
@@ -294,7 +294,7 @@ test('a failed search stops the others until the user searches again', async () 
 	await act('Search again', 'press');
 	await screen.findByRole('group', { name: 'Proposed products for B' });
 	expect(focused()).toBe('Choose product for A');
-	expect(calls()).toEqual([search('a', 'A'), search('a', 'A'), search('b', 'B')]);
+	expect(calls()).toEqual([search('a'), search('a'), search('b')]);
 	expect(screen.queryByRole('status', { name: 'Sous stopped the search for products' })).toBeNull();
 });
 

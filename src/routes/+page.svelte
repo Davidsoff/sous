@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { latestWeeks } from '#lib/ui/current-weeks.svelte.ts';
 	import { page } from '$app/state';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldLabel } from '@ui-sdk/svelte/field';
@@ -189,7 +190,7 @@
 				{#if group.label}<h2 id="{id}-{groupIndex}">{group.label}</h2>{/if}
 				<ul class="wall">
 					{#each group.recipes as recipe (recipe.path)}
-						<li><RecipeLabel {recipe} planned={plannedDates(data.currentWeeks.weeks, today.date, recipe.path)} /></li>
+						<li><RecipeLabel {recipe} planned={plannedDates(latestWeeks(data.currentWeeks).weeks, today.date, recipe.path)} /></li>
 					{/each}
 				</ul>
 			</section>

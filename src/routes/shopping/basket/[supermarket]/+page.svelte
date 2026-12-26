@@ -75,7 +75,7 @@
 		return api<T>(`/api/supermarkets/${supermarket.id}`, { json });
 	}
 
-	async function search(key: string, words: string) {
+	async function search(key: string, words?: string) {
 		// The review then says if Sous must wait or connect again, or no longer has the item.
 		const { products } = await refreshOnStatus([404, 409, 503], () => send<Supermarket.ProductSearch>({ action: 'search', key, words }));
 		return products;

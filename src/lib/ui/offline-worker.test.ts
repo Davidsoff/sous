@@ -159,6 +159,38 @@ describe('networkFirst', () => {
 		expect(html).not.toContain('href="/"');
 	});
 
+	it('saves the data of cook mode with a recipe, and serves it offline for any number of servings', async () => {
+		const site = 'https://sous.example';
+		const cookData = `${site}/cook/Mains/Soup/__data.json`;
+		for (const open of [
+			navigation(`${site}/recipes/Mains/Soup`),
+			new Request(`${site}/recipes/Mains/Soup/__data.json?x-sveltekit-invalidated=01`),
+			new Request(`${cookData}?servings=2&x-sveltekit-invalidated=11`)
+		]) {
+			const { cache, env, settle } = setup(async (request) => respond(`data of ${request.url}`));
+			await networkFirst(open, env);
+			await settle();
+			expect(vi.mocked(env.fetch).mock.calls.at(1)![0].redirect).toBe('manual');
+			expect(cache.entries.keys().toArray(), open.url).toEqual(open.url.startsWith(cookData) ? [cookData] : [open.url, cookData]);
+			vi.mocked(env.fetch).mockRejectedValue(new TypeError('Failed to fetch'));
+			const saved = await networkFirst(new Request(`${cookData}?servings=6&x-sveltekit-invalidated=11`), env);
+			expect(await saved.text()).toBe(`data of ${cookData}`);
+		}
+	});
+
+	it('keeps the recipe and the earlier data of cook mode when it cannot get new data', async () => {
+		const site = 'https://sous.example';
+		for (const answer of [async () => respond('sign in', { status: 401 }), () => Promise.reject(new TypeError('Failed to fetch'))]) {
+			const { cache, env, settle } = setup(async () => respond('recipe'));
+			vi.mocked(env.fetch).mockResolvedValueOnce(respond('recipe')).mockImplementationOnce(answer);
+			cache.entries.set(`${site}/cook/Soup/__data.json`, new Response('earlier'));
+			await networkFirst(navigation(`${site}/recipes/Soup`), env);
+			await settle();
+			expect(await cache.entries.get(`${site}/recipes/Soup`)!.text()).toBe('recipe');
+			expect(await cache.entries.get(`${site}/cook/Soup/__data.json`)!.text()).toBe('earlier');
+		}
+	});
+
 	it('fails other requests the way the network did', async () => {
 		const failure = new TypeError('Failed to fetch');
 		const { env } = setup(async () => {

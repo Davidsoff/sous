@@ -80,9 +80,9 @@
 					{/if}
 				</Field>
 				<CreatableCombobox
-					label="Section"
-					placeholder="Pick or type a new section"
-					noun="section"
+					label="Storage place"
+					placeholder="Pick or type a new storage place"
+					noun="storage place"
 					options={sections}
 					bind:value={sectionChoice}
 					bind:query={form.section}

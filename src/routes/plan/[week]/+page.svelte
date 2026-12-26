@@ -8,6 +8,7 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import PlanDay from '#lib/components/PlanDay.svelte';
 	import ServingsInput from '#lib/components/ServingsInput.svelte';
+	import WeekPlanProblem from '#lib/components/WeekPlanProblem.svelte';
 	import WarningText from '#lib/components/WarningText.svelte';
 	import { servingsLabel } from '#lib/cooklang/dinner.ts';
 	import { api, recipeUrl } from '#lib/ui/api.ts';
@@ -85,42 +86,46 @@
 	</Button>
 </nav>
 
-<div class="dinner-week">
-	<div class="dinner-control">
-		<span aria-hidden="true">Dinner for</span>
-		<ServingsInput
-			value={view.dinnerServings}
-			label="Dinner servings for this week"
-			placeholder="–"
-			class="dinner-servings"
-			onCommit={setDinner}
-		/>
-		<span aria-hidden="true">{view.dinnerServings === 1 ? 'serving' : 'servings'}</span>
-		{#if view.dinnerServings !== null}
-			<Button data-size="sm" data-variant="ghost" data-print-hide onclick={() => setDinner(null)}>Clear the week default</Button>
-		{/if}
+{#if view.problem === null}
+	<div class="dinner-week">
+		<div class="dinner-control">
+			<span aria-hidden="true">Dinner for</span>
+			<ServingsInput
+				value={view.dinnerServings}
+				label="Dinner servings for this week"
+				placeholder="–"
+				class="dinner-servings"
+				onCommit={setDinner}
+			/>
+			<span aria-hidden="true">{view.dinnerServings === 1 ? 'serving' : 'servings'}</span>
+			{#if view.dinnerServings !== null}
+				<Button data-size="sm" data-variant="ghost" data-print-hide onclick={() => setDinner(null)}>Clear the week default</Button>
+			{/if}
+		</div>
+		<p class="hint">
+			{view.dinnerServings === null
+				? 'Not set: each dinner recipe keeps its own servings.'
+				: 'Every dinner recipe this week uses this number. Change a single day on its card.'}
+		</p>
 	</div>
-	<p class="hint">
-		{view.dinnerServings === null
-			? 'Not set: each dinner recipe keeps its own servings.'
-			: 'Every dinner recipe this week uses this number. Change a single day on its card.'}
-	</p>
-</div>
 
-<div class="week">
-	{#each view.days as day (day.date)}
-		<PlanDay
-			week={view.week}
-			weekServings={view.dinnerServings}
-			{day}
-			today={day.date === today.date}
-			recipes={data.recipes}
-			{labels}
-			{mover}
-			{confirmRemove}
-		/>
-	{/each}
-</div>
+	<div class="week">
+		{#each view.days as day (day.date)}
+			<PlanDay
+				week={view.week}
+				weekServings={view.dinnerServings}
+				{day}
+				today={day.date === today.date}
+				recipes={data.recipes}
+				{labels}
+				{mover}
+				{confirmRemove}
+			/>
+		{/each}
+	</div>
+{:else}
+	<WeekPlanProblem message={view.problem} />
+{/if}
 
 {#if view.other.length > 0}
 	<section class="other" aria-labelledby="other-days">

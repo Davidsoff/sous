@@ -73,6 +73,8 @@ export default defineConfig(
 			// AGENTS.md conventions.
 			'svelte/require-each-key': 'error',
 			'svelte/no-at-html-tags': 'error',
+			// reportUnusedDisableDirectives covers only the script of a Svelte file, not a comment in the markup.
+			'svelte/comment-directive': ['error', { reportUnusedDisableDirectives: true }],
 			'svelte/block-lang': ['error', { enforceScriptPresent: false, script: ['ts'], style: [null] }],
 			'svelte/no-restricted-html-elements': [
 				'error',

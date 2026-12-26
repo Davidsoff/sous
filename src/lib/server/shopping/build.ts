@@ -1,7 +1,7 @@
 import { OTHER_AISLE, type AisleIndex, type AisleMatch } from '../../cooklang/aisle';
 import { defined } from '../../cooklang/defined';
 import { basketCover, inBasketUnder, type InBasketLog } from '../../cooklang/in-basket';
-import { findPantryItem, type PantryItem } from '../../cooklang/pantry';
+import { pantryItemsOf, type PantryItem } from '../../cooklang/pantry';
 import { splitPantry, subtractPantry, type ShoppingAmounts, type SubtractionModeAndDate } from '../../cooklang/pantry-subtraction';
 import type { ShoppingItem, ShoppingUse, ShoppingView } from '../../cooklang/shopping-view';
 import { isChecked, mergeNeeds, type MergedItem } from './items';
@@ -44,7 +44,7 @@ function amountsOf(needs: Need[]): ShoppingAmounts {
 	};
 }
 
-function usesOf(needs: Need[], inPantry: PantryItem | null, subtraction: SubtractionModeAndDate): ShoppingUse[] {
+function usesOf(needs: Need[], inPantry: PantryItem[], subtraction: SubtractionModeAndDate): ShoppingUse[] {
 	const dates = [...new Set(needs.flatMap((need) => need.date ?? []))].toSorted((a, b) => a.localeCompare(b));
 	const uses = [...dates, null]
 		.map((date) => ({ date, onDate: needs.filter((need) => need.date === date) }))
@@ -65,7 +65,7 @@ function placeOf({ isCovered, isInBasket, isAtHome }: Record<'isCovered' | 'isIn
 
 function toItem(merged: MergedItem, { pantry, checked: checkOffs, inBasket: log, subtraction }: Coverage): BuiltItem {
 	const { key, name, names, needs } = merged;
-	const inPantry = [name, ...names].map((n) => findPantryItem(pantry, n)).find(Boolean) ?? null;
+	const inPantry = pantryItemsOf(pantry, [name, ...names]);
 	const afterPantry = subtractPantry(amountsOf(needs), inPantry, subtraction);
 	const checked = isChecked(merged, checkOffs);
 	const { amounts: inBasket, quantities: basketQuantities } = inBasketUnder(log, checked ? [] : names);

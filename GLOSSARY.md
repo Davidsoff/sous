@@ -87,7 +87,7 @@ A thing that a **user** puts on the **shopping list**: a **recipe**, a **week me
 _Avoid_: Item, shopping ref
 
 **Loose item**:
-An ingredient that a **user** names by hand, not taken from a **recipe**. It can be a **planned dish** or a **list entry**.
+An ingredient that a **user** names by hand, not taken from a **recipe**. It can be a **planned dish** or a **list entry**. **Pantry subtraction** applies to a loose item that is a **planned dish**, but not to one that is a **list entry**.
 _Avoid_: Free item, free text, plain ingredient, manual item
 
 **Shopping item**:
@@ -167,7 +167,7 @@ The state of a **pantry** item whose quantity is at or below its low mark.
 _Avoid_: Depleted, out of stock
 
 **Pantry subtraction**:
-A **household** setting. When it is on (`subtract`), Sous subtracts the **pantry** quantities from the **shopping items** that come from **recipes** and **week menus**. The **use** with the earliest date from today gets the **pantry** quantity first. When it is off (`show`), the **pantry** only adds a note to each **shopping item**.
+A **household** setting. When it is on (`subtract`), Sous subtracts the **pantry** quantities from the **shopping items** that come from **recipes** and **week menus**, also from the **loose items** in a **week menu**. The **use** with the earliest date from today gets the **pantry** quantity first. When it is off (`show`), the **pantry** only adds a note to each **shopping item**.
 _Avoid_: Pantry deduction, stock tracking
 
 **Already at home**:

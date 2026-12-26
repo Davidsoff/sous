@@ -1,4 +1,6 @@
 import { groupsOf } from '../../cooklang/defined';
+import { parseAmountText } from '../../cooklang/ingredient-line';
+import { firstNumber } from '../../cooklang/quantity';
 import { decodeEntities, jsonLdBlocks, metaContent, plainText } from './html';
 
 interface ImportedSection {
@@ -13,7 +15,9 @@ export interface ImportedRecipe {
 	sourceName: string | null;
 	sourceUrl: string | null;
 	image: string | null;
-	servings: string | null;
+	servings: number | null;
+	// The amount that the recipe makes, if the page gives an amount and not a number of people: "12 cookies".
+	yield: string | null;
 	prepMinutes: number | null;
 	cookMinutes: number | null;
 	totalMinutes: number | null;
@@ -125,9 +129,22 @@ export function isoMinutes(value: unknown): number | null {
 	return total > 0 ? Math.round(total) : null;
 }
 
-function servings(value: unknown): string | null {
-	const options = (Array.isArray(value) ? value : [value]).map((item) => text(item)).filter((v): v is string => v !== null);
-	return options.find((v) => /\d/v.test(v) && /\D/v.test(v)) ?? options.find((v) => /\d/v.test(v)) ?? options.at(0) ?? null;
+const SERVINGS_WORD = /people|person|portie|portion|serves|serving/iv;
+
+// The parser accepts only whole servings. "4-6 servings" gives 4, and "Makes 12 cookies" gives the amount "12 cookies".
+function readYield(value: unknown): Pick<ImportedRecipe, 'servings' | 'yield'> {
+	const result: Pick<ImportedRecipe, 'servings' | 'yield'> = { servings: null, yield: null };
+	const options = Array.isArray(value) ? value : [value];
+	for (const option of options) {
+		const words = text(option) ?? '';
+		const start = words.search(/\d/v);
+		const amount = start === -1 ? null : parseAmountText(words.slice(start));
+		const number = amount && firstNumber(amount.value);
+		if (!number) continue;
+		if (amount.unit === null || SERVINGS_WORD.test(words)) result.servings ??= Math.max(1, Math.floor(number));
+		else result.yield ??= words.slice(start);
+	}
+	return result;
 }
 
 function itemList(node: Node): unknown {
@@ -215,7 +232,7 @@ export function findRecipe(html: string, pageUrl: string): ImportedRecipe | null
 		sourceName: metaContent(html, 'og:site_name') ?? first(publisher),
 		sourceUrl: canonical && hostOf(canonical) === hostOf(pageUrl) ? canonical : pageUrl,
 		image: absolute(imageUrl(image) ?? metaContent(html, 'og:image'), pageUrl),
-		servings: servings(recipeYield ?? yields),
+		...readYield(recipeYield ?? yields),
 		prepMinutes: isoMinutes(prepTime),
 		cookMinutes: isoMinutes(cookTime),
 		totalMinutes: isoMinutes(totalTime),

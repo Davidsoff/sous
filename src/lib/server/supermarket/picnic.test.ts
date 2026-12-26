@@ -50,7 +50,7 @@ async function setup({ fake = fakePicnic(), files = {} }: { fake?: ReturnType<ty
 	};
 	const sources = { picnic, productFile: async () => ({ products: null, problem: 'No file' }) } as const;
 	const review = () => basketReview(store, sources, 'picnic');
-	const search = (key: string, words: string) => searchProducts(store, sources, 'picnic', key, words);
+	const search = (key: string, words: string | null = null) => searchProducts(store, sources, 'picnic', key, words);
 	return { ...fake, store, secrets, file, start, picnic, signIn, sources, review, search };
 }
 
@@ -308,6 +308,30 @@ describe('proposals', () => {
 		expect(await review()).toMatchObject({ items: [{ proposals: null }, {}] });
 		await search('melk', 'melk');
 		expect(requests).toHaveLength(2);
+	});
+
+	it('searches with the synonyms in order only if the common name finds no product', async () => {
+		const { signIn, requests, products, review, search } = await setup({
+			files: { '.shopping-list': 'milk\nsalt\n', 'config/aisle.conf': '[dairy]\nmilk|zuivel|melk|halfvolle melk\n' }
+		});
+		// Picnic also gives products without the word in their name.
+		products.push(MILK, { ...MILK, id: 's3', name: 'Chocolade' });
+		await signIn();
+		requests.length = 0;
+		expect(await search('milk')).toEqual({ products: [MILK] });
+		expect(requests).toEqual(['search "milk"', 'search "zuivel"', 'search "melk"']);
+		expect(proposalsIn(await review())).toEqual([
+			['milk', null, [MILK]],
+			['salt', null, null]
+		]);
+		expect(await search('salt')).toEqual({ products: [] });
+		expect(proposalsIn(await review()).at(1)).toEqual(['salt', null, []]);
+
+		products.push({ ...MILK, id: 's4', name: 'Milk' });
+		requests.length = 0;
+		vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 24 * 60 * 60_000 });
+		expect(await search('milk')).toMatchObject({ products: [{ id: 's4' }] });
+		expect(requests).toEqual(['search "milk"']);
 	});
 
 	it('keeps the matches of Picnic and Albert Heijn separate, and sends nothing when each item has a match', async () => {

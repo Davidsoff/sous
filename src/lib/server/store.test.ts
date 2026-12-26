@@ -671,7 +671,7 @@ describe('RecipeStore data commits', () => {
 		expect(git(remote, 'log', '-2', '--format=%an|%s').trim().split('\n')).toEqual(['Bob|Add Pie', `Alice|${message}`]);
 	});
 
-	it('commits the data-file edits that a crashed store left, and leaves other changes as they are', async () => {
+	it('commits the edits that a crashed store left, and leaves other files as they are', async () => {
 		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'Boil @water.\n', '.shopping-list': 'salt\n' });
 		const directory = nodePath.join(root.dir, 'local');
 		// Not in `stores`: the test drops this store, as a crash does, before its commit delay ends.
@@ -713,10 +713,19 @@ describe('RecipeStore data commits', () => {
 			writeFileSync(nodePath.join(directory, 'Soup.cook'), 'Boil @water.\n');
 			git(directory, 'add', 'Soup.cook');
 			writeFileSync(nodePath.join(directory, 'Bread.cook'), 'Bake @flour.\n');
-			const subjectsBefore = subjects(directory);
+			for (const file of ['Bread.JPG', 'notes.txt', '.Draft.cook']) writeFileSync(nodePath.join(directory, file), 'x');
+			mkdirSync(nodePath.join(directory, '.drafts'));
+			writeFileSync(nodePath.join(directory, '.drafts/Pie.cook'), 'x');
 			await storeAt(directory, null).start();
-			expect(subjects(directory)).toEqual(subjectsBefore);
-			expect(git(directory, 'status', '--porcelain')).toBe('A  Soup.cook\n?? Bread.cook\n');
+			expect(git(directory, 'log', '-1', '--format=%an|%s', '--name-only').trim().split('\n')).toEqual([
+				'Sous|Commit the changes that Sous did not commit before it stopped',
+				'',
+				'Bread.JPG',
+				'Bread.cook',
+				'Soup.cook'
+			]);
+			const others = '?? .Draft.cook\n?? .drafts/\n';
+			expect(git(directory, 'status', '--porcelain')).toBe(`${others}?? notes.txt\n`);
 
 			writeFileSync(nodePath.join(directory, '.shopping-list'), 'milk\n');
 			for (const folder of ['Menus', 'Plans', 'Menus/Old']) {
@@ -733,10 +742,36 @@ describe('RecipeStore data commits', () => {
 				'Menus/2026-W01.menu'
 			]);
 			expect(git(directory, 'status', '--porcelain', '--untracked-files=all')).toBe(
-				'A  Soup.cook\n?? Bread.cook\n?? Menus/Old/2026-W01.menu\n?? Plans/2026-W01.menu\n'
+				'?? .Draft.cook\n?? .drafts/Pie.cook\n?? Menus/Old/2026-W01.menu\n?? Plans/2026-W01.menu\n?? notes.txt\n'
 			);
 			expect(store.syncStatus().pendingChanges).toBe(0);
 		}
+	});
+
+	it('syncs after a crash left a changed and a deleted recipe, and tries a failed commit of them again', async () => {
+		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'x\n', 'Pie.cook': 'x\n' });
+		const directory = nodePath.join(root.dir, 'local');
+		await storeAt(directory, remote).start();
+		const other = storeAt(nodePath.join(root.dir, 'other'), remote);
+		await other.start();
+		await other.save('Bread', 'x', bob);
+		await other.syncNow();
+		writeFileSync(nodePath.join(directory, 'Soup.cook'), 'Boil @water.\n');
+		rmSync(nodePath.join(directory, 'Pie.cook'));
+		const store = storeAt(directory, remote);
+		await store.start();
+		expect(store.syncStatus()).toMatchObject({ pendingChanges: 0, lastError: null });
+		expect(store.exists('Bread')).toBe(true);
+		expect(git(remote, 'log', '-1', '--format=%an', '--name-only').trim().split('\n')).toEqual(['Sous', '', 'Pie.cook', 'Soup.cook']);
+
+		writeFileSync(nodePath.join(directory, 'Soup.cook'), 'Boil @milk.\n');
+		quietErrors();
+		const local = new RecipeStore(repositoryAt(directory, null), { ...options, commitDelayMs: 20 });
+		stores.push(local);
+		vi.spyOn(local.repo, 'commit').mockRejectedValueOnce(new Error('disk full'));
+		await local.start();
+		expect(local.syncStatus()).toMatchObject({ pendingChanges: 1, lastError: 'Sous could not commit Soup.cook: disk full' });
+		await waitFor(() => local.syncStatus().lastError === null, 'the store commits the recipe');
 	});
 
 	it('tries a failed timer commit again', async () => {

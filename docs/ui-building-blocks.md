@@ -30,7 +30,7 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
   - `wide` (the other pages): the column, only on a wide screen.
   - `null` (the plan page and cook mode): no week rail.
 
-  If the app stays open until the next week, the rail loads the root layout data again. It first asks `/api/sync`, because SvelteKit reloads the whole page after a failed load, and an open editor then loses its text. If the server does not answer, the rail says why. It tries again when the browser is online again and when the user comes back to the tab.
+  If the app stays open until the next week, the rail gets the current weeks from `/api/plan`. A page that shows planned days reads them with `latestWeeks(data.currentWeeks)` (from `src/lib/ui/current-weeks.svelte.ts`), so it also gets these weeks. It does not load the root layout data again, because SvelteKit reloads the whole page after a failed load, and an open editor then loses its text. If the server does not answer, the rail says why. It tries again when the browser is online again and when the user comes back to the tab.
 
   The page next to the column is 730px to 1070px wide. Thus a page with columns must also work at 730px on a screen of 1100px.
 
@@ -55,12 +55,12 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
   `agentConfirm` is the sentence that a person approves for an agent ("Deletes the recipe Pasta"). Give the confirm button a text that is different from the text of the trigger ("Delete forever" for "Delete").
 
 - **`BasketQuestion`** `{ supermarket, items, products?, onAnswered }`: the question "Are the products in your basket?" after a fill with web links. `products` names the products of the opened parts only. "Yes" marks the items as in basket. The review page and the shopping list use it. `onAnswered` runs after each answer.
-- **`CreatableCombobox`** `{ label, placeholder, noun, options, value (bindable), query (bindable), maxlength? }`: a combobox for "pick one or type a new one". It shows "New `<noun>` “`<query>`”" when no option matches. Read the result as `query.trim() || value`.
+- **`CreatableCombobox`** `{ label, placeholder, noun, options, value (bindable), query (bindable), maxlength? }`: a combobox for "pick one or type a new one". It shows the option "New `<noun>` “`<query>`”" when no option is the same as the text. A click on this option or Enter picks it. Read the result as `query.trim() || value`.
 - **`DialogActions`** `{ error (bindable), confirmLabel?, action? }`: the footer of a form dialog. It shows `error` as an alert, a Cancel button and the confirm button. Without `action`, it has no confirm button. If `action` throws, the dialog stays open and the error message shows. Throw an `Error` with a plain message for a validation problem.
 - **`ServingsInput`** `{ value (bindable), label?, disabled?, placeholder?, onCommit?, class? }`: a number input for servings (1 to 100) with the "Fewer servings" and "More servings" buttons. Put it in a `Field` with a `FieldLabel`, or give it a `label`. `onCommit` gets the value when the edit ends. `class` goes on the input group.
 - **`UnitsField`** `{ units? (bindable), label? = 'Units', description? }`: the Original, Metric and Imperial choice. It loads the choice from the browser storage and saves each change. If the browser does not keep the choice, it shows a toast.
 - **`Notice`** `{ role, title, messages, tone? = 'warning', forAgents? = false }`: a panel for warnings (`tone="warning"`) or for a failure (`tone="error"`). It shows an icon, a title and one or more messages. `role` is `note`, `status`, `alert` or `region`. The title is the accessible name. With `forAgents`, each message is an `AgentText`.
-- **`WeekPlanProblem`** `{ message }`: the `Notice` for a week menu that Sous cannot read. `WeekRail` and the recipe page use it.
+- **`WeekPlanProblem`** `{ message }`: the `Notice` for a week menu that Sous cannot read. `WeekRail`, the recipe page and the plan page use it.
 - **`WarningText`** `{ text, tone? = 'warning' }`: a short warning in a line of text, with an icon ("Recipe not found"). `tone="error"` makes it red ("Expired").
 - **`ToastHost`** `{}`: the `OverlayHost` of ui-sdk with toasts that show an icon for their type. Only the root layout uses it.
 - **`Logo`** `{ size?, wordmark? = true }`: the pot mark and the word "Sous" as text, both in the text color. The mark is decorative (`aria-hidden`). `size` is the CSS height of the mark (default `1.75rem`, or the inherited `--logo-size`). The component sets `--logo-mark-size` on the mark. The header uses it in the home link. `static/logo.svg` and `static/logo-dark.svg` are standalone copies with the text as paths. The app icon stays `src/lib/assets/favicon.svg`.

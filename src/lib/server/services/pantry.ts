@@ -1,12 +1,27 @@
-import { assignAisle, normalizeName, parseAisle, serializeAisle, type AisleCategory } from '../../cooklang/aisle';
-import { parsePantry, serializePantry, type PantryItem } from '../../cooklang/pantry';
+import { assignAisle, parseAisle, serializeAisle, type AisleCategory } from '../../cooklang/aisle';
+import { pantryItemId, parsePantry, serializePantry, type PantryItem } from '../../cooklang/pantry';
 import { firstLine } from '../errors';
 import type { Author } from '../git';
 import { InputError } from '../input';
 import { AISLE_FILE, PANTRY_FILE } from '../paths';
 import { StoreError, type DataEdit, type RecipeStore } from '../store';
 
-function pantryFrom(text: string): { items: PantryItem[]; error: string | null } {
+interface PantryContent {
+	items: PantryItem[];
+	error: string | null;
+}
+
+interface AisleContent {
+	categories: AisleCategory[];
+	text: string;
+}
+
+export interface PantryView {
+	pantry: PantryContent;
+	aisles: AisleContent;
+}
+
+function pantryFrom(text: string): PantryContent {
 	try {
 		return { items: parsePantry(text), error: null };
 	} catch (error) {
@@ -17,26 +32,51 @@ function pantryFrom(text: string): { items: PantryItem[]; error: string | null }
 	}
 }
 
-export async function readPantry(store: RecipeStore): Promise<{ items: PantryItem[]; error: string | null }> {
+function aislesFrom(text: string): AisleContent {
+	return { categories: parseAisle(text), text };
+}
+
+export async function readPantry(store: RecipeStore): Promise<PantryContent> {
 	return pantryFrom(await store.readData(PANTRY_FILE));
+}
+
+async function viewFrom({ read }: Pick<DataEdit, 'read'>): Promise<PantryView> {
+	const [pantry, aisles] = await Promise.all([read(PANTRY_FILE), read(AISLE_FILE)]);
+	return { pantry: pantryFrom(pantry), aisles: aislesFrom(aisles) };
+}
+
+export function pantryView(store: RecipeStore): Promise<PantryView> {
+	return viewFrom({ read: (file) => store.readData(file) });
+}
+
+// Reads the view in the same locked update as the change, so a change that runs later is not in it.
+function change(store: RecipeStore, author: Author, edit: (tx: DataEdit) => Promise<void>, mode?: 'now'): Promise<PantryView> {
+	return store.update(
+		author,
+		async (tx) => {
+			await edit(tx);
+			return viewFrom(tx);
+		},
+		mode
+	);
 }
 
 // Reads, changes and writes the pantry as one locked update. A broken file is never overwritten.
 async function changePantry(
 	store: RecipeStore,
 	author: Author,
-	change: (items: PantryItem[]) => { items: PantryItem[]; message: string }
-): Promise<void> {
-	await store.update(author, async (tx) => {
+	edit: (items: PantryItem[]) => { items: PantryItem[]; message: string }
+): Promise<PantryView> {
+	return change(store, author, async (tx) => {
 		const { items, error } = pantryFrom(await tx.read(PANTRY_FILE));
 		if (error) throw new StoreError(`${error}. Fix the file in git first.`, 409);
-		const changed = change(items);
+		const changed = edit(items);
 		await tx.write(PANTRY_FILE, serializePantry(changed.items), changed.message);
 	});
 }
 
 function isSameItem(a: { name: string; section: string }, b: { name: string; section: string }): boolean {
-	return normalizeName(a.name) === normalizeName(b.name) && a.section.trim() === b.section.trim();
+	return pantryItemId(a) === pantryItemId(b);
 }
 
 // `original` names the item being edited when it is renamed or moved.
@@ -45,13 +85,13 @@ export async function savePantryItem(
 	author: Author,
 	item: PantryItem,
 	original: { name: string; section: string } | null
-): Promise<void> {
+): Promise<PantryView> {
 	const name = item.name.trim();
 	if (!name) throw new InputError('Name the item');
 	const section = item.section.trim();
-	if (!section) throw new InputError('Pick a section for the item');
+	if (!section) throw new InputError('Pick a storage place for the item');
 	const clean = { ...item, name, section };
-	await changePantry(store, author, (items) => {
+	return changePantry(store, author, (items) => {
 		const index = original ? items.findIndex((index_) => isSameItem(index_, original)) : -1;
 		if (original && index === -1) throw new StoreError(`${original.name} is no longer in the pantry`, 404);
 		if (items.some((index_, n) => n !== index && isSameItem(index_, clean))) throw new StoreError(`${name} is already in ${section}`, 409);
@@ -61,24 +101,21 @@ export async function savePantryItem(
 	});
 }
 
-export async function deletePantryItem(store: RecipeStore, author: Author, key: { name: string; section: string }): Promise<void> {
-	await changePantry(store, author, (items) => {
+export async function deletePantryItem(store: RecipeStore, author: Author, key: { name: string; section: string }): Promise<PantryView> {
+	return changePantry(store, author, (items) => {
 		const remaining = items.filter((index) => !isSameItem(index, key));
 		if (remaining.length === items.length) throw new StoreError(`${key.name} is not in the pantry`, 404);
 		return { items: remaining, message: `Remove ${key.name.trim()} from the pantry` };
 	});
 }
 
-export async function readAisles(store: RecipeStore): Promise<{ categories: AisleCategory[]; text: string }> {
-	const text = await store.readData(AISLE_FILE);
-	return { categories: parseAisle(text), text };
+export async function readAisles(store: RecipeStore): Promise<AisleContent> {
+	return aislesFrom(await store.readData(AISLE_FILE));
 }
 
-export async function saveAisleText(store: RecipeStore, author: Author, text: string): Promise<AisleCategory[]> {
-	const categories = parseAisle(text);
+export async function saveAisleText(store: RecipeStore, author: Author, text: string): Promise<PantryView> {
 	const normalised = !text || text.endsWith('\n') ? text : `${text}\n`;
-	await store.update(author, (tx) => tx.write(AISLE_FILE, normalised, 'Update aisles'), 'now');
-	return categories;
+	return change(store, author, (tx) => tx.write(AISLE_FILE, normalised, 'Update aisles'), 'now');
 }
 
 // Puts the ingredient and its synonyms in the aisle. It runs inside the store update of the caller.
@@ -91,6 +128,6 @@ export async function putInAisle(tx: DataEdit, ingredient: string, category: str
 	await tx.write(AISLE_FILE, serializeAisle(updated), `Put ${name} in ${aisle}`);
 }
 
-export async function setAisle(store: RecipeStore, author: Author, ingredient: string, category: string): Promise<void> {
-	await store.update(author, (tx) => putInAisle(tx, ingredient, category));
+export async function setAisle(store: RecipeStore, author: Author, ingredient: string, category: string): Promise<PantryView> {
+	return change(store, author, (tx) => putInAisle(tx, ingredient, category));
 }

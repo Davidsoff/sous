@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { PantryItem } from './pantry';
-import { subtractPantry, type ShoppingAmounts } from './pantry-subtraction';
+import { splitPantry, subtractPantry, type ShoppingAmounts } from './pantry-subtraction';
 import { parseQuantity } from './quantity';
 import type { Quantity } from './types';
 
@@ -109,8 +109,49 @@ test('subtractPantry gives the amounts to buy, whether the item is at home, and 
 			at(['500%g'], ['50%g'], false, '200 g')
 		]
 	];
-	for (const [label, required, item, when, expected] of cases) expect(subtractPantry(required, item, when), label).toEqual(expected);
-	expect(subtractPantry(amounts(['200-600%g']), pantryItem('300-400%g'), SUBTRACT).quantities).toEqual([
+	for (const [label, required, item, when, expected] of cases)
+		expect(subtractPantry(required, item ? [item] : [], when), label).toEqual(expected);
+	expect(subtractPantry(amounts(['200-600%g']), [pantryItem('300-400%g')], SUBTRACT).quantities).toEqual([
 		{ value: { kind: 'range', start: 0, end: 300 }, unit: 'g', scalable: true }
 	]);
+});
+
+test('subtractPantry adds the pantry items of all storage places, each with its own expiry date and low mark', () => {
+	const expired = { expire: '2026-12-11' };
+	const cases: [string, string[], PantryItem[], string[], string | null][] = [
+		['the same unit', ['500%g'], [pantryItem('100%g'), pantryItem('900%g')], [], '1 kg'],
+		['units that convert, and not enough', ['3%kg'], [pantryItem('500%g'), pantryItem('1%kg')], ['1.5%kg'], '1.5 kg'],
+		['different units', ['500%g', '3'], [pantryItem('200%g'), pantryItem('2')], ['300%g', '1'], '200 g + 2'],
+		['one item without a quantity', ['500%g'], [pantryItem('100%g'), pantryItem(null)], [], 'in stock'],
+		['one expired item', ['500%g'], [pantryItem('100%g'), pantryItem('900%g', expired)], ['400%g'], '100 g'],
+		['only expired items', ['500%g'], [pantryItem('1%kg', expired), pantryItem(null, expired)], ['500%g'], 'expired'],
+		['one item that runs low', ['500%g'], [pantryItem('100%g', { low: q('100%g') }), pantryItem('300%g')], ['200%g'], '400 g']
+	];
+	for (const [label, required, items, left, note] of cases) {
+		expect(subtractPantry(amounts(required), items, SUBTRACT), label).toEqual({
+			quantities: left.map((text) => q(text)),
+			optionalQuantities: [],
+			isAtHome: left.length === 0,
+			note
+		});
+	}
+});
+
+function use(quantity: string | null) {
+	return { required: [{ quantity: quantity === null ? null : q(quantity), isLoose: false }], optional: [], date: null };
+}
+
+test('splitPantry has an ingredient without an amount at home until the uses before it took all pantry items', () => {
+	const cases: [string[], boolean][] = [
+		[['500%g'], false],
+		[['500%g', '2'], true],
+		[['500%g', 'some'], true]
+	];
+	for (const [stock, isAtHome] of cases) {
+		const items = stock.map((quantity) => pantryItem(quantity));
+		expect(
+			splitPantry([use('500%g'), use(null)], items, SUBTRACT).map((each) => each.isAtHome),
+			stock.join(' + ')
+		).toEqual([true, isAtHome]);
+	}
 });

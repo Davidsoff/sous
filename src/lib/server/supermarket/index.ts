@@ -23,7 +23,7 @@ import type { ProductCatalog, ProductSources, ProductToFill } from './adapter';
 import { ADAPTERS } from './adapters';
 import { fillDirectly, productsToFill, requireSameList } from './fill';
 import { matchFinder, saveMatch, saveNeverHere } from './matches';
-import { productChoice, searchResults } from './proposals';
+import { productChoice, searchByName, searchResults } from './proposals';
 import type { PicnicConnection } from './picnic-connection';
 import { reviewItems } from './review';
 
@@ -148,18 +148,21 @@ export async function acceptProduct(
 	return confirmProduct(store, sources, author, id, item, { product, isFromAddress: false });
 }
 
-// The ranking needs the amounts of the shopping item.
+// The ranking needs the amounts of the shopping item. Without words, Sous searches with the common name and then the synonyms.
 export async function searchProducts(
 	store: RecipeStore,
 	sources: ProductSources,
 	supermarket: string,
 	key: string,
-	words: string
+	words: string | null
 ): Promise<ProductSearch> {
 	const id = await requireOn(store, supermarket);
 	const item = await requireItemToBuy(store, key);
 	const catalog = await requireCatalog(id, sources);
-	return { products: await searchResults(catalog, item, words, await isOrganicPreferred(store)) };
+	const isOrganicFirst = await isOrganicPreferred(store);
+	if (words !== null) return { products: await searchResults(catalog, item, words, isOrganicFirst) };
+	const matchOf = await matchFinder(store, id);
+	return { products: await searchByName(catalog, item, matchOf(item.name).names, isOrganicFirst) };
 }
 
 // Marks the ingredient of a shopping item as never bought at this supermarket, or removes the mark. Gives the new review.

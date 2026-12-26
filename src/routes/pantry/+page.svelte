@@ -13,22 +13,13 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import PantryItemDialog from '#lib/components/PantryItemDialog.svelte';
 	import WarningText from '#lib/components/WarningText.svelte';
-	import type { PantryItem } from '#lib/cooklang/pantry.ts';
+	import { pantryItemId, type PantryItem } from '#lib/cooklang/pantry.ts';
 	import { quantityText } from '#lib/cooklang/quantity.ts';
 	import { api } from '#lib/ui/api.ts';
 	import { inBackground } from '#lib/ui/background.ts';
 	import { refresh } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
-	import {
-		actionLabel,
-		groupPantry,
-		itemId,
-		pantryWarnings,
-		pantryDetails,
-		sectionNames,
-		useByDate,
-		type PantryItemBody
-	} from '#lib/ui/pantry.ts';
+	import { actionLabel, groupPantry, pantryWarnings, pantryDetails, sectionNames, useByDate, type PantryItemBody } from '#lib/ui/pantry.ts';
 	import { createToday } from '#lib/ui/today.svelte.ts';
 	import type { PageProps } from './$types';
 
@@ -120,12 +111,12 @@
 	<div class="filter">
 		<Field>
 			<FieldLabel>Filter</FieldLabel>
-			<Input type="search" bind:value={filter} placeholder="Item or section" autocomplete="off" />
+			<Input type="search" bind:value={filter} placeholder="Item or storage place" autocomplete="off" />
 		</Field>
 	</div>
 
 	{#if groups.length === 0}
-		<EmptyState icon="search" title={`Nothing matches “${filter.trim()}”`} description="Try another name or section." />
+		<EmptyState icon="search" title={`Nothing matches “${filter.trim()}”`} description="Try another name or storage place." />
 	{/if}
 
 	<div class="places">
@@ -133,7 +124,7 @@
 			<section class="section" aria-labelledby={`pantry-section-${String(index)}`}>
 				<h2 id={`pantry-section-${String(index)}`}>{group.name}</h2>
 				<ul>
-					{#each group.items as item (itemId(item))}
+					{#each group.items as item (pantryItemId(item))}
 						{const warnings = $derived(pantryWarnings(item, today))}
 						{const useBy = $derived(useByDate(item, today))}
 						{const details = $derived(pantryDetails(item))}

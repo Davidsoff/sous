@@ -33,7 +33,7 @@ function dialogText() {
 		?.text?.at(-1);
 }
 
-const FIELDS = 'Name Section Quantity Running low at Optional Expires Bought';
+const FIELDS = 'Name Storage place Quantity Running low at Optional Expires Bought';
 const save = { steps: [{ ref: 'Save item', action: 'press' as const }] };
 
 test('an agent can add an item with amounts, dates and a new section, after it reads what is missing', async () => {
@@ -46,7 +46,7 @@ test('an agent can add an item with amounts, dates and a new section, after it r
 	expect(entries().map((entry) => [entry.component, entry.label])).toEqual([
 		['dialog', 'Add to the pantry'],
 		['input', 'Name'],
-		['combobox', 'Section'],
+		['combobox', 'Storage place'],
 		['input', 'Quantity'],
 		['input', 'Running low at'],
 		['date-input', 'Expires'],
@@ -61,7 +61,7 @@ test('an agent can add an item with amounts, dates and a new section, after it r
 	expect(dialogText()).toBe(`${FIELDS} Name the item.`);
 	const noSection = await agent.act({ steps: [{ ref: 'Name', action: 'setValue', args: ['Oats'] }, ...save.steps] });
 	expect(noSection.ok, noSection.error?.message).toBe(true);
-	expect(dialogText()).toBe(`${FIELDS} Pick a section or type a new one.`);
+	expect(dialogText()).toBe(`${FIELDS} Pick a storage place or type a new one.`);
 	const cancelled = await agent.act({ steps: [{ ref: 'Add to the pantry', action: 'press', args: ['Cancel'] }] });
 	expect(cancelled.ok, cancelled.error?.message).toBe(true);
 	expect(props.open).toBe(false);
@@ -70,11 +70,11 @@ test('an agent can add an item with amounts, dates and a new section, after it r
 	props.open = true;
 	await screen.findByRole('dialog', { name: 'Add to the pantry' });
 	expect(dialogText()).toBe(FIELDS);
-	expect(values()).toMatchObject({ Name: '', Section: null, Quantity: '', 'Running low at': '', Expires: null, Bought: null });
+	expect(values()).toMatchObject({ Name: '', 'Storage place': null, Quantity: '', 'Running low at': '', Expires: null, Bought: null });
 	const added = await agent.act({
 		steps: [
 			{ ref: 'Name', action: 'setValue', args: [' Oats '] },
-			{ ref: 'Section', action: 'setValue', args: ['Shelf'] },
+			{ ref: 'Storage place', action: 'setValue', args: ['Shelf'] },
 			{ ref: 'Quantity', action: 'setValue', args: ['1 1/2 kg'] },
 			{ ref: 'Running low at', action: 'setValue', args: ['250 g'] },
 			{ ref: 'Expires', action: 'setValue', args: ['2027-03-01'] },
@@ -103,7 +103,7 @@ test('an agent can rename an item and move it to a listed section, after it read
 	await screen.findByRole('dialog', { name: 'Edit Rice' });
 	expect(values()).toMatchObject({
 		Name: 'Rice',
-		Section: 'cupboard',
+		'Storage place': 'cupboard',
 		Quantity: '2 kg',
 		'Running low at': '500 g',
 		Expires: '2027-01-05',
@@ -132,7 +132,7 @@ test('an agent can rename an item and move it to a listed section, after it read
 	expect(screen.getByRole('button', { name: 'Save item' }).hasAttribute('disabled')).toBe(false);
 
 	const saved = await agent.act({
-		steps: [{ ref: 'Section', action: 'setValue', args: ['fridge'] }, { ref: 'Running low at', action: 'clear' }, ...save.steps]
+		steps: [{ ref: 'Storage place', action: 'setValue', args: ['fridge'] }, { ref: 'Running low at', action: 'clear' }, ...save.steps]
 	});
 	expect(saved.ok, saved.error?.message).toBe(true);
 	expect(onSave).toHaveBeenLastCalledWith(

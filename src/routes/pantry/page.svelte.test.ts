@@ -96,7 +96,7 @@ describe('pantry page', () => {
 		expect(name.value).toBe('Butter');
 		await user.clear(name);
 		await user.type(name, 'Salted butter');
-		const section = within(dialog).getByRole<HTMLInputElement>('combobox', { name: 'Section' });
+		const section = within(dialog).getByRole<HTMLInputElement>('combobox', { name: 'Storage place' });
 		await user.clear(section);
 		await user.click(section);
 		await user.click(await screen.findByRole('option', { name: 'cupboard' }));

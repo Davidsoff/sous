@@ -3,6 +3,7 @@ import { createAgent } from '@ui-sdk/svelte/agent';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { RecipeSummary } from '#lib/cooklang/types.ts';
 import { layoutData } from './test-layout-data';
+import { replaceWeeks } from '#lib/ui/current-weeks.svelte.ts';
 import Page from './+page.svelte';
 import type { PageProps } from './$types';
 import { recordFollowedLinks } from '../test/follow';
@@ -143,6 +144,12 @@ test('an agent reads the days of the current week on which a recipe is planned',
 	await waitFor(() => {
 		const entry = agent.snapshot().find(({ label, offPage }) => !offPage && label === 'Omelette');
 		expect(entry?.row).toBe('Planned for Wednesday 2 December Wed Planned for Friday 4 December Fri 10 min');
+	});
+
+	// The week rail loaded a week in which nobody planned the recipe.
+	replaceWeeks(currentWeeks, { weeks: [], error: null });
+	await waitFor(() => {
+		expect(agent.snapshot().find(({ label, offPage }) => !offPage && label === 'Omelette')?.row).toBe('10 min');
 	});
 });
 

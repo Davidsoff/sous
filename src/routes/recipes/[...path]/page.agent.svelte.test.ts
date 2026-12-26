@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { parseRecipe } from '#lib/server/cooklang/parse.ts';
 import { weekView } from '../../plan/[week]/test-data';
 import { layoutData } from '../../test-layout-data';
+import { replaceWeeks } from '#lib/ui/current-weeks.svelte.ts';
 import Page from './+page.svelte';
 import type { PageProps } from './$types';
 
@@ -162,7 +163,11 @@ test('an agent reads each day of the current week on which the recipe is planned
 		['2026-12-04', 'Pancakes']
 	]);
 	const weeks = [weekWith(planned)];
-	const view = show({ currentWeeks: { weeks, error: null } });
+	const lastWeek = { weeks: [], error: null };
+	const view = show({ currentWeeks: lastWeek });
+	expect(textLabels()).toEqual([]);
+	// The week rail loads the current week after the page data.
+	replaceWeeks(lastWeek, { weeks, error: null });
 	await waitFor(() => {
 		expect(textLabels()).toEqual([
 			'Planned for Monday 30 November On this week’s plan',

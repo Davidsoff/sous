@@ -50,7 +50,7 @@ test('an agent can add an item to the pantry', async () => {
 		steps: [
 			{ ref: 'Add item', action: 'press' },
 			{ ref: 'Name', action: 'setValue', args: ['Oats'] },
-			{ ref: 'Section', action: 'setValue', args: ['cupboard'] },
+			{ ref: 'Storage place', action: 'setValue', args: ['cupboard'] },
 			{ ref: 'Quantity', action: 'setValue', args: ['1 kg'] },
 			{ ref: 'Running low at', action: 'setValue', args: ['200 g'] },
 			{ ref: 'Expires', action: 'setValue', args: ['2027-03-01'] },

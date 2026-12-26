@@ -1,4 +1,4 @@
-import { isCacheable, isStartPage, offlinePage, overflow, shouldPreferCache, savedPages } from './offline';
+import { cookDataUrl, isCacheable, isCookData, isStartPage, offlinePage, overflow, shouldPreferCache, savedPages } from './offline';
 
 export interface RuntimeCache {
 	match(request: Request): Promise<Response | undefined>;
@@ -28,9 +28,29 @@ function fetchUnfollowed(request: Request, env: WorkerEnvironment): Promise<Resp
 	return env.fetch(request.mode === 'navigate' ? request : new Request(request, { redirect: 'manual' }));
 }
 
+// A recipe that the user opened also opens in cook mode offline, so Sous saves the data of cook mode with it.
+async function rememberCookData(href: string, cache: RuntimeCache, env: WorkerEnvironment): Promise<void> {
+	const request = new Request(href, { redirect: 'manual' });
+	let response: Response;
+	try {
+		response = await env.fetch(request);
+	} catch {
+		// The connection stopped after the page came. An earlier copy stays.
+		return;
+	}
+	if (isCacheable(response)) await remember(cache, request, response, env.max);
+}
+
 async function rememberCopy(request: Request, copy: Response, env: WorkerEnvironment): Promise<void> {
 	const cache = await env.open();
-	await remember(cache, request, copy, env.max);
+	if (!isCookData(request.url)) await remember(cache, request, copy, env.max);
+	const cookData = cookDataUrl(request.url);
+	if (cookData !== null) await rememberCookData(cookData, cache, env);
+}
+
+function savedCopy(request: Request, cache: RuntimeCache): Promise<Response | undefined> {
+	const cookData = isCookData(request.url) ? cookDataUrl(request.url) : null;
+	return cache.match(cookData === null ? request : new Request(cookData));
 }
 
 export async function networkFirst(request: Request, env: WorkerEnvironment): Promise<Response> {
@@ -52,7 +72,7 @@ export async function networkFirst(request: Request, env: WorkerEnvironment): Pr
 	}
 	if (response && !shouldPreferCache(response)) return response;
 	const cache = await env.open();
-	const cached = await cache.match(request);
+	const cached = await savedCopy(request, cache);
 	if (cached) return cached;
 	if (response) return response;
 	if (request.mode === 'navigate') {

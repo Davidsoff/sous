@@ -8,7 +8,6 @@ import {
 	expiryWarning,
 	formProblem,
 	groupPantry,
-	itemId,
 	pantryWarnings,
 	pantryBody,
 	pantryDetails,
@@ -27,14 +26,6 @@ const today = new Date(Date.UTC(2026, 11, 5, 18));
 
 afterEach(() => {
 	vi.unstubAllEnvs();
-});
-
-describe('itemId', () => {
-	it('keys an item by its section and normalised name', () => {
-		expect(itemId(item(' Olive_Oil ', ' cupboard '))).toBe('cupboard\nolive oil');
-		expect(itemId(item('olive oil', 'cupboard'))).toBe(itemId(item('Olive Oil', 'cupboard')));
-		expect(itemId(item('milk', 'fridge'))).not.toBe(itemId(item('milk', 'freezer')));
-	});
 });
 
 describe('sectionNames', () => {
@@ -190,7 +181,7 @@ describe('formProblem', () => {
 
 	it('asks for a name and a section', () => {
 		expect(formProblem({ ...ok, name: '  ' })).toBe('Name the item.');
-		expect(formProblem({ ...ok, section: ' ' })).toBe('Pick a section or type a new one.');
+		expect(formProblem({ ...ok, section: ' ' })).toBe('Pick a storage place or type a new one.');
 	});
 
 	it('refuses braces in amounts', () => {
