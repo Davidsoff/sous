@@ -31,8 +31,7 @@ function body(fetch: ReturnType<typeof vi.fn>): unknown {
 	return JSON.parse(init.body);
 }
 
-// The first test renders the page cold and runs 7 agent steps: about 1.5 s alone, over 5 s on a loaded machine.
-test('an agent can add an item to the pantry', { timeout: 20_000 }, async () => {
+test('an agent can add an item to the pantry', async () => {
 	const fetch = vi.fn(async () => Response.json({}));
 	vi.stubGlobal('fetch', fetch);
 	show();

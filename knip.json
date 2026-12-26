@@ -13,6 +13,8 @@
 	"project": ["src/**/*.{ts,svelte}", "tooling/**/*.ts", "scripts/**/*.mjs", "*.{js,cjs,mjs,ts}"],
 	// The scripts load Playwright from the project or from the global npm root. It is not a project dependency.
 	"ignoreDependencies": ["playwright"],
+	// The beads CLI is a global tool, not a project dependency.
+	"ignoreBinaries": ["bd"],
 	"vite": true,
 	"vitest": true,
 	"svelte": true,

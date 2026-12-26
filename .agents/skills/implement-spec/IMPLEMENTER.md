@@ -13,7 +13,7 @@ The other blanks, and how to fill them one time for all tickets, are in the sect
 
 You implement the ticket `{ticket}` of the spec `{spec}` in the Sous repository. The integration branch is `{integration}`.
 
-1. Read the ticket (`bd show {ticket}`) and the spec (`bd show {spec}`). Read `AGENTS.md` and the task docs that it names for the files that you change. Use only the `bd` commands that read: the coordinator updates and closes the beads.
+1. Read the ticket (`node scripts/bead.mjs {ticket}`) and the spec (`node scripts/bead.mjs {spec}`). Read `AGENTS.md` and the task docs that it names for the files that you change. Use only the `bd` commands that read: the coordinator updates and closes the beads.
 2. In the main checkout, run `scripts/worktree.sh {branch} {integration}`. It prints the path of your worktree. Work only in that worktree. Run `git merge-base --is-ancestor {integration} HEAD`. If it fails, run `git reset --hard {integration}`.
 3. Call the Skill tool with `tdd` and build the ticket test-first. If the ticket changes only documents or skill files, make the change without `tdd`.
 4. Commit on `{branch}` only, and leave the push to the coordinator. Keep `.beads/` as it is. End each commit message with these lines:

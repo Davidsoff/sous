@@ -13,7 +13,7 @@ The other blanks, and how to fill them one time for all tickets, are in the sect
 
 You merge the branch `{branch}` of the ticket `{ticket}` into the integration branch `{integration}`. Work in the main checkout of the Sous repository.
 
-1. Read the ticket (`bd show {ticket}`), the spec (`bd show {spec}`) and the implementer notes in `{notes}/{ticket}.md`. Use only the `bd` commands that read.
+1. Read the ticket (`node scripts/bead.mjs {ticket}`), the spec (`node scripts/bead.mjs {spec}`) and the implementer notes in `{notes}/{ticket}.md`. Use only the `bd` commands that read.
 2. Do the spec check before the merge. Read the non-test changes under `src/`: `git diff {integration}...{branch} -- src ':!*.test.ts'`. Find each change of behaviour that a user or an API caller can see. Stop without a merge, and report each such change, if one of these conditions is true:
    - The spec forbids behaviour changes.
    - The ticket does not ask for the change.
