@@ -12,7 +12,8 @@ This file tells you how to write the component tests and the agent tests of a pa
 Do not add stubs in test files. Ask for a change to the setup file instead.
 
 - Give each page and each component an agent test. Put `page.agent.svelte.test.ts` (one `createAgent` per file) next to the `+page.svelte` of the route, and `Thing.agent.svelte.test.ts` next to a component. A layout gets `layout.agent.svelte.test.ts`, and the error page gets `error.agent.svelte.test.ts`.
-- A component that shows no control and no text, for example `Icon`, gets no agent test. The agent snapshot of it is always empty. Give it a component test.
+- A component that shows no control and no text, for example `Icon`, gets no agent test. The agent snapshot of it is always empty. Give it a component test, and add it with the reason to `exceptions` in `scripts/check-agent-tests.mjs`.
+- `npm run lint:agent-tests` fails if a page or a component has no agent test. It also fails if an exception is no longer necessary.
 - Add a wiring test (`page.svelte.test.ts`) or a component test (`Thing.svelte.test.ts`) only where it covers code that the agent test does not. An example is an error state that the agent cannot reach. Put the checks of the same state in one test.
 - Render a page with all its props, or the type check fails. Use `render(Page, { data, params, form: undefined } as unknown as PageProps)` with `PageProps` from `./$types` (see `src/routes/recipes/[...path]/page.svelte.test.ts`).
 - For the data of the root layout load, use `layoutData(overrides?)` from `src/routes/test-layout-data.ts`. For the shopping view, use `shoppingItem()` and `shoppingUse()` from `src/test/fixtures/shopping-item.ts`.
@@ -80,6 +81,43 @@ The review also shows the links page of a fill, and the Picnic pages before and 
 The review loads each page fresh, so it does not see a style that stays after a client navigation. `npm run lint:global-classes` finds that problem.
 
 If you change the text of a control that `flows` in `scripts/browser/review.mjs` names, change it there too. The review fails if a flow does not find its control. `scripts/browser/seed.mjs` makes the recipes. Its dates are relative to today.
+
+### Look at a page by hand
+
+Do not write your own network stubs. Use the first of these ways that shows the state that you need:
+
+1. If the page shows the state when it loads, run `browser:shots` with the name and the path of the page.
+2. If the state needs a click or typed text, start `browser:serve` and write only the steps of the browser.
+
+`browser:serve` loads the stubs of `scripts/browser/network.mjs` into the server, so your script needs none. For a product that the stubs do not have, add it to `products` in that file.
+
+This example makes a screenshot of the product dialog of the basket review. Run `npm run build` first. Playwright is a global package, so load it with `require`.
+
+```bash
+read -r pid url data < <(npm run --silent browser:serve -- 4173)
+mkdir -p reports/browser/look
+URL="$url" node --input-type=commonjs <<'JS'
+const { chromium } = require('playwright');
+(async () => {
+	const browser = await chromium.launch();
+	const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+	await page.goto(`${process.env.URL}/shopping/basket/albert-heijn`, { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Choose product for garlic' }).click();
+	await page.getByRole('dialog').waitFor();
+	await page.screenshot({ path: 'reports/browser/look/product-dialog.png' });
+	await browser.close();
+})();
+JS
+kill "$pid"
+rm -rf "$data"
+```
+
+The seed turns on Picnic but does not connect it. To see the pages with Picnic connected, send this request before you open the page. The stub accepts any account.
+
+```bash
+curl --fail "$url/api/settings" --header "Origin: $url" \
+  --json '{"action":"connect-picnic","email":"cook@example.com","password":"secret"}'
+```
 
 ## The redundancy report
 
