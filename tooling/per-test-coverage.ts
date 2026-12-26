@@ -39,7 +39,7 @@ interface Recorder {
 
 // The module runner can load this module again for each test file, so the recorder is a global.
 const RECORDER = Symbol.for('sous.per-test-coverage');
-const globals = globalThis as typeof globalThis & { [RECORDER]?: Recorder };
+const globals = globalThis as typeof globalThis & { [RECORDER]?: Recorder | undefined };
 const state: Recorder = (globals[RECORDER] ??= {
 	tests: [],
 	async reset() {

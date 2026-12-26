@@ -1,7 +1,15 @@
 {
 	"extends": "$app/tsconfig",
 	"compilerOptions": {
-		"strict": true
+		"strict": true,
+		"noUncheckedIndexedAccess": true,
+		"exactOptionalPropertyTypes": true,
+		"noImplicitOverride": true,
+		"noFallthroughCasesInSwitch": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"noPropertyAccessFromIndexSignature": true,
+		"noImplicitReturns": true
 	},
 	"include": ["src", "tooling", "vite.config.ts", "vitest.stryker.config.ts", "vitest.per-test-coverage.config.ts"],
 	"exclude": ["src/service-worker"]

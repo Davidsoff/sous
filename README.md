@@ -392,7 +392,7 @@ requests. It has four jobs:
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `lint`     | `npm run format:check`, and each `lint` script in `package.json`                                                                                                                            |
 | `image`    | the build of the container image, then a smoke test: `/healthz` answers, and the container runs as uid 10001                                                                                |
-| `test`     | `npm run check`, `npm run check:strict`, the tests with coverage, and `npm run build`                                                                                                       |
+| `test`     | `npm run check`, the tests with coverage, and `npm run build`                                                                                                                               |
 | `mutation` | mutation testing. The job caches the incremental file for each branch (if a branch has no cache, it uses the cache of `main`). It uploads the report as an artifact, also if the job fails. |
 
 If one of the jobs fails, CI fails. The `lint`, `test` and `mutation` jobs use Node 22, and the

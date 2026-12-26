@@ -5,7 +5,6 @@ import { verify } from './verify';
 const scripts = {
 	build: 'vite build',
 	check: 'svelte-kit sync && svelte-check && tsc',
-	'check:strict': 'svelte-kit sync && svelte-check --strict',
 	'check:watch': 'svelte-check --watch',
 	'format:check': 'prettier --check .',
 	lint: 'svelte-kit sync && eslint .',
@@ -13,7 +12,7 @@ const scripts = {
 	test: 'vitest run',
 	'test:mutation': 'stryker run'
 };
-const lightCommands = ['prettier --check .', 'eslint .', 'depcruise src', 'svelte-check && tsc', 'svelte-check --strict'];
+const lightCommands = ['prettier --check .', 'eslint .', 'depcruise src', 'svelte-check && tsc'];
 const heavyCommands = ['exec bash scripts/lock.sh vitest run --coverage', 'exec bash scripts/lock.sh vite build'];
 
 // Runs verify with commands that end only when the test ends them.
@@ -50,15 +49,14 @@ test('one sync runs first, then the light steps 3 at a time, then the tests and 
 		['svelte-kit sync'],
 		lightCommands.slice(0, 3),
 		lightCommands.slice(1, 4),
-		lightCommands.slice(2, 5),
-		lightCommands.slice(3, 5),
-		lightCommands.slice(4, 5),
+		lightCommands.slice(2, 4),
+		lightCommands.slice(3, 4),
 		heavyCommands.slice(0, 1),
 		heavyCommands.slice(1),
 		[]
 	]);
 	await expect(failed).resolves.toEqual([]);
-	expect(lines.at(-1)).toBe('\nverify: all 8 steps passed.');
+	expect(lines.at(-1)).toBe('\nverify: all 7 steps passed.');
 });
 
 test('every step runs after a failure, and the last line names each step that failed', async () => {
@@ -78,10 +76,9 @@ test('every step runs after a failure, and the last line names each step that fa
 		'\na.ts: unused variable\n\nFAIL  lint (N s, exit code 2)',
 		'ok    lint:deps (N s)',
 		'ok    check (N s)',
-		'ok    check:strict (N s)',
 		'\n1 test failed\n\nFAIL  test (N s, exit code 2)',
 		'ok    build (N s)',
-		'\nverify: 2 of 8 steps failed: lint, test.'
+		'\nverify: 2 of 7 steps failed: lint, test.'
 	]);
 });
 
@@ -103,5 +100,5 @@ test('CI runs each step of verify', async () => {
 	const workflow = readFileSync('.github/workflows/ci.yml', 'utf8');
 	const inCi = new Set(workflow.matchAll(/npm (?:run )?(?<script>\S+)/gv).map(({ groups }) => groups?.['script']));
 	expect(steps.filter((step) => step !== 'sync' && !inCi.has(step))).toEqual([]);
-	expect(steps.length).toBeGreaterThan(20);
+	expect(steps.length).toBeGreaterThan(19);
 });
