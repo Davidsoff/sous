@@ -6,7 +6,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { parseRecipe } from '#lib/server/cooklang/parse.ts';
 import { weekView } from '../../plan/[week]/test-data';
 import { layoutData } from '../../test-layout-data';
-import { replaceWeeks } from '#lib/ui/current-weeks.svelte.ts';
+import { LOADED_WEEKS, LoadedWeeks } from '#lib/ui/current-weeks.svelte.ts';
 import Page from './+page.svelte';
 import type { PageProps } from './$types';
 
@@ -52,9 +52,10 @@ const data = {
 	servings: null
 } as PageProps['data'];
 
-function show(props: Partial<PageProps['data']> = {}) {
+function show(props: Partial<PageProps['data']> = {}, loaded = new LoadedWeeks()) {
 	render(OverlayHost);
-	return render(Page, { data: { ...data, ...props }, params: { path: 'Pancakes' }, form: undefined });
+	const context = new Map([[LOADED_WEEKS, loaded]]);
+	return render(Page, { props: { data: { ...data, ...props }, params: { path: 'Pancakes' }, form: undefined }, context });
 }
 
 test('an agent can scale the recipe and add it to the shopping list and the plan', async () => {
@@ -163,11 +164,12 @@ test('an agent reads each day of the current week on which the recipe is planned
 		['2026-12-04', 'Pancakes']
 	]);
 	const weeks = [weekWith(planned)];
+	const loaded = new LoadedWeeks();
 	const lastWeek = { weeks: [], error: null };
-	const view = show({ currentWeeks: lastWeek });
+	const view = show({ currentWeeks: lastWeek }, loaded);
 	expect(textLabels()).toEqual([]);
 	// The week rail loads the current week after the page data.
-	replaceWeeks(lastWeek, { weeks, error: null });
+	loaded.replace(lastWeek, { weeks, error: null });
 	await waitFor(() => {
 		expect(textLabels()).toEqual([
 			'Planned for Monday 30 November On this week’s plan',

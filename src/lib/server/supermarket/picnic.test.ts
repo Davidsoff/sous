@@ -553,12 +553,16 @@ describe('a block', () => {
 	it('stops each request to Picnic for one hour, and keeps the known matches and results', async () => {
 		vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-25T14:00:00Z') });
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		const { store, picnic, signIn, next, requests, products, review, search, sources } = await setup({ files: LIST });
+		const { store, picnic, signIn, next, requests, products, review, search, sources } = await setup({
+			files: { ...LIST, 'config/aisle.conf': '[dairy]\nmelk\nmilk|zuivel\n' }
+		});
 		products.push(MILK);
 		await signIn();
 		await search('melk', 'melk');
 		next.error = new PicnicError('blocked');
-		expect(await failure(search('milk', 'milk'))).toMatchObject({ status: 503, message: BLOCKED });
+		// The block also stops the search with the synonym.
+		expect(await failure(search('milk'))).toMatchObject({ status: 503, message: BLOCKED });
+		expect(requests.at(-1)).toBe('search "milk"');
 		const sent = requests.length;
 		const blockedUntil = '2026-12-25T15:00:00.000Z';
 		expect(await review()).toMatchObject({ proposalProblem: null, blockedUntil, items: [{ proposals: [MILK] }, { proposals: null }] });

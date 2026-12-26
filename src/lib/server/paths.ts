@@ -77,11 +77,12 @@ export function isDataFile(path: string, plansDirectory: string): boolean {
 
 export const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'heic'] as const;
 
-// Sous does not read hidden files, so these are not recipes or photos.
-export function isRecipeOrPhoto(path: string): boolean {
+// The recipe file of a recipe file or of a possible photo. Sous does not read hidden files, so these give null.
+export function recipeFileOf(path: string): string | null {
 	const isHidden = path.split('/').some((name) => name.startsWith('.'));
-	const extension = nodePath.posix.extname(path).slice(1);
-	return !isHidden && (extension === 'cook' || IMAGE_EXTENSIONS.some((each) => each === extension.toLowerCase()));
+	const extension = nodePath.posix.extname(path);
+	const isKnown = extension === '.cook' || IMAGE_EXTENSIONS.some((each) => `.${each}` === extension.toLowerCase());
+	return isHidden || !isKnown ? null : `${path.slice(0, -extension.length)}.cook`;
 }
 
 export { fileNameFor } from '../cooklang/file-name';

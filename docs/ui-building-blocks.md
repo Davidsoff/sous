@@ -30,7 +30,7 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
   - `wide` (the other pages): the column, only on a wide screen.
   - `null` (the plan page and cook mode): no week rail.
 
-  If the app stays open until the next week, the rail gets the current weeks from `/api/plan`. A page that shows planned days reads them with `latestWeeks(data.currentWeeks)` (from `src/lib/ui/current-weeks.svelte.ts`), so it also gets these weeks. It does not load the root layout data again, because SvelteKit reloads the whole page after a failed load, and an open editor then loses its text. If the server does not answer, the rail says why. It tries again when the browser is online again and when the user comes back to the tab.
+  If the app stays open until the next week, the rail gets the current weeks from `/api/plan`. A page that shows planned days reads them with `loadedWeeks().latest(data.currentWeeks)` (from `src/lib/ui/current-weeks.svelte.ts`), so it also gets these weeks. The rail does not load the root layout data again, because SvelteKit reloads the whole page after a failed load, and an open editor then loses its text. If the server does not answer, the rail says why. It tries again when the browser is online again and when the user comes back to the tab.
 
   The page next to the column is 730px to 1070px wide. Thus a page with columns must also work at 730px on a screen of 1100px.
 
@@ -112,7 +112,7 @@ Phones are `(width <= 40rem)`. `data-print-hide` removes an element from print. 
 
 - "Today" is the date of the browser. The clock of the server can be in a different time zone. The root layout load gives the date of the server to each page as `data.today`. Read `createToday(() => data.today).date` (from `#lib/ui/today.svelte.ts`). It gives the date of the server until the page mounts, and then the date of the browser. It reads the clock again when the page data changes and when the user comes back to the tab.
 - The root layout load also gives the current week to each page, as `data.currentWeeks`. SvelteKit runs this load again when the user goes to another page, after `refresh()` and after `refreshSync()`. `data.currentWeeks` holds each week that is the current week in some time zone: one week, or two weeks near a Monday. If Sous cannot read a week menu, `currentWeeks.error` says why, and `currentWeeks.weeks` is empty.
-- `plannedDates(data.currentWeeks.weeks, today.date, path)` (from `#lib/ui/plan.ts`) gives the days of the current week on which a recipe is planned. It compares the path of the recipe.
+- `plannedDates(currentWeeks.weeks, today.date, path)` (from `#lib/ui/plan.ts`) gives the days of the current week on which a recipe is planned. Get `currentWeeks` from `loadedWeeks().latest(data.currentWeeks)` (see `WeekRail`). The function compares the path of the recipe.
 - The shopping view gives each date on which a shopping item is needed (`ShoppingItem.uses`, see `docs/http-api.md`). `neededOn(item, today.date)` (from `#lib/ui/shopping.ts`) gives the last one, or `null` if that date is before today. `otherDays(item)` gives the number of other days, and `useNotes(use)` gives the amounts of one day as text.
 
 ## Without a connection

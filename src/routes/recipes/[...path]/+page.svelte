@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { latestWeeks } from '#lib/ui/current-weeks.svelte.ts';
+	import { loadedWeeks } from '#lib/ui/current-weeks.svelte.ts';
 	import { Button } from '@ui-sdk/svelte/button';
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/svelte/menu';
@@ -39,7 +39,8 @@
 	let units = $state<UnitSystem>('original');
 	const factor = $derived(servingsFactor(base, servings));
 	const today = createToday(() => data.today);
-	const currentWeeks = $derived(latestWeeks(data.currentWeeks));
+	const loaded = loadedWeeks();
+	const currentWeeks = $derived(loaded.latest(data.currentWeeks));
 	const planned = $derived(plannedDates(currentWeeks.weeks, today.date, path));
 	const confirmDelete = createConfirmDialog();
 

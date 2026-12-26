@@ -50,7 +50,7 @@ export function pantryView(store: RecipeStore): Promise<PantryView> {
 }
 
 // Reads the view in the same locked update as the change, so a change that runs later is not in it.
-function change(store: RecipeStore, author: Author, edit: (tx: DataEdit) => Promise<void>, mode?: 'now'): Promise<PantryView> {
+function updateAndView(store: RecipeStore, author: Author, edit: (tx: DataEdit) => Promise<void>, mode?: 'now'): Promise<PantryView> {
 	return store.update(
 		author,
 		async (tx) => {
@@ -67,7 +67,7 @@ async function changePantry(
 	author: Author,
 	edit: (items: PantryItem[]) => { items: PantryItem[]; message: string }
 ): Promise<PantryView> {
-	return change(store, author, async (tx) => {
+	return updateAndView(store, author, async (tx) => {
 		const { items, error } = pantryFrom(await tx.read(PANTRY_FILE));
 		if (error) throw new StoreError(`${error}. Fix the file in git first.`, 409);
 		const changed = edit(items);
@@ -115,7 +115,7 @@ export async function readAisles(store: RecipeStore): Promise<AisleContent> {
 
 export async function saveAisleText(store: RecipeStore, author: Author, text: string): Promise<PantryView> {
 	const normalised = !text || text.endsWith('\n') ? text : `${text}\n`;
-	return change(store, author, (tx) => tx.write(AISLE_FILE, normalised, 'Update aisles'), 'now');
+	return updateAndView(store, author, (tx) => tx.write(AISLE_FILE, normalised, 'Update aisles'), 'now');
 }
 
 // Puts the ingredient and its synonyms in the aisle. It runs inside the store update of the caller.
@@ -129,5 +129,5 @@ export async function putInAisle(tx: DataEdit, ingredient: string, category: str
 }
 
 export async function setAisle(store: RecipeStore, author: Author, ingredient: string, category: string): Promise<PantryView> {
-	return change(store, author, (tx) => putInAisle(tx, ingredient, category));
+	return updateAndView(store, author, (tx) => putInAisle(tx, ingredient, category));
 }

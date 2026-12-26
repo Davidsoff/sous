@@ -4,7 +4,7 @@
 	import WeekPlanProblem from './WeekPlanProblem.svelte';
 	import { weekdayName } from '../cooklang/calendar';
 	import { api, errorMessage } from '../ui/api';
-	import { latestWeeks, replaceWeeks } from '../ui/current-weeks.svelte';
+	import { loadedWeeks } from '../ui/current-weeks.svelte';
 	import { longDay, planUrl, shortDay, type CurrentWeeks } from '../ui/plan';
 	import { createToday } from '../ui/today.svelte';
 	import { railWeek, type RailPlace } from '../ui/week-rail';
@@ -19,7 +19,8 @@
 	let { currentWeeks, today: serverToday, place }: Props = $props();
 
 	const today = createToday(() => serverToday);
-	const shown = $derived(latestWeeks(currentWeeks));
+	const loaded = loadedWeeks();
+	const shown = $derived(loaded.latest(currentWeeks));
 	const current = $derived(railWeek(shown.weeks, today.date));
 	// The app stayed open since an earlier week, so the page data does not have the week of today.
 	const isOutdated = $derived(current === null && shown.error === null);
@@ -30,7 +31,7 @@
 	async function reloadWeeks() {
 		// Not refreshSync(): if that fails, SvelteKit reloads the page, and an open editor loses its text.
 		const pageWeeks = currentWeeks;
-		replaceWeeks(pageWeeks, await api<CurrentWeeks>('/api/plan'));
+		loaded.replace(pageWeeks, await api<CurrentWeeks>('/api/plan'));
 		loadError = current
 			? null
 			: `This device says that today is ${longDay(today.date)}, but the server is in a different week. Check both clocks.`;

@@ -147,11 +147,11 @@ test('splitPantry has an ingredient without an amount at home until the uses bef
 		[['500%g', '2'], true],
 		[['500%g', 'some'], true]
 	];
-	for (const [stock, isAtHome] of cases) {
-		const items = stock.map((quantity) => pantryItem(quantity));
+	for (const [quantities, isAtHome] of cases) {
+		const items = quantities.map((quantity) => pantryItem(quantity));
 		expect(
 			splitPantry([use('500%g'), use(null)], items, SUBTRACT).map((each) => each.isAtHome),
-			stock.join(' + ')
+			quantities.join(' + ')
 		).toEqual([true, isAtHome]);
 	}
 });

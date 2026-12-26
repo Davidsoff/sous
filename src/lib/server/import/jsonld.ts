@@ -129,20 +129,21 @@ export function isoMinutes(value: unknown): number | null {
 	return total > 0 ? Math.round(total) : null;
 }
 
-const SERVINGS_WORD = /people|person|portie|portion|serves|serving/iv;
+const SERVINGS_WORD = /people|pers|portie|portion|serves|serving/iv;
 
-// The parser accepts only whole servings. "4-6 servings" gives 4, and "Makes 12 cookies" gives the amount "12 cookies".
+// The parser accepts only whole servings. "4-6 servings" gives 4, and "Makes 12 cookies (serves 4)" gives 4 and "12 cookies".
 function readYield(value: unknown): Pick<ImportedRecipe, 'servings' | 'yield'> {
 	const result: Pick<ImportedRecipe, 'servings' | 'yield'> = { servings: null, yield: null };
 	const options = Array.isArray(value) ? value : [value];
-	for (const option of options) {
-		const words = text(option) ?? '';
-		const start = words.search(/\d/v);
-		const amount = start === -1 ? null : parseAmountText(words.slice(start));
+	const parts = options.flatMap((option) => (text(option) ?? '').split(/[\(\);]|, /v));
+	for (const part of parts) {
+		const start = part.search(/\d/v);
+		const words = part.slice(start).trim();
+		const amount = start === -1 ? null : parseAmountText(words);
 		const number = amount && firstNumber(amount.value);
 		if (!number) continue;
-		if (amount.unit === null || SERVINGS_WORD.test(words)) result.servings ??= Math.max(1, Math.floor(number));
-		else result.yield ??= words.slice(start);
+		if (amount.unit === null || SERVINGS_WORD.test(part)) result.servings ??= Math.max(1, Math.floor(number));
+		else result.yield ??= words;
 	}
 	return result;
 }

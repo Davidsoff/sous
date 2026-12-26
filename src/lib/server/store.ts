@@ -11,12 +11,12 @@ import {
 	folderOf,
 	IMAGE_EXTENSIONS,
 	isDataFile,
-	isRecipeOrPhoto,
 	recipeFile,
 	recipePath,
 	LOG_FILES,
 	SHOPPING_CHECKED,
-	type ImageExtension
+	type ImageExtension,
+	recipeFileOf
 } from './paths';
 import { encodePath, summarize } from './summary';
 
@@ -126,6 +126,11 @@ export class RecipeStore {
 	// A crash in ensureAttributes() can also leave .gitattributes uncommitted.
 	private async commitUncommittedLocked(): Promise<void> {
 		const uncommitted = await this.repo.uncommittedPaths();
+		// An image is a photo only if its recipe exists or is one of the deleted files.
+		const isRecipeOrPhoto = (path: string) => {
+			const recipe = recipeFileOf(path);
+			return recipe !== null && (this.dataExists(recipe) || uncommitted.includes(recipe));
+		};
 		const paths = uncommitted.filter((path) => path === GIT_ATTRIBUTES || isRecipeOrPhoto(path) || isDataFile(path, this.options.plansDir));
 		if (paths.length === 0) return;
 		this.addPending(this.options.appAuthor, paths, ['Commit the changes that Sous did not commit before it stopped']);

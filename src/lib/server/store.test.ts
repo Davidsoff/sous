@@ -713,7 +713,7 @@ describe('RecipeStore data commits', () => {
 			writeFileSync(nodePath.join(directory, 'Soup.cook'), 'Boil @water.\n');
 			git(directory, 'add', 'Soup.cook');
 			writeFileSync(nodePath.join(directory, 'Bread.cook'), 'Bake @flour.\n');
-			for (const file of ['Bread.JPG', 'notes.txt', '.Draft.cook']) writeFileSync(nodePath.join(directory, file), 'x');
+			for (const file of ['Bread.JPG', 'notes.txt', 'scan.png', '.Draft.cook']) writeFileSync(nodePath.join(directory, file), 'x');
 			mkdirSync(nodePath.join(directory, '.drafts'));
 			writeFileSync(nodePath.join(directory, '.drafts/Pie.cook'), 'x');
 			await storeAt(directory, null).start();
@@ -725,7 +725,7 @@ describe('RecipeStore data commits', () => {
 				'Soup.cook'
 			]);
 			const others = '?? .Draft.cook\n?? .drafts/\n';
-			expect(git(directory, 'status', '--porcelain')).toBe(`${others}?? notes.txt\n`);
+			expect(git(directory, 'status', '--porcelain')).toBe(`${others}?? notes.txt\n?? scan.png\n`);
 
 			writeFileSync(nodePath.join(directory, '.shopping-list'), 'milk\n');
 			for (const folder of ['Menus', 'Plans', 'Menus/Old']) {
@@ -742,14 +742,14 @@ describe('RecipeStore data commits', () => {
 				'Menus/2026-W01.menu'
 			]);
 			expect(git(directory, 'status', '--porcelain', '--untracked-files=all')).toBe(
-				'?? .Draft.cook\n?? .drafts/Pie.cook\n?? Menus/Old/2026-W01.menu\n?? Plans/2026-W01.menu\n?? notes.txt\n'
+				'?? .Draft.cook\n?? .drafts/Pie.cook\n?? Menus/Old/2026-W01.menu\n?? Plans/2026-W01.menu\n?? notes.txt\n?? scan.png\n'
 			);
 			expect(store.syncStatus().pendingChanges).toBe(0);
 		}
 	});
 
 	it('syncs after a crash left a changed and a deleted recipe, and tries a failed commit of them again', async () => {
-		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'x\n', 'Pie.cook': 'x\n' });
+		const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'x\n', 'Pie.cook': 'x\n', 'Pie.jpg': 'x' });
 		const directory = nodePath.join(root.dir, 'local');
 		await storeAt(directory, remote).start();
 		const other = storeAt(nodePath.join(root.dir, 'other'), remote);
@@ -757,12 +757,18 @@ describe('RecipeStore data commits', () => {
 		await other.save('Bread', 'x', bob);
 		await other.syncNow();
 		writeFileSync(nodePath.join(directory, 'Soup.cook'), 'Boil @water.\n');
-		rmSync(nodePath.join(directory, 'Pie.cook'));
+		for (const file of ['Pie.cook', 'Pie.jpg']) rmSync(nodePath.join(directory, file));
 		const store = storeAt(directory, remote);
 		await store.start();
 		expect(store.syncStatus()).toMatchObject({ pendingChanges: 0, lastError: null });
 		expect(store.exists('Bread')).toBe(true);
-		expect(git(remote, 'log', '-1', '--format=%an', '--name-only').trim().split('\n')).toEqual(['Sous', '', 'Pie.cook', 'Soup.cook']);
+		expect(git(remote, 'log', '-1', '--format=%an', '--name-only').trim().split('\n')).toEqual([
+			'Sous',
+			'',
+			'Pie.cook',
+			'Pie.jpg',
+			'Soup.cook'
+		]);
 
 		writeFileSync(nodePath.join(directory, 'Soup.cook'), 'Boil @milk.\n');
 		quietErrors();

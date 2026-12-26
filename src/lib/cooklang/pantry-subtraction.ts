@@ -96,7 +96,7 @@ export function take(quantities: Quantity[], have: Quantity | null, left: Bounds
 	};
 }
 
-interface Stock {
+interface PantryAmount {
 	// Null for a pantry item without a quantity.
 	have: Quantity | null;
 	amount: number;
@@ -108,7 +108,7 @@ function totalOf(items: PantryItem[]): (Quantity | null)[] {
 	return items.some(({ quantity }) => quantity === null) ? [null] : addQuantities(items.map(({ quantity }) => quantity));
 }
 
-function stockOf(items: PantryItem[]): Stock[] {
+function pantryAmountsOf(items: PantryItem[]): PantryAmount[] {
 	return totalOf(items).map((have) => {
 		// A pantry amount that is not a number reduces nothing.
 		const amount = have ? amountInBase(firstNumber(have.value) ?? 0, have.unit) : 0;
@@ -146,13 +146,13 @@ export function splitPantry(uses: UseAmounts[], items: PantryItem[], when: Subtr
 			return { quantities, optionalQuantities: addQuantities(optional), atHome: [], optionalAtHome: [], isAtHome: false };
 		});
 	}
-	const stock = stockOf(usable);
+	const pantryAmounts = pantryAmountsOf(usable);
 	const takeNext = (quantities: (Quantity | null)[]) => {
 		// The uses before this one took all of the pantry amounts.
-		const isUsedUp = stock.every(({ amount, left }) => amount > 0 && left[1] === 0);
+		const isUsedUp = pantryAmounts.every(({ amount, left }) => amount > 0 && left[1] === 0);
 		let toBuy = addQuantities(quantities);
 		const atHome: Quantity[] = [];
-		for (const each of stock) {
+		for (const each of pantryAmounts) {
 			const taken = take(toBuy, each.have, each.left);
 			({ toBuy } = taken);
 			each.left = taken.left;
@@ -165,7 +165,7 @@ export function splitPantry(uses: UseAmounts[], items: PantryItem[], when: Subtr
 		ordered.map((use) => [use, takeNext(use.required.filter(({ isLoose }) => !isLoose).map(({ quantity }) => quantity))])
 	);
 	// The optional amounts get what the high end of the required amounts leaves.
-	for (const each of stock) each.left = [each.left[1], each.left[1]];
+	for (const each of pantryAmounts) each.left = [each.left[1], each.left[1]];
 	const optional = new Map(ordered.map((use) => [use, takeNext(use.optional)]));
 	return uses.map((use) => {
 		const { toBuy, atHome, isUsedUp } = defined(required.get(use));
@@ -183,6 +183,6 @@ export function subtractPantry(amounts: ShoppingAmounts, items: PantryItem[], wh
 	const [total] = splitPantry([{ ...amounts, date: null }], items, when);
 	const { quantities, optionalQuantities, isAtHome } = defined(total);
 	const unexpired = when.pantrySubtraction === 'subtract' ? items.filter((item) => !isExpired(item, when.today)) : items;
-	const isExpiredStock = items.length > 0 && unexpired.length === 0;
-	return { quantities, optionalQuantities, isAtHome, note: isExpiredStock ? 'expired' : pantryNote(unexpired) };
+	const isAllExpired = items.length > 0 && unexpired.length === 0;
+	return { quantities, optionalQuantities, isAtHome, note: isAllExpired ? 'expired' : pantryNote(unexpired) };
 }

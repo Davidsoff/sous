@@ -38,7 +38,7 @@ memory, not from the Crouton documentation. Thus, it is not an accurate descript
   pantry stock next to it. If pantry subtraction is on, Sous subtracts the pantry stock from the
   items of recipes and week menus. An item that the pantry covers completely goes to the group
   "Already at home".
-- **Pantry**: The food you have at home, with quantities and sections. The pantry shows the items
+- **Pantry**: The food you have at home, with quantities and storage places. The pantry shows the items
   that are low and the items that expire soon.
 - **Settings**: The pantry subtraction switch, the aisle list, the default units, the sync status (last sync, last error, pending
   changes) and a "Sync now" button.
@@ -110,7 +110,7 @@ At start, Sous prepares the working copy in `RECIPES_DIR`:
 - If `RECIPES_DIR` is empty and `GIT_REMOTE_URL` is set, Sous clones `GIT_REMOTE_URL` into it.
 - If `RECIPES_DIR` is not a git repository yet in other conditions, Sous runs `git init`. If
   `GIT_REMOTE_URL` is set, Sous also adds the remote.
-- If a crash left uncommitted edits to recipes, photos or data files, Sous commits them as `GIT_COMMITTER_NAME`
+- If a crash left uncommitted edits to recipes, their photos or data files, Sous commits them as `GIT_COMMITTER_NAME`
   before the first sync. Sous does not commit other uncommitted files.
 
 If a remote is set, Sous syncs at these times:
