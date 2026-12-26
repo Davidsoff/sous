@@ -1,4 +1,4 @@
-// What seed.mjs, review.mjs and shots.mjs share: the recipes and the week of the seed, the screen sizes and the browser context.
+// What seed.mjs, review.mjs and shots.mjs share: the recipes and the week of the seed, the browser context and the errors.
 export const recipes = {
 	pomodoro: 'Mains/Spaghetti al Pomodoro',
 	longTitle: 'Mains/Lemon Roast Chicken with a Very Long Title for Wrapping Checks', // 62 characters
@@ -22,4 +22,13 @@ export const schemes = ['light', 'dark'];
 */
 export function contextOptions({ size, mobile }, colorScheme) {
 	return { viewport: size, colorScheme, hasTouch: mobile, isMobile: mobile, reducedMotion: 'reduce', timezoneId: 'UTC' };
+}
+
+// The message of a Playwright error has a call log after its first line.
+/**
+@param {unknown} error
+*/
+export function firstLine(error) {
+	const [line = ''] = String(error).split('\n', 1);
+	return line;
 }
