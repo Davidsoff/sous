@@ -18,7 +18,7 @@ Delegate all hands-on work, including debugging, to subagents, each started with
 
 Communication to and from subagents should be sparse. Communicate primarily through **context pointers**: to the spec, tickets, research notes, and previous commits. Don't duplicate information already available via pointers.
 
-**Implementer subagents** should be run in the background where possible for maximum concurrency.
+Run **implementer subagents** in the background, at most 2 at one time. They share the CPUs and one test lock, so more of them mostly wait. Tickets that edit the same page or the same file run one after the other. If they are small, give them to one implementer, with one commit for each ticket.
 
 ## Prompt skeletons
 
@@ -47,7 +47,7 @@ To keep each prompt short, fill the blanks that are the same for all tickets one
 
 5. Once an **implementer subagent** completes, merge its work to the integration branch with a **merger subagent**. Its prompt (MERGER.md) gives its steps.
 
-6. If this changes the **frontier** of available tickets, kick off more **implementer subagents** to work on the new tickets. This allows for maximum concurrency.
+6. If this changes the **frontier** of available tickets, start **implementer subagents** for the new tickets, up to the limit.
 
 7. Once all tickets are complete, call the Skill tool with `code-review` on the integration branch. Fix all issues raised by the code review in a single fresh **implementer subagent**.
 
