@@ -41,7 +41,7 @@ test('the session start hook removes the Dolt remote and keeps the config file a
 		touch "$FOLDER/removed"
 		sed -i.bak 's/^    remote:/    # remote:/' .beads/config.yaml && rm .beads/config.yaml.bak
 		git -c user.name=bd -c user.email=bd@example.com commit --quiet --all --message 'bd: clear sync.remote' ;;
-	'prime --hook-json') echo primed ;;
+	'prime') echo primed ;;
 esac`);
 	const hook = spawnSync('bash', ['scripts/session-start.sh'], { env, encoding: 'utf8' });
 
@@ -50,6 +50,29 @@ esac`);
 	expect(readFileSync(path.join(clone, '.beads/config.yaml'), 'utf8')).toBe(config);
 	expect(git('rev-parse', 'HEAD')).toBe(start);
 	expect(git('status', '--short')).toBe('');
+});
+
+test('the session start hook says how far the branch is behind main, and works without a remote', () => {
+	const git = (...options: string[]) =>
+		execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...options], { cwd: clone, encoding: 'utf8' });
+	const commit = (message: string) => git('commit', '--quiet', '--allow-empty', '--message', message);
+	const env = imitateBd(`[[ "$*" != prime ]] || echo primed`);
+	const start = () => spawnSync('bash', ['scripts/session-start.sh'], { env, encoding: 'utf8' }).stdout;
+	git('init', '--quiet', '--initial-branch', 'main');
+	commit('Start');
+	expect(start()).toBe('primed\n');
+
+	const remote = path.join(folder, 'remote.git');
+	execFileSync('git', ['clone', '--quiet', '--bare', clone, remote]);
+	git('remote', 'add', 'origin', remote);
+	expect(start()).toBe('primed\n');
+
+	commit('Squash of the pull request');
+	git('push', '--quiet', 'origin', 'main');
+	git('checkout', '--quiet', '-b', 'work', 'HEAD~1');
+	expect(start()).toBe(
+		'origin/main has 1 commit(s) that this branch does not have. Merge origin/main before you start new work.\nprimed\n'
+	);
 });
 
 test('bead.mjs prints the full text of a bead, and only the sections that it has', () => {
