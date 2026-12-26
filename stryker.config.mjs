@@ -23,9 +23,11 @@ export default {
 		'!src/lib/server/test-helpers.ts',
 		'!src/lib/server/import/test-model.ts',
 		'!src/lib/server/services/test-store.ts',
+		'!src/lib/server/supermarket/test-picnic.ts',
 		// The route handlers and the page loads.
 		'src/routes/**/*.ts',
 		'!src/routes/**/*.test.ts',
+		'!src/routes/**/*.svelte.ts',
 		'!src/routes/**/test-*.ts',
 		'!src/routes/**/fixtures.ts'
 	],

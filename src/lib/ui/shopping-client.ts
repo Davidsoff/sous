@@ -12,6 +12,8 @@ export type ShoppingChange =
 	| { action: 'remove'; index: number }
 	| { action: 'remove-loose-item'; key: string }
 	| { action: 'check'; key: string; checked: boolean }
+	| { action: 'order-arrived'; supermarket: string }
+	| { action: 'put-back'; key: string }
 	| { action: 'move-to-aisle'; key: string; aisle: string }
 	| { action: 'clear' }
 	| { action: 'remove-checked' };

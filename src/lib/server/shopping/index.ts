@@ -2,6 +2,7 @@ import { indexAisle, normalizeName, parseAisle, type AisleIndex } from '../../co
 import { addDays, isIsoWeek, isoWeek, toIsoDate, weekDates } from '../../cooklang/calendar';
 import { parseIngredientLine } from '../../cooklang/ingredient-line';
 import { menuRecipes, parseMenu, type Menu } from '../../cooklang/menu';
+import { addedLine, arrivedLine, basketCover, compactInBasket, inBasketUnder, parseInBasket, putBackLine } from '../../cooklang/in-basket';
 import { parsePantry } from '../../cooklang/pantry';
 import {
 	checkLine,
@@ -12,7 +13,9 @@ import {
 	type ShoppingEntry,
 	type ShoppingFree
 } from '../../cooklang/shopping';
-import type { ListEntry, ShoppingView } from '../../cooklang/shopping-view';
+import { addQuantities, parseQuantity } from '../../cooklang/quantity';
+import type { ListEntry, ShoppingItem, ShoppingView } from '../../cooklang/shopping-view';
+import type { FilledItem } from '../../cooklang/supermarket';
 import type { Quantity } from '../../cooklang/types';
 import type { Author } from '../git';
 import {
@@ -23,6 +26,7 @@ import {
 	isWeekMenuFile,
 	PANTRY_FILE,
 	SHOPPING_CHECKED,
+	SHOPPING_IN_BASKET,
 	SHOPPING_LIST
 } from '../paths';
 import { householdSettingsFrom } from '../services/household';
@@ -122,8 +126,9 @@ async function listEntries(store: RecipeStore, files: Files, entries: ShoppingEn
 
 async function buildView(store: RecipeStore, files: Files, today: Date): Promise<ShoppingView> {
 	const entries = await readList(files);
-	const [checkedText, aisleText, pantryText, householdText] = await Promise.all([
+	const [checkedText, inBasketText, aisleText, pantryText, householdText] = await Promise.all([
 		files.read(SHOPPING_CHECKED),
+		files.read(SHOPPING_IN_BASKET),
 		files.read(AISLE_FILE),
 		files.read(PANTRY_FILE),
 		files.read(HOUSEHOLD_SETTINGS_FILE)
@@ -138,11 +143,13 @@ async function buildView(store: RecipeStore, files: Files, today: Date): Promise
 		warnings.push(`${PANTRY_FILE} could not be read, so pantry stock is not shown`);
 	}
 	if (household.error) warnings.push(household.error);
-	const { aisles, atHome } = buildShoppingList(needs, indexAisle(parseAisle(aisleText)), pantry, parseChecked(checkedText), {
-		pantrySubtraction: household.settings.pantrySubtraction,
-		today
+	const { aisles, atHome, inBasket } = buildShoppingList(needs, indexAisle(parseAisle(aisleText)), {
+		pantry,
+		checked: parseChecked(checkedText),
+		inBasket: parseInBasket(inBasketText),
+		subtraction: { pantrySubtraction: household.settings.pantrySubtraction, today }
 	});
-	return { entries: await listEntries(store, files, entries), aisles, atHome, missing, warnings };
+	return { entries: await listEntries(store, files, entries), aisles, atHome, inBasket, missing, warnings };
 }
 
 // Builds the view in the same transaction as the change, so a change that runs later is not in it.
@@ -252,12 +259,94 @@ export async function removeLooseItem(store: RecipeStore, author: Author, key: s
 	});
 }
 
+// The shopping items that are left to buy. The shopping view already keeps the items at home and in basket apart.
+export function itemsToBuy(view: ShoppingView): ShoppingItem[] {
+	return view.aisles.flatMap((aisle) => aisle.items).filter((item) => !item.checked);
+}
+
+// The amounts of a fill that are still left to buy. Null for an item without an amount.
+function amountsToMark(left: Quantity[], { quantities, optionalQuantities }: FilledItem): (Quantity | null)[] {
+	const filled = [...quantities, ...optionalQuantities];
+	return left.length === 0 || filled.length === 0 ? [null] : basketCover(filled.map((text) => parseQuantity(text)))(left).covered;
+}
+
+// `filled` has the items of a fill with the amounts that the user saw. Sous marks at most what is still left to buy.
+export async function markInBasket(store: RecipeStore, author: Author, supermarket: string, filled: FilledItem[]): Promise<ShoppingView> {
+	return change(store, author, async (tx) => {
+		const view = await buildView(store, tx, new Date());
+		const filledByKey = new Map(filled.map((each) => [each.key, each]));
+		const lines = itemsToBuy(view).flatMap((item) => {
+			const needed = filledByKey.get(item.key);
+			if (!needed) return [];
+			const left = addQuantities([...item.quantities, ...item.optionalQuantities]);
+			return amountsToMark(left, needed).map((quantity) => addedLine(supermarket, item.name, quantity));
+		});
+		if (lines.length > 0) await tx.append(SHOPPING_IN_BASKET, lines.join(''), 'Mark items as in basket');
+	});
+}
+
+// The products of these items are in the basket for sure, so the log gets the amounts that the user saw, also if the need changed
+// in the meantime. An item that is checked off or no longer on the list stays as it is.
+export async function recordInBasket(store: RecipeStore, author: Author, supermarket: string, filled: FilledItem[]): Promise<void> {
+	await store.update(author, async (tx) => {
+		const { aisles, atHome, inBasket } = await buildView(store, tx, new Date());
+		const onList = [...aisles.flatMap((aisle) => aisle.items), ...atHome, ...inBasket].filter((item) => !item.checked);
+		const lines = filled.flatMap(({ key, quantities, optionalQuantities }) => {
+			const item = onList.find((each) => each.key === key);
+			if (!item) return [];
+			const amounts = addQuantities([...quantities, ...optionalQuantities].map((text) => parseQuantity(text)));
+			return (amounts.length === 0 ? [null] : amounts).map((quantity) => addedLine(supermarket, item.name, quantity));
+		});
+		if (lines.length > 0) await tx.append(SHOPPING_IN_BASKET, lines.join(''), 'Mark items as in basket');
+	});
+}
+
+async function endInBasket(tx: DataEdit, item: MergedItem, message: string): Promise<void> {
+	const log = parseInBasket(await tx.read(SHOPPING_IN_BASKET));
+	const lines = item.names.flatMap((name) => [...(log.get(name)?.keys() ?? [])].map((supermarket) => putBackLine(supermarket, name)));
+	if (lines.length > 0) await tx.append(SHOPPING_IN_BASKET, lines.join(''), message);
+}
+
+function isOnlyAt({ inBasket }: ShoppingItem, supermarket: string): boolean {
+	return inBasket.every((each) => each.supermarket === supermarket);
+}
+
+// Checks off the items of this supermarket that have no missing amount. An item that is also in the basket of a different
+// supermarket has not arrived completely, so it gets no check-off yet.
+export async function orderArrived(store: RecipeStore, author: Author, supermarket: string): Promise<ShoppingView> {
+	const message = 'Check off an order that arrived';
+	return change(store, author, async (tx) => {
+		const { inBasket } = await buildView(store, tx, new Date());
+		const complete = new Set(inBasket.filter((item) => isOnlyAt(item, supermarket)).map(({ key }) => key));
+		const log = parseInBasket(await tx.read(SHOPPING_IN_BASKET));
+		const aisle = indexAisle(parseAisle(await tx.read(AISLE_FILE)));
+		const items = await mergedItems(store, tx, await readList(tx), aisle);
+		for (const item of items) {
+			if (complete.has(item.key)) {
+				await tx.append(SHOPPING_CHECKED, checkLine(item.name, true), message);
+				await endInBasket(tx, item, message);
+				continue;
+			}
+			const arrived = item.names.filter((name) => inBasketUnder(log, [name]).amounts.some((each) => each.supermarket === supermarket));
+			if (arrived.length > 0) await tx.append(SHOPPING_IN_BASKET, arrived.map((name) => arrivedLine(supermarket, name)).join(''), message);
+		}
+	});
+}
+
+export async function putBack(store: RecipeStore, author: Author, key: string): Promise<ShoppingView> {
+	return change(store, author, async (tx) => {
+		const { item } = await itemByKey(store, tx, key);
+		await endInBasket(tx, item, 'Put an item back on the shopping list');
+	});
+}
+
 // A check-off goes under the name of the shopping item. An uncheck goes under every merged name,
 // so it also undoes a check-off that another user made under a synonym.
 export async function check(store: RecipeStore, author: Author, key: string): Promise<ShoppingView> {
 	return change(store, author, async (tx) => {
 		const { item } = await itemByKey(store, tx, key);
 		await tx.append(SHOPPING_CHECKED, checkLine(item.name, true), 'Check off shopping');
+		await endInBasket(tx, item, 'Check off shopping');
 	});
 }
 
@@ -265,6 +354,7 @@ export async function uncheck(store: RecipeStore, author: Author, key: string): 
 	return change(store, author, async (tx) => {
 		const { item } = await itemByKey(store, tx, key);
 		await tx.append(SHOPPING_CHECKED, item.names.map((name) => checkLine(name, false)).join(''), 'Uncheck shopping');
+		await endInBasket(tx, item, 'Uncheck shopping');
 	});
 }
 
@@ -275,12 +365,13 @@ export async function clear(store: RecipeStore, author: Author): Promise<Shoppin
 		async (tx) => {
 			await tx.write(SHOPPING_LIST, '', 'Clear the shopping list');
 			await tx.write(SHOPPING_CHECKED, '', 'Clear the shopping list');
+			if (tx.exists(SHOPPING_IN_BASKET)) await tx.write(SHOPPING_IN_BASKET, '', 'Clear the shopping list');
 		},
 		'now'
 	);
 }
 
-// Also drops check-offs for things no longer on the list, so the log stays short.
+// Also drops check-offs and in-basket lines for things no longer on the list, so the logs stay short.
 export async function removeChecked(store: RecipeStore, author: Author): Promise<ShoppingView> {
 	return change(
 		store,
@@ -297,6 +388,9 @@ export async function removeChecked(store: RecipeStore, author: Author): Promise
 			const after = await mergedItems(store, tx, entries, aisle);
 			const names = after.flatMap((item) => item.names);
 			await tx.write(SHOPPING_CHECKED, compactChecked(state, names), message);
+			if (tx.exists(SHOPPING_IN_BASKET)) {
+				await tx.write(SHOPPING_IN_BASKET, compactInBasket(await tx.read(SHOPPING_IN_BASKET), names), message);
+			}
 		},
 		'now'
 	);

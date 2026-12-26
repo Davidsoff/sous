@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/svelte';
 import { createAgent } from '@ui-sdk/svelte/agent';
 import { OverlayHost } from '@ui-sdk/svelte/overlays';
 import { toast } from '@ui-sdk/svelte/toast';
 import { afterEach, expect, test, vi } from 'vitest';
+import { shoppingItem } from '../../test/fixtures/shopping-item';
 import Page from './+page.svelte';
 import { atHomeView, pageData, partlyLooseView, shoppingView } from './fixtures';
 
@@ -10,6 +11,7 @@ const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(
 vi.mock('#lib/ui/kit.ts', () => kit);
 afterEach(() => {
 	vi.unstubAllGlobals();
+	localStorage.clear();
 	toast.dismiss();
 });
 
@@ -201,4 +203,151 @@ test('an agent needs a person to clear the list', async () => {
 		expect(fetch).toHaveBeenCalledTimes(1);
 	});
 	expect(await screen.findByRole('heading', { name: 'Your shopping list is empty' })).toBeTruthy();
+});
+
+test('an agent sees the button of each supermarket that is on, and reads why it is off without a connection', async () => {
+	const button = () => agent.snapshot().find((entry) => entry.label === 'Fill basket at Albert Heijn');
+	const data = pageData();
+	const { rerender } = render(Page, { data, params: {}, form: undefined });
+	const link = screen.getByRole('link', { name: 'Fill basket at Albert Heijn' });
+	expect(link.getAttribute('href')).toBe('/shopping/basket/albert-heijn');
+	expect(button()?.actions).toContain('press');
+
+	const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+	dispatchEvent(new Event('offline'));
+	await waitFor(() => {
+		expect(button()?.['disabled']).toBe(true);
+	});
+	const id = CSS.escape(link.getAttribute('aria-describedby') ?? '');
+	expect(document.querySelector(`#${id}`)?.textContent).toBe('You’re offline. Reconnect to fill a basket.');
+	expect(agent.snapshot().map((entry) => entry.label)).toContain('You’re offline. Reconnect to fill a basket.');
+
+	await rerender({ data: { ...data, supermarkets: [] } });
+	expect(button()).toBeUndefined();
+	expect(screen.queryByText('You’re offline. Reconnect to fill a basket.')).toBeNull();
+	onLine.mockRestore();
+});
+
+const threeInBasket = {
+	supermarket: 'albert-heijn',
+	quantities: [{ value: { kind: 'number' as const, value: 3 }, unit: null, scalable: true }]
+};
+
+test('an agent reads what is in the basket of each supermarket apart from what is left to buy, and checks off an item', async () => {
+	const onions = shoppingItem('Onions', { quantities: threeInBasket.quantities, inBasket: [threeInBasket] });
+	const eggs = shoppingItem('Eggs', { sources: ['Cake'], inBasket: [{ ...threeInBasket, supermarket: 'jumbo' }, threeInBasket] });
+	const view = shoppingView({ aisles: [{ name: 'Produce', items: [onions] }], inBasket: [eggs] });
+	const { promise, resolve } = Promise.withResolvers<Response>();
+	const fetch = vi.fn(async (_url: string, _init?: RequestInit) => promise);
+	vi.stubGlobal('fetch', fetch);
+	const { rerender } = render(Page, { data: pageData(view), params: {}, form: undefined });
+	expect(screen.getByText('1 of 1 left to buy')).toBeTruthy();
+	const group = within(screen.getByRole('region', { name: 'In basket at Albert Heijn' }));
+	expect(group.getAllByRole('listitem').map((row) => row.textContent.trim().replaceAll(/\s+/gv, ' '))).toEqual([
+		'Eggs 3 · For Cake',
+		'Onions 3 · The rest is left to buy'
+	]);
+	expect(group.getAllByRole('checkbox')).toHaveLength(1);
+	expect(screen.getByRole('region', { name: 'In basket at jumbo' })).toBeTruthy();
+	const labels = agent.snapshot().map((entry) => entry.label);
+	expect(labels).toContain('Onions 3 · The rest is left to buy');
+	const cleared = await agent.act({ steps: [{ ref: 'Clear list', action: 'press' }] });
+	expect(cleared.ok, cleared.error?.message).toBe(true);
+	expect(await screen.findByText(/It does not change the basket at the supermarket\.$/v)).toBeTruthy();
+	await agent.act({ steps: [{ ref: 'Clear the shopping list?', action: 'press', args: ['Cancel'] }] });
+	await waitFor(() => {
+		expect(screen.queryByRole('alertdialog')).toBeNull();
+	});
+
+	const { ref } = agent.snapshot().find((entry) => entry.label === 'Eggs' && entry.component === 'checkbox')!;
+	const checked = await agent.act({ steps: [{ ref, action: 'setChecked', args: [true] }] });
+	expect(checked.ok, checked.error?.message).toBe(true);
+	expect(group.getByRole('checkbox').getAttribute('aria-checked')).toBe('true');
+	expect(bodyOf(fetch.mock.calls.at(0)!)).toEqual({ action: 'check', key: 'eggs', checked: true });
+	resolve(Response.json(shoppingView()));
+	await waitFor(() => {
+		expect(screen.queryByRole('region', { name: 'In basket at Albert Heijn' })).toBeNull();
+	});
+
+	const salt = shoppingItem('Salt', { inBasket: [{ supermarket: 'albert-heijn', quantities: [] }] });
+	await rerender({ data: pageData(shoppingView({ aisles: [], inBasket: [salt] })) });
+	expect(await screen.findByText('Nothing is left to buy. The rest is in a basket.')).toBeTruthy();
+	expect(screen.getByText('0 of 0 left to buy')).toBeTruthy();
+});
+
+test('an agent checks off the order of one supermarket that arrived, and puts an item back on the list', async () => {
+	const jumbo = { ...threeInBasket, supermarket: 'jumbo' };
+	const eggs = shoppingItem('Eggs', { inBasket: [threeInBasket] });
+	const salt = shoppingItem('Salt', { inBasket: [jumbo] });
+	const view = shoppingView({ inBasket: [eggs, salt] });
+	const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ ...view, inBasket: [salt] }));
+	vi.stubGlobal('fetch', fetch);
+	render(OverlayHost);
+	render(Page, { data: pageData(view), params: {}, form: undefined });
+	const arrived = await agent.act({ steps: [{ ref: 'Order arrived at Albert Heijn', action: 'press' }] });
+	expect(arrived.ok, arrived.error?.message).toBe(true);
+	expect(await screen.findByText('The order from Albert Heijn arrived')).toBeTruthy();
+	expect(bodyOf(fetch.mock.calls.at(0)!)).toEqual({ action: 'order-arrived', supermarket: 'albert-heijn' });
+	expect(screen.queryByRole('region', { name: 'In basket at Albert Heijn' })).toBeNull();
+
+	fetch.mockImplementation(async () => Response.json(shoppingView()));
+	const steps = [{ ref: 'Actions for Salt in basket at jumbo', action: 'press', args: ['Put back on the list'] }];
+	const putBack = await agent.act({ steps });
+	expect(putBack.ok, putBack.error?.message).toBe(true);
+	expect(await screen.findByText('Put Salt back on the list')).toBeTruthy();
+	expect(bodyOf(fetch.mock.calls.at(1)!)).toEqual({ action: 'put-back', key: 'salt' });
+	expect(screen.queryByRole('region', { name: 'In basket at jumbo' })).toBeNull();
+	expect(kit.refreshSync).toHaveBeenCalled();
+});
+
+function showAgain() {
+	cleanup();
+	render(OverlayHost);
+	render(Page, { data: pageData(), params: {}, form: undefined });
+}
+
+test('the shopping list asks about a fill whose links are all open, until the user answers or clears the list', async () => {
+	isApprove = true;
+	const question = 'Are the products in your basket at Albert Heijn?';
+	const key = 'sous:open-fill:albert-heijn';
+	const items = [{ key: 'milk', quantities: ['1%l'], optionalQuantities: [] }];
+	const keep = (opened: number[]) => {
+		localStorage.setItem(
+			key,
+			JSON.stringify({ links: [{ url: 'https://www.ah.nl/1', productIds: ['1'] }], opened, items: [{ ...items[0], productId: '1' }] })
+		);
+	};
+	const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(shoppingView()));
+	vi.stubGlobal('fetch', fetch);
+	keep([]);
+	showAgain();
+	expect(screen.queryByText(question)).toBeNull();
+
+	keep([1]);
+	showAgain();
+	expect(await screen.findByText(question)).toBeTruthy();
+	const yes = await agent.act({ steps: [{ ref: 'Yes, mark as in basket', action: 'press' }] });
+	expect(yes.ok, yes.error?.message).toBe(true);
+	await waitFor(() => {
+		expect(screen.queryByText(question)).toBeNull();
+	});
+	expect(fetch.mock.calls.at(0)?.at(0)).toBe('/api/supermarkets/albert-heijn');
+	expect(bodyOf(fetch.mock.calls.at(0)!)).toEqual({ action: 'confirm', items });
+	expect(kit.refresh).toHaveBeenCalled();
+	expect(localStorage.getItem(key)).toBeNull();
+
+	localStorage.setItem(key, 'null');
+	showAgain();
+	expect(await screen.findByRole('alert', { name: 'Sous lost the last fill at Albert Heijn' })).toBeTruthy();
+	expect(localStorage.getItem(key)).toBeNull();
+
+	keep([1]);
+	showAgain();
+	expect(await screen.findByText(question)).toBeTruthy();
+	await agent.act({ steps: [{ ref: 'Clear list', action: 'press' }] });
+	await agent.act({ steps: [{ ref: 'Clear the shopping list?', action: 'press', args: ['Clear everything'] }] });
+	await waitFor(() => {
+		expect(screen.queryByText(question)).toBeNull();
+	});
+	expect(localStorage.getItem(key)).toBeNull();
 });

@@ -65,6 +65,8 @@ jsdom has no layout and no painted colors, so no test sees a change of size, pos
 | `npm run browser:findings -- <report.json> [<baseline report.json>]` | The findings of a report. With a baseline, which is the report of the base branch, it lists only the new findings.                                                                                                 |
 | `npm run browser:serve -- <port> [<seed option>...]`                 | A server for your own Playwright script. It prints the process ID, the URL and the data directory. Run `npm run build` first. Stop the server with `kill <process ID>`, then remove the data directory.            |
 
+These servers do not use the network: `scripts/browser/network.mjs` answers each request with a small product file or as a Picnic that accepts all accounts.
+
 `browser:serve` accepts these seed options:
 
 | Option               | Use                                                                                         |
@@ -72,6 +74,8 @@ jsdom has no layout and no painted colors, so no test sees a change of size, pos
 | `--many <number>`    | Adds this number of recipes. Use it to see a long library.                                  |
 | `--subtract`         | Sets the pantry subtraction mode to `subtract`. Without it, the mode is `show`.             |
 | `--today YYYY-MM-DD` | Makes the dates of the seed relative to this day. The server keeps the date of the machine. |
+
+The review also shows the links page of a fill, and the Picnic pages before and after it connects Picnic.
 
 The review loads each page fresh, so it does not see a style that stays after a client navigation. `npm run lint:global-classes` finds that problem.
 

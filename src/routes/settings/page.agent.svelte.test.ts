@@ -53,6 +53,18 @@ test('an agent can edit and save the aisles, choose default units and sync', asy
 	expect(kit.refresh).toHaveBeenCalled();
 });
 
+test('an agent can turn on Prefer organic', async () => {
+	const fetch = vi.fn(async () => Response.json(householdView('show')));
+	vi.stubGlobal('fetch', fetch);
+	render(Page, { data: pageData(), params: {}, form: undefined });
+	const result = await agent.act({ steps: [{ ref: 'Prefer organic', action: 'setChecked', args: [true] }] });
+	expect(result.ok, result.error?.message).toBe(true);
+	expect(fetch).toHaveBeenCalledWith(
+		'/api/settings',
+		expect.objectContaining({ body: JSON.stringify({ action: 'set-prefer-organic', on: true }) })
+	);
+});
+
 test('an agent can turn on pantry subtraction for the household', async () => {
 	const fetch = vi.fn(async () => Response.json(householdView('subtract')));
 	vi.stubGlobal('fetch', fetch);
@@ -69,6 +81,39 @@ test('an agent can turn on pantry subtraction for the household', async () => {
 	expect(fetch).toHaveBeenCalledWith(
 		'/api/settings',
 		expect.objectContaining({ method: 'POST', body: JSON.stringify({ action: 'set-pantry-subtraction', mode: 'subtract' }) })
+	);
+	expect(kit.refresh).toHaveBeenCalled();
+});
+
+function labels() {
+	return agent.snapshot().map((entry) => entry.label);
+}
+
+test('the Picnic account shows while Picnic is on, and also while it is off but connected', async () => {
+	const { rerender } = render(Page, { data: pageData(), params: {}, form: undefined });
+	expect(labels()).not.toContain('Connect Picnic');
+	const settings = { pantrySubtraction: 'show' as const, preferOrganic: false, supermarkets: ['picnic' as const] };
+	await rerender({ data: pageData({ household: { settings, error: null } }) });
+	expect(labels()).toContain('Connect Picnic');
+	await rerender({ data: pageData({ picnic: { state: 'connected', problem: null, blockedUntil: null } }) });
+	expect(labels()).toContain('Disconnect');
+});
+
+test('an agent can turn on a supermarket for the household', async () => {
+	const fetch = vi.fn(async () => Response.json(householdView('show')));
+	vi.stubGlobal('fetch', fetch);
+	render(OverlayHost);
+	render(Page, { data: pageData(), params: {}, form: undefined });
+
+	const result = await agent.act({ steps: [{ ref: 'Albert Heijn', action: 'toggle' }] });
+	expect(result.ok, result.error?.message).toBe(true);
+	await screen.findByText('Albert Heijn is on');
+	expect(fetch).toHaveBeenCalledWith(
+		'/api/settings',
+		expect.objectContaining({
+			method: 'POST',
+			body: JSON.stringify({ action: 'set-supermarket', supermarket: 'albert-heijn', on: true })
+		})
 	);
 	expect(kit.refresh).toHaveBeenCalled();
 });

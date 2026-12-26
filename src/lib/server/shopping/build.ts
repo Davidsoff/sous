@@ -1,8 +1,9 @@
 import { OTHER_AISLE, type AisleIndex, type AisleMatch } from '../../cooklang/aisle';
 import { defined } from '../../cooklang/defined';
+import { basketCover, inBasketUnder, type InBasketLog } from '../../cooklang/in-basket';
 import { findPantryItem, type PantryItem } from '../../cooklang/pantry';
 import { splitPantry, subtractPantry, type ShoppingAmounts, type SubtractionModeAndDate } from '../../cooklang/pantry-subtraction';
-import type { AisleGroup, ShoppingItem, ShoppingUse } from '../../cooklang/shopping-view';
+import type { ShoppingItem, ShoppingUse, ShoppingView } from '../../cooklang/shopping-view';
 import { isChecked, mergeNeeds, type MergedItem } from './items';
 import type { Need } from './needs';
 
@@ -13,9 +14,19 @@ const UNLISTED: Pick<AisleMatch, 'category' | 'categoryIndex' | 'itemIndex'> = {
 	itemIndex: 0
 };
 
-interface ShoppingList {
-	aisles: AisleGroup[];
-	atHome: ShoppingItem[];
+type ShoppingList = Pick<ShoppingView, 'aisles' | 'atHome' | 'inBasket'>;
+
+// The data files that change what is left to buy.
+interface Coverage {
+	pantry: PantryItem[];
+	checked: Map<string, boolean>;
+	inBasket: InBasketLog;
+	subtraction: SubtractionModeAndDate;
+}
+
+interface BuiltItem {
+	item: ShoppingItem;
+	place: 'aisle' | 'at-home' | 'in-basket';
 }
 
 function originOf(needs: Need[]): Pick<ShoppingUse, 'sources' | 'loose' | 'optionalOnly'> {
@@ -46,40 +57,42 @@ function usesOf(needs: Need[], inPantry: PantryItem | null, subtraction: Subtrac
 	});
 }
 
-function toItem(
-	merged: MergedItem,
-	pantry: PantryItem[],
-	checked: Map<string, boolean>,
-	subtraction: SubtractionModeAndDate
-): { item: ShoppingItem; isAtHome: boolean } {
+function placeOf({ isCovered, isInBasket, isAtHome }: Record<'isCovered' | 'isInBasket' | 'isAtHome', boolean>): BuiltItem['place'] {
+	if (isCovered && isInBasket) return 'in-basket';
+	// Without an amount in basket, the amounts that arrived cover the item.
+	return isCovered || isAtHome ? 'at-home' : 'aisle';
+}
+
+function toItem(merged: MergedItem, { pantry, checked: checkOffs, inBasket: log, subtraction }: Coverage): BuiltItem {
 	const { key, name, names, needs } = merged;
 	const inPantry = [name, ...names].map((n) => findPantryItem(pantry, n)).find(Boolean) ?? null;
-	const { quantities, optionalQuantities, isAtHome, note } = subtractPantry(amountsOf(needs), inPantry, subtraction);
+	const afterPantry = subtractPantry(amountsOf(needs), inPantry, subtraction);
+	const checked = isChecked(merged, checkOffs);
+	const { amounts: inBasket, quantities: basketQuantities } = inBasketUnder(log, checked ? [] : names);
+	const cover = basketCover(basketQuantities);
+	const { missing: quantities } = cover(afterPantry.quantities);
+	const { missing: optionalQuantities } = cover(afterPantry.optionalQuantities);
 	const item = {
 		key,
 		name,
 		quantities,
 		optionalQuantities,
 		...originOf(needs),
-		checked: isChecked(merged, checked),
-		pantry: note,
+		checked,
+		pantry: afterPantry.note,
+		inBasket,
 		uses: usesOf(needs, inPantry, subtraction)
 	};
-	return { item, isAtHome };
+	const isCovered = basketQuantities.length > 0 && quantities.length === 0 && optionalQuantities.length === 0;
+	return { item, place: placeOf({ isCovered, isInBasket: inBasket.length > 0, isAtHome: afterPantry.isAtHome }) };
 }
 
-export function buildShoppingList(
-	needs: Need[],
-	aisle: AisleIndex,
-	pantry: PantryItem[],
-	checked: Map<string, boolean>,
-	subtraction: SubtractionModeAndDate
-): ShoppingList {
-	const aisles = new Map<string, { index: number; items: { itemIndex: number; item: ShoppingItem; isAtHome: boolean }[] }>();
+export function buildShoppingList(needs: Need[], aisle: AisleIndex, coverage: Coverage): ShoppingList {
+	const aisles = new Map<string, { index: number; items: ({ itemIndex: number } & BuiltItem)[] }>();
 	for (const merged of mergeNeeds(needs, aisle)) {
 		const { category: aisleName, categoryIndex, itemIndex } = merged.match ?? UNLISTED;
 		const group = aisles.get(aisleName) ?? { index: categoryIndex, items: [] };
-		group.items.push({ itemIndex, ...toItem(merged, pantry, checked, subtraction) });
+		group.items.push({ itemIndex, ...toItem(merged, coverage) });
 		aisles.set(aisleName, group);
 	}
 
@@ -92,11 +105,13 @@ export function buildShoppingList(
 				items: group.items.toSorted((a, b) => a.itemIndex - b.itemIndex || a.item.name.localeCompare(b.item.name))
 			};
 		});
-	// "Already at home" keeps the aisle order, but it is not an aisle.
+	// "Already at home" and "In basket" keep the aisle order, but they are not aisles.
+	const itemsIn = (place: BuiltItem['place']) => sorted.flatMap((group) => group.items.filter((b) => b.place === place).map((b) => b.item));
 	return {
 		aisles: sorted
-			.map(({ name, items: built }) => ({ name, items: built.filter((b) => !b.isAtHome).map((b) => b.item) }))
+			.map(({ name, items: built }) => ({ name, items: built.filter((b) => b.place === 'aisle').map((b) => b.item) }))
 			.filter((group) => group.items.length > 0),
-		atHome: sorted.flatMap((group) => group.items.filter((b) => b.isAtHome).map((b) => b.item))
+		atHome: itemsIn('at-home'),
+		inBasket: itemsIn('in-basket')
 	};
 }

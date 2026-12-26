@@ -13,6 +13,7 @@ const potatoes = shoppingItem('Potatoes', {
 	quantities: [kilos(2)],
 	sources: ['Stew'],
 	pantry: '500 g',
+	inBasket: [{ supermarket: 'albert-heijn', quantities: [kilos(1)] }],
 	uses: [
 		shoppingUse('2026-12-21', { quantities: [kilos(1)], sources: ['Stew'] }),
 		shoppingUse('2026-12-23', { quantities: [kilos(0.5)], atHome: [kilos(0.5)], sources: ['Stew'] }),
@@ -32,9 +33,13 @@ test('an agent reads the last day on which the item is needed, opens the list of
 	const entries = visible().filter((entry) => entry.component !== 'text');
 	for (const entry of entries) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
 	expect(entries.map((entry) => [entry.component, entry.label, entry.row])).toEqual([
-		['checkbox', 'Potatoes', 'Needed on Wednesday 23 December Wed 23 Dec +1 day 2 kg · For Stew · In pantry: 500 g'],
+		['checkbox', 'Potatoes', 'Needed on Wednesday 23 December Wed 23 Dec +1 day 2 kg · For Stew · In pantry: 500 g · 1 kg in basket'],
 		['collapsible', 'Needed on Wednesday 23 December +1 day Potatoes', undefined],
-		['menu', 'Actions for Potatoes', 'Potatoes Needed on Wednesday 23 December Wed 23 Dec +1 day 2 kg · For Stew · In pantry: 500 g']
+		[
+			'menu',
+			'Actions for Potatoes',
+			'Potatoes Needed on Wednesday 23 December Wed 23 Dec +1 day 2 kg · For Stew · In pantry: 500 g · 1 kg in basket'
+		]
 	]);
 	const box = () => screen.getByRole('checkbox', { name: 'Potatoes' });
 	expect(box().getAttribute('aria-checked')).toBe('false');
@@ -42,7 +47,7 @@ test('an agent reads the last day on which the item is needed, opens the list of
 		const ids = box().getAttribute('aria-describedby')?.split(' ') ?? [];
 		expect(ids.map((id) => document.querySelector(`#${CSS.escape(id)}`)?.textContent)).toEqual([
 			expect.stringMatching(/^Needed on Wednesday 23 December/v),
-			'2 kg · For Stew · In pantry: 500 g'
+			'2 kg · For Stew · In pantry: 500 g · 1 kg in basket'
 		]);
 	});
 	expect(screen.getAllByText('Wed 23 Dec').at(0)!.closest<HTMLElement>('[data-day]')?.dataset['day']).toBe('Wed');

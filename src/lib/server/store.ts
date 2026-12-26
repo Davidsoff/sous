@@ -5,31 +5,19 @@ import type { ParsedRecipe, RecipeSummary } from '../cooklang/types';
 import { parseRecipe } from './cooklang/parse';
 import { errorMessage, messageFor } from './errors';
 import { GitRepository, type Author, type Commit, type LogEntry } from './git';
-import { baseName, folderOf, IMAGE_EXTENSIONS, isDataFile, recipeFile, recipePath, SHOPPING_CHECKED, type ImageExtension } from './paths';
+import { Mutex } from './mutex';
+import {
+	baseName,
+	folderOf,
+	IMAGE_EXTENSIONS,
+	isDataFile,
+	recipeFile,
+	recipePath,
+	LOG_FILES,
+	SHOPPING_CHECKED,
+	type ImageExtension
+} from './paths';
 import { encodePath, summarize } from './summary';
-
-async function runAfter<T>(previous: Promise<unknown>, function_: () => Promise<T>): Promise<T> {
-	await previous;
-	return function_();
-}
-
-async function settle(promise: Promise<unknown>): Promise<void> {
-	try {
-		await promise;
-	} catch {
-		// The caller of run() gets the error. The next task runs all the same.
-	}
-}
-
-class Mutex {
-	private last: Promise<unknown> = Promise.resolve();
-
-	run<T>(function_: () => Promise<T>): Promise<T> {
-		const result = runAfter(this.last, function_);
-		this.last = settle(result);
-		return result;
-	}
-}
 
 export class StoreError extends Error {
 	constructor(
@@ -117,13 +105,19 @@ export class RecipeStore {
 		this.status = { remote: repository.options.remote !== null, lastSync: null, lastError: null, pendingChanges: 0, syncing: false };
 	}
 
-	private async ensureAttributes(): Promise<void> {
-		const file = nodePath.join(this.root, GIT_ATTRIBUTES);
-		const line = `${SHOPPING_CHECKED} merge=union`;
-		const current = existsSync(file) ? await readFile(file, 'utf8') : '';
-		if (current.split(/\r?\n/v).some((l) => l.trim() === line)) return;
+	// The text of .gitattributes with the merge rule of the log. Null if the file already has the rule.
+	private async attributesFor(log: string): Promise<string | null> {
+		const current = this.dataExists(GIT_ATTRIBUTES) ? await this.readExistingData(GIT_ATTRIBUTES) : '';
+		const rule = `${log} merge=union`;
+		if (current.split(/\r?\n/v).some((line) => line.trim() === rule)) return null;
 		const prefix = current && !current.endsWith('\n') ? '\n' : '';
-		await writeFile(file, `${current}${prefix}${line}\n`);
+		return `${current}${prefix}${rule}\n`;
+	}
+
+	private async ensureAttributes(): Promise<void> {
+		const attributes = await this.attributesFor(SHOPPING_CHECKED);
+		if (attributes === null) return;
+		await writeFile(nodePath.join(this.root, GIT_ATTRIBUTES), attributes);
 		await this.repo.commit('Merge shopping check-offs from every device', this.options.appAuthor, [GIT_ATTRIBUTES]);
 	}
 
@@ -516,10 +510,18 @@ export class RecipeStore {
 			await this.authorBoundary(author);
 			const originals = new Map<string, Buffer | null>();
 			const messages: string[] = [];
-			const touch = async (file: string, message: string) => {
+			const keepOriginal = async (file: string) => {
 				if (!originals.has(file)) originals.set(file, this.dataExists(file) ? await readFile(nodePath.join(this.root, file)) : null);
+			};
+			const touch = async (file: string, message: string) => {
+				await keepOriginal(file);
 				messages.push(message);
 				await mkdir(nodePath.dirname(nodePath.join(this.root, file)), { recursive: true });
+				const attributes = LOG_FILES.includes(file) ? await this.attributesFor(file) : null;
+				if (attributes === null) return;
+				// In the same commit as the log, so that Git merges each version of the log with the rule.
+				await keepOriginal(GIT_ATTRIBUTES);
+				await writeFile(nodePath.join(this.root, GIT_ATTRIBUTES), attributes);
 			};
 			const tx: DataEdit = {
 				read: (file) => this.readData(file),

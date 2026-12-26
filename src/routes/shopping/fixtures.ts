@@ -38,6 +38,7 @@ export function shoppingView(extra: Partial<ShoppingView> = {}): ShoppingView {
 			{ name: 'Dairy', items: [shoppingItem('Milk', { loose: true })] }
 		],
 		atHome: [],
+		inBasket: [],
 		missing: [],
 		warnings: [],
 		...extra
@@ -49,7 +50,9 @@ export function pageData(view: ShoppingView = shoppingView()) {
 		...layoutData({ today: '2026-12-22' }),
 		view,
 		aisles: ['Produce', 'Dairy', 'Bakery'],
-		servings: new Map([['Mains/Stew', 4]])
+		servings: new Map([['Mains/Stew', 4]]),
+		supermarkets: [{ id: 'albert-heijn' as const, name: 'Albert Heijn', on: true }],
+		supermarketNames: new Map([['albert-heijn', 'Albert Heijn']])
 	};
 }
 

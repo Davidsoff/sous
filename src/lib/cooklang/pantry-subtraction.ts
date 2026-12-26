@@ -45,9 +45,11 @@ function isNotZero({ value }: Quantity): boolean {
 }
 
 // A rest below a millionth of a base unit is float noise: 4.03 kg less 4030 g is zero.
-function minus(base: number, used: number): number {
+const FLOAT_NOISE = 1e-6;
+
+function minus(base: number, used: number, tolerance: number): number {
 	const rest = base - used;
-	return rest < 1e-6 ? 0 : rest;
+	return rest < tolerance ? 0 : rest;
 }
 
 function inUnit(base: number, unit: string | null): number {
@@ -63,7 +65,8 @@ interface Taken {
 }
 
 // Takes the quantities that convert to the pantry unit from the pantry. A pantry item without a quantity covers everything.
-function take(quantities: Quantity[], have: Quantity | null, left: Bounds): Taken {
+// A rest below `tolerance` base units counts as zero.
+export function take(quantities: Quantity[], have: Quantity | null, left: Bounds, tolerance = FLOAT_NOISE): Taken {
 	if (!have) return { toBuy: [], atHome: quantities, left };
 	const taken: Taken = { toBuy: [], atHome: [], left };
 	for (const quantity of quantities) {
@@ -80,11 +83,11 @@ function take(quantities: Quantity[], have: Quantity | null, left: Bounds): Take
 		};
 		const [low, high] = [amountInBase(range[0], quantity.unit), amountInBase(range[1], quantity.unit)];
 		const [leftLow, leftHigh] = taken.left;
-		const [buyLow, buyHigh] = [minus(low, leftLow), minus(high, leftHigh)];
+		const [buyLow, buyHigh] = [minus(low, leftLow, tolerance), minus(high, leftHigh, tolerance)];
 		const [homeLow, homeHigh] = [low - buyLow, high - buyHigh];
 		taken.toBuy.push(withBase([buyLow, buyHigh]));
 		taken.atHome.push(withBase([Math.min(homeLow, homeHigh), Math.max(homeLow, homeHigh)]));
-		taken.left = [minus(leftLow, low), minus(leftHigh, high)];
+		taken.left = [minus(leftLow, low, tolerance), minus(leftHigh, high, tolerance)];
 	}
 	return {
 		...taken,
