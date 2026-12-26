@@ -34,14 +34,14 @@
 		"lint:editorconfig": "test -x .tools/bin/editorconfig-checker || { echo \"Run npm run tools:install\" >&2; exit 1; }; .tools/bin/editorconfig-checker -no-color",
 		"lint:css": "stylelint \"src/**/*.{css,svelte}\"",
 		"lint:global-classes": "node scripts/check-global-classes.mjs",
+		"lint:agent-tests": "node scripts/check-agent-tests.mjs",
 		"lint:html": "html-validate src/app.html",
 		"lint:manifest": "node scripts/check-manifest.mjs",
 		"lint:lockfile": "lockfile-lint",
 		"lint:licenses": "node scripts/check-licenses.mjs",
 		"lint:infra": "bash scripts/lint-infra.sh",
 		"lint:skills": "node scripts/check-skills.mjs",
-		"verify": "exec node scripts/verify.mjs",
-		"check:strict": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.strict.json --fail-on-warnings && tsc -p src/service-worker/tsconfig.strict.json"
+		"verify": "exec node scripts/verify.mjs"
 	},
 	"devDependencies": {
 		"@cspell/dict-nl-nl": "^2.4.2",

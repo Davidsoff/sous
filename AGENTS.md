@@ -17,7 +17,6 @@ npm run test:mutation                     # Stryker on all files
 
 - **Thresholds.** Each file in the coverage report needs 100% statements, branches, functions and lines, the Svelte files and the rune files included. CI fails if the Stryker score is below 80%.
 - **Machine lock.** The tests and the build of `npm run verify`, the two Stryker scripts and `npm run report:redundancy` hold one lock for the whole machine (`scripts/lock.sh`). Thus they wait for each other, also from different worktrees. Start Stryker with these scripts, not with `npx stryker`, which does not take the lock.
-- **Redundancy report.** `npm run report:redundancy` finds the redundant tests in about 2 hours. To make the report for a branch on GitHub, start the Redundancy report workflow by hand. Choose the branch in "Use workflow from". That run does not stop when an agent session stops.
 - **Smoke test of the built server.** Run `AUTH_MODE=none RECIPES_DIR=<tmp dir> ORIGIN=http://localhost:3000 node build`.
 
 ## Architecture Overview
@@ -31,26 +30,15 @@ npm run test:mutation                     # Stryker on all files
     - Sous makes one commit per author. A failed commit stays pending and shows in `syncStatus().lastError`.
   - `services/` (plan, pantry, household) holds the read/modify/write logic. `api/actions.ts` validates JSON bodies (`input.ts`) and dispatches actions.
   - `shopping/` is the shopping list module. `index.ts` is its interface: one function per operation, and `shoppingView(store)`. Each operation returns the shopping view that Sous built under the same store lock as the change. The browser imports only the view types (`src/lib/cooklang/shopping-view.ts`).
-  - `supermarket/` is the supermarket module: the review of the shopping items that are left to buy, the proposals, the product matches and the fill, for one supermarket. `index.ts` is its interface. The browser imports only `supermarket.ts` and `pack-count.ts` from `src/lib/cooklang/`.
-    - Each supermarket has one adapter (`adapter.ts`), and the other files do not know which supermarket they handle. `ranking.ts` finds the products for the words of an ingredient.
-    - Albert Heijn: `product-file.ts` downloads the public daily product file of Checkjebon and keeps the Albert Heijn part in memory. The download occurs only when a user opens or changes a review, or searches, and the copy is older than 24 hours.
-    - Picnic: `picnic-client.ts` is the only file that imports `picnic-api`. `picnic-connection.ts` holds the Picnic account and its session key, in an encrypted file outside the recipe repository (`secret-file.ts`, ADR 0012). Send each request that uses the account through `PicnicConnection.request()`. It stops all requests for one hour after a block, also after a restart, and it deletes a refused session key. `picnic-results.ts` keeps the search results for 24 hours. The review never sends a search: the page searches for one item at a time. A fill adds one product, then saves its items as in basket, then adds the next one. Do not send a product again after an error, because Picnic can have it all the same.
+  - `supermarket/` is the supermarket module: the review, the proposals, the product matches and the fill, for one supermarket. `index.ts` is its interface. The browser imports only `supermarket.ts` and `pack-count.ts` from `src/lib/cooklang/`.
+    - Send each request that uses the Picnic account through `PicnicConnection.request()`. It sends nothing during a block.
+    - Do not send a product again after an error, because Picnic can have it all the same.
   - `import/` holds the URL import (SSRF-safe fetch, JSON-LD to Cooklang). It also holds an optional LLM import through the Vercel AI SDK. The LLM import works with any provider (`LLM_MODEL=provider:model`).
   - `context.ts` builds the app context from `process.env` (`config.ts`). `hooks.server.ts` authenticates every request except `/healthz`. It also maps thrown errors to statuses (`errors.ts`).
 - `src/lib/ui/`: browser helpers (`api()` fetch wrapper, recipe display, search, editor snippets, timers).
-- `src/lib/components/`: Svelte components that use ui-sdk parts. The shared components include `AppShell`, `PageHeader`, `EmptyState`, `RecipeImage`, `DayLabel`, `Notice`, `WarningText`, `ConfirmDialog` and `Icon` (see `docs/ui-building-blocks.md` for all of them). `AppShell` holds the header, the nav, the sync indicator and the week rail. Only the root layout uses `AppShell`.
-- `src/routes/+layout.server.ts` gives every page these values:
-  - `data.user` (`{ name, email }`)
-  - `data.aiEnabled` (true when an LLM model is set)
-  - `data.sync` (`store.syncStatus()`)
-  - `data.today` (the date of the server) and `data.currentWeeks` (the week menu of the current week; see "Today and the current week" in `docs/ui-building-blocks.md`)
-- Files in the recipe repository: `*.cook` (+ a `.jpg/.jpeg/.png/.webp/.heic` photo with the same name), `.shopping-list`, `.shopping-checked` (a log of check-offs that Sous appends to, `merge=union`), `.shopping-in-basket` (a log of the amounts in basket, `merge=union`, see ADR 0006), `config/aisle.conf`, `config/pantry.conf`, `config/sous.toml`, `config/product-matches.toml`, `Plans/<YYYY-Www>.menu`.
-- `config/sous.toml` holds the household settings. Each key is optional. If a key has a wrong value, Sous uses the default of that key only. If the file is not TOML, Sous uses the default of each key. `GET /api/settings` gives the reason in `error`. These are the keys:
-  - `pantry_subtraction` (`show` or `subtract`, default `show`): the pantry subtraction mode.
-  - `supermarkets` (a list of ids, for example `["albert-heijn"]`, default empty): the supermarkets that are on.
-  - `prefer_organic` (`true` or `false`, default `false`): organic products come first in the proposals for a new product match.
-- `config/product-matches.toml` holds the product matches, one table for each supermarket and ingredient: `[albert-heijn.courgette]` with `id`, `name`, an optional `pack_size` and an optional `from_address`. The ingredient is the common name. If the file is wrong, the review answers 409 and Sous does not change the file. Sous keeps the keys that it does not know (`src/lib/cooklang/product-matches.ts`). A match whose product is no longer in the product file counts as new again. The exception is `from_address = true`: the product comes from a pasted address that the product file did not have.
-- Dinner servings in a week menu: the front matter keeps `dinner servings: 3` (the week default) and `dinner servings by day:` (overrides, ISO dates as keys). Sous also writes the result as `%servings` on each dinner recipe entry (`src/lib/cooklang/dinner.ts`). A new week file gets the default of the most recent earlier week file that has one.
+- `src/lib/components/`: Svelte components that use ui-sdk parts. `docs/ui-building-blocks.md` lists the shared components.
+- `src/routes/+layout.server.ts` gives each page its shared data, such as `data.user` (see "Page data" in `docs/ui-building-blocks.md`).
+- The recipe repository holds the recipes (`*.cook`), their photos and the data files. "What Sous writes in the recipe repository" in `README.md` lists each file.
 
 ## Conventions & Patterns
 
@@ -88,8 +76,11 @@ npm run test:mutation                     # Stryker on all files
 - Before you use ui-sdk: follow the ui-sdk skill (`.agents/skills/ui-sdk`) and read `node_modules/@ui-sdk/svelte/docs/llms.txt`. To build a new component, also search `node_modules/@ui-sdk/svelte/docs/core.md` by heading, and read `rendering.md` in the same folder.
 - Before you write or change a `.svelte` or `.svelte.ts` file: read `docs/ui-building-blocks.md` (the Svelte and ui-sdk rules, the shared components, the theme tokens and the mutation pattern).
 - Before you write or change a `*.svelte.test.ts` file, or change how a page looks: read `docs/page-tests.md` (the test setup, the mocks, the agent test skeleton, and the review and screenshots in a real browser).
+- Before you make the redundancy report: read "The redundancy report" in `docs/page-tests.md`.
 - Before you fix an ESLint error: read `docs/eslint.md` (the alternatives for `void task()`, an `&` in a `v`-flag regex, and the exports that ESLint limits).
 - Before you add, change or call a route: read `docs/http-api.md` (the HTTP routes and their JSON bodies).
+- Before you change `src/lib/server/supermarket/`: read `docs/supermarket-module.md` (its files, Albert Heijn and Picnic).
+- Before you change code that reads or writes `config/sous.toml`, `config/product-matches.toml` or the dinner servings in a week menu: read `docs/data-files.md` (the keys, the defaults and the result of a wrong file).
 - Before you write or change a Markdown document, a bead description or a full-sentence code comment: read `docs/writing-documentation.md` (the Simplified Technical English rules).
 - Before you write code, review a change or add a review rule: read `CODING_STANDARDS.md` (the judgement-call rules for tests, names and comments).
 
@@ -97,11 +88,11 @@ npm run test:mutation                     # Stryker on all files
 
 This section is the only source of git authority for agents in the code repository (github.com/Davidsoff/sous, branch `main`).
 
-| Agent                                                                                          | Git authority                                                                                                                                                                                    |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The coordinating session (the session that the user talks to)                                  | It commits finished work on its working branch and pushes that branch. The working branch is the branch in the session instructions, or the integration branch that the session made for a spec. |
-| A subagent with a git task from its skill (an implementer or a merger under `/implement-spec`) | It does only that task: it commits on the branch of its own worktree, or it merges into the integration branch. It does not push.                                                                |
-| Any other subagent                                                                             | It does not change git state. The coordinating session commits its work.                                                                                                                         |
+| Agent                                                                                          | Git authority                                                                                                                                                                                                                                                                             |
+| ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The coordinating session (the session that the user talks to)                                  | It commits finished work on its working branch and pushes that branch. The working branch is the branch in the session instructions, or the integration branch that the session made for a spec. Under `/implement-spec`, it also merges the tested branches into the integration branch. |
+| A subagent with a git task from its skill (an implementer or a merger under `/implement-spec`) | It does only that task. An implementer commits on the branch of its worktree. A merger merges the integration branch into the branch of an implementer that has a conflict. They do not change the integration branch, and they do not push.                                              |
+| Any other subagent                                                                             | It does not change git state. The coordinating session commits its work.                                                                                                                                                                                                                  |
 
 - Under `/implement-spec`, make each implementer worktree with `scripts/worktree.sh <new branch> <integration branch>`. It starts from the current tip of the integration branch, installs `node_modules`, links `.tools` and prints the path. It does not claim the bead.
 - A cloud session also has a Stop hook from the cloud environment, outside the code repository. When the tree has changes, the hook asks the session to commit and push. The table above gives the branch.

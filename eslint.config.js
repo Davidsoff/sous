@@ -177,9 +177,9 @@ export default defineConfig(
 			'sonarjs/deprecation': 'off',
 			// `void task` hid failures (AGENTS.md: never swallow errors silently). Handle the error or give a reason.
 			'@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }],
-			// npm run check:strict sets noPropertyAccessFromIndexSignature, so an index signature needs brackets (dataset['tone']).
+			// tsconfig.json sets noPropertyAccessFromIndexSignature, so an index signature needs brackets (dataset['tone']).
 			'@typescript-eslint/dot-notation': ['error', { allowIndexSignaturePropertyAccess: true }],
-			// npm run check:strict sets exactOptionalPropertyTypes, so `name?: T | undefined` also accepts an explicit undefined.
+			// tsconfig.json sets exactOptionalPropertyTypes, so `name?: T | undefined` also accepts an explicit undefined.
 			'sonarjs/no-redundant-optional': 'off'
 		}
 	},

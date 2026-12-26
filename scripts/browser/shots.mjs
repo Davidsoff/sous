@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { contextOptions, recipes, reviewWeek, schemes, viewports } from './shared.mjs';
+import { contextOptions, firstLine, recipes, reviewWeek, schemes, viewports } from './shared.mjs';
 
 // Playwright is installed globally (NODE_PATH), not as a project dependency.
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -103,7 +103,7 @@ async function runJob({ name, url, viewport, scheme }) {
 	try {
 		problems.push(...(await takeShot(page, { name, url, size, file: path.join(out, `${label}.png`) })));
 	} catch (error) {
-		problems.push(String(error).split('\n', 1)[0]);
+		problems.push(firstLine(error));
 	}
 	await context.close();
 	for (const problem of problems) console.log(`${label}: ${problem}`);

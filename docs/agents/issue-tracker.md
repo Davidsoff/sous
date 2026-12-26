@@ -20,13 +20,13 @@ Issues and specs for Sous are beads in the local beads database. Use the `bd` co
 3. Publish the blockers first. Then give each ticket its blockers with `--deps <id>,<id>`.
 4. Add the triage label: `bd label add <id> <label>`.
 
-Put the acceptance criteria only in `--acceptance`. Do not repeat them in `--description`, because `bd show` prints both fields. If the issue template of a skill has an "Acceptance criteria" section, move that section into `--acceptance` and remove it from the body.
+Put the acceptance criteria only in `--acceptance`. Do not repeat them in `--description`, because an agent reads both fields. If the issue template of a skill has an "Acceptance criteria" section, move that section into `--acceptance` and remove it from the body.
 
 Write titles and descriptions in the STE style of `docs/writing-documentation.md`.
 
 ## When a skill says "fetch the relevant ticket"
 
-Run `bd show <id>`. The user normally gives the id, for example `sous-4se.2`.
+Run `node scripts/bead.mjs <id>...`. It prints the full Markdown and the comments of each bead. `bd show` cuts the cells of a table. The user normally gives the id, for example `sous-4se.2`.
 
 ## Wayfinding operations
 

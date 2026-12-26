@@ -562,7 +562,7 @@ describe('amounts', () => {
 			const cases = [
 				['sauces/Tomato Sauce', '250%ml', 'No yield in ml to scale a recipe by'],
 				['Pasta', '2%cups', 'No yield in cups to scale Pasta by']
-			];
+			] as const;
 			for (const [path, amount, warning] of cases) {
 				const view = await viewOf({ '.shopping-list': `./${path}{${amount}}\n` });
 				expect(view.warnings).toEqual([warning]);

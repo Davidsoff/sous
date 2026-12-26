@@ -249,7 +249,7 @@ describe('safeFetch', () => {
 			['x-gzip', 'old zipped'],
 			['br', 'brotli'],
 			['deflate', 'deflated']
-		]) {
+		] as const) {
 			const page = await safeFetch(`${base}/${path}`, options);
 			expect(page.body.toString()).toBe(text);
 		}

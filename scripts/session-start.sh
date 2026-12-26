@@ -16,7 +16,13 @@ git config --get beads.role >/dev/null || git config beads.role maintainer >&2 |
 fresh_clone='"action": *"jsonl-import"'
 if [[ "$(bd bootstrap --dry-run --json 2>/dev/null)" =~ $fresh_clone ]]; then
 	if bd bootstrap --yes >&2; then
-		bd dolt remote remove origin >&2 || true
+		# With the remote, bd also removes the sync.remote line from its config file and commits that. AGENTS.md says to keep the line.
+		# GIT_DIR stops the commit, and the copy puts the line back.
+		config="$(mktemp)"
+		cp .beads/config.yaml "$config"
+		BEADS_DIR="$PWD/.beads" GIT_DIR=/dev/null bd dolt remote remove origin >&2 || true
+		cat "$config" >.beads/config.yaml
+		rm -f "$config"
 	fi
 else
 	# Only the rows that are newer than the local rows replace them. Claude Code writes JSON to stdin, so name the file.

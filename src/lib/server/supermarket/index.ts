@@ -51,7 +51,7 @@ export async function setSupermarket(store: RecipeStore, author: Author, id: Sup
 	);
 }
 
-// Each operation for one supermarket starts here, so Sous sends nothing to a supermarket that is off.
+// Each operation that can send a request to a supermarket starts here, except the sign-out at Picnic.
 async function requireOn(store: RecipeStore, id: string): Promise<SupermarketId> {
 	if (!isSupermarketId(id)) throw new StoreError(`Sous has no supermarket "${id}"`, 404);
 	const { settings, error } = await readHouseholdSettings(store, 'supermarkets');
