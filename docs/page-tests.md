@@ -83,7 +83,9 @@ If you change the text of a control that `flows` in `scripts/browser/review.mjs`
 
 ## The redundancy report
 
-A test must kill a mutant or cover a statement, branch or function that no kept test of its module does. The redundancy report (`npm run report:redundancy`) lists each test that does not as redundant. The module of a page is its route folder. The module of a component is its own files.
+A test must kill a mutant or cover a statement, branch or function that no kept test of its module does. The redundancy report (`npm run report:redundancy`) lists each test that does not as redundant, in about 2 hours. The module of a page is its route folder. The module of a component is its own files.
+
+To make the report for a branch on GitHub, start the Redundancy report workflow by hand. Choose the branch in "Use workflow from". That run does not stop when an agent session stops.
 
 To make the report for some modules only, name one file or folder of each module, for example `npm run report:redundancy -- src/lib/server/errors.ts src/lib/components`. A folder names each module that has a file in it. The run takes minutes, not 2 hours. It writes the report to `reports/redundancy/report.txt` and the raw reports to `reports/redundancy/scoped/`.
 
