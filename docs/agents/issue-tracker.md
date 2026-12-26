@@ -22,6 +22,8 @@ Issues and specs for Sous are beads in the local beads database. Use the `bd` co
 
 Put the acceptance criteria only in `--acceptance`. Do not repeat them in `--description`, because an agent reads both fields. If the issue template of a skill has an "Acceptance criteria" section, move that section into `--acceptance` and remove it from the body.
 
+In an agent brief, give each rule in "Desired behavior" one example with an input and the expected result. Choose an input for which two readings of the rule give different results. For example: "Picnic returns only 'Chocolate' for 'milk'. No product has the word 'milk', so Sous searches with the next synonym."
+
 Write titles and descriptions in the STE style of `docs/writing-documentation.md`.
 
 ## When a skill says "fetch the relevant ticket"
