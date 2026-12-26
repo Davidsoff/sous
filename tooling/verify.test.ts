@@ -100,5 +100,5 @@ test('CI runs each step of verify', async () => {
 	const workflow = readFileSync('.github/workflows/ci.yml', 'utf8');
 	const inCi = new Set(workflow.matchAll(/npm (?:run )?(?<script>\S+)/gv).map(({ groups }) => groups?.['script']));
 	expect(steps.filter((step) => step !== 'sync' && !inCi.has(step))).toEqual([]);
-	expect(steps.length).toBeGreaterThan(19);
+	expect(steps.length).toBeGreaterThan(20);
 });

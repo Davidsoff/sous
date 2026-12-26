@@ -34,6 +34,7 @@
 		"lint:editorconfig": "test -x .tools/bin/editorconfig-checker || { echo \"Run npm run tools:install\" >&2; exit 1; }; .tools/bin/editorconfig-checker -no-color",
 		"lint:css": "stylelint \"src/**/*.{css,svelte}\"",
 		"lint:global-classes": "node scripts/check-global-classes.mjs",
+		"lint:agent-tests": "node scripts/check-agent-tests.mjs",
 		"lint:html": "html-validate src/app.html",
 		"lint:manifest": "node scripts/check-manifest.mjs",
 		"lint:lockfile": "lockfile-lint",

@@ -61,6 +61,8 @@ jobs:
         run: npm run lint:css
       - name: lint:global-classes
         run: npm run lint:global-classes
+      - name: lint:agent-tests
+        run: npm run lint:agent-tests
       - name: lint:html
         run: npm run lint:html
       - name: lint:manifest
