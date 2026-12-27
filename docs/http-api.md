@@ -20,14 +20,31 @@ GET `ShoppingView`. POST `{action, ...}` → the new view. The actions are `add-
 
 - `check {key, checked}` checks off the shopping item, or unchecks it if `checked` is `false`.
 - `order-arrived {supermarket}` and `put-back {key}` change [the items in basket](#the-items-in-basket).
+- `update {ref, quantity}` changes the amount of a list entry → the new view with `updatedRef`, the new `ref` of that entry.
+- `remove {ref}` removes a list entry.
 - `remove-loose-item {key}` removes the loose items of the shopping item.
 - `move-to-aisle {key, aisle}` writes `config/aisle.conf`.
+
+`ref` is `ListEntry.ref`. See [The ref of an entry](#the-ref-of-an-entry).
 
 ## `/api/plan`
 
 - `/api/plan/[week]`: GET `WeekView` (week like `2026-W49`). If Sous cannot read the week menu, `problem` says why, the days are empty, and each change of the week answers 500.
 - `/api/plan`: GET the current weeks: `{weeks: WeekView[], error}`. POST `{action: 'add'|'remove'|'move', ...}`.
+- POST `{action: 'remove', ref}` removes a planned dish. POST `{action: 'move', ref, toDate, toLabel?}` moves it. `ref` is `PlanEntry.ref`.
 - POST `{action: 'set-dinner-servings', week, date?, servings: number|null}` sets the dinner servings of the week, or of one day if `date` is given. `null` removes the value.
+
+## The ref of an entry
+
+Each planned dish in `WeekView.days` and each list entry in `ShoppingView.entries` has a `ref`. Send it back without a change. Do not make one or read its parts.
+
+A `ref` matches only while the entry stays the same. These changes end it:
+
+- A different amount.
+- For a planned dish, a different date or meal label.
+- One more or one less equal entry in the same meal or on the list.
+
+If a `ref` does not match, the answer is 404 and Sous changes nothing. Get the view again.
 
 ## `/api/pantry`
 

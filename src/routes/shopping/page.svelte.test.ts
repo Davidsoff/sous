@@ -38,6 +38,19 @@ function sent(fetch: ReturnType<typeof stubFetch>) {
 	return { url, method: init?.method, body: JSON.parse(typeof init?.body === 'string' ? init.body : '') as unknown };
 }
 
+function changedStew(servings: number) {
+	const view = shoppingView();
+	const ref = `stew-${String(servings)}`;
+	view.entries[0] = {
+		...view.entries.at(0)!,
+		ref,
+		quantity: { value: { kind: 'number', value: servings }, unit: 'servings', scalable: true }
+	};
+	return { ...view, updatedRef: ref };
+}
+
+const stewServings = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings for Beef stew' });
+
 function show(view = shoppingView()) {
 	render(OverlayHost);
 	return render(Page, { data: pageData(view), params: {}, form: undefined });
@@ -182,7 +195,7 @@ describe('shopping list page', () => {
 		view.entries = [
 			{ ...view.entries.at(0)!, quantity: null },
 			{
-				index: 1,
+				ref: 'bread',
 				kind: 'recipe',
 				path: 'Bread',
 				label: 'Bread',
@@ -191,7 +204,7 @@ describe('shopping list page', () => {
 			},
 			// The page data has no servings for this path, which is also an Object.prototype name.
 			{
-				index: 2,
+				ref: 'constructor',
 				kind: 'recipe',
 				path: 'constructor',
 				label: 'Constructor',
@@ -215,14 +228,14 @@ describe('shopping list page', () => {
 		await waitFor(() => {
 			expect(fetch).toHaveBeenCalled();
 		});
-		expect(sent(fetch).body).toEqual({ action: 'update', index: 1, quantity: '3%servings' });
+		expect(sent(fetch).body).toEqual({ action: 'update', ref: 'bread', quantity: '3%servings' });
 	});
 
 	it('groups items by aisle, lists recipes and menus, and removes a recipe only after confirming', async () => {
 		const user = userEvent.setup();
 		const fetch = stubFetch();
 		const view = shoppingView();
-		view.entries.push({ index: 9, kind: 'menu', path: 'Party.menu', label: 'Party', quantity: null, found: true });
+		view.entries.push({ ref: 'party', kind: 'menu', path: 'Party.menu', label: 'Party', quantity: null, found: true });
 		show(view);
 		expect(screen.getByRole('heading', { level: 1, name: 'Shopping list' })).toBeTruthy();
 		expect(screen.getByText('2 of 3 left to buy')).toBeTruthy();
@@ -251,10 +264,41 @@ describe('shopping list page', () => {
 		await waitFor(() => {
 			expect(fetch).toHaveBeenCalledTimes(1);
 		});
-		expect(sent(fetch).body).toEqual({ action: 'remove', index: 0 });
+		expect(sent(fetch).body).toEqual({ action: 'remove', ref: 'stew' });
 		await waitFor(() => {
 			expect(kit.refreshSync).toHaveBeenCalled();
 		});
+	});
+
+	it('says that a list entry is gone and loads the current list', async () => {
+		const user = userEvent.setup();
+		stubFetch({ status: 404, message: 'That item is no longer on the list' });
+		show();
+		await user.click(screen.getByRole('button', { name: 'Remove Beef stew' }));
+		await user.click(await screen.findByRole('button', { name: 'Remove from list' }));
+		expect(await screen.findByText('That item is no longer on the list')).toBeTruthy();
+		expect(kit.refresh).toHaveBeenCalledTimes(1);
+	});
+
+	it('changes the servings two times in a row, and keeps the focus in the field', async () => {
+		const user = userEvent.setup();
+		const first = Promise.withResolvers<Response>();
+		const fetch = stubFetch(first.promise, changedStew(9));
+		show();
+		await user.clear(stewServings());
+		await user.type(stewServings(), '8{Enter}');
+		await user.clear(stewServings());
+		await user.type(stewServings(), '9{Enter}');
+		first.resolve(Response.json(changedStew(8)));
+		await waitFor(() => {
+			expect(kit.refreshSync).toHaveBeenCalledTimes(2);
+		});
+		expect(fetch.mock.calls.map(([, init]) => JSON.parse(init?.body as string) as unknown)).toEqual([
+			{ action: 'update', ref: 'stew', quantity: '8%servings' },
+			{ action: 'update', ref: 'stew-8', quantity: '9%servings' }
+		]);
+		expect(stewServings().value).toBe('9');
+		expect(document.activeElement).toBe(stewServings());
 	});
 
 	it('removes a loose item from its shopping item menu only after confirming', async () => {

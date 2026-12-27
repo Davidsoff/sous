@@ -1,8 +1,7 @@
 <script lang="ts" module>
-	import type { EntryRef as EntryReference } from '../ui/plan';
-
 	export interface MovePayload {
-		ref: EntryReference;
+		ref: string;
+		date: string;
 		title: string;
 		label: string | null;
 	}
@@ -17,7 +16,8 @@
 	import MealLabelField from './MealLabelField.svelte';
 	import { api } from '../ui/api';
 	import { refresh } from '../ui/kit';
-	import { chosenLabel, labelChoice, moveBody, shortDate } from '../ui/plan';
+	import { refreshOnStatus } from '../ui/mutate';
+	import { chosenLabel, labelChoice, shortDate } from '../ui/plan';
 	import { weekdayName } from '../cooklang/calendar';
 	import { mealLabelProblem } from '../cooklang/menu';
 
@@ -37,7 +37,7 @@
 	function load(next: unknown) {
 		const move = (next as MovePayload | undefined) ?? null;
 		payload = move;
-		date = move?.ref.date ?? null;
+		date = move?.date ?? null;
 		({ choice, custom } = labelChoice(move?.label ?? null, labels));
 		error = '';
 	}
@@ -45,9 +45,11 @@
 	async function move() {
 		if (!payload) return;
 		if (!date) throw new Error('Enter the whole date to move it to.');
-		const invalid = mealLabelProblem(chosenLabel(choice, custom));
+		const toLabel = chosenLabel(choice, custom);
+		const invalid = mealLabelProblem(toLabel);
 		if (invalid) throw new Error(invalid);
-		await api('/api/plan', { json: moveBody(payload.ref, date, chosenLabel(choice, custom)) });
+		const json = { action: 'move', ref: payload.ref, toDate: date, toLabel };
+		await refreshOnStatus([404], () => api('/api/plan', { json }));
 		toast.success(`Moved ${payload.title} to ${weekdayName(date)} ${shortDate(date)}`);
 		await refresh();
 	}
@@ -65,7 +67,7 @@
 		<div class="heading">
 			<DialogTitle>Move {payload?.title ?? 'dish'}</DialogTitle>
 			{#if payload}
-				<DialogDescription>Planned on {weekdayName(payload.ref.date)} {shortDate(payload.ref.date)}.</DialogDescription>
+				<DialogDescription>Planned on {weekdayName(payload.date)} {shortDate(payload.date)}.</DialogDescription>
 			{/if}
 		</div>
 		<Field>

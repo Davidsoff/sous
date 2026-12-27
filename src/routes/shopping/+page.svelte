@@ -25,7 +25,7 @@
 	import { inBackground } from '#lib/ui/background.ts';
 	import { basketUrl, damagedFillNotice, fillProblem } from '#lib/ui/basket.ts';
 	import { refresh, refreshSync } from '#lib/ui/kit.ts';
-	import { mutate } from '#lib/ui/mutate.ts';
+	import { mutate, refreshOnStatus } from '#lib/ui/mutate.ts';
 	import { weekTitle } from '#lib/cooklang/calendar.ts';
 	import { createOnline } from '#lib/ui/online.svelte.ts';
 	import { forgetFill, nextPart, openedItems, readFill, type OpenFill } from '#lib/ui/open-fill.ts';
@@ -59,7 +59,8 @@
 	const client = new ShoppingClient({
 		onView: (result) => {
 			view = result;
-		}
+		},
+		view: () => view
 	});
 	let isHideChecked = $state(false);
 	let extraItems = $state('');
@@ -122,6 +123,18 @@
 		return mutate(() => client.send(change), { failure, success, after: refreshSync });
 	}
 
+	// A list entry that is gone means that the page shows an old list.
+	function didChangeEntry(change: ShoppingChange, failure: string): Promise<boolean> {
+		const send = () => {
+			return refreshOnStatus(
+				[404],
+				() => client.send(change),
+				() => client.run(refresh)
+			);
+		};
+		return mutate(send, { failure, after: refreshSync });
+	}
+
 	async function check(item: View.ShoppingItem, checked: boolean) {
 		overrides.set(item.key, checked);
 		const isSent = await didSend({ action: 'check', key: item.key, checked }, `Couldn’t ${checked ? 'check off' : 'uncheck'} ${item.name}`);
@@ -152,8 +165,8 @@
 
 	async function setServings(entry: View.ListEntry, servings: number | null) {
 		if (servings === null || servings <= 0 || servings === listServings(entry.quantity, recipeServings(entry.path))) return;
-		await didSend(
-			{ action: 'update', index: entry.index, quantity: servingsQuantity(servings) },
+		await didChangeEntry(
+			{ action: 'update', ref: entry.ref, quantity: servingsQuantity(servings) },
 			`Couldn’t change the servings of ${entry.label}`
 		);
 	}
@@ -192,7 +205,7 @@
 			confirmLabel: 'Remove from list',
 			agentConfirm: `Removes ${entry.label} and its ingredients from the shopping list`
 		});
-		if (isYes) await didSend({ action: 'remove', index: entry.index }, `Couldn’t remove ${entry.label} from the list`);
+		if (isYes) await didChangeEntry({ action: 'remove', ref: entry.ref }, `Couldn’t remove ${entry.label} from the list`);
 	}
 
 	// A shopping item that a recipe also needs keeps the recipe part, so the texts say what goes.
@@ -379,7 +392,8 @@
 			<section class="listed" aria-labelledby="on-this-list">
 				<h2 id="on-this-list">On this list</h2>
 				<ul>
-					{#each listed as entry (entry.index)}
+					<!-- By position: the ref changes with the amount, and a new row would lose the focus. -->
+					{#each listed as entry, position (position)}
 						{const servings = $derived(listServings(entry.quantity, recipeServings(entry.path)))}
 						{const week = $derived(entry.kind === 'menu' && entry.path ? menuWeek(entry.path) : null)}
 						<li class="entry">

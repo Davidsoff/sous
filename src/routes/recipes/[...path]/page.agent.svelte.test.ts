@@ -135,6 +135,7 @@ test('an agent needs a person to delete the recipe', async () => {
 function weekWith(planned: Map<string, string>) {
 	const view = weekView();
 	const entry = {
+		ref: 'pancakes',
 		kind: 'recipe' as const,
 		name: 'Pancakes',
 		title: 'Pancakes',

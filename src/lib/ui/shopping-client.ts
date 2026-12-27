@@ -1,4 +1,4 @@
-import type { ShoppingView } from '../cooklang/shopping-view';
+import type { QuantityChange, ShoppingView } from '../cooklang/shopping-view';
 import { api } from './api';
 
 // An amount is a number or Cooklang text like "2%kg".
@@ -8,8 +8,8 @@ type Amount = number | string | null;
 export type ShoppingChange =
 	| { action: 'add-recipes'; recipes: { path: string; quantity?: Amount }[] }
 	| { action: 'add-items'; items: string[] }
-	| { action: 'update'; index: number; quantity: Amount }
-	| { action: 'remove'; index: number }
+	| { action: 'update'; ref: string; quantity: Amount }
+	| { action: 'remove'; ref: string }
 	| { action: 'remove-loose-item'; key: string }
 	| { action: 'check'; key: string; checked: boolean }
 	| { action: 'order-arrived'; supermarket: string }
@@ -20,6 +20,8 @@ export type ShoppingChange =
 
 export interface ShoppingClientOptions {
 	onView: (view: ShoppingView) => void;
+	// The view that the page shows now.
+	view: () => ShoppingView;
 }
 
 async function settled(promise: Promise<unknown>): Promise<void> {
@@ -31,12 +33,35 @@ async function settled(promise: Promise<unknown>): Promise<void> {
 }
 
 export class ShoppingClient {
-	readonly #onView: ShoppingClientOptions['onView'];
+	readonly #options: ShoppingClientOptions;
+	// From the ref before a change of the amount to the ref after it.
+	readonly #updatedRefs = new Map<string, string>();
 	#last: Promise<unknown> = Promise.resolve();
 	#waiting = 0;
 
 	constructor(options: ShoppingClientOptions) {
-		this.#onView = options.onView;
+		this.#options = options;
+	}
+
+	// A change can wait behind an update of the same list entry, and then it still has the old ref.
+	#newestRef(ref: string): string {
+		const listed = new Set(this.#options.view().entries.map((entry) => entry.ref));
+		let newest = ref;
+		while (!listed.has(newest)) {
+			const next = this.#updatedRefs.get(newest);
+			if (next === undefined) return ref;
+			newest = next;
+		}
+		return newest;
+	}
+
+	async #post(change: ShoppingChange): Promise<ShoppingView> {
+		if (change.action !== 'update') return api<ShoppingView>('/api/shopping', { json: change });
+		const { updatedRef, ...view } = await api<QuantityChange>('/api/shopping', { json: change });
+		this.#updatedRefs.set(change.ref, updatedRef);
+		// The newest ref leads nowhere, so #newestRef() always ends.
+		this.#updatedRefs.delete(updatedRef);
+		return view;
 	}
 
 	get busy(): boolean {
@@ -60,8 +85,8 @@ export class ShoppingClient {
 
 	send(change: ShoppingChange): Promise<ShoppingView> {
 		return this.run(async () => {
-			const view = await api<ShoppingView>('/api/shopping', { json: change });
-			this.#onView(view);
+			const view = await this.#post('ref' in change ? { ...change, ref: this.#newestRef(change.ref) } : change);
+			this.#options.onView(view);
 			return view;
 		});
 	}

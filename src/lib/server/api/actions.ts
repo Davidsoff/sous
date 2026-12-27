@@ -113,10 +113,10 @@ export async function shoppingAction(store: RecipeStore, author: Author, body: B
 			);
 		}
 		case 'update': {
-			return setQuantity(store, author, integer(body, 'index'), quantity(body, 'quantity'));
+			return setQuantity(store, author, text(body, 'ref', { max: 100 }), quantity(body, 'quantity'));
 		}
 		case 'remove': {
-			return removeEntry(store, author, integer(body, 'index'));
+			return removeEntry(store, author, text(body, 'ref', { max: 100 }));
 		}
 		case 'remove-loose-item': {
 			return removeLooseItem(store, author, itemKey(body));
@@ -179,20 +179,13 @@ export async function planAction(store: RecipeStore, author: Author, plansDirect
 			return addToPlan(store, author, plansDirectory, date, label, entry);
 		}
 		case 'remove': {
-			await removeFromPlan(
-				store,
-				author,
-				plansDirectory,
-				checkDate(text(body, 'date', { max: 10 })),
-				integer(body, 'meal'),
-				integer(body, 'entry')
-			);
+			await removeFromPlan(store, author, plansDirectory, text(body, 'ref', { max: 100 }));
 			return;
 		}
 		case 'move': {
-			const from = { date: checkDate(text(body, 'date', { max: 10 })), meal: integer(body, 'meal'), entry: integer(body, 'entry') };
+			const ref = text(body, 'ref', { max: 100 });
 			const to = { date: checkDate(text(body, 'toDate', { max: 10 }), 'toDate'), label: mealLabel(body, 'toLabel') };
-			return moveInPlan(store, author, plansDirectory, from, to);
+			return moveInPlan(store, author, plansDirectory, ref, to);
 		}
 		case 'set-dinner-servings': {
 			const week = text(body, 'week', { max: 8 });
