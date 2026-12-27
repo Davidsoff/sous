@@ -14,17 +14,7 @@
 	import { api, recipeUrl } from '#lib/ui/api.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
 	import { weekTitle } from '#lib/cooklang/calendar.ts';
-	import {
-		currentWeek,
-		dinnerServingsBody,
-		entryAmount,
-		mealHeading,
-		mealLabels,
-		planUrl,
-		plannedCount,
-		shortDate,
-		weekRange
-	} from '#lib/ui/plan.ts';
+	import { currentWeek, dinnerServingsBody, mealHeading, mealLabels, planUrl, plannedCount, shortDate, weekRange } from '#lib/ui/plan.ts';
 	import { createToday } from '#lib/ui/today.svelte.ts';
 	import type { PageProps } from './$types';
 
@@ -139,14 +129,13 @@
 						<p>
 							<span class="label">{mealHeading(meal.label)}:</span>
 							{#each meal.entries as entry, e (`${String(e)}-${entry.path ?? entry.name}`)}
-								{const amount = $derived(entryAmount(entry.kind, entry.quantity, entry.recipeServings))}
 								{#if e > 0},{/if}
 								{#if entry.kind === 'recipe' && entry.found && entry.path}
 									<a href={recipeUrl(entry.path)}>{entry.title}</a>
 								{:else}
 									{entry.title}
 								{/if}
-								{#if amount}<span class="amount">({amount})</span>{/if}
+								{#if entry.amountText}<span class="amount">({entry.amountText})</span>{/if}
 								{#if !entry.found}<WarningText text="Recipe not found" />{/if}
 							{/each}
 						</p>

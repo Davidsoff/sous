@@ -15,7 +15,8 @@ import {
 	type ShoppingFree
 } from '../../cooklang/shopping';
 import { addQuantities, parseQuantity } from '../../cooklang/quantity';
-import type { ListEntry, QuantityChange, ShoppingItem, ShoppingView } from '../../cooklang/shopping-view';
+import { referenceAmount, type RecipeSize } from '../../cooklang/reference-amount';
+import type { ListedAmount, ListEntry, QuantityChange, ShoppingItem, ShoppingView } from '../../cooklang/shopping-view';
 import type { FilledItem } from '../../cooklang/supermarket';
 import type { Quantity } from '../../cooklang/types';
 import type { Author } from '../git';
@@ -107,26 +108,40 @@ async function writeList(tx: DataEdit, entries: ShoppingEntry[], message: string
 	await tx.write(SHOPPING_LIST, serializeShoppingList(entries), message);
 }
 
+function listedAmount(quantity: Quantity | null, recipe: RecipeSize): ListedAmount {
+	const { factor, servings, text } = referenceAmount(quantity, recipe);
+	return recipe.servings === null ? { countOf: 'times', count: factor, text } : { countOf: 'servings', count: servings, text };
+}
+
 async function listEntries(store: RecipeStore, files: Files, entries: ShoppingEntry[]): Promise<ListEntry[]> {
-	const titles = new Map(store.list().map((s) => [s.path, s.title]));
+	const recipes = new Map(store.list().map((s) => [s.path, s]));
 	const refs = listReferences(entries);
 	const view: ListEntry[] = [];
 	for (const [index, entry] of entries.entries()) {
 		const ref = defined(refs[index]);
 		if (entry.kind === 'item') {
-			view.push({ ref, kind: 'item', path: null, label: entry.name, quantity: entry.quantity, found: true });
+			view.push({ ref, kind: 'item', path: null, label: entry.name, quantity: entry.quantity, amount: null, found: true });
 		} else if (isWeekMenuFile(entry.path)) {
 			const isFound = (await readMenu(files, entry.path)) !== null;
-			view.push({ ref, kind: 'menu', path: entry.path, label: entryLabel(entry.path), quantity: entry.quantity, found: isFound });
+			view.push({
+				ref,
+				kind: 'menu',
+				path: entry.path,
+				label: entryLabel(entry.path),
+				quantity: entry.quantity,
+				amount: null,
+				found: isFound
+			});
 		} else {
-			const title = titles.get(entry.path);
+			const recipe = recipes.get(entry.path);
 			view.push({
 				ref,
 				kind: 'recipe',
 				path: entry.path,
-				label: title ?? entryLabel(entry.path),
+				label: recipe?.title ?? entryLabel(entry.path),
 				quantity: entry.quantity,
-				found: title !== undefined
+				amount: recipe ? listedAmount(entry.quantity, recipe) : null,
+				found: recipe !== undefined
 			});
 		}
 	}

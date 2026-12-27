@@ -19,9 +19,9 @@
 	import ServingsInput from './ServingsInput.svelte';
 	import { api } from '../ui/api';
 	import { refresh } from '../ui/kit';
-	import { isDinner, servingsLabel } from '../cooklang/dinner';
+	import { isDinner } from '../cooklang/dinner';
 	import { mealLabelProblem } from '../cooklang/menu';
-	import { addMealBody, chosenLabel, recipeMatches, recipeOptions, shortDate, type PlanRecipe } from '../ui/plan';
+	import { addMealBody, chosenLabel, dinnerNote, recipeMatches, recipeOptions, shortDate, type PlanRecipe } from '../ui/plan';
 
 	interface Props {
 		date: string;
@@ -50,7 +50,9 @@
 
 	const chosen = $derived(recipe ? (byPath.get(recipe) ?? null) : null);
 	// The day's dinner servings win over the recipe's, like the server does.
-	const fixed = $derived(isDinner(chosenLabel(choice, custom)) ? dinnerServings : null);
+	const isForDinner = $derived(isDinner(chosenLabel(choice, custom)));
+	const fixed = $derived(isForDinner ? dinnerServings : null);
+	const note = $derived(isForDinner && chosen ? dinnerNote(dayName, fixed, servings, chosen.servings) : null);
 
 	function reset(open: boolean) {
 		if (!open) return;
@@ -144,8 +146,8 @@
 				/>
 				{#if chosen && !chosen.servings}
 					<FieldDescription>This recipe doesn't say how many it serves, so it's planned as written.</FieldDescription>
-				{:else if fixed !== null}
-					<FieldDescription>Dinner on {dayName} is for {servingsLabel(fixed)}. Change it on the day.</FieldDescription>
+				{:else if note}
+					<FieldDescription>{note}</FieldDescription>
 				{/if}
 			</Field>
 		{:else}

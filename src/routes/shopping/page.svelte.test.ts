@@ -44,7 +44,8 @@ function changedStew(servings: number) {
 	view.entries[0] = {
 		...view.entries.at(0)!,
 		ref,
-		quantity: { value: { kind: 'number', value: servings }, unit: 'servings', scalable: true }
+		quantity: { value: { kind: 'number', value: servings }, unit: 'servings', scalable: true },
+		amount: { countOf: 'servings', count: servings, text: `${String(servings)} servings` }
 	};
 	return { ...view, updatedRef: ref };
 }
@@ -190,52 +191,45 @@ describe('shopping list page', () => {
 		expect(kit.refreshSync).toHaveBeenCalled();
 	});
 
-	it('shows the recipe servings when the list gives none and other amounts as text, and sends only a real servings change', async () => {
+	it('shows the servings of a recipe or how many times to make it, and sends only a real change', async () => {
 		const view = shoppingView();
+		const stew = view.entries.at(0)!;
 		view.entries = [
-			{ ...view.entries.at(0)!, quantity: null },
-			{
-				ref: 'bread',
-				kind: 'recipe',
-				path: 'Bread',
-				label: 'Bread',
-				quantity: { value: { kind: 'number', value: 2 }, unit: 'loaves', scalable: true },
-				found: true
-			},
-			// The page data has no servings for this path, which is also an Object.prototype name.
-			{
-				ref: 'constructor',
-				kind: 'recipe',
-				path: 'constructor',
-				label: 'Constructor',
-				quantity: { value: { kind: 'number', value: 2 }, unit: '', scalable: true },
-				found: true
-			}
+			{ ...stew, amount: { countOf: 'servings', count: 8, text: '2 l' } },
+			{ ...stew, ref: 'bread', label: 'Bread', amount: { countOf: 'servings', count: null, text: '2 loaves' } },
+			{ ...stew, ref: 'jam', label: 'Jam', amount: { countOf: 'times', count: 2, text: '× 2' } }
 		];
-		const fetch = stubFetch();
+		const fetch = stubFetch(view, view, { status: 500, message: 'The disk is full' });
 		show(view);
 		const user = userEvent.setup();
-		const stew = screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings for Beef stew' });
-		expect(stew.value).toBe('4');
-		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings for Bread' }).value).toBe('');
-		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings for Constructor' }).value).toBe('2');
-		expect(screen.getByText('2 loaves')).toBeTruthy();
+		const field = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
+		expect(stewServings().value).toBe('8');
+		expect(field('Servings for Bread').value).toBe('');
+		expect(field('Times to make Jam').value).toBe('2');
+		expect(screen.getByRole('button', { name: 'More times' })).toBeTruthy();
+		for (const text of ['2 l', '2 loaves', '× 2']) expect(screen.getByText(text)).toBeTruthy();
 
-		await user.clear(stew);
+		await user.clear(stewServings());
 		await user.tab();
 		expect(fetch).not.toHaveBeenCalled();
-		await user.type(screen.getByRole('textbox', { name: 'Servings for Bread' }), '3{Enter}');
+		await user.type(field('Servings for Bread'), '3{Enter}');
 		await waitFor(() => {
-			expect(fetch).toHaveBeenCalled();
+			expect(fetch).toHaveBeenCalledTimes(1);
 		});
 		expect(sent(fetch).body).toEqual({ action: 'update', ref: 'bread', quantity: '3%servings' });
+		for (const keys of ['4{Enter}', '5{Enter}']) {
+			await user.clear(field('Times to make Jam'));
+			await user.type(field('Times to make Jam'), keys);
+		}
+		expect(await screen.findByText('Couldn’t change how many times to make Jam')).toBeTruthy();
+		expect(JSON.parse(fetch.mock.calls.at(1)![1]?.body as string)).toEqual({ action: 'update', ref: 'jam', quantity: '4' });
 	});
 
 	it('groups items by aisle, lists recipes and menus, and removes a recipe only after confirming', async () => {
 		const user = userEvent.setup();
 		const fetch = stubFetch();
 		const view = shoppingView();
-		view.entries.push({ ref: 'party', kind: 'menu', path: 'Party.menu', label: 'Party', quantity: null, found: true });
+		view.entries.push({ ref: 'party', kind: 'menu', path: 'Party.menu', label: 'Party', quantity: null, amount: null, found: true });
 		show(view);
 		expect(screen.getByRole('heading', { level: 1, name: 'Shopping list' })).toBeTruthy();
 		expect(screen.getByText('2 of 3 left to buy')).toBeTruthy();
@@ -409,7 +403,7 @@ describe('shopping list page', () => {
 
 	it('lists missing recipes and warnings', () => {
 		const view = shoppingView({ missing: ['Old/Gone'], warnings: ['No yield in loaf to scale Bread by'] });
-		view.entries[0] = { ...view.entries.at(0)!, found: false };
+		view.entries[0] = { ...view.entries.at(0)!, amount: null, found: false };
 		show(view);
 		const notice = screen.getByRole('region', { name: 'Problems with this list' });
 		expect(within(notice).getByText('Can’t find the recipe Old/Gone. Remove it from the list, or restore the recipe.')).toBeTruthy();

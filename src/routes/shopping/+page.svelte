@@ -19,7 +19,6 @@
 	import ServingsInput from '#lib/components/ServingsInput.svelte';
 	import ShoppingItem from '#lib/components/ShoppingItem.svelte';
 	import WarningText from '#lib/components/WarningText.svelte';
-	import { quantityText } from '#lib/cooklang/quantity.ts';
 	import type * as View from '#lib/cooklang/shopping-view.ts';
 	import { recipeUrl } from '#lib/ui/api.ts';
 	import { inBackground } from '#lib/ui/background.ts';
@@ -29,15 +28,16 @@
 	import { weekTitle } from '#lib/cooklang/calendar.ts';
 	import { createOnline } from '#lib/ui/online.svelte.ts';
 	import { forgetFill, nextPart, openedItems, readFill, type OpenFill } from '#lib/ui/open-fill.ts';
-	import { planUrl, servingsQuantity } from '#lib/ui/plan.ts';
+	import { planUrl } from '#lib/ui/plan.ts';
 	import {
 		aisleOf,
 		aisleOptions,
+		amountHint,
 		arrangeGroups,
 		basketGroups,
 		countItems,
+		countQuantity,
 		isShownChecked,
-		listServings,
 		menuHint,
 		menuWeek,
 		splitItems,
@@ -157,18 +157,10 @@
 		if (await didSend({ action: 'add-items', items }, 'Couldn’t add the items')) extraItems = '';
 	}
 
-	function recipeServings(path: string | null): number | null {
-		/* v8 ignore next -- the server gives each listed recipe and menu a path */
-		const key = path ?? '';
-		return data.servings.get(key) ?? null;
-	}
-
-	async function setServings(entry: View.ListEntry, servings: number | null) {
-		if (servings === null || servings <= 0 || servings === listServings(entry.quantity, recipeServings(entry.path))) return;
-		await didChangeEntry(
-			{ action: 'update', ref: entry.ref, quantity: servingsQuantity(servings) },
-			`Couldn’t change the servings of ${entry.label}`
-		);
+	async function setCount({ ref, label }: View.ListEntry, { countOf, count }: View.ListedAmount, next: number | null) {
+		if (next === null || next === count || next <= 0) return;
+		const what = countOf === 'times' ? 'how many times to make' : 'the servings of';
+		await didChangeEntry({ action: 'update', ref, quantity: countQuantity(countOf, next) }, `Couldn’t change ${what} ${label}`);
 	}
 
 	async function clearList() {
@@ -394,7 +386,6 @@
 				<ul>
 					<!-- By position: the ref changes with the amount, and a new row would lose the focus. -->
 					{#each listed as entry, position (position)}
-						{const servings = $derived(listServings(entry.quantity, recipeServings(entry.path)))}
 						{const week = $derived(entry.kind === 'menu' && entry.path ? menuWeek(entry.path) : null)}
 						<li class="entry">
 							<div class="entry-text">
@@ -405,19 +396,22 @@
 								{/if}
 								{#if !entry.found}
 									<WarningText text="Not found" />
-								{:else if entry.kind === 'menu'}
+								{:else if entry.amount}
+									{@const hint = amountHint(entry.amount)}
+									{#if hint}<span class="hint">{hint}</span>{/if}
+								{:else}
 									<span class="hint">{menuHint(entry.quantity)}</span>
-								{:else if servings === null}
-									<span class="hint">{quantityText(entry.quantity)}</span>
 								{/if}
 							</div>
 							<div class="entry-actions" data-print-hide>
-								{#if entry.kind === 'recipe' && entry.found}
+								{#if entry.amount}
+									{@const { amount } = entry}
 									<ServingsInput
-										value={servings}
-										label={`Servings for ${entry.label}`}
+										value={amount.count}
+										label={`${amount.countOf === 'times' ? 'Times to make' : 'Servings for'} ${entry.label}`}
+										noun={amount.countOf}
 										class="servings"
-										onCommit={(next: number | null) => setServings(entry, next)}
+										onCommit={(next: number | null) => setCount(entry, amount, next)}
 									/>
 								{:else if week}
 									<Button data-size="sm">

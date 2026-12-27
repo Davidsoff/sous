@@ -53,3 +53,6 @@ dinner servings: 3
 dinner servings by day:
   2026-12-24: 6
 ```
+
+- Sous also writes a day override when a user adds or moves a dish to a dinner on a day without dinner servings. "`/api/plan`" in `docs/http-api.md` gives the rule.
+- If a user writes a different amount on a dish by hand, that amount wins on each page and on the shopping list. The next change of the dinner servings of that day replaces it.

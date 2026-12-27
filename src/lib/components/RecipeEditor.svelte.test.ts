@@ -84,6 +84,7 @@ function summary(path: string, title = path): RecipeSummary {
 		tags: [],
 		image: null,
 		servings: null,
+		yield: [],
 		totalTime: null,
 		course: null,
 		cuisine: null,

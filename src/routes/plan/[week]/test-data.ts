@@ -63,7 +63,8 @@ export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 											title: 'Pasta',
 											image: null,
 											quantity: servings(4),
-											recipeServings: 2,
+											amountText: '4 servings',
+											cookServings: 4,
 											found: true
 										},
 										{
@@ -74,7 +75,8 @@ export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 											title: 'Gone',
 											image: null,
 											quantity: null,
-											recipeServings: null,
+											amountText: '',
+											cookServings: null,
 											found: false
 										}
 									]
@@ -90,7 +92,8 @@ export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 											title: 'Bread',
 											image: null,
 											quantity: null,
-											recipeServings: null,
+											amountText: '',
+											cookServings: null,
 											found: true
 										}
 									]
@@ -114,7 +117,8 @@ export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 								title: 'Tomato soup',
 								image: null,
 								quantity: null,
-								recipeServings: 4,
+								amountText: '4 servings',
+								cookServings: null,
 								found: true
 							}
 						]

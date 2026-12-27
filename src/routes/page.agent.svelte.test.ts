@@ -42,6 +42,7 @@ function recipe(path: string, title: string, extra: Partial<RecipeSummary> = {})
 		tags: [],
 		image: null,
 		servings: null,
+		yield: [],
 		totalTime: null,
 		course: null,
 		cuisine: null,

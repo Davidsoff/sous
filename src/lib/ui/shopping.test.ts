@@ -5,9 +5,10 @@ import {
 	aisleOf,
 	aisleOptions,
 	arrangeGroups,
+	amountHint,
 	countItems,
+	countQuantity,
 	isShownChecked,
-	listServings,
 	menuHint,
 	menuWeek,
 	quantitiesText,
@@ -196,23 +197,21 @@ describe('menuWeek', () => {
 	});
 });
 
-describe('listServings', () => {
-	it('uses the recipe servings when the list gives no amount', () => {
-		expect(listServings(null, 4)).toBe(4);
-		expect(listServings(null, null)).toBe(1);
+describe('amountHint and countQuantity', () => {
+	it.each([
+		['servings', 6, '6 servings', null],
+		['servings', 8, '2 l', '2 l'],
+		['servings', null, '2 loaves', '2 loaves'],
+		['times', 2, '× 2', '× 2'],
+		['times', 6, '6 servings', '6 servings'],
+		['times', 1, '', null]
+	] as const)('shows next to a field with %s %s for "%s": %s', (countOf, count, text, hint) => {
+		expect(amountHint({ countOf, count, text })).toBe(hint);
 	});
 
-	it('reads servings, and multiplies a plain number by the recipe servings', () => {
-		expect(listServings(q(6, 'servings'), 4)).toBe(6);
-		expect(listServings(q(1, ' Serving '), 4)).toBe(1);
-		expect(listServings(q(2), 4)).toBe(8);
-		expect(listServings(q(2, ''), null)).toBe(2);
-		expect(listServings(q(2, ' '), 4)).toBe(8);
-	});
-
-	it('gives null for other units and text amounts', () => {
-		expect(listServings(q(1, 'loaf'), 4)).toBeNull();
-		expect(listServings({ value: { kind: 'text', value: 'some' }, unit: null, scalable: false }, 4)).toBeNull();
+	it('writes a number of servings or a plain number', () => {
+		expect(countQuantity('servings', 6)).toBe('6%servings');
+		expect(countQuantity('times', 6)).toBe('6');
 	});
 });
 

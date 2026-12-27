@@ -16,6 +16,7 @@ import {
 	dinnerEntry,
 	dinnerServings,
 	isDinner,
+	dayOverrideFor,
 	resolveDinner,
 	servingsLabel,
 	withDinnerServings,
@@ -32,6 +33,8 @@ import {
 	type Menu,
 	type MenuEntry
 } from '../../cooklang/menu';
+import { quantityText } from '../../cooklang/quantity';
+import { referenceAmount, type RecipeSize } from '../../cooklang/reference-amount';
 import type { Quantity } from '../../cooklang/types';
 import { errorMessage } from '../errors';
 import type { Author } from '../git';
@@ -47,8 +50,10 @@ interface PlannedDish {
 	title: string;
 	image: string | null;
 	quantity: Quantity | null;
-	// Null for a loose item, and for a recipe that does not say how many it serves.
-	recipeServings: number | null;
+	// The amount as the page shows it.
+	amountText: string;
+	// Null if cook mode must open the recipe as it is written, and for a loose item.
+	cookServings: number | null;
 	found: boolean;
 }
 
@@ -215,11 +220,14 @@ export async function readWeek(store: RecipeStore, plansDirectory: string, week:
 				title: entry.name,
 				image: null,
 				quantity: entry.quantity,
-				recipeServings: null,
+				amountText: quantityText(entry.quantity),
+				cookServings: null,
 				found: true
 			};
 		}
 		const summary = recipes.get(entry.path);
+		const size: RecipeSize = summary ?? { servings: null, yield: [] };
+		const { servings, text } = referenceAmount(entry.quantity, size);
 		return {
 			kind: 'recipe',
 			path: entry.path,
@@ -227,7 +235,9 @@ export async function readWeek(store: RecipeStore, plansDirectory: string, week:
 			title: summary?.title ?? baseName(entry.path),
 			image: summary?.image ?? null,
 			quantity: entry.quantity,
-			recipeServings: summary?.servings ?? null,
+			amountText: text,
+			// Cook mode cannot scale a recipe without recipe servings.
+			cookServings: size.servings === null || !entry.quantity ? null : servings,
 			found: summary !== undefined
 		};
 	};
@@ -302,8 +312,22 @@ function withEntry(store: RecipeStore, menu: Menu, week: string, date: string, l
 	const meta = titled(menu.meta, week);
 	const trimmed = label?.trim() ?? '';
 	const meal = trimmed === '' ? null : trimmed;
-	if (isDinner(meal)) entry = dinnerEntry(entry, resolveDinner(dinnerServings(meta), date), servingsKnown(store));
-	return addToMenu({ ...menu, meta }, date, meal, entry);
+	return isDinner(meal) ? withDinnerEntry(store, { ...menu, meta }, date, meal, entry) : addToMenu({ ...menu, meta }, date, meal, entry);
+}
+
+function withDinnerEntry(store: RecipeStore, menu: Menu, date: string, meal: string | null, entry: MenuEntry): Menu {
+	const settings = dinnerServings(menu.meta);
+	const given = resolveDinner(settings, date);
+	const isScalable = servingsKnown(store);
+	const recipe = entry.kind === 'recipe' ? store.list().find(({ path }) => path === entry.path) : undefined;
+	if (given !== null || !recipe) return addToMenu(menu, date, meal, dinnerEntry(entry, given, isScalable));
+	const { servings } = referenceAmount(entry.quantity, recipe);
+	const override = dayOverrideFor(servings, recipe.servings);
+	// An amount that cannot be the day override stays on the dish, for example 2.5 servings.
+	const added = addToMenu(menu, date, meal, servings === recipe.servings ? dinnerEntry(entry, null, isScalable) : entry);
+	if (override === null) return added;
+	const meta = withDinnerServings(menu.meta, { ...settings, days: { ...settings.days, [date]: override } });
+	return applyDinnerServings({ ...added, meta }, [date], isScalable);
 }
 
 function notPlanned(): StoreError {

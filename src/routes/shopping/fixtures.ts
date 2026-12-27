@@ -11,15 +11,17 @@ export function shoppingView(extra: Partial<ShoppingView> = {}): ShoppingView {
 				path: 'Mains/Stew',
 				label: 'Beef stew',
 				quantity: { value: { kind: 'number', value: 6 }, unit: 'servings', scalable: true },
+				amount: { countOf: 'servings', count: 6, text: '6 servings' },
 				found: true
 			},
-			{ ref: 'week-49', kind: 'menu', path: 'Plans/2026-W49.menu', label: '2026-W49', quantity: null, found: true },
+			{ ref: 'week-49', kind: 'menu', path: 'Plans/2026-W49.menu', label: '2026-W49', quantity: null, amount: null, found: true },
 			{
 				ref: 'milk',
 				kind: 'item',
 				path: null,
 				label: 'milk',
 				quantity: { value: { kind: 'number', value: 1 }, unit: 'l', scalable: true },
+				amount: null,
 				found: true
 			}
 		],
@@ -50,7 +52,6 @@ export function pageData(view: ShoppingView = shoppingView()) {
 		...layoutData({ today: '2026-12-22' }),
 		view,
 		aisles: ['Produce', 'Dairy', 'Bakery'],
-		servings: new Map([['Mains/Stew', 4]]),
 		supermarkets: [{ id: 'albert-heijn' as const, name: 'Albert Heijn', on: true }],
 		supermarketNames: new Map([['albert-heijn', 'Albert Heijn']])
 	};

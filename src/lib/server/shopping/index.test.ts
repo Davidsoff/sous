@@ -87,17 +87,34 @@ describe('list entries', () => {
 		await addRecipes(store, alice, [{ path: 'Plans/2026-W49.menu', quantity: null }]);
 		const view = await addLooseItems(store, alice, ['2 l milk', '  ', 'carrots']);
 		expect(view.entries).toEqual([
-			{ ref: expect.any(String) as string, kind: 'recipe', path: 'Soup', label: 'Soup', quantity: count(2), found: true },
-			{ ref: expect.any(String) as string, kind: 'menu', path: 'Plans/2026-W49.menu', label: '2026-W49', quantity: null, found: true },
+			{
+				ref: expect.any(String) as string,
+				kind: 'recipe',
+				path: 'Soup',
+				label: 'Soup',
+				quantity: count(2),
+				amount: { countOf: 'servings', count: 8, text: '8 servings' },
+				found: true
+			},
+			{
+				ref: expect.any(String) as string,
+				kind: 'menu',
+				path: 'Plans/2026-W49.menu',
+				label: '2026-W49',
+				quantity: null,
+				amount: null,
+				found: true
+			},
 			{
 				ref: expect.any(String) as string,
 				kind: 'item',
 				path: null,
 				label: 'milk',
 				quantity: { value: { kind: 'number', value: 2 }, unit: 'l', scalable: true },
+				amount: null,
 				found: true
 			},
-			{ ref: expect.any(String) as string, kind: 'item', path: null, label: 'carrots', quantity: null, found: true }
+			{ ref: expect.any(String) as string, kind: 'item', path: null, label: 'carrots', quantity: null, amount: null, found: true }
 		]);
 		expect(view.aisles.map((aisle) => [aisle.name, names(aisle.items)])).toEqual([
 			['produce', ['zucchini', 'carrots']],
@@ -448,6 +465,23 @@ describe('check-offs', () => {
 });
 
 describe('amounts', () => {
+	it('gives the servings of each recipe on the list, or how many times to make a recipe without recipe servings', async () => {
+		const view = await viewOf({
+			'Stock.cook': '---\nyield: 1 l\nservings: 4\n---\nBoil @bones{1%kg}.\n',
+			'.shopping-list':
+				'./Pasta\n./Stock{2%l}\n./Pasta{2%l}\n./sauces/Tomato Sauce{2}\n./sauces/Tomato Sauce{3%servings}\n./sauces/Tomato Sauce{some}\n./Gone{2}\n'
+		});
+		expect(view.entries.map((entry) => entry.amount)).toEqual([
+			{ countOf: 'servings', count: 2, text: '2 servings' },
+			{ countOf: 'servings', count: 8, text: '2 l' },
+			{ countOf: 'servings', count: null, text: '2 l' },
+			{ countOf: 'times', count: 2, text: '× 2' },
+			{ countOf: 'times', count: 3, text: '3 servings' },
+			{ countOf: 'times', count: null, text: 'some' },
+			null
+		]);
+	});
+
 	it('expands recipes and sub-recipes without optional and hidden ingredients, and scales a recipe by a number, servings or a text amount', async () => {
 		const view = await viewOf({ '.shopping-list': './Pasta{2}\nolive oil{1%l}\n' });
 		expect(view.aisles.map((aisle) => aisle.name)).toEqual(['Other']);

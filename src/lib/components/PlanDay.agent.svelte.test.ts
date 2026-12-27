@@ -50,7 +50,8 @@ const saturday: Day = {
 					title: 'Tomato soup',
 					image: null,
 					quantity: factor,
-					recipeServings: 4,
+					amountText: '8 servings',
+					cookServings: 8,
 					found: true
 				},
 				{
@@ -61,7 +62,8 @@ const saturday: Day = {
 					title: 'Bread',
 					image: null,
 					quantity: factor,
-					recipeServings: null,
+					amountText: '× 2',
+					cookServings: null,
 					found: true
 				},
 				{
@@ -72,7 +74,8 @@ const saturday: Day = {
 					title: 'Cheese',
 					image: null,
 					quantity: { value: { kind: 'number', value: 200 }, unit: 'g', scalable: true },
-					recipeServings: null,
+					amountText: '200 g',
+					cookServings: null,
 					found: true
 				},
 				{
@@ -83,7 +86,8 @@ const saturday: Day = {
 					title: 'Gone',
 					image: null,
 					quantity: null,
-					recipeServings: null,
+					amountText: '',
+					cookServings: null,
 					found: false
 				}
 			]

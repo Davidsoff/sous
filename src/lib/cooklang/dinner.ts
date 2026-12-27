@@ -59,6 +59,11 @@ export function servingsLabel(servings: number): string {
 	return `${String(servings)} ${servings === 1 ? 'serving' : 'servings'}`;
 }
 
+// The day override that a recipe sets when it goes into a dinner without dinner servings. Null if the dinner stays without.
+export function dayOverrideFor(servings: number | null, recipeServings: number | null): number | null {
+	return recipeServings === null || servings === recipeServings ? null : servingsCount(servings);
+}
+
 // With no servings to use, an entry goes back to the recipe's own servings.
 export function dinnerEntry(entry: MenuEntry, servings: number | null, isScalable: (path: string) => boolean): MenuEntry {
 	if (entry.kind !== 'recipe' || !isScalable(entry.path)) return entry;

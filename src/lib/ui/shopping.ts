@@ -1,8 +1,8 @@
 import { normalizeName, OTHER_AISLE } from '../cooklang/aisle';
 import { groupsOf } from '../cooklang/defined';
-import { isServingsUnit } from '../cooklang/dinner';
-import { addQuantities, firstNumber, quantityText } from '../cooklang/quantity';
-import type { AisleGroup, ShoppingItem, ShoppingUse, ShoppingView } from '../cooklang/shopping-view';
+import { servingsAmount, servingsLabel } from '../cooklang/dinner';
+import { addQuantities, quantityText, quantityToCooklang } from '../cooklang/quantity';
+import type { AisleGroup, ListedAmount, ShoppingItem, ShoppingUse, ShoppingView } from '../cooklang/shopping-view';
 import type { ReviewItem } from '../cooklang/supermarket';
 import type { Quantity } from '../cooklang/types';
 import { isPlanWeek } from './plan';
@@ -123,14 +123,15 @@ export function basketGroups(view: Pick<ShoppingView, 'aisles' | 'inBasket'>): B
 		.toSorted((a, b) => a.supermarket.localeCompare(b.supermarket));
 }
 
-// Unlike entryServings in plan.ts, a recipe without servings counts as 1.
-export function listServings(quantity: Quantity | null, recipeServings: number | null): number | null {
-	const base = recipeServings ?? 1;
-	if (!quantity) return base;
-	const amount = firstNumber(quantity.value);
-	if (amount === null) return null;
-	if (!quantity.unit?.trim()) return amount * base;
-	return isServingsUnit(quantity.unit) ? amount : null;
+// Null if the servings field next to the amount shows the same.
+export function amountHint({ countOf, count, text }: ListedAmount): string | null {
+	const isInField = countOf === 'servings' && count !== null && text === servingsLabel(count);
+	return text === '' || isInField ? null : text;
+}
+
+export function countQuantity(countOf: ListedAmount['countOf'], count: number): string {
+	const amount = servingsAmount(count);
+	return quantityToCooklang(countOf === 'times' ? { ...amount, unit: null } : amount);
 }
 
 export function menuHint(quantity: Quantity | null): string {
