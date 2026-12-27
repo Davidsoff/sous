@@ -83,7 +83,7 @@ test('an agent can check off an item, add one and change servings', async () => 
 	await waitFor(() => {
 		expect(fetch).toHaveBeenCalledTimes(3);
 	});
-	expect(bodyOf(fetch.mock.calls.at(2)!)).toEqual({ action: 'update', index: 0, quantity: '8%servings' });
+	expect(bodyOf(fetch.mock.calls.at(2)!)).toEqual({ action: 'update', ref: 'stew', quantity: '8%servings' });
 });
 
 test('an agent can open Already at home and check off a shopping item in it', async () => {
@@ -135,7 +135,7 @@ const removals = [
 		dialog: 'Remove Beef stew from the list?',
 		confirm: 'Remove from list',
 		sentence: 'Removes Beef stew and its ingredients from the shopping list',
-		body: { action: 'remove', index: 0 }
+		body: { action: 'remove', ref: 'stew' }
 	},
 	{
 		view: shoppingView(),

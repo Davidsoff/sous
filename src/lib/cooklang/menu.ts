@@ -170,7 +170,7 @@ export function parseMenu(text: string): Menu {
 	return { meta, days };
 }
 
-function entryToCooklang(entry: MenuEntry): string {
+export function entryToCooklang(entry: MenuEntry): string {
 	const quantity = quantityToCooklang(entry.quantity);
 	const name = entry.kind === 'recipe' ? `./${entry.path}` : entry.name;
 	return `@${name}{${quantity}}`;
@@ -210,13 +210,12 @@ export function addToMenu(menu: Menu, date: string, label: string | null, entry:
 	return { ...menu, days };
 }
 
-export function removeFromMenu(menu: Menu, date: string, mealIndex: number, entryIndex: number): Menu {
+// `entry` is an object from `menu`, not a copy: equal dishes can occur more than once.
+export function removeFromMenu(menu: Menu, entry: MenuEntry): Menu {
 	const days = menu.days
 		.map((d) => {
-			if (d.date !== date) return d;
-			const meals = d.meals
-				.map((m, index) => (index === mealIndex ? { ...m, entries: m.entries.filter((_, index) => index !== entryIndex) } : m))
-				.filter((m) => m.entries.length > 0);
+			if (d.meals.every((m) => !m.entries.includes(entry))) return d;
+			const meals = d.meals.map((m) => ({ ...m, entries: m.entries.filter((e) => e !== entry) })).filter((m) => m.entries.length > 0);
 			return { ...d, meals };
 		})
 		.filter((d) => d.meals.length > 0);

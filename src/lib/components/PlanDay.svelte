@@ -13,8 +13,8 @@
 	import { api, recipeUrl } from '../ui/api';
 	import { inBackground } from '../ui/background';
 	import { cookUrl } from '../ui/links';
-	import { mutate } from '../ui/mutate';
-	import { entryAmount, entryServings, mealHeading, removeBody, shortDate, shortDay, type PlanRecipe } from '../ui/plan';
+	import { mutate, refreshOnStatus } from '../ui/mutate';
+	import { entryAmount, entryServings, mealHeading, shortDate, shortDay, type PlanRecipe } from '../ui/plan';
 
 	interface Props {
 		week: string;
@@ -29,7 +29,7 @@
 
 	let { week, weekServings, day, today, recipes, labels, mover, confirmRemove }: Props = $props();
 
-	async function remove(entry: PlanEntry, meal: number, index: number) {
+	async function remove(entry: PlanEntry) {
 		const isConfirmed = await confirmRemove({
 			title: `Remove ${entry.title} from ${day.name}?`,
 			description: 'It comes off the plan. The recipe itself stays in your library.',
@@ -38,7 +38,7 @@
 			agentConfirm: `Removes ${entry.title} from the plan for ${day.name}`
 		});
 		if (!isConfirmed) return;
-		await mutate(() => api('/api/plan', { json: removeBody({ date: day.date, meal, entry: index }) }), {
+		await mutate(() => refreshOnStatus([404], () => api('/api/plan', { json: { action: 'remove', ref: entry.ref } })), {
 			failure: `Couldn’t remove ${entry.title}`,
 			success: `Removed ${entry.title} from ${day.name}`
 		});
@@ -107,7 +107,7 @@
 								<MenuItem
 									onSelect={() => {
 										inBackground(
-											mover.open({ payload: { ref: { date: day.date, meal: m, entry: e }, title: entry.title, label: meal.label } }),
+											mover.open({ payload: { ref: entry.ref, date: day.date, title: entry.title, label: meal.label } }),
 											`Couldn’t move ${entry.title}`
 										);
 									}}
@@ -118,7 +118,7 @@
 								<MenuItem
 									destructive
 									onSelect={() => {
-										inBackground(remove(entry, m, e), `Couldn’t remove ${entry.title}`);
+										inBackground(remove(entry), `Couldn’t remove ${entry.title}`);
 									}}
 								>
 									Remove

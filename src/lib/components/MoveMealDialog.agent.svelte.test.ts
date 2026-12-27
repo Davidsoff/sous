@@ -36,7 +36,7 @@ test('an agent can move a meal to another day, and reads why a move failed', asy
 	render(OverlayHost);
 	const controller = createDialogController<MovePayload>();
 	render(MoveMealDialog, { controller, labels: ['Lunch', 'Dinner'] });
-	const closed = controller.open({ payload: { ref: { date: '2026-12-03', meal: 2, entry: 1 }, title: 'Leftovers', label: 'Picnic' } });
+	const closed = controller.open({ payload: { ref: '2026-12-03.leftovers', date: '2026-12-03', title: 'Leftovers', label: 'Picnic' } });
 	await screen.findByRole('dialog', { name: 'Move Leftovers' });
 
 	for (const entry of entries()) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
@@ -78,19 +78,18 @@ test('an agent can move a meal to another day, and reads why a move failed', asy
 	await waitFor(() => {
 		expect(dialogText()).toBe('New date Meal Meal name That dish is no longer planned');
 	});
-	expect(kit.refresh).not.toHaveBeenCalled();
+	// The page behind the dialog loads the current plan.
+	expect(kit.refresh).toHaveBeenCalledTimes(1);
 
 	fetch.mockResolvedValue(Response.json({ ok: true }));
 	const moved = await pressMove('Move Leftovers');
 	expect(moved.ok, moved.error?.message).toBe(true);
 	expect(await screen.findByText('Moved Leftovers to Friday 4 Dec')).toBeTruthy();
-	expect(kit.refresh).toHaveBeenCalled();
+	expect(kit.refresh).toHaveBeenCalledTimes(2);
 	const [, init] = fetch.mock.calls.at(-1) as unknown as [string, RequestInit];
 	expect(JSON.parse(init.body as string)).toEqual({
 		action: 'move',
-		date: '2026-12-03',
-		meal: 2,
-		entry: 1,
+		ref: '2026-12-03.leftovers',
 		toDate: '2026-12-04',
 		toLabel: 'Picnic'
 	});

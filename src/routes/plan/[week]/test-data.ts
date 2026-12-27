@@ -56,6 +56,7 @@ export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 									label: 'Dinner',
 									entries: [
 										{
+											ref: '2026-12-01.pasta',
 											kind: 'recipe',
 											path: 'Mains/Pasta',
 											name: 'Pasta',
@@ -66,6 +67,7 @@ export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 											found: true
 										},
 										{
+											ref: '2026-12-01.gone',
 											kind: 'recipe',
 											path: 'Gone',
 											name: 'Gone',
@@ -81,6 +83,7 @@ export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 									label: null,
 									entries: [
 										{
+											ref: '2026-12-01.bread',
 											kind: 'ingredient',
 											path: null,
 											name: 'Bread',

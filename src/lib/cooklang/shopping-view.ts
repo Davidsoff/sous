@@ -1,7 +1,8 @@
 import type { Quantity } from './types';
 
 export interface ListEntry {
-	index: number;
+	// Names this list entry in a change of the list. It stops matching when the entry changes.
+	ref: string;
 	kind: 'recipe' | 'menu' | 'item';
 	path: string | null;
 	label: string;
@@ -64,4 +65,9 @@ export interface ShoppingView {
 	inBasket: ShoppingItem[];
 	missing: string[];
 	warnings: string[];
+}
+
+// The view after a change of the amount of a list entry, with the new ref of that entry.
+export interface QuantityChange extends ShoppingView {
+	updatedRef: string;
 }

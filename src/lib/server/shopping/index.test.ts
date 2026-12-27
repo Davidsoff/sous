@@ -72,6 +72,11 @@ const lastCommit = (store: RecipeStore) => git(store.root, 'log', '-1', '--forma
 const grams = (value: number) => ({ value: { kind: 'number', value }, unit: 'g', scalable: true });
 const count = (value: number) => ({ value: { kind: 'number' as const, value }, unit: null, scalable: true });
 
+async function referenceAt(store: RecipeStore, index: number): Promise<string> {
+	const { entries } = await shoppingView(store);
+	return entries[index]!.ref;
+}
+
 describe('list entries', () => {
 	it('adds recipes, week menus and loose items, also at the same time, and returns the view of each change', async () => {
 		const store = await setup();
@@ -82,17 +87,17 @@ describe('list entries', () => {
 		await addRecipes(store, alice, [{ path: 'Plans/2026-W49.menu', quantity: null }]);
 		const view = await addLooseItems(store, alice, ['2 l milk', '  ', 'carrots']);
 		expect(view.entries).toEqual([
-			{ index: 0, kind: 'recipe', path: 'Soup', label: 'Soup', quantity: count(2), found: true },
-			{ index: 1, kind: 'menu', path: 'Plans/2026-W49.menu', label: '2026-W49', quantity: null, found: true },
+			{ ref: expect.any(String) as string, kind: 'recipe', path: 'Soup', label: 'Soup', quantity: count(2), found: true },
+			{ ref: expect.any(String) as string, kind: 'menu', path: 'Plans/2026-W49.menu', label: '2026-W49', quantity: null, found: true },
 			{
-				index: 2,
+				ref: expect.any(String) as string,
 				kind: 'item',
 				path: null,
 				label: 'milk',
 				quantity: { value: { kind: 'number', value: 2 }, unit: 'l', scalable: true },
 				found: true
 			},
-			{ index: 3, kind: 'item', path: null, label: 'carrots', quantity: null, found: true }
+			{ ref: expect.any(String) as string, kind: 'item', path: null, label: 'carrots', quantity: null, found: true }
 		]);
 		expect(view.aisles.map((aisle) => [aisle.name, names(aisle.items)])).toEqual([
 			['produce', ['zucchini', 'carrots']],
@@ -134,18 +139,18 @@ describe('list entries', () => {
 			const changes = [
 				() => addRecipes(store, alice, [{ path: 'Pasta', quantity: null }]),
 				() => addLooseItems(store, alice, ['2 eggs']),
-				() => setQuantity(store, alice, 0, count(2)),
+				async () => setQuantity(store, alice, await referenceAt(store, 0), count(2)),
 				() => check(store, alice, 'carrots'),
 				() => uncheck(store, alice, 'carrots'),
 				() => check(store, alice, 'milk'),
 				() => removeChecked(store, alice),
 				() => removeLooseItem(store, alice, 'eggs'),
-				() => removeEntry(store, alice, 1),
+				async () => removeEntry(store, alice, await referenceAt(store, 1)),
 				() => clear(store, alice)
 			];
 			for (const change of changes) {
 				const view = await change();
-				expect(view).toEqual(await shoppingView(store));
+				expect(view).toMatchObject(await shoppingView(store));
 			}
 			const last = await shoppingView(store);
 			expect(last.entries).toEqual([]);
@@ -179,11 +184,6 @@ describe('list entries', () => {
 			status: 404,
 			message: 'Plans/Nope.menu does not exist'
 		});
-		for (const index of [1, -1]) {
-			const gone = { status: 404, message: 'That item is no longer on the list' };
-			await expect(setQuantity(store, alice, index, null)).rejects.toMatchObject(gone);
-			await expect(removeEntry(store, alice, index)).rejects.toMatchObject(gone);
-		}
 		expect(await store.readData('.shopping-list')).toBe('milk\n');
 		{
 			const store = await setup({ '.shopping-list': 'milk\n' });
@@ -196,6 +196,21 @@ describe('list entries', () => {
 			expect(await store.readData('.shopping-list')).toBe('milk\n');
 			expect(store.syncStatus().pendingChanges).toBe(0);
 		}
+	});
+
+	it.each([
+		['an entry before it is gone', './Soup\nmilk\neggs\n', 'milk\neggs\n'],
+		['its amount changed', './Soup{2}\nmilk\n', './Soup{4}\nmilk\n'],
+		['a recipe inside it changed', './Soup\n  ./Pasta\n', './Soup\n  ./Pasta{2}\n'],
+		['one of two equal entries is gone', './Soup\n./Soup\n', './Soup\n']
+	])('refuses a change of a list entry from an old view when %s', async (_case, before, after) => {
+		const store = await setup({ '.shopping-list': before });
+		const ref = await referenceAt(store, 0);
+		await store.update(bob, (tx) => tx.write('.shopping-list', after, 'Change'));
+		const gone = { status: 404, message: 'That item is no longer on the list' };
+		await expect(setQuantity(store, alice, ref, count(3))).rejects.toMatchObject(gone);
+		await expect(removeEntry(store, alice, ref)).rejects.toMatchObject(gone);
+		expect(await store.readData('.shopping-list')).toBe(after);
 	});
 
 	it('makes no commit for an empty addition', async () => {
@@ -224,10 +239,11 @@ describe('list entries', () => {
 
 	it('changes the amount of a list entry and removes list entries', async () => {
 		const store = await setup({ '.shopping-list': './Soup\n./Plans/2026-W49.menu\nmilk\n' });
-		const view = await setQuantity(store, alice, 0, count(3));
+		const view = await setQuantity(store, alice, await referenceAt(store, 0), count(3));
 		expect(amounts(view, 'carrots')).toEqual([count(12)]);
-		await removeEntry(store, alice, 2);
-		const left = await removeEntry(store, alice, 1);
+		expect(view.updatedRef).toBe(view.entries[0]?.ref);
+		await removeEntry(store, alice, await referenceAt(store, 2));
+		const left = await removeEntry(store, alice, await referenceAt(store, 1));
 		expect(left.entries.map((e) => e.label)).toEqual(['Soup']);
 		expect(await store.readData('.shopping-list')).toBe('./Soup{3}\n');
 		await store.flush();
@@ -245,7 +261,7 @@ describe('list entries', () => {
 		expect(item(view, 'bread')?.sources).toEqual(['Plans/x.menu-2']);
 		await store.flush();
 		expect(lastCommit(store)).toBe('Add x.menu-2 to the shopping list');
-		await removeEntry(store, alice, 1);
+		await removeEntry(store, alice, await referenceAt(store, 1));
 		await store.flush();
 		expect(lastCommit(store)).toBe('Remove x.menu-2 from the shopping list');
 	});
@@ -1268,9 +1284,9 @@ describe('in basket', () => {
 
 	it('shows an item as already at home when the amount that arrived covers a need that became smaller', async () => {
 		const store = await setup({ '.shopping-list': 'eggs{5}\n', [LOG]: '+ albert-heijn eggs{3}\n= albert-heijn eggs\n' });
-		const view = await setQuantity(store, alice, 0, count(3));
+		const view = await setQuantity(store, alice, await referenceAt(store, 0), count(3));
 		expect(view).toMatchObject({ aisles: [], inBasket: [], atHome: [{ name: 'eggs', checked: false, uses: [{ covered: false }] }] });
-		const larger = await setQuantity(store, alice, 0, count(4));
+		const larger = await setQuantity(store, alice, await referenceAt(store, 0), count(4));
 		expect(amounts(larger, 'eggs')).toEqual([count(1)]);
 	});
 

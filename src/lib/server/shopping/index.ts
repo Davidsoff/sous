@@ -1,5 +1,6 @@
 import { indexAisle, normalizeName, parseAisle, type AisleIndex } from '../../cooklang/aisle';
 import { addDays, isIsoWeek, isoWeek, toIsoDate, weekDates } from '../../cooklang/calendar';
+import { defined } from '../../cooklang/defined';
 import { parseIngredientLine } from '../../cooklang/ingredient-line';
 import { menuRecipes, parseMenu, type Menu } from '../../cooklang/menu';
 import { addedLine, arrivedLine, basketCover, compactInBasket, inBasketUnder, parseInBasket, putBackLine } from '../../cooklang/in-basket';
@@ -14,7 +15,7 @@ import {
 	type ShoppingFree
 } from '../../cooklang/shopping';
 import { addQuantities, parseQuantity } from '../../cooklang/quantity';
-import type { ListEntry, ShoppingItem, ShoppingView } from '../../cooklang/shopping-view';
+import type { ListEntry, QuantityChange, ShoppingItem, ShoppingView } from '../../cooklang/shopping-view';
 import type { FilledItem } from '../../cooklang/supermarket';
 import type { Quantity } from '../../cooklang/types';
 import type { Author } from '../git';
@@ -31,7 +32,7 @@ import {
 } from '../paths';
 import { householdSettingsFrom } from '../services/household';
 import { putInAisle } from '../services/pantry';
-import { itemAt } from '../services/item-at';
+import { entryReferences } from '../services/entry-ref';
 import { dateDays, weekFile } from '../services/plan';
 import { StoreError, type DataEdit, type RecipeStore } from '../store';
 import { buildShoppingList } from './build';
@@ -90,10 +91,16 @@ function notOnList(): StoreError {
 	return new StoreError('That item is no longer on the list', 404);
 }
 
-function entryAt(entries: ShoppingEntry[], index: number): ShoppingEntry {
-	const entry = itemAt(entries, index);
+// Also covers the recipes and choices inside an entry, which the view does not show.
+function listReferences(entries: ShoppingEntry[]): string[] {
+	return entryReferences(entries.map((entry) => serializeShoppingList([entry])));
+}
+
+function entryAt(entries: ShoppingEntry[], ref: string): { index: number; entry: ShoppingEntry } {
+	const index = listReferences(entries).indexOf(ref);
+	const entry = entries[index];
 	if (!entry) throw notOnList();
-	return entry;
+	return { index, entry };
 }
 
 async function writeList(tx: DataEdit, entries: ShoppingEntry[], message: string): Promise<void> {
@@ -102,17 +109,19 @@ async function writeList(tx: DataEdit, entries: ShoppingEntry[], message: string
 
 async function listEntries(store: RecipeStore, files: Files, entries: ShoppingEntry[]): Promise<ListEntry[]> {
 	const titles = new Map(store.list().map((s) => [s.path, s.title]));
+	const refs = listReferences(entries);
 	const view: ListEntry[] = [];
 	for (const [index, entry] of entries.entries()) {
+		const ref = defined(refs[index]);
 		if (entry.kind === 'item') {
-			view.push({ index, kind: 'item', path: null, label: entry.name, quantity: entry.quantity, found: true });
+			view.push({ ref, kind: 'item', path: null, label: entry.name, quantity: entry.quantity, found: true });
 		} else if (isWeekMenuFile(entry.path)) {
 			const isFound = (await readMenu(files, entry.path)) !== null;
-			view.push({ index, kind: 'menu', path: entry.path, label: entryLabel(entry.path), quantity: entry.quantity, found: isFound });
+			view.push({ ref, kind: 'menu', path: entry.path, label: entryLabel(entry.path), quantity: entry.quantity, found: isFound });
 		} else {
 			const title = titles.get(entry.path);
 			view.push({
-				index,
+				ref,
 				kind: 'recipe',
 				path: entry.path,
 				label: title ?? entryLabel(entry.path),
@@ -210,18 +219,22 @@ export async function addLooseItems(store: RecipeStore, author: Author, lines: s
 	});
 }
 
-export async function setQuantity(store: RecipeStore, author: Author, index: number, quantity: Quantity | null): Promise<ShoppingView> {
-	return change(store, author, async (tx) => {
+export async function setQuantity(store: RecipeStore, author: Author, ref: string, quantity: Quantity | null): Promise<QuantityChange> {
+	let updatedReference = '';
+	const view = await change(store, author, async (tx) => {
 		const entries = await readList(tx);
-		entries[index] = { ...entryAt(entries, index), quantity };
+		const { index, entry } = entryAt(entries, ref);
+		entries[index] = { ...entry, quantity };
+		updatedReference = defined(listReferences(entries)[index]);
 		await writeList(tx, entries, 'Update shopping list');
 	});
+	return { ...view, updatedRef: updatedReference };
 }
 
-export async function removeEntry(store: RecipeStore, author: Author, index: number): Promise<ShoppingView> {
+export async function removeEntry(store: RecipeStore, author: Author, ref: string): Promise<ShoppingView> {
 	return change(store, author, async (tx) => {
 		const entries = await readList(tx);
-		const entry = entryAt(entries, index);
+		const { index, entry } = entryAt(entries, ref);
 		entries.splice(index, 1);
 		const name = entry.kind === 'item' ? entry.name : entryLabel(entry.path);
 		await writeList(tx, entries, `Remove ${name} from the shopping list`);

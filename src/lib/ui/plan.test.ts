@@ -16,13 +16,11 @@ import {
 	longDay,
 	mealHeading,
 	mealLabels,
-	moveBody,
 	plannedCount,
 	plannedDates,
 	planUrl,
 	recipeOptions,
 	recipeMatches,
-	removeBody,
 	shortDate,
 	shortDay,
 	weekRange,
@@ -192,21 +190,6 @@ describe('request bodies', () => {
 			label: null,
 			name: 'Leftovers'
 		});
-	});
-
-	it('removes and moves an entry by its place', () => {
-		const ref = { date: '2026-12-01', meal: 1, entry: 0 };
-		expect(removeBody(ref)).toEqual({ action: 'remove', date: '2026-12-01', meal: 1, entry: 0 });
-		expect(moveBody(ref, '2026-12-03', ' Lunch ')).toEqual({
-			action: 'move',
-			date: '2026-12-01',
-			meal: 1,
-			entry: 0,
-			toDate: '2026-12-03',
-			toLabel: 'Lunch'
-		});
-		expect(moveBody(ref, '2026-12-03', null)).toMatchObject({ toLabel: null });
-		expect(moveBody(ref, '2026-12-03', ' ')).toMatchObject({ toLabel: null });
 	});
 
 	it('counts planned entries', () => {

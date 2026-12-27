@@ -157,20 +157,6 @@ export function addMealBody(meal: AddMeal): Record<string, unknown> {
 		: { action: 'add', date: meal.date, label, name: meal.name.trim() };
 }
 
-export interface EntryReference {
-	date: string;
-	meal: number;
-	entry: number;
-}
-
-export function removeBody(ref: EntryReference): Record<string, unknown> {
-	return { action: 'remove', date: ref.date, meal: ref.meal, entry: ref.entry };
-}
-
-export function moveBody(ref: EntryReference, toDate: string, toLabel: string | null): Record<string, unknown> {
-	return { action: 'move', date: ref.date, meal: ref.meal, entry: ref.entry, toDate, toLabel: cleanLabel(toLabel) };
-}
-
 export function chosenLabel(choice: string | null, custom: string): string | null {
 	return cleanLabel(choice === CUSTOM_LABEL ? custom : choice);
 }
@@ -230,7 +216,5 @@ export function dinnerText(dinner: { servings: number | null; changed: boolean }
 export function dinnerServingsBody(week: string, date: string | null, servings: number | null): Record<string, unknown> {
 	return date === null ? { action: 'set-dinner-servings', week, servings } : { action: 'set-dinner-servings', week, date, servings };
 }
-
-export type { EntryReference as EntryRef };
 
 export { isIsoWeek as isPlanWeek } from '../cooklang/calendar';

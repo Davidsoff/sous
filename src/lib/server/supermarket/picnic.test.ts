@@ -521,7 +521,8 @@ describe('fill the basket at Picnic', () => {
 		during.add = async (productId) => {
 			if (productId === 's2') saved = await store.readData(LOG);
 			if (productId !== 's1') return;
-			await setQuantity(store, alice, 0, { value: { kind: 'number', value: 4 }, unit: null, scalable: true });
+			const { entries } = await shoppingView(store);
+			await setQuantity(store, alice, entries[0]!.ref, { value: { kind: 'number', value: 4 }, unit: null, scalable: true });
 			await addLooseItems(store, alice, ['1 l milk']);
 		};
 		expect(await fill()).toMatchObject({ addedCount: 3 });

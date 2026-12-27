@@ -296,14 +296,14 @@ describe('editing', () => {
 		let menu: Menu = { meta: {}, days: [] };
 		menu = addToMenu(menu, '2026-12-01', 'Dinner', pasta);
 		menu = addToMenu(menu, '2026-12-01', 'Dinner', soup);
-		menu = addToMenu(menu, '2026-12-01', 'Lunch', pasta);
-		menu = addToMenu(menu, '2026-12-02', 'Dinner', soup);
-		menu = removeFromMenu(menu, '2026-12-01', 1, 0);
+		menu = addToMenu(menu, '2026-12-01', 'Lunch', { ...pasta });
+		menu = addToMenu(menu, '2026-12-02', 'Dinner', { ...soup });
+		menu = removeFromMenu(menu, menu.days.at(0)!.meals.at(1)!.entries.at(0)!);
 		expect(menu.days.at(0)!.meals).toEqual([{ label: 'Dinner', entries: [pasta, soup] }]);
-		menu = removeFromMenu(menu, '2026-12-01', 0, 0);
+		menu = removeFromMenu(menu, menu.days.at(0)!.meals.at(0)!.entries.at(0)!);
 		expect(menu.days.at(0)!.meals.at(0)!.entries).toEqual([soup]);
 		expect(menu.days.at(1)!.meals.at(0)!.entries).toEqual([soup]);
-		menu = removeFromMenu(menu, '2026-12-01', 0, 0);
+		menu = removeFromMenu(menu, menu.days.at(0)!.meals.at(0)!.entries.at(0)!);
 		expect(menu.days.map((d) => d.date)).toEqual(['2026-12-02']);
 	});
 

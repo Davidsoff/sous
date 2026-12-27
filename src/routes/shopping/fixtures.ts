@@ -6,16 +6,16 @@ export function shoppingView(extra: Partial<ShoppingView> = {}): ShoppingView {
 	return {
 		entries: [
 			{
-				index: 0,
+				ref: 'stew',
 				kind: 'recipe',
 				path: 'Mains/Stew',
 				label: 'Beef stew',
 				quantity: { value: { kind: 'number', value: 6 }, unit: 'servings', scalable: true },
 				found: true
 			},
-			{ index: 1, kind: 'menu', path: 'Plans/2026-W49.menu', label: '2026-W49', quantity: null, found: true },
+			{ ref: 'week-49', kind: 'menu', path: 'Plans/2026-W49.menu', label: '2026-W49', quantity: null, found: true },
 			{
-				index: 2,
+				ref: 'milk',
 				kind: 'item',
 				path: null,
 				label: 'milk',

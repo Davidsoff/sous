@@ -8,6 +8,8 @@ afterEach(() => {
 
 const view = (warning: string): ShoppingView => ({ entries: [], aisles: [], atHome: [], inBasket: [], missing: [], warnings: [warning] });
 
+const entry = (ref: string) => ({ ref, kind: 'recipe' as const, path: 'Soup', label: 'Soup', quantity: null, found: true });
+
 describe('ShoppingClient', () => {
 	test('posts a change and gives the view of the response to the page, and a failed send does not stop the next send', async () => {
 		const fetch = vi
@@ -17,7 +19,7 @@ describe('ShoppingClient', () => {
 			.mockResolvedValueOnce(Response.json(view('After the add')));
 		vi.stubGlobal('fetch', fetch);
 		const onView = vi.fn();
-		const client = new ShoppingClient({ onView });
+		const client = new ShoppingClient({ onView, view: () => view('Now') });
 
 		const result = await client.send({ action: 'check', key: 'milk', checked: true });
 
@@ -47,7 +49,8 @@ describe('ShoppingClient', () => {
 		const client = new ShoppingClient({
 			onView: () => {
 				steps.push('view');
-			}
+			},
+			view: () => view('Now')
 		});
 		expect(client.busy).toBe(false);
 
@@ -63,5 +66,34 @@ describe('ShoppingClient', () => {
 		await expect(refresh).rejects.toThrow('Offline');
 		expect(steps).toEqual(['view', 'refresh']);
 		expect(client.busy).toBe(false);
+	});
+
+	test('sends the newest ref of a list entry when a change waited for an update of it, and leaves a ref on the list alone', async () => {
+		let shown: ShoppingView = { ...view(''), entries: [entry('two')] };
+		const replies = ['four', 'six', 'two', 'eight'].values();
+		const fetch = vi.fn(async (_url: string, _init: RequestInit) => {
+			const { value: updated } = replies.next();
+			return Response.json(updated === undefined ? view('Removed') : { ...view(''), entries: [entry(updated)], updatedRef: updated });
+		});
+		vi.stubGlobal('fetch', fetch);
+		const onView = vi.fn((next: ShoppingView) => {
+			shown = next;
+		});
+		const client = new ShoppingClient({ onView, view: () => shown });
+		const sentReferences = () => fetch.mock.calls.splice(0).map(([, init]) => (JSON.parse(init.body as string) as { ref: string }).ref);
+		const update = (ref: string) => client.send({ action: 'update', ref, quantity: 1 });
+
+		await Promise.all([update('two'), update('two')]);
+		expect(sentReferences()).toEqual(['two', 'four']);
+		expect(onView).toHaveBeenLastCalledWith({ ...view(''), entries: [entry('six')] });
+
+		// The amount goes back to the first one, so "two" is on the list again.
+		await update('six');
+		await update('two');
+		expect(sentReferences()).toEqual(['six', 'two']);
+
+		await client.send({ action: 'remove', ref: 'four' });
+		await client.send({ action: 'remove', ref: 'gone' });
+		expect(sentReferences()).toEqual(['eight', 'gone']);
 	});
 });
