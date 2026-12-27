@@ -88,41 +88,26 @@ async function moveMilk(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('shopping list page', () => {
-	it('checks an item off right away, sends a quick second change after the first, and keeps the saved view until a full refresh', async () => {
+	it('checks an item off right away, and keeps the saved view until a full refresh', async () => {
 		const user = userEvent.setup();
-		const first = Promise.withResolvers<Response>();
-		const second = Promise.withResolvers<Response>();
-		const fetch = stubFetch(first.promise, second.promise);
+		const answer = Promise.withResolvers<Response>();
+		const fetch = stubFetch(answer.promise);
 		const initial = shoppingView();
 		const page = show(initial);
 		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
 		expect(itemNames('Produce')).toEqual(['Carrots+', 'Potatoes+']);
 		expect(sent(fetch)).toEqual({ url: '/api/shopping', method: 'POST', body: { action: 'check', key: 'potatoes', checked: true } });
-		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
-		expect(itemNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
-		expect(fetch).toHaveBeenCalledTimes(1);
 
-		const afterFirst = shoppingView({ warnings: ['First view'] });
-		afterFirst.aisles.at(0)!.items.at(1)!.checked = true;
-		first.resolve(Response.json(afterFirst));
-		await waitFor(() => {
-			expect(fetch).toHaveBeenCalledTimes(2);
-		});
-		expect(JSON.parse(fetch.mock.calls.at(1)![1]?.body as string)).toEqual({ action: 'check', key: 'potatoes', checked: false });
-		expect(itemNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
-
-		second.resolve(Response.json(shoppingView({ warnings: ['Second view'] })));
-		expect(await screen.findByText('Second view')).toBeTruthy();
-		expect(screen.queryByText('First view')).toBeNull();
-		expect(itemNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
+		answer.resolve(Response.json(shoppingView({ warnings: ['Saved view'] })));
+		expect(await screen.findByText('Saved view')).toBeTruthy();
 		expect(kit.refreshSync).toHaveBeenCalled();
 		expect(kit.refresh).not.toHaveBeenCalled();
 
 		const layoutOnly = { ...pageData(initial), sync: { remote: true, lastSync: null, lastError: null, pendingChanges: 1, syncing: false } };
 		await page.rerender({ data: layoutOnly });
-		expect(screen.getByText('Second view')).toBeTruthy();
+		expect(screen.getByText('Saved view')).toBeTruthy();
 		await page.rerender({ data: pageData(shoppingView()) });
-		expect(screen.queryByText('Second view')).toBeNull();
+		expect(screen.queryByText('Saved view')).toBeNull();
 	});
 
 	it('compares the date of a label with the date of the browser, also when the server is a day behind', async () => {

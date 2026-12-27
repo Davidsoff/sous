@@ -21,10 +21,6 @@ test('refreshOnStatus loads the page data again for a status in the list only, a
 	const blocked = new ApiError('Blocked', 503);
 	await expect(refreshOnStatus([409, 503], () => Promise.reject(blocked))).rejects.toBe(blocked);
 	expect(kit.refresh).toHaveBeenCalledTimes(1);
-	const reload = vi.fn(async () => {});
-	await expect(refreshOnStatus([503], () => Promise.reject(blocked), reload)).rejects.toBe(blocked);
-	expect(reload).toHaveBeenCalledTimes(1);
-	expect(kit.refresh).toHaveBeenCalledTimes(1);
 });
 
 describe('mutate', () => {

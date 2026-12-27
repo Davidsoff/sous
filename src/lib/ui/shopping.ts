@@ -15,29 +15,23 @@ export function splitItems(text: string): string[] {
 		.filter(Boolean);
 }
 
-// A check-off that waits for the server shows at once, before the view from the server has it.
-export function isShownChecked(item: ShoppingItem, overrides: ReadonlyMap<string, boolean>): boolean {
-	return overrides.get(item.key) ?? item.checked;
-}
-
-export function arrangeGroups(groups: AisleGroup[], overrides: ReadonlyMap<string, boolean>, shouldHideChecked: boolean): AisleGroup[] {
+export function arrangeGroups(groups: AisleGroup[], shouldHideChecked: boolean): AisleGroup[] {
 	const arranged: AisleGroup[] = [];
 	for (const group of groups) {
-		const items = group.items.map((item) => ({ ...item, checked: isShownChecked(item, overrides) }));
-		const open = items.filter((item) => !item.checked);
-		const done = shouldHideChecked ? [] : items.filter((item) => item.checked);
+		const open = group.items.filter((item) => !item.checked);
+		const done = shouldHideChecked ? [] : group.items.filter((item) => item.checked);
 		if (open.length + done.length > 0) arranged.push({ name: group.name, items: [...open, ...done] });
 	}
 	return arranged;
 }
 
-export function countItems(groups: AisleGroup[], overrides: ReadonlyMap<string, boolean>): { total: number; checked: number } {
+export function countItems(groups: AisleGroup[]): { total: number; checked: number } {
 	let total = 0;
 	let checked = 0;
 	for (const group of groups) {
 		for (const item of group.items) {
 			total++;
-			if (isShownChecked(item, overrides)) checked++;
+			if (item.checked) checked++;
 		}
 	}
 	return { total, checked };
@@ -52,8 +46,8 @@ export function quantitiesText(quantities: Quantity[]): string {
 
 // The last date covers each use, so the shopper can compare it with a best-before date. A past date does not help in the shop.
 export function neededOn(item: ShoppingItem, today: string): string | null {
-	const last = item.uses.findLast((use) => use.date !== null)?.date ?? null;
-	return last !== null && last >= today ? last : null;
+	const last = item.uses.findLast((use) => use.date !== null)?.date ?? '';
+	return last >= today ? last : null;
 }
 
 // The number of days besides the last one. It counts days, not recipes, and also days before today.

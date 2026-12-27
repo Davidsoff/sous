@@ -8,7 +8,6 @@ import {
 	amountHint,
 	countItems,
 	countQuantity,
-	isShownChecked,
 	menuHint,
 	menuWeek,
 	quantitiesText,
@@ -60,7 +59,7 @@ describe('arrangeGroups', () => {
 	];
 
 	it('sinks checked shopping items to the end of their group, keeping order', () => {
-		const result = arrangeGroups(groups, new Map(), false);
+		const result = arrangeGroups(groups, false);
 		expect(result.map((g) => [g.name, g.items.map((r) => `${r.name}${r.checked ? '+' : ''}`)])).toEqual([
 			['Produce', ['Basil', 'Carrots', 'Apples+']],
 			['Dairy', ['Milk+']]
@@ -68,31 +67,18 @@ describe('arrangeGroups', () => {
 	});
 
 	it('hides checked shopping items and groups left empty', () => {
-		const result = arrangeGroups(groups, new Map(), true);
+		const result = arrangeGroups(groups, true);
 		expect(result).toEqual([{ name: 'Produce', items: [shoppingItem('Basil'), shoppingItem('Carrots')] }]);
 	});
 });
 
-describe('countItems and isShownChecked', () => {
-	it('counts every shopping item and the checked ones, with overrides', () => {
+describe('countItems', () => {
+	it('counts every shopping item and the checked ones', () => {
 		const groups: AisleGroup[] = [
 			{ name: 'A', items: [shoppingItem('One', { checked: true }), shoppingItem('Two')] },
 			{ name: 'B', items: [shoppingItem('Three')] }
 		];
-		expect(countItems(groups, new Map())).toEqual({ total: 3, checked: 1 });
-		expect(
-			countItems(
-				groups,
-				new Map([
-					['one', false],
-					['three', true],
-					['two', true]
-				])
-			)
-		).toEqual({ total: 3, checked: 2 });
-		expect(countItems([], new Map())).toEqual({ total: 0, checked: 0 });
-		expect(isShownChecked(shoppingItem('One', { checked: true }), new Map())).toBe(true);
-		expect(isShownChecked(shoppingItem('One', { checked: true }), new Map([['one', false]]))).toBe(false);
+		expect(countItems(groups)).toEqual({ total: 3, checked: 1 });
 	});
 });
 

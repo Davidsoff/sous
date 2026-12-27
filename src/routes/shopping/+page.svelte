@@ -23,8 +23,8 @@
 	import { recipeUrl } from '#lib/ui/api.ts';
 	import { inBackground } from '#lib/ui/background.ts';
 	import { basketUrl, damagedFillNotice, fillProblem } from '#lib/ui/basket.ts';
-	import { refresh, refreshSync } from '#lib/ui/kit.ts';
-	import { mutate, refreshOnStatus } from '#lib/ui/mutate.ts';
+	import { refreshSync } from '#lib/ui/kit.ts';
+	import { mutate } from '#lib/ui/mutate.ts';
 	import { weekTitle } from '#lib/cooklang/calendar.ts';
 	import { createOnline } from '#lib/ui/online.svelte.ts';
 	import { forgetFill, nextPart, openedItems, readFill, type OpenFill } from '#lib/ui/open-fill.ts';
@@ -37,7 +37,6 @@
 		basketGroups,
 		countItems,
 		countQuantity,
-		isShownChecked,
 		menuHint,
 		menuWeek,
 		splitItems,
@@ -52,16 +51,15 @@
 
 	const AT_HOME = 'Already at home';
 
-	// The view from a POST stays until the next full refresh: refreshSync() keeps data.view.
-	const serverView = $derived(data.view);
-	let view = $derived(serverView);
-	const overrides = new SvelteMap<string, boolean>();
 	const client = new ShoppingClient({
-		onView: (result) => {
-			view = result;
+		loaded: () => data.view,
+		onChange: (next) => {
+			view = next;
 		},
-		view: () => view
+		onRefreshError: warnRefresh
 	});
+	// A new page load gives a new view, and each change that the client shows replaces it.
+	let view = $derived(client.view);
 	let isHideChecked = $state(false);
 	let extraItems = $state('');
 	let moving = $state<View.ShoppingItem | null>(null);
@@ -76,16 +74,16 @@
 	const online = createOnline();
 	const id = $props.id();
 
-	const groups = $derived(arrangeGroups(view.aisles, overrides, isHideChecked));
+	const groups = $derived(arrangeGroups(view.aisles, isHideChecked));
 	const atHomeGroup = $derived({ name: AT_HOME, items: view.atHome });
-	const atHome = $derived(arrangeGroups([atHomeGroup], overrides, isHideChecked).at(0)?.items ?? []);
+	const atHome = $derived(arrangeGroups([atHomeGroup], isHideChecked).at(0)?.items ?? []);
 	// "Already at home" is not to buy, but Remove checked still counts it.
-	const counts = $derived(countItems(view.aisles, overrides));
+	const counts = $derived(countItems(view.aisles));
 	const baskets = $derived(basketGroups(view));
-	const checkedCount = $derived(counts.checked + countItems([atHomeGroup], overrides).checked);
+	const checkedCount = $derived(counts.checked + countItems([atHomeGroup]).checked);
 	// Remove checked takes only loose items. Checked recipe ingredients stay.
 	const checkedLooseCount = $derived(
-		[...view.aisles.flatMap((group) => group.items), ...view.atHome].filter((item) => item.loose && isShownChecked(item, overrides)).length
+		[...view.aisles.flatMap((group) => group.items), ...view.atHome].filter((item) => item.loose && item.checked).length
 	);
 	const doneText = $derived.by(() => {
 		if (counts.total > 0) return 'Everything is checked off.';
@@ -104,6 +102,10 @@
 	const isEmpty = $derived(view.entries.length === 0);
 	const description = $derived(isEmpty ? undefined : `${String(counts.total - counts.checked)} of ${String(counts.total)} left to buy`);
 
+	function warnRefresh(error: unknown) {
+		console.warn('Could not refresh the shopping list', error);
+	}
+
 	onMount(() => {
 		for (const { id: supermarket, name } of data.supermarkets) {
 			const { fill, isDamaged } = readFill(storage, supermarket);
@@ -111,11 +113,9 @@
 			if (isDamaged) damagedFills = [...damagedFills, name];
 		}
 		return startAutoRefresh({
-			refresh: () => client.run(refresh),
+			refresh: () => client.refresh(),
 			busy: () => client.busy,
-			onError: (error) => {
-				console.warn('Could not refresh the shopping list', error);
-			}
+			onError: warnRefresh
 		});
 	});
 
@@ -123,23 +123,8 @@
 		return mutate(() => client.send(change), { failure, success, after: refreshSync });
 	}
 
-	// A list entry that is gone means that the page shows an old list.
-	function didChangeEntry(change: ShoppingChange, failure: string): Promise<boolean> {
-		const send = () => {
-			return refreshOnStatus(
-				[404],
-				() => client.send(change),
-				() => client.run(refresh)
-			);
-		};
-		return mutate(send, { failure, after: refreshSync });
-	}
-
 	async function check(item: View.ShoppingItem, checked: boolean) {
-		overrides.set(item.key, checked);
-		const isSent = await didSend({ action: 'check', key: item.key, checked }, `Couldn’t ${checked ? 'check off' : 'uncheck'} ${item.name}`);
-		if (overrides.get(item.key) === checked) overrides.delete(item.key);
-		if (!isSent) await client.run(refresh);
+		await didSend({ action: 'check', key: item.key, checked }, `Couldn’t ${checked ? 'check off' : 'uncheck'} ${item.name}`);
 	}
 
 	async function orderArrived(supermarket: string, name: string) {
@@ -160,7 +145,7 @@
 	async function setCount({ ref, label }: View.ListEntry, { countOf, count }: View.ListedAmount, next: number | null) {
 		if (next === null || next === count || next <= 0) return;
 		const what = countOf === 'times' ? 'how many times to make' : 'the servings of';
-		await didChangeEntry({ action: 'update', ref, quantity: countQuantity(countOf, next) }, `Couldn’t change ${what} ${label}`);
+		await didSend({ action: 'update', ref, quantity: countQuantity(countOf, next) }, `Couldn’t change ${what} ${label}`);
 	}
 
 	async function clearList() {
@@ -197,7 +182,7 @@
 			confirmLabel: 'Remove from list',
 			agentConfirm: `Removes ${entry.label} and its ingredients from the shopping list`
 		});
-		if (isYes) await didChangeEntry({ action: 'remove', ref: entry.ref }, `Couldn’t remove ${entry.label} from the list`);
+		if (isYes) await didSend({ action: 'remove', ref: entry.ref }, `Couldn’t remove ${entry.label} from the list`);
 	}
 
 	// A shopping item that a recipe also needs keeps the recipe part, so the texts say what goes.
@@ -320,7 +305,7 @@
 					items={openedItems(fill)}
 					onAnswered={async () => {
 						openFills.delete(supermarket.id);
-						await client.run(refresh);
+						await client.refresh();
 					}}
 				/>
 			</div>
@@ -352,7 +337,7 @@
 				{@const name = data.supermarketNames.get(supermarket) ?? supermarket}
 				<InBasketGroup
 					supermarket={name}
-					items={items.map((each) => ({ ...each, checked: isShownChecked(each.item, overrides) }))}
+					{items}
 					onCheckedChange={check}
 					onArrived={() => orderArrived(supermarket, name)}
 					onPutBack={putBack}

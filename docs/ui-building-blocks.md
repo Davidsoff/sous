@@ -124,6 +124,6 @@ Phones are `(width <= 40rem)`. `data-print-hide` removes an element from print. 
 
 - After a mutation, call `refresh()` from `#lib/ui/kit.ts`. Then the page data and the sync indicator in the header update.
   - If the response already holds the new page data, put it in the page and call `refreshSync()` instead. It reruns only the root layout load (`depends('sous:sync')`). The page data stays the same, and the sync indicator updates. The shopping page does this.
-  - Keep the response in a writable `$derived` of a `$derived` that holds the plain value (`const serverView = $derived(data.view); let view = $derived(serverView)`). If the page reads `data.view` directly, a layout rerun resets `view`.
+  - On the shopping page, `ShoppingClient` (`#lib/ui/shopping-client.ts`) keeps the response. It shows the response until a page load gives a new `data.view`, so a layout rerun does not reset the list.
 - To send a change, use `mutate(request, { failure, success?, successToast?, after? = refresh })` from `#lib/ui/mutate.ts`. It returns `true` or `false`. If `request` throws, it shows a toast with the `failure` title ("Couldn’t delete Pasta") and the error message as the description. Otherwise it shows the `success` toast and calls `after` with the result.
 - If the status of a failed request means that the page shows old data, send it with `refreshOnStatus(statuses, request)` from `#lib/ui/mutate.ts`. It calls `refresh()` for these statuses, and the caller still gets the error. The review of a supermarket uses it when Picnic blocks Sous.

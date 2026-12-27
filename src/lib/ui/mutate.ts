@@ -6,11 +6,11 @@ import { refresh } from './kit';
 type SuccessToast = NonNullable<Parameters<typeof toast.success>[1]>;
 
 // These statuses mean that the page shows old data. The page loads it again, and the caller still gets the error.
-export async function refreshOnStatus<T>(statuses: number[], request: () => Promise<T>, reload = refresh): Promise<T> {
+export async function refreshOnStatus<T>(statuses: number[], request: () => Promise<T>): Promise<T> {
 	try {
 		return await request();
 	} catch (error) {
-		if (error instanceof ApiError && statuses.includes(error.status)) await reload();
+		if (error instanceof ApiError && statuses.includes(error.status)) await refresh();
 		throw error;
 	}
 }
