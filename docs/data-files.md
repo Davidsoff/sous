@@ -53,6 +53,7 @@ Sous edits the text of a week menu in place (`src/lib/cooklang/menu-edit.ts` and
 - A heading without a date, such as `== Monday ==`, stays as it is. Sous finds its date from the week in the file name.
 - If the front matter is not simple YAML, for example a map between braces, Sous writes the front matter again. The values and the comments stay, but the spaces can change.
 - If the front matter is wrong, the plan refuses each change. The shopping list shows the dishes and a warning.
+- Before Sous writes, it compares the dishes in the new text with the dishes that the edit must give. If they are different, Sous refuses the edit with 409 and changes no file. Text next to a dish can cause this, for example a `{` without a `}`. A user must then correct that text in git.
 
 ## Dinner servings in a week menu
 

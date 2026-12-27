@@ -40,7 +40,7 @@ GET `ShoppingView`. POST `{action, ...}` → the new view. The actions are `add-
 ## `/api/plan`
 
 - `/api/plan/[week]`: GET `WeekView` (week like `2026-W49`). If Sous cannot read the week menu, `problem` says why, the days are empty, and each change of the week answers with an error: 409 if the front matter is wrong, or else 500. A user must then correct the file in git.
-- `/api/plan`: GET the current weeks: `{weeks: WeekView[], error}`. POST `{action: 'add'|'remove'|'move', ...}`.
+- `/api/plan`: GET the current weeks: `{weeks: WeekView[], error}`. POST `{action: 'add'|'remove'|'move', ...}`. Each change answers 409 and changes nothing if hand-written text next to a dish, such as a `{` without a `}`, would change the meaning of the dishes.
 - POST `{action: 'remove', ref}` removes a planned dish. POST `{action: 'move', ref, toDate, toLabel?}` moves it. `ref` is `PlanEntry.ref`.
 - `add` and `move` can also set the dinner servings. If the new meal is a dinner on a day without dinner servings, a number of servings that differs from the recipe servings becomes the day override. It then applies to each dish of that dinner. If the day has dinner servings, those win. A number that is not a whole number from 1 to 100 stays on the dish only.
 - `PlanEntry.amountText` is the amount as the page shows it. `PlanEntry.cookServings` is the number of servings for the Cook link. It is `null` if cook mode must open the recipe as it is written.

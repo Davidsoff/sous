@@ -29,6 +29,13 @@
 
 	let { week, weekServings, day, today, recipes, labels, mover, confirmRemove }: Props = $props();
 
+	function move(entry: PlanEntry, label: string | null) {
+		const { ref, title, path, cookServings: servings } = entry;
+		const recipeServings = recipes.find((recipe) => recipe.path === path)?.servings ?? null;
+		const payload = { ref, date: day.date, title, label, servings, recipeServings };
+		inBackground(mover.open({ payload }), `Couldn’t move ${title}`);
+	}
+
 	async function remove(entry: PlanEntry) {
 		const isConfirmed = await confirmRemove({
 			title: `Remove ${entry.title} from ${day.name}?`,
@@ -105,10 +112,7 @@
 								{/if}
 								<MenuItem
 									onSelect={() => {
-										inBackground(
-											mover.open({ payload: { ref: entry.ref, date: day.date, title: entry.title, label: meal.label } }),
-											`Couldn’t move ${entry.title}`
-										);
+										move(entry, meal.label);
 									}}
 								>
 									Move to another day…

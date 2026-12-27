@@ -590,3 +590,74 @@ describe('moving meals', () => {
 		}
 	});
 });
+
+const fridayDinner = (dinner: string) => `== Friday (2026-12-04) ==\n\nDinner: ${dinner}\n`;
+
+describe('a week menu that an edit would garble', () => {
+	const file = 'Plans/2026-W49.menu';
+	const soup = { kind: 'recipe' as const, path: 'Soup', quantity: null };
+	const dinner = { date: '2026-12-04', label: 'Dinner' };
+
+	async function expectRefusal(name: string, edit: Promise<void>): Promise<void> {
+		await expect(edit).rejects.toMatchObject({
+			name: 'StoreError',
+			status: 409,
+			message: `Sous did not change ${file}, because it could then not read the dish "${name}" correctly. Correct the text near that dish in git first. Look for a "{" without a "}", or a ":" or "=" behind a dish.`
+		});
+	}
+
+	it('refuses to add or move a dish behind an open brace, and keeps the files', async () => {
+		const text = fridayDinner('@./Stew{2');
+		const monday = '== Monday (2026-12-07) ==\n\n@rice{}\n';
+		const store = await setup({ [file]: text, 'Plans/2026-W50.menu': monday });
+		await expectRefusal('Stew', addToPlan(store, alice, dinner, soup));
+		await expectRefusal('Stew', moveInPlan(store, alice, await referenceAt(store, '2026-12-07', 0, 0), dinner));
+		expect(await store.readData(file)).toBe(text);
+		expect(await store.readData('Plans/2026-W50.menu')).toBe(monday);
+	});
+
+	it.each([
+		['meal of', '@pie{} with rice: @rice{}'],
+		['day of', '@pie{} = x\n\nLunch: @rice{}'],
+		['amount of', '@rice @pie{} {2}']
+	])('refuses to remove or move a dish when that changes the %s another dish', async (_case, dishes) => {
+		const text = `== Friday ==\n\n${dishes}\n`;
+		const store = await setup({ [file]: text });
+		const { days } = await readWeek(store, '2026-W49');
+		const { ref } = days[4]!.meals[0]!.entries.find(({ name }) => name === 'pie')!;
+		await expectRefusal('rice', removeFromPlan(store, alice, ref));
+		await expectRefusal('rice', moveInPlan(store, alice, ref, { date: '2026-12-08', label: null }));
+		expect(await store.readData(file)).toBe(text);
+		expect(store.dataExists('Plans/2026-W50.menu')).toBe(false);
+	});
+
+	it('refuses to remove a dish when other text then becomes a dish', async () => {
+		const store = await setup({ [file]: fridayDinner('@rice, @@pie{}rice') });
+		await expectRefusal('rice', removeFromPlan(store, alice, await referenceAt(store, '2026-12-04', 0, 1)));
+	});
+
+	it('refuses an item without a name that Sous can read back', async () => {
+		const store = await setup();
+		await expect(addToPlan(store, alice, dinner, { kind: 'ingredient', name: '?!', quantity: null })).rejects.toMatchObject({
+			status: 400,
+			message: 'Name what to add'
+		});
+	});
+
+	it('adds a dish without a meal name to a meal with an empty name', async () => {
+		const store = await setup({ [file]: '== Friday ==\n\n : @rice{}\n' });
+		await addToPlan(store, alice, { ...dinner, label: null }, soup);
+		expect(await store.readData(file)).toBe('== Friday ==\n\n : @rice{}, @./Soup{}\n');
+	});
+
+	it('accepts a name and an amount that Sous reads back in a shorter form', async () => {
+		const store = await setup({
+			[file]: '== Friday ==\n\nDINNER: @./Stew{ 3 % servings }, @rice\n',
+			'Stew.cook': '---\nservings: 4\n---\n'
+		});
+		await addToPlan(store, alice, dinner, { kind: 'ingredient', name: 'Leftovers!', quantity: null });
+		await setDinnerServings(store, alice, '2026-W49', null, 3);
+		await setDinnerServings(store, alice, '2026-W49', '2026-12-04', 6);
+		expect(await store.readData(file)).toContain('DINNER: @./Stew{6%servings}, @rice, @Leftovers!{}\n');
+	});
+});

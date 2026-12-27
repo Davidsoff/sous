@@ -156,13 +156,56 @@ export function dishReferences(menu: Menu, date: string): Map<MenuEntry, string>
 	return new Map(dishes.map(({ entry }, index) => [entry, `${date}.${defined(refs[index])}`]));
 }
 
+interface PlannedDish extends DishAt {
+	date: string | null;
+}
+
+// The text that an edit made, and the dishes that Sous must read in it.
+interface EditedMenu {
+	text: string;
+	dishes: PlannedDish[];
+}
+
+function plannedDishes({ days }: Menu): PlannedDish[] {
+	return days.flatMap(({ date, meals }) => meals.flatMap(({ label, entries }) => entries.map((entry) => ({ date, label, entry }))));
+}
+
+// The dishes that Sous reads in the text of one entry. The name can lose the punctuation at its end.
+function readBack(entry: MenuEntry): MenuEntry[] {
+	return plannedDishes(parseMenu(entryToCooklang(entry))).map((dish) => dish.entry);
+}
+
+// Gives each dish a key. Equal dishes get different keys, so a lost one shows.
+function dishesByKey(dishes: PlannedDish[]): Map<string, PlannedDish> {
+	const byKey = new Map<string, PlannedDish>();
+	for (const dish of dishes) {
+		let key = JSON.stringify([dish.date, (dish.label ?? '').toLowerCase(), entryToCooklang(dish.entry)]);
+		while (byKey.has(key)) key += '+';
+		byKey.set(key, dish);
+	}
+	return byKey;
+}
+
+// Text that a user wrote by hand can change the meaning of an edit next to it, for example a "{" without a "}".
+// Every edit goes through this check before Sous writes a file.
+function checkedText(file: string, week: string, { text, dishes }: EditedMenu): string {
+	const expected = dishesByKey(dishes);
+	const read = dishesByKey(plannedDishes(parseMenu(text, week)));
+	const wrong = [...expected, ...read].find(([key]) => !expected.has(key) || !read.has(key));
+	if (!wrong) return text;
+	throw new StoreError(
+		`Sous did not change ${file}, because it could then not read the dish "${entryName(wrong[1].entry)}" correctly. Correct the text near that dish in git first. Look for a "{" without a "}", or a ":" or "=" behind a dish.`,
+		409
+	);
+}
+
 function checkEntry(store: RecipeStore, entry: MenuEntry): MenuEntry {
 	if (entry.kind === 'recipe') {
 		const path = cleanPath(entry.path);
 		if (!store.exists(path)) throw new StoreError(`${path} does not exist`, 404);
 		return { ...entry, path };
 	}
-	if (!entry.name.trim()) throw new InputError('Name what to add');
+	if (readBack(entry).length === 0) throw new InputError('Name what to add');
 	return entry;
 }
 
@@ -194,20 +237,50 @@ interface MealOnDate {
 	label: string | null;
 }
 
-function withEntry(store: RecipeStore, text: string, { date, label }: MealOnDate, entry: MenuEntry): string {
+function withoutDish({ text, menu }: WeekText, date: string, ref: string, shouldKeepDay: boolean): EditedMenu & { entry: MenuEntry } {
+	const { index, entry } = dishOf(menu, date, ref);
+	return {
+		entry,
+		text: removeDish(text, isoWeek(date), { date, index }, shouldKeepDay),
+		dishes: plannedDishes(menu).filter((dish) => dish.entry !== entry)
+	};
+}
+
+// Puts the dinner servings of the front matter on the dinner recipes of the dates.
+function withDinnerServings(store: RecipeStore, { text, dishes }: EditedMenu, week: string, dates: string[]): EditedMenu {
+	const isScalable = servingsKnown(store);
+	const settings = dinnerServings(splitFrontMatter(text).meta);
+	return {
+		text: applyDinnerServings(text, week, dates, isScalable),
+		dishes: dishes.map((dish) => {
+			const date = dates.find((each) => each === dish.date);
+			if (date === undefined || !isDinner(dish.label)) return dish;
+			const servings = resolveDinner(settings, date);
+			return { ...dish, entry: dinnerEntry(dish.entry, servings, isScalable) };
+		})
+	};
+}
+
+function withEntry(store: RecipeStore, { text, dishes }: EditedMenu, { date, label }: MealOnDate, entry: MenuEntry): EditedMenu {
 	const week = isoWeek(date);
 	const trimmed = label?.trim() ?? '';
 	const meal = { date, label: trimmed === '' ? null : trimmed };
-	if (!isDinner(meal.label)) return addDish(text, week, meal, entry);
+	const withDish = (added: MenuEntry): EditedMenu => {
+		return {
+			text: addDish(text, week, meal, added),
+			dishes: [...dishes, ...readBack(added).map((each) => ({ ...meal, entry: each }))]
+		};
+	};
+	if (!isDinner(meal.label)) return withDish(entry);
 	const given = resolveDinner(dinnerServings(splitFrontMatter(text).meta), date);
 	const isScalable = servingsKnown(store);
 	const recipe = entry.kind === 'recipe' ? store.list().find((each) => each.path === entry.path) : undefined;
-	if (given !== null || !recipe) return addDish(text, week, meal, dinnerEntry(entry, given, isScalable));
+	if (given !== null || !recipe) return withDish(dinnerEntry(entry, given, isScalable));
 	const { servings } = referenceAmount(entry.quantity, recipe);
 	const override = dayOverrideFor(servings, recipe.servings);
 	// An amount that cannot be the day override stays on the dish, for example 2.5 servings.
-	const added = addDish(text, week, meal, servings === recipe.servings ? dinnerEntry(entry, null, isScalable) : entry);
-	return override === null ? added : applyDinnerServings(setServings(added, date, override), week, [date], isScalable);
+	const added = withDish(servings === recipe.servings ? dinnerEntry(entry, null, isScalable) : entry);
+	return override === null ? added : withDinnerServings(store, { ...added, text: setServings(added.text, date, override) }, week, [date]);
 }
 
 export async function addToPlan(store: RecipeStore, author: Author, to: MealOnDate, entry: MenuEntry): Promise<void> {
@@ -215,8 +288,9 @@ export async function addToPlan(store: RecipeStore, author: Author, to: MealOnDa
 	const week = isoWeek(checkDate(date));
 	const clean = checkEntry(store, entry);
 	await store.update(author, async (tx) => {
-		const { file, text } = await weekText(store, week);
-		await tx.write(file, withEntry(store, text, to, clean), `Plan ${entryName(clean)} on ${weekdayName(date)} ${date}`);
+		const { file, text, menu } = await weekText(store, week);
+		const edited = withEntry(store, { text, dishes: plannedDishes(menu) }, to, clean);
+		await tx.write(file, checkedText(file, week, edited), `Plan ${entryName(clean)} on ${weekdayName(date)} ${date}`);
 	});
 }
 
@@ -224,27 +298,33 @@ export async function removeFromPlan(store: RecipeStore, author: Author, ref: st
 	const date = dateOfReference(ref);
 	const week = isoWeek(date);
 	await store.update(author, async (tx) => {
-		const { file, text, menu } = await weekText(store, week);
-		const { index, entry } = dishOf(menu, date, ref);
-		await tx.write(file, removeDish(text, week, { date, index }), `Unplan ${entryName(entry)} on ${weekdayName(date)} ${date}`);
+		const source = await weekText(store, week);
+		const edited = withoutDish(source, date, ref, false);
+		const message = `Unplan ${entryName(edited.entry)} on ${weekdayName(date)} ${date}`;
+		await tx.write(source.file, checkedText(source.file, week, edited), message);
 	});
 }
 
-// Checks the destination before it writes, and writes the destination before the source.
+// Checks both week menus before it writes, and writes the destination before the source.
 export async function moveInPlan(store: RecipeStore, author: Author, ref: string, to: MealOnDate): Promise<void> {
 	const date = dateOfReference(ref);
 	const week = isoWeek(date);
 	const toWeek = isoWeek(checkDate(to.date));
 	await store.update(author, async (tx) => {
 		const source = await weekText(store, week);
-		const dish = dishOf(source.menu, date, ref);
-		const entry = checkEntry(store, dish.entry);
-		const removed = removeDish(source.text, week, { date, index: dish.index }, date === to.date);
-		const isSameWeek = week === toWeek;
-		const target = isSameWeek ? { file: source.file, text: removed } : await weekText(store, toWeek);
+		const removed = withoutDish(source, date, ref, date === to.date);
+		const entry = checkEntry(store, removed.entry);
 		const message = `Move ${entryName(entry)} to ${weekdayName(to.date)} ${to.date}`;
-		await tx.write(target.file, withEntry(store, target.text, to, entry), message);
-		if (!isSameWeek) await tx.write(source.file, removed, message);
+		if (week === toWeek) {
+			await tx.write(source.file, checkedText(source.file, week, withEntry(store, removed, to, entry)), message);
+			return;
+		}
+		const target = await weekText(store, toWeek);
+		const added = withEntry(store, { text: target.text, dishes: plannedDishes(target.menu) }, to, entry);
+		const targetText = checkedText(target.file, toWeek, added);
+		const sourceText = checkedText(source.file, week, removed);
+		await tx.write(target.file, targetText, message);
+		await tx.write(source.file, sourceText, message);
 	});
 }
 
@@ -268,8 +348,9 @@ export async function setDinnerServings(
 	const dates = weekDates(checkWeek(week));
 	if (date !== null && !dates.includes(checkDate(date))) throw new InputError(`${date} is not in ${weekTitle(week)}`);
 	await store.update(author, async (tx) => {
-		const { file, text } = await weekText(store, week);
-		const updated = applyDinnerServings(setServings(text, date, servings), week, date === null ? dates : [date], servingsKnown(store));
-		await tx.write(file, updated, dinnerMessage(week, date, servings));
+		const { file, text, menu } = await weekText(store, week);
+		const set = { text: setServings(text, date, servings), dishes: plannedDishes(menu) };
+		const edited = withDinnerServings(store, set, week, date === null ? dates : [date]);
+		await tx.write(file, checkedText(file, week, edited), dinnerMessage(week, date, servings));
 	});
 }
