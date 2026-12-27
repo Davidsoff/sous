@@ -380,7 +380,7 @@ npm run test:mutation            # Stryker on all files
 `tooling`, and `src/hooks.server.ts`. It runs the Vitest suite against each mutant. It does not
 mutate tests, test helpers, fixtures, type files, `*.svelte.ts` rune files and `src/lib/ui/kit.ts`
 (see [`stryker.config.mjs`](stryker.config.mjs)). The run fails if the mutation score is less
-than 80%. The run is incremental: Stryker keeps the results in `reports/stryker-incremental.json`.
+than 95%. The run is incremental: Stryker keeps the results in `reports/stryker-incremental.json`.
 It writes the HTML report to `reports/mutation/index.html`.
 
 ### CI
