@@ -3,7 +3,7 @@ import type { Author } from '../git';
 import { asObject, hasFlag, integer, InputError, oneOf, optionalText, quantity, text, textList, type Body } from '../input';
 import { fileNameFor, recipePath } from '../paths';
 import type { RecipeStore } from '../store';
-import { addToPlan, checkDate, moveInPlan, removeFromPlan, setDinnerServings } from '../services/plan';
+import { addToPlan, checkDate, moveInPlan, removeFromPlan, setDinnerServings } from '../services/week-menu';
 import { setPantrySubtraction, setPreferOrganic } from '../services/household';
 import { deletePantryItem, saveAisleText, savePantryItem, setAisle, type PantryView } from '../services/pantry';
 import {
@@ -160,7 +160,7 @@ function mealLabel(body: Body, key: string): string | null {
 	return label;
 }
 
-export async function planAction(store: RecipeStore, author: Author, plansDirectory: string, body: Body): Promise<void> {
+export async function planAction(store: RecipeStore, author: Author, body: Body): Promise<void> {
 	switch (oneOf(body, 'action', PLAN_ACTIONS)) {
 		case 'add': {
 			const date = checkDate(text(body, 'date', { max: 10 }));
@@ -176,21 +176,20 @@ export async function planAction(store: RecipeStore, author: Author, plansDirect
 							.trim(),
 						quantity: amount
 					};
-			return addToPlan(store, author, plansDirectory, date, label, entry);
+			return addToPlan(store, author, { date, label }, entry);
 		}
 		case 'remove': {
-			await removeFromPlan(store, author, plansDirectory, text(body, 'ref', { max: 100 }));
-			return;
+			return removeFromPlan(store, author, text(body, 'ref', { max: 100 }));
 		}
 		case 'move': {
 			const ref = text(body, 'ref', { max: 100 });
 			const to = { date: checkDate(text(body, 'toDate', { max: 10 }), 'toDate'), label: mealLabel(body, 'toLabel') };
-			return moveInPlan(store, author, plansDirectory, ref, to);
+			return moveInPlan(store, author, ref, to);
 		}
 		case 'set-dinner-servings': {
 			const week = text(body, 'week', { max: 8 });
 			const date = optionalText(body, 'date', { max: 10 });
-			return setDinnerServings(store, author, plansDirectory, week, date === null ? null : checkDate(date), optionalServings(body));
+			return setDinnerServings(store, author, week, date === null ? null : checkDate(date), optionalServings(body));
 		}
 	}
 }

@@ -6,10 +6,11 @@ import { countOf, referenceAmount } from '../../cooklang/reference-amount';
 import type { ShoppingEntry, ShoppingReference } from '../../cooklang/shopping';
 import type { ParsedRecipe, Quantity } from '../../cooklang/types';
 import { baseName } from '../paths';
+import type { ReadMenu } from '../services/week-menu';
 
 export interface ShoppingLoader {
 	recipe(path: string): Promise<ParsedRecipe | null>;
-	menu(path: string): Promise<Menu | null>;
+	menu(path: string): Promise<ReadMenu | null>;
 }
 
 // A loose item has no source and no date: the user typed it on the shopping list.
@@ -40,6 +41,12 @@ function menuScale(
 	if (count === 'times') return { scale: amount, servings, warning: null };
 	if (count === 'servings') return { scale: 1, servings: amount, warning: null };
 	return { scale: 1, servings, warning: `Can't scale ${label} by ${String(quantity.unit)}, only by a number or servings` };
+}
+
+function menuWarnings({ file, frontMatterProblem, fileProblem }: ReadMenu): string[] {
+	if (fileProblem !== null) return [`The week menu ${file} cannot be read, so its dishes are not on this list: ${fileProblem}`];
+	if (frontMatterProblem === null) return [];
+	return [`The front matter of ${file} cannot be read, so the amounts of its dishes can be wrong: ${frontMatterProblem}`];
 }
 
 function recipeTitle(path: string, recipe: ParsedRecipe): string {
@@ -112,9 +119,10 @@ export async function collectNeeds(
 
 	// Only optional children are expanded, so a ref's own flag says whether it is optional.
 	const expandReference = async (ref: ShoppingReference, date: string | null) => {
-		const menu = await loader.menu(ref.path);
-		if (menu) {
-			await expandMenu(menu, ref);
+		const read = await loader.menu(ref.path);
+		if (read) {
+			result.warnings.push(...menuWarnings(read).filter((warning) => !result.warnings.includes(warning)));
+			await expandMenu(read.menu, ref);
 		} else {
 			await expandPath(ref.path, ref.quantity, { optional: ref.optional, date }, [], null);
 		}

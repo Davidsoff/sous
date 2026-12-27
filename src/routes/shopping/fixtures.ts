@@ -12,9 +12,19 @@ export function shoppingView(extra: Partial<ShoppingView> = {}): ShoppingView {
 				label: 'Beef stew',
 				quantity: { value: { kind: 'number', value: 6 }, unit: 'servings', scalable: true },
 				amount: { countOf: 'servings', count: 6, text: '6 servings' },
-				found: true
+				found: true,
+				readable: true
 			},
-			{ ref: 'week-49', kind: 'menu', path: 'Plans/2026-W49.menu', label: '2026-W49', quantity: null, amount: null, found: true },
+			{
+				ref: 'week-49',
+				kind: 'menu',
+				path: 'Plans/2026-W49.menu',
+				label: '2026-W49',
+				quantity: null,
+				amount: null,
+				found: true,
+				readable: true
+			},
 			{
 				ref: 'milk',
 				kind: 'item',
@@ -22,7 +32,8 @@ export function shoppingView(extra: Partial<ShoppingView> = {}): ShoppingView {
 				label: 'milk',
 				quantity: { value: { kind: 'number', value: 1 }, unit: 'l', scalable: true },
 				amount: null,
-				found: true
+				found: true,
+				readable: true
 			}
 		],
 		aisles: [

@@ -29,7 +29,7 @@ npm run test:mutation                     # Stryker on all files
   - `store.ts` (`RecipeStore`) indexes recipes and writes files. It commits as the user and debounces data-file commits. It syncs (fetch, `rebase -X theirs`, push) on an interval.
     - Do each read-modify-write of a data file in one `store.update(author, async (tx) => …)`. It runs under the store lock and puts the files back if the edit throws. Do not call another store writer inside the edit: the lock is not reentrant.
     - Sous makes one commit per author. A failed commit stays pending and shows in `syncStatus().lastError`.
-  - `services/` (plan, pantry, household) holds the read/modify/write logic. `api/actions.ts` validates JSON bodies (`input.ts`) and dispatches actions.
+  - `services/` (week menu, plan, pantry, household) holds the read/modify/write logic. `week-menu.ts` owns the week menu files: it reads them for the plan and the shopping list and makes each edit. `plan.ts` builds the view of a week. `api/actions.ts` validates JSON bodies (`input.ts`) and dispatches actions.
   - `shopping/` is the shopping list module. `index.ts` is its interface: one function per operation, and `shoppingView(store)`. Each operation returns the shopping view that Sous built under the same store lock as the change. The browser imports only the view types (`src/lib/cooklang/shopping-view.ts`).
   - `supermarket/` is the supermarket module: the review, the proposals, the product matches and the fill, for one supermarket. `index.ts` is its interface. The browser imports only `supermarket.ts` and `pack-count.ts` from `src/lib/cooklang/`.
     - Send each request that uses the Picnic account through `PicnicConnection.request()`. It sends nothing during a block.

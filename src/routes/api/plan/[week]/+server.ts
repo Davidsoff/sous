@@ -1,5 +1,4 @@
 import { readWeek } from '#lib/server/services/plan.ts';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ locals, params }) =>
-	Response.json(await readWeek(locals.app.store, locals.app.config.plansDir, params.week));
+export const GET: RequestHandler = async ({ locals, params }) => Response.json(await readWeek(locals.app.store, params.week));

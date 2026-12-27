@@ -229,7 +229,16 @@ describe('shopping list page', () => {
 		const user = userEvent.setup();
 		const fetch = stubFetch();
 		const view = shoppingView();
-		view.entries.push({ ref: 'party', kind: 'menu', path: 'Party.menu', label: 'Party', quantity: null, amount: null, found: true });
+		view.entries.push({
+			ref: 'party',
+			kind: 'menu',
+			path: 'Party.menu',
+			label: 'Party',
+			quantity: null,
+			amount: null,
+			found: true,
+			readable: true
+		});
 		show(view);
 		expect(screen.getByRole('heading', { level: 1, name: 'Shopping list' })).toBeTruthy();
 		expect(screen.getByText('2 of 3 left to buy')).toBeTruthy();
@@ -404,12 +413,14 @@ describe('shopping list page', () => {
 	it('lists missing recipes and warnings', () => {
 		const view = shoppingView({ missing: ['Old/Gone'], warnings: ['No yield in loaf to scale Bread by'] });
 		view.entries[0] = { ...view.entries.at(0)!, amount: null, found: false };
+		view.entries[1] = { ...view.entries.at(1)!, readable: false };
 		show(view);
 		const notice = screen.getByRole('region', { name: 'Problems with this list' });
 		expect(within(notice).getByText('Can’t find the recipe Old/Gone. Remove it from the list, or restore the recipe.')).toBeTruthy();
 		expect(within(notice).getByText('No yield in loaf to scale Bread by')).toBeTruthy();
 		expect(notice.querySelector('svg')).toBeTruthy();
 		expect(screen.getByText('Not found').querySelector('svg')).toBeTruthy();
+		expect(screen.getByText('Can’t be read').closest('li')?.textContent).toContain('2026-W49');
 		expect(screen.queryByRole('link', { name: 'Beef stew' })).toBeNull();
 		expect(screen.queryByRole('textbox', { name: 'Servings for Beef stew' })).toBeNull();
 	});

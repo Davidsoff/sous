@@ -94,7 +94,8 @@ describe('list entries', () => {
 				label: 'Soup',
 				quantity: count(2),
 				amount: { countOf: 'servings', count: 8, text: '8 servings' },
-				found: true
+				found: true,
+				readable: true
 			},
 			{
 				ref: expect.any(String) as string,
@@ -103,7 +104,8 @@ describe('list entries', () => {
 				label: '2026-W49',
 				quantity: null,
 				amount: null,
-				found: true
+				found: true,
+				readable: true
 			},
 			{
 				ref: expect.any(String) as string,
@@ -112,9 +114,19 @@ describe('list entries', () => {
 				label: 'milk',
 				quantity: { value: { kind: 'number', value: 2 }, unit: 'l', scalable: true },
 				amount: null,
-				found: true
+				found: true,
+				readable: true
 			},
-			{ ref: expect.any(String) as string, kind: 'item', path: null, label: 'carrots', quantity: null, amount: null, found: true }
+			{
+				ref: expect.any(String) as string,
+				kind: 'item',
+				path: null,
+				label: 'carrots',
+				quantity: null,
+				amount: null,
+				found: true,
+				readable: true
+			}
 		]);
 		expect(view.aisles.map((aisle) => [aisle.name, names(aisle.items)])).toEqual([
 			['produce', ['zucchini', 'carrots']],
@@ -252,6 +264,39 @@ describe('list entries', () => {
 			const store = await setup();
 			expect(await shoppingView(store)).toEqual({ entries: [], aisles: [], atHome: [], inBasket: [], missing: [], warnings: [] });
 		}
+	});
+
+	it('shows the dishes of a week menu with wrong front matter, and warns once', async () => {
+		const menu = '---\nservings: 4\nnotes: "\n---\n== Monday ==\nDinner: @./Pasta{4%servings}\n';
+		const store = await setup({ 'Plans/2026-W49.menu': menu, '.shopping-list': './Plans/2026-W49.menu\n./Plans/2026-W49.menu\n' });
+		const view = await shoppingView(store);
+		expect(amounts(view, 'spaghetti')).toEqual([grams(800)]);
+		expect(view.entries.map((e) => [e.found, e.readable])).toEqual([
+			[true, true],
+			[true, true]
+		]);
+		expect(view.warnings).toEqual([
+			expect.stringMatching(
+				/^The front matter of Plans\/2026-W49\.menu cannot be read, so the amounts of its dishes can be wrong: .* at line \d+, column \d+$/v
+			)
+		]);
+	});
+
+	it('marks a week menu that it cannot read, and shows the rest of the list', async () => {
+		// Sous finds a folder with the name of the week menu, and it cannot read that. The recipe also looks for its date there.
+		const file = 'Plans/2026-W50.menu';
+		const store = await setup({ [`${file}/note.txt`]: 'a folder', '.shopping-list': `./${file}\n./Soup\n./Plans/Gone.menu\n` });
+		const view = await shoppingView(store, TODAY);
+		expect(view.entries.map((e) => [e.label, e.found, e.readable])).toEqual([
+			['2026-W50', true, false],
+			['Soup', true, true],
+			['Gone', false, true]
+		]);
+		expect(view.missing).toEqual(['Plans/Gone.menu']);
+		expect(view.warnings).toEqual([
+			expect.stringMatching(/^The week menu Plans\/2026-W50\.menu cannot be read, so its dishes are not on this list: EISDIR/v)
+		]);
+		expect(amounts(view, 'carrots')).toEqual([count(4)]);
 	});
 
 	it('changes the amount of a list entry and removes list entries', async () => {

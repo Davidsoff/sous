@@ -44,9 +44,19 @@ never_here = true
 - If the file is not TOML, or if a table of the supermarket is wrong, the review of that supermarket answers 409. Sous then does not change the file.
 - A match counts as new again when its product is no longer in the product file of Albert Heijn. A match with `from_address = true` does not.
 
+## Edits of a week menu
+
+Sous edits the text of a week menu in place (`src/lib/cooklang/menu-edit.ts` and `src/lib/cooklang/front-matter.ts`). An edit changes only the text that it must change. Comments, notes, free text, line ends and the other days stay as they are.
+
+- When a user removes or moves a dish, Sous removes the dish and one comma next to it. The other text on the line stays.
+- Sous removes a meal only if no text and no comment is left in it. It removes a day heading only if nothing is left below it. Punctuation alone does not count as text.
+- A heading without a date, such as `== Monday ==`, stays as it is. Sous finds its date from the week in the file name.
+- If the front matter is not simple YAML, for example a map between braces, Sous writes the front matter again. The values and the comments stay, but the spaces can change.
+- If the front matter is wrong, the plan refuses each change. The shopping list shows the dishes and a warning.
+
 ## Dinner servings in a week menu
 
-ADR 0007 gives the two keys in the front matter, the `%servings` on each dinner recipe and the default of a new week menu. The code is in `src/lib/cooklang/dinner.ts`. The day overrides have ISO dates as keys:
+ADR 0007 gives the two keys in the front matter, the `%servings` on each dinner recipe and the default of a new week menu. The code is in `src/lib/cooklang/dinner.ts` and `src/lib/cooklang/menu-edit.ts`. The day overrides have ISO dates as keys:
 
 ```yaml
 dinner servings: 3

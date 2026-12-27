@@ -19,6 +19,8 @@ export interface ListEntry {
 	// Null for a week menu, a loose item and a recipe that does not exist.
 	amount: ListedAmount | null;
 	found: boolean;
+	// False for a week menu that exists and that Sous cannot read.
+	readable: boolean;
 }
 
 // What the household needs of a shopping item on one date.

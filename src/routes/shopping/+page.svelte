@@ -396,6 +396,8 @@
 								{/if}
 								{#if !entry.found}
 									<WarningText text="Not found" />
+								{:else if !entry.readable}
+									<WarningText text="Can’t be read" />
 								{:else if entry.amount}
 									{@const hint = amountHint(entry.amount)}
 									{#if hint}<span class="hint">{hint}</span>{/if}

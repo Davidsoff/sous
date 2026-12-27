@@ -1,8 +1,8 @@
 import { indexAisle, normalizeName, parseAisle, type AisleIndex } from '../../cooklang/aisle';
-import { addDays, isIsoWeek, isoWeek, toIsoDate, weekDates } from '../../cooklang/calendar';
+import { addDays, isoWeek, toIsoDate, weekDates } from '../../cooklang/calendar';
 import { defined } from '../../cooklang/defined';
 import { parseIngredientLine } from '../../cooklang/ingredient-line';
-import { menuRecipes, parseMenu, type Menu } from '../../cooklang/menu';
+import { menuRecipes } from '../../cooklang/menu';
 import { addedLine, arrivedLine, basketCover, compactInBasket, inBasketUnder, parseInBasket, putBackLine } from '../../cooklang/in-basket';
 import { parsePantry } from '../../cooklang/pantry';
 import {
@@ -34,53 +34,41 @@ import {
 import { householdSettingsFrom } from '../services/household';
 import { putInAisle } from '../services/pantry';
 import { entryReferences } from '../services/entry-ref';
-import { dateDays, weekFile } from '../services/plan';
+import { readMenu, readMenuOfWeek } from '../services/week-menu';
 import { StoreError, type DataEdit, type RecipeStore } from '../store';
 import { buildShoppingList } from './build';
 import { isChecked, mergeNeeds, type MergedItem } from './items';
 import { collectNeeds, type ShoppingLoader } from './needs';
 
 // The data files as one reader sees them: the store outside the lock, or a transaction inside it.
-type Files = Pick<DataEdit, 'read' | 'exists'>;
+type Files = Pick<DataEdit, 'read'>;
 
 function entryLabel(path: string): string {
 	return baseName(path).replace(/\.menu$/v, '');
 }
 
-async function readMenu(files: Files, path: string): Promise<Menu | null> {
-	let file: string;
-	try {
-		file = cleanPath(path);
-	} catch {
-		return null;
-	}
-	if (!isWeekMenuFile(file) || !files.exists(file)) return null;
-	const menu = parseMenu(await files.read(file));
-	const week = entryLabel(file);
-	return isIsoWeek(week) ? dateDays(menu, week) : menu;
-}
-
 // The last date in this week and the next week on which each recipe is planned.
 // "This week" comes from `today`, the UTC date of the server, as in pantry subtraction. The browser compares the dates with its own date.
-async function lastPlannedDates(files: Files, plansDirectory: string, today: Date): Promise<Map<string, string>> {
+// A week menu that Sous cannot read gives no dates. The plan page and the header show that problem.
+async function lastPlannedDates(store: RecipeStore, today: Date): Promise<Map<string, string>> {
 	const date = toIsoDate(today);
 	const planned = new Map<string, string>();
 	for (const week of [isoWeek(date), isoWeek(addDays(date, 7))]) {
-		const menu = await readMenu(files, weekFile(plansDirectory, week));
-		if (!menu) continue;
+		const read = await readMenuOfWeek(store, week);
+		if (!read) continue;
 		// The dates go up, so a later date replaces an earlier one.
 		for (const each of weekDates(week)) {
-			const recipes = menuRecipes({ ...menu, days: menu.days.filter((day) => day.date === each) });
+			const recipes = menuRecipes({ ...read.menu, days: read.menu.days.filter((day) => day.date === each) });
 			for (const { path } of recipes) planned.set(path, each);
 		}
 	}
 	return planned;
 }
 
-function loader(store: RecipeStore, files: Files): ShoppingLoader {
+function loader(store: RecipeStore): ShoppingLoader {
 	return {
 		recipe: (path) => store.parsed(path),
-		menu: (path) => readMenu(files, path)
+		menu: (path) => readMenu(store, path)
 	};
 }
 
@@ -113,16 +101,16 @@ function listedAmount(quantity: Quantity | null, recipe: RecipeSize): ListedAmou
 	return recipe.servings === null ? { countOf: 'times', count: factor, text } : { countOf: 'servings', count: servings, text };
 }
 
-async function listEntries(store: RecipeStore, files: Files, entries: ShoppingEntry[]): Promise<ListEntry[]> {
+async function listEntries(store: RecipeStore, entries: ShoppingEntry[]): Promise<ListEntry[]> {
 	const recipes = new Map(store.list().map((s) => [s.path, s]));
 	const refs = listReferences(entries);
 	const view: ListEntry[] = [];
 	for (const [index, entry] of entries.entries()) {
 		const ref = defined(refs[index]);
 		if (entry.kind === 'item') {
-			view.push({ ref, kind: 'item', path: null, label: entry.name, quantity: entry.quantity, amount: null, found: true });
+			view.push({ ref, kind: 'item', path: null, label: entry.name, quantity: entry.quantity, amount: null, found: true, readable: true });
 		} else if (isWeekMenuFile(entry.path)) {
-			const isFound = (await readMenu(files, entry.path)) !== null;
+			const read = await readMenu(store, entry.path);
 			view.push({
 				ref,
 				kind: 'menu',
@@ -130,7 +118,8 @@ async function listEntries(store: RecipeStore, files: Files, entries: ShoppingEn
 				label: entryLabel(entry.path),
 				quantity: entry.quantity,
 				amount: null,
-				found: isFound
+				found: read !== null,
+				readable: !read?.fileProblem
 			});
 		} else {
 			const recipe = recipes.get(entry.path);
@@ -141,7 +130,8 @@ async function listEntries(store: RecipeStore, files: Files, entries: ShoppingEn
 				label: recipe?.title ?? entryLabel(entry.path),
 				quantity: entry.quantity,
 				amount: recipe ? listedAmount(entry.quantity, recipe) : null,
-				found: recipe !== undefined
+				found: recipe !== undefined,
+				readable: true
 			});
 		}
 	}
@@ -158,8 +148,8 @@ async function buildView(store: RecipeStore, files: Files, today: Date): Promise
 		files.read(HOUSEHOLD_SETTINGS_FILE)
 	]);
 	const household = householdSettingsFrom(householdText);
-	const planned = await lastPlannedDates(files, store.options.plansDir, today);
-	const { needs, missing, warnings } = await collectNeeds(entries, loader(store, files), planned);
+	const planned = await lastPlannedDates(store, today);
+	const { needs, missing, warnings } = await collectNeeds(entries, loader(store), planned);
 	let pantry: ReturnType<typeof parsePantry> = [];
 	try {
 		pantry = parsePantry(pantryText);
@@ -173,7 +163,7 @@ async function buildView(store: RecipeStore, files: Files, today: Date): Promise
 		inBasket: parseInBasket(inBasketText),
 		subtraction: { pantrySubtraction: household.settings.pantrySubtraction, today }
 	});
-	return { entries: await listEntries(store, files, entries), aisles, atHome, inBasket, missing, warnings };
+	return { entries: await listEntries(store, entries), aisles, atHome, inBasket, missing, warnings };
 }
 
 // Builds the view in the same transaction as the change, so a change that runs later is not in it.
@@ -194,7 +184,7 @@ async function change(
 }
 
 export async function shoppingView(store: RecipeStore, today = new Date()): Promise<ShoppingView> {
-	return buildView(store, { read: (file) => store.readData(file), exists: (file) => store.dataExists(file) }, today);
+	return buildView(store, { read: (file) => store.readData(file) }, today);
 }
 
 export async function addRecipes(
@@ -208,7 +198,7 @@ export async function addRecipes(
 		for (const ref of refs) {
 			const path = cleanPath(ref.path);
 			if (isWeekMenuFile(path)) {
-				if ((await readMenu(tx, path)) === null) throw new StoreError(`${path} does not exist`, 404);
+				if ((await readMenu(store, path)) === null) throw new StoreError(`${path} does not exist`, 404);
 				if (entries.some((e) => e.kind === 'ref' && e.path === path)) continue;
 			} else if (!store.exists(path)) {
 				throw new StoreError(`${path} does not exist`, 404);
@@ -256,9 +246,9 @@ export async function removeEntry(store: RecipeStore, author: Author, ref: strin
 	});
 }
 
-async function mergedItems(store: RecipeStore, files: Files, entries: ShoppingEntry[], aisle: AisleIndex): Promise<MergedItem[]> {
+async function mergedItems(store: RecipeStore, entries: ShoppingEntry[], aisle: AisleIndex): Promise<MergedItem[]> {
 	// The dates do not change which needs one shopping item merges.
-	const { needs } = await collectNeeds(entries, loader(store, files), new Map());
+	const { needs } = await collectNeeds(entries, loader(store), new Map());
 	return mergeNeeds(needs, aisle);
 }
 
@@ -266,7 +256,7 @@ async function mergedItems(store: RecipeStore, files: Files, entries: ShoppingEn
 async function itemByKey(store: RecipeStore, tx: DataEdit, key: string): Promise<{ item: MergedItem; entries: ShoppingEntry[] }> {
 	const aisle = indexAisle(parseAisle(await tx.read(AISLE_FILE)));
 	const entries = await readList(tx);
-	const items = await mergedItems(store, tx, entries, aisle);
+	const items = await mergedItems(store, entries, aisle);
 	const item = items.find((each) => each.key === key);
 	if (!item) throw notOnList();
 	return { item, entries };
@@ -348,7 +338,7 @@ export async function orderArrived(store: RecipeStore, author: Author, supermark
 		const complete = new Set(inBasket.filter((item) => isOnlyAt(item, supermarket)).map(({ key }) => key));
 		const log = parseInBasket(await tx.read(SHOPPING_IN_BASKET));
 		const aisle = indexAisle(parseAisle(await tx.read(AISLE_FILE)));
-		const items = await mergedItems(store, tx, await readList(tx), aisle);
+		const items = await mergedItems(store, await readList(tx), aisle);
 		for (const item of items) {
 			if (complete.has(item.key)) {
 				await tx.append(SHOPPING_CHECKED, checkLine(item.name, true), message);
@@ -408,12 +398,12 @@ export async function removeChecked(store: RecipeStore, author: Author): Promise
 			const state = parseChecked(await tx.read(SHOPPING_CHECKED));
 			const aisle = indexAisle(parseAisle(await tx.read(AISLE_FILE)));
 			const all = await readList(tx);
-			const before = await mergedItems(store, tx, all, aisle);
+			const before = await mergedItems(store, all, aisle);
 			const checked = new Set(before.filter((item) => isChecked(item, state)).flatMap((item) => item.names));
 			const entries = all.filter((entry) => entry.kind !== 'item' || !checked.has(normalizeName(entry.name)));
 			const message = 'Remove checked items from the shopping list';
 			await writeList(tx, entries, message);
-			const after = await mergedItems(store, tx, entries, aisle);
+			const after = await mergedItems(store, entries, aisle);
 			const names = after.flatMap((item) => item.names);
 			await tx.write(SHOPPING_CHECKED, compactChecked(state, names), message);
 			if (tx.exists(SHOPPING_IN_BASKET)) {

@@ -8,7 +8,18 @@ afterEach(() => {
 
 const view = (warning: string): ShoppingView => ({ entries: [], aisles: [], atHome: [], inBasket: [], missing: [], warnings: [warning] });
 
-const entry = (ref: string) => ({ ref, kind: 'recipe' as const, path: 'Soup', label: 'Soup', quantity: null, amount: null, found: true });
+const entry = (ref: string) => {
+	return {
+		ref,
+		kind: 'recipe' as const,
+		path: 'Soup',
+		label: 'Soup',
+		quantity: null,
+		amount: null,
+		found: true,
+		readable: true
+	};
+};
 
 describe('ShoppingClient', () => {
 	test('posts a change and gives the view of the response to the page, and a failed send does not stop the next send', async () => {

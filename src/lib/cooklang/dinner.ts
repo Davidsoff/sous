@@ -1,8 +1,8 @@
-import type { Menu, MenuEntry } from './menu';
+import type { MenuEntry } from './menu';
 import type { Quantity } from './types';
 
-const DINNER_SERVINGS = 'dinner servings';
-const DINNER_SERVINGS_BY_DAY = 'dinner servings by day';
+export const DINNER_SERVINGS = 'dinner servings';
+export const DINNER_SERVINGS_BY_DAY = 'dinner servings by day';
 export const MAX_SERVINGS = 100;
 
 export interface DinnerServings {
@@ -37,15 +37,6 @@ export function resolveDinner(settings: DinnerServings, date: string): number | 
 	return (Object.hasOwn(settings.days, date) ? settings.days[date] : undefined) ?? settings.week;
 }
 
-export function withDinnerServings(meta: Record<string, unknown>, settings: DinnerServings): Record<string, unknown> {
-	const days = Object.entries(settings.days).toSorted(([a], [b]) => a.localeCompare(b));
-	return {
-		...meta,
-		[DINNER_SERVINGS]: settings.week ?? undefined,
-		[DINNER_SERVINGS_BY_DAY]: days.length > 0 ? Object.fromEntries(days) : undefined
-	};
-}
-
 export function servingsAmount(servings: number): Quantity {
 	return { value: { kind: 'number', value: servings }, unit: 'servings', scalable: true };
 }
@@ -69,21 +60,4 @@ export function dinnerEntry(entry: MenuEntry, servings: number | null, isScalabl
 	if (entry.kind !== 'recipe' || !isScalable(entry.path)) return entry;
 	if (servings !== null) return { ...entry, quantity: servingsAmount(servings) };
 	return entry.quantity && isServingsUnit(entry.quantity.unit) ? { ...entry, quantity: null } : entry;
-}
-
-export function applyDinnerServings(menu: Menu, dates: string[], isScalable: (path: string) => boolean): Menu {
-	const settings = dinnerServings(menu.meta);
-	return {
-		...menu,
-		days: menu.days.map((day) => {
-			if (!day.date || !dates.includes(day.date)) return day;
-			const servings = resolveDinner(settings, day.date);
-			return {
-				...day,
-				meals: day.meals.map((meal) =>
-					isDinner(meal.label) ? { ...meal, entries: meal.entries.map((entry) => dinnerEntry(entry, servings, isScalable)) } : meal
-				)
-			};
-		})
-	};
 }

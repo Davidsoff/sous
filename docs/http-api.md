@@ -27,6 +27,10 @@ GET `ShoppingView`. POST `{action, ...}` → the new view. The actions are `add-
 
 `ref` is `ListEntry.ref`. See [The ref of an entry](#the-ref-of-an-entry).
 
+`ListEntry.found` is `false` if the recipe or the week menu does not exist. `ListEntry.readable` is `false` if Sous cannot read the file of a week menu. The dishes of that week menu are then not on the list.
+
+`ShoppingView.warnings` names each week menu on the list that Sous cannot read fully. If only the front matter is wrong, the dishes are on the list, but their amounts can be wrong.
+
 `ListEntry.amount` says what `quantity` means for the recipe. It is `null` for a week menu, a loose item and a recipe that does not exist. [The amount on a recipe](#the-amount-on-a-recipe) gives the rules.
 
 - `countOf` is `servings`, or `times` if the recipe has no recipe servings. To change the entry, send `8%servings` for `servings` and `8` for `times`.
