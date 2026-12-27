@@ -4,7 +4,6 @@ import { defined } from '../../cooklang/defined';
 import { parseIngredientLine } from '../../cooklang/ingredient-line';
 import { menuRecipes } from '../../cooklang/menu';
 import { addedLine, arrivedLine, basketCover, compactInBasket, inBasketUnder, parseInBasket, putBackLine } from '../../cooklang/in-basket';
-import { parsePantry } from '../../cooklang/pantry';
 import {
 	checkLine,
 	compactChecked,
@@ -24,7 +23,6 @@ import {
 	AISLE_FILE,
 	baseName,
 	cleanPath,
-	HOUSEHOLD_SETTINGS_FILE,
 	isWeekMenuFile,
 	PANTRY_FILE,
 	SHOPPING_CHECKED,
@@ -32,7 +30,7 @@ import {
 	SHOPPING_LIST
 } from '../paths';
 import { householdSettingsFrom } from '../services/household';
-import { putInAisle } from '../services/pantry';
+import { aislesFrom, pantryFrom, putInAisle } from '../services/pantry';
 import { entryReferences } from '../services/entry-ref';
 import { readMenu, readMenuOfWeek } from '../services/week-menu';
 import { StoreError, type DataEdit, type RecipeStore } from '../store';
@@ -138,32 +136,34 @@ async function listEntries(store: RecipeStore, entries: ShoppingEntry[]): Promis
 	return view;
 }
 
+// A file that only adds detail does not stop the shopping list. An edit of the file still gives the error.
+async function readDetail(files: Files, file: string, effect: string, warnings: string[]): Promise<string> {
+	try {
+		return await files.read(file);
+	} catch {
+		warnings.push(`${file} could not be read, so ${effect}`);
+		return '';
+	}
+}
+
 async function buildView(store: RecipeStore, files: Files, today: Date): Promise<ShoppingView> {
 	const entries = await readList(files);
-	const [checkedText, inBasketText, aisleText, pantryText, householdText] = await Promise.all([
-		files.read(SHOPPING_CHECKED),
-		files.read(SHOPPING_IN_BASKET),
-		files.read(AISLE_FILE),
-		files.read(PANTRY_FILE),
-		files.read(HOUSEHOLD_SETTINGS_FILE)
-	]);
-	const household = householdSettingsFrom(householdText);
+	const unread: string[] = [];
+	const checkedText = await readDetail(files, SHOPPING_CHECKED, 'no item shows as checked off', unread);
+	const inBasketText = await readDetail(files, SHOPPING_IN_BASKET, 'no item shows as in basket', unread);
+	const [aisleList, pantry, household] = await Promise.all([aislesFrom(files), pantryFrom(files), householdSettingsFrom(files)]);
+	if (aisleList.error !== null) unread.push(`${AISLE_FILE} could not be read, so the items are not in their aisles`);
+	if (pantry.error !== null) unread.push(`${PANTRY_FILE} could not be read, so pantry stock is not shown`);
+	if (household.error !== null) unread.push(household.error);
 	const planned = await lastPlannedDates(store, today);
 	const { needs, missing, warnings } = await collectNeeds(entries, loader(store), planned);
-	let pantry: ReturnType<typeof parsePantry> = [];
-	try {
-		pantry = parsePantry(pantryText);
-	} catch {
-		warnings.push(`${PANTRY_FILE} could not be read, so pantry stock is not shown`);
-	}
-	if (household.error) warnings.push(household.error);
-	const { aisles, atHome, inBasket } = buildShoppingList(needs, indexAisle(parseAisle(aisleText)), {
-		pantry,
+	const { aisles, atHome, inBasket } = buildShoppingList(needs, indexAisle(aisleList.categories), {
+		pantry: pantry.items,
 		checked: parseChecked(checkedText),
 		inBasket: parseInBasket(inBasketText),
 		subtraction: { pantrySubtraction: household.settings.pantrySubtraction, today }
 	});
-	return { entries: await listEntries(store, entries), aisles, atHome, inBasket, missing, warnings };
+	return { entries: await listEntries(store, entries), aisles, atHome, inBasket, missing, warnings: [...warnings, ...unread] };
 }
 
 // Builds the view in the same transaction as the change, so a change that runs later is not in it.
@@ -254,7 +254,9 @@ async function mergedItems(store: RecipeStore, entries: ShoppingEntry[], aisle: 
 
 // Finds the shopping item in the list as the transaction sees it.
 async function itemByKey(store: RecipeStore, tx: DataEdit, key: string): Promise<{ item: MergedItem; entries: ShoppingEntry[] }> {
-	const aisle = indexAisle(parseAisle(await tx.read(AISLE_FILE)));
+	// As in the view, so that a user can check off an item also when Sous cannot read the aisles.
+	const { categories } = await aislesFrom(tx);
+	const aisle = indexAisle(categories);
 	const entries = await readList(tx);
 	const items = await mergedItems(store, entries, aisle);
 	const item = items.find((each) => each.key === key);

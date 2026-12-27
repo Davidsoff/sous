@@ -1,5 +1,3 @@
-import { readdir } from 'node:fs/promises';
-import path from 'node:path';
 import { isCalendarDate, isIsoWeek, isoWeek, weekDates, weekdayName, weekTitle } from '../../cooklang/calendar';
 import { dayOverrideFor, dinnerEntry, dinnerServings, isDinner, resolveDinner, servingsLabel } from '../../cooklang/dinner';
 import { defined } from '../../cooklang/defined';
@@ -56,7 +54,7 @@ export async function readMenu(store: RecipeStore, menuPath: string): Promise<Re
 	if (!isWeekMenuFile(file) || !store.dataExists(file)) return null;
 	let text: string;
 	try {
-		text = await store.readExistingData(file);
+		text = await store.readData(file);
 	} catch (error) {
 		return { file, menu: { meta: {}, days: [] }, frontMatterProblem: null, fileProblem: errorMessage(error) };
 	}
@@ -69,14 +67,7 @@ export function readMenuOfWeek(store: RecipeStore, week: string): Promise<ReadMe
 
 // The week default of the latest earlier week that has one. It skips a week menu that Sous cannot read.
 async function inheritedDinnerServings(store: RecipeStore, week: string): Promise<number | null> {
-	let names: string[];
-	try {
-		const folder = path.join(store.root, folderOf(weekFile(store, week)));
-		names = await readdir(folder);
-	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-		throw error;
-	}
+	const names = await store.dataFileNames(folderOf(weekFile(store, week)));
 	const earlier = names
 		.flatMap((name) => weekOfFile(name) ?? [])
 		.filter((other) => other < week)
@@ -91,7 +82,7 @@ async function inheritedDinnerServings(store: RecipeStore, week: string): Promis
 
 // A week without a file starts with the dinner servings of the week before it.
 async function textOfWeek(store: RecipeStore, week: string, file: string): Promise<string> {
-	return store.dataExists(file) ? store.readExistingData(file) : emptyWeekMenu(week, await inheritedDinnerServings(store, week));
+	return store.dataExists(file) ? store.readData(file) : emptyWeekMenu(week, await inheritedDinnerServings(store, week));
 }
 
 interface WeekText {
@@ -104,12 +95,7 @@ interface WeekText {
 // The text that an edit of the week changes.
 async function weekText(store: RecipeStore, week: string): Promise<WeekText> {
 	const file = weekFile(store, week);
-	let text: string;
-	try {
-		text = await textOfWeek(store, week, file);
-	} catch (error) {
-		throw new StoreError(`The week menu cannot be read: ${errorMessage(error)}`, 500, { cause: error });
-	}
+	const text = await textOfWeek(store, week, file);
 	const { problem } = splitFrontMatter(text);
 	if (problem !== null) throw new StoreError(`The front matter of ${file} cannot be read: ${problem}. Fix the file in git first.`, 409);
 	return { file, text, menu: parseMenu(text, week), exists: store.dataExists(file) };

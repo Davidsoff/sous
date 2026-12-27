@@ -4,7 +4,7 @@ import { readWeek } from '../services/plan';
 import { seededStore } from '../services/test-store';
 import { picnicStatus } from '../supermarket';
 import { CODE, EMAIL, NO_PICNIC, PASSWORD, testPicnic } from '../supermarket/test-picnic';
-import { alice, git } from '../test-helpers';
+import { alice, directoryOf, git } from '../test-helpers';
 import { parseMenu } from '../../cooklang/menu';
 import {
 	createRecipe,
@@ -172,7 +172,7 @@ describe('plan actions', () => {
 		await expect(planAction(store, alice, { action: 'add', date: '2026-12-04' })).rejects.toThrow('"name" must be text');
 		await planAction(store, alice, { action: 'add', date: '2026-12-04', name: '@milk,' });
 		await store.flush();
-		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toMatch(/; Plan milk on Friday 2026-12-04$/v);
+		expect(git(directoryOf(store), 'log', '-1', '--format=%s').trim()).toMatch(/; Plan milk on Friday 2026-12-04$/v);
 	});
 
 	it('sets and removes dinner servings for a week and a day', async () => {
@@ -289,7 +289,7 @@ describe('settings actions', () => {
 		const picnic = await testPicnic();
 		await settingsAction(store, picnic, alice, { action: 'set-pantry-subtraction', mode: 'subtract' });
 		expect(await store.readData('config/sous.toml')).toBe('pantry_subtraction = "subtract"\n');
-		expect(git(store.root, 'log', '-1', '--format=%an|%s').trim()).toBe('Alice|Turn on pantry subtraction');
+		expect(git(directoryOf(store), 'log', '-1', '--format=%an|%s').trim()).toBe('Alice|Turn on pantry subtraction');
 		{
 			const store = await setup();
 			for (const mode of ['hide', '', null, true, undefined]) {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RecipeStore } from '../store';
-import { alice, git } from '../test-helpers';
+import { alice, directoryOf, git } from '../test-helpers';
 import { readHouseholdSettings, setPantrySubtraction, setPreferOrganic } from './household';
 import { seededStore } from './test-store';
 
@@ -33,6 +33,11 @@ describe('household settings service', () => {
 		expect(settings.supermarkets).toEqual([]);
 		expect(error).toMatch(/^config\/sous\.toml cannot be read, so all household settings are off: \S/v);
 		expect(error).not.toContain('\n');
+		const unreadable = await setup({ 'config/sous.toml/note': 'x' });
+		expect(await readHouseholdSettings(unreadable)).toEqual({
+			settings: { pantrySubtraction: 'show', supermarkets: [], preferOrganic: false },
+			error: 'All household settings are off: config/sous.toml cannot be read: EISDIR: illegal operation on a directory, read'
+		});
 	});
 
 	it('reads show when the file is missing, and writes the mode and commits it as the user at once', async () => {
@@ -43,16 +48,16 @@ describe('household settings service', () => {
 		});
 		await setPantrySubtraction(store, alice, 'subtract');
 		expect(await store.readData('config/sous.toml')).toBe('pantry_subtraction = "subtract"\n');
-		expect(git(store.root, 'log', '-1', '--format=%an <%ae>|%s').trim()).toBe('Alice <alice@test>|Turn on pantry subtraction');
-		expect(git(store.root, 'status', '--porcelain', 'config')).toBe('');
+		expect(git(directoryOf(store), 'log', '-1', '--format=%an <%ae>|%s').trim()).toBe('Alice <alice@test>|Turn on pantry subtraction');
+		expect(git(directoryOf(store), 'status', '--porcelain', 'config')).toBe('');
 		await setPantrySubtraction(store, alice, 'show');
-		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Turn off pantry subtraction');
+		expect(git(directoryOf(store), 'log', '-1', '--format=%s').trim()).toBe('Turn off pantry subtraction');
 		await setPreferOrganic(store, alice, true);
-		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Turn on organic products first');
+		expect(git(directoryOf(store), 'log', '-1', '--format=%s').trim()).toBe('Turn on organic products first');
 		const { settings } = await readHouseholdSettings(store);
 		expect(settings).toEqual({ pantrySubtraction: 'show', supermarkets: [], preferOrganic: true });
 		await setPreferOrganic(store, alice, false);
-		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Turn off organic products first');
+		expect(git(directoryOf(store), 'log', '-1', '--format=%s').trim()).toBe('Turn off organic products first');
 	});
 
 	it('replaces a bad mode, never overwrites a file that is not TOML or has a different wrong key, and passes a failed read on', async () => {

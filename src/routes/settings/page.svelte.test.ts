@@ -50,6 +50,13 @@ describe('aisles', () => {
 	});
 });
 
+it('says why the aisle list is empty when Sous cannot read it', () => {
+	show(pageData({ aisles: { text: '', categories: [], error: 'config/aisle.conf cannot be read: EACCES' } }));
+	expect(screen.getByRole('status', { name: 'Problem in the aisle list' }).textContent).toContain(
+		'config/aisle.conf cannot be read: EACCES'
+	);
+});
+
 function pantrySwitch() {
 	return screen.getByRole('switch', { name: 'Pantry subtraction' });
 }

@@ -5,10 +5,10 @@ import {
 	type HouseholdSettings,
 	type PantrySubtraction
 } from '../../cooklang/household';
-import { firstLine } from '../errors';
+import { errorMessage, firstLine } from '../errors';
 import type { Author } from '../git';
 import { HOUSEHOLD_SETTINGS_FILE } from '../paths';
-import { StoreError, type RecipeStore } from '../store';
+import { StoreError, type DataEdit, type RecipeStore } from '../store';
 
 interface HouseholdSettingsView {
 	settings: HouseholdSettings;
@@ -23,9 +23,18 @@ function errorFor(problems: string[]): string | null {
 	return problems.length > 0 ? `${wrongValueText(problems)} Sous uses the default instead.` : null;
 }
 
-// Reads the text of config/sous.toml. The shopping list reads the file in its own transaction.
+// Reads config/sous.toml. The shopping list reads the file in its own transaction.
 // With `only`, a wrong value of a different setting is not an error.
-export function householdSettingsFrom(text: string, only?: keyof HouseholdSettings): HouseholdSettingsView {
+export async function householdSettingsFrom(
+	{ read }: Pick<DataEdit, 'read'>,
+	only?: keyof HouseholdSettings
+): Promise<HouseholdSettingsView> {
+	let text: string;
+	try {
+		text = await read(HOUSEHOLD_SETTINGS_FILE);
+	} catch (error) {
+		return { settings: { ...DEFAULT_HOUSEHOLD_SETTINGS }, error: `All household settings are off: ${errorMessage(error)}` };
+	}
 	try {
 		const { settings, problems } = parseHouseholdSettings(text);
 		const relevant = [...problems].filter(([name]) => only === undefined || name === only);
@@ -38,8 +47,8 @@ export function householdSettingsFrom(text: string, only?: keyof HouseholdSettin
 	}
 }
 
-export async function readHouseholdSettings(store: RecipeStore, only?: keyof HouseholdSettings): Promise<HouseholdSettingsView> {
-	return householdSettingsFrom(await store.readData(HOUSEHOLD_SETTINGS_FILE), only);
+export function readHouseholdSettings(store: RecipeStore, only?: keyof HouseholdSettings): Promise<HouseholdSettingsView> {
+	return householdSettingsFrom({ read: (file) => store.readData(file) }, only);
 }
 
 function requireNoProblems(problems: string[]): void {

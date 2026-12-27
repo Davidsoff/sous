@@ -4,6 +4,8 @@ This file describes the formats of the data files that Sous defines itself. For 
 
 Sous keeps the keys that it does not know in `config/sous.toml` and `config/product-matches.toml`. A write removes the comments from these two files.
 
+A data file that does not exist counts as empty. If a file exists but Sous cannot read it, Sous gives an error that names the file, and it does not write over the file. The shopping list needs only `.shopping-list`: for each other file, it shows a warning.
+
 ## Household settings
 
 `config/sous.toml` holds the household settings (`src/lib/cooklang/household.ts`). Each key is optional.

@@ -61,14 +61,14 @@ describe('plan view', () => {
 	});
 
 	it.each([
-		['the Plans folder', { Plans: 'a file, not a folder' }, 'ENOTDIR'],
+		['the Plans folder', { Plans: 'a file, not a folder' }, 'Plans cannot be read: ENOTDIR'],
 		// Sous finds a folder with the name of the week file, and it cannot read that.
-		['the week file', { 'Plans/2026-W52.menu/note.txt': 'a folder, not a file' }, 'EISDIR']
-	])('says why it cannot read a current week: %s', async (_case, files, code) => {
+		['the week file', { 'Plans/2026-W52.menu/note.txt': 'a folder, not a file' }, 'Plans/2026-W52.menu cannot be read: EISDIR']
+	])('says why it cannot read a current week: %s', async (_case, files, problem) => {
 		const store = await setup(files);
 		const { weeks, error } = await readCurrentWeeks(store, new Date('2026-12-20T11:00:00Z'));
 		expect(weeks).toEqual([]);
-		expect(error).toContain(`The week menu cannot be read: ${code}`);
+		expect(error).toContain(problem);
 	});
 
 	it('gives the text and the servings of the Cook link for each dish, by the amount on the dish', async () => {

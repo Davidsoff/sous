@@ -44,7 +44,7 @@ function menuScale(
 }
 
 function menuWarnings({ file, frontMatterProblem, fileProblem }: ReadMenu): string[] {
-	if (fileProblem !== null) return [`The week menu ${file} cannot be read, so its dishes are not on this list: ${fileProblem}`];
+	if (fileProblem !== null) return [`The dishes of a week menu are not on this list: ${fileProblem}`];
 	if (frontMatterProblem === null) return [];
 	return [`The front matter of ${file} cannot be read, so the amounts of its dishes can be wrong: ${frontMatterProblem}`];
 }

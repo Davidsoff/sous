@@ -4,7 +4,7 @@ import type { ShoppingItem, ShoppingUse, ShoppingView } from '../../cooklang/sho
 import type { Quantity } from '../../cooklang/types';
 import { holdRead, seededStore } from '../services/test-store';
 import type { RecipeStore } from '../store';
-import { alice, git } from '../test-helpers';
+import { alice, directoryOf, git } from '../test-helpers';
 import {
 	addLooseItems,
 	addRecipes,
@@ -68,7 +68,7 @@ const items = (view: ShoppingView): ShoppingItem[] => view.aisles.flatMap((aisle
 const item = (view: ShoppingView, name: string) => items(view).find((each) => each.name === name);
 const amounts = (view: ShoppingView, name: string) => item(view, name)?.quantities;
 const names = (list: { name: string }[]) => list.map((each) => each.name);
-const lastCommit = (store: RecipeStore) => git(store.root, 'log', '-1', '--format=%s').trim();
+const lastCommit = (store: RecipeStore) => git(directoryOf(store), 'log', '-1', '--format=%s').trim();
 const grams = (value: number) => ({ value: { kind: 'number', value }, unit: 'g', scalable: true });
 const count = (value: number) => ({ value: { kind: 'number' as const, value }, unit: null, scalable: true });
 
@@ -138,7 +138,7 @@ describe('list entries', () => {
 		expect(item(view, 'spaghetti')?.loose).toBe(false);
 		expect(amounts(view, 'spaghetti')).toEqual([grams(400)]);
 		expect(item(view, 'salt')?.pantry).toBe('1 kg');
-		expect(git(store.root, 'log', '--format=%s').split('\n', 1)[0]).toBe('Merge shopping check-offs from every device');
+		expect(git(directoryOf(store), 'log', '--format=%s').split('\n', 1)[0]).toBe('Merge shopping check-offs from every device');
 		await store.flush();
 		expect(lastCommit(store)).toBe('Add Soup, 2026-W49 to the shopping list; Add milk, carrots to the shopping list');
 		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Plans/2026-W49.menu\nmilk{2%l}\ncarrots\n');
@@ -196,7 +196,7 @@ describe('list entries', () => {
 			expect(names(items(theirs))).toEqual(['apples', 'bananas']);
 			expect(await store.readData('.shopping-list')).toBe('apples\nbananas\n');
 			await store.flush();
-			expect(git(store.root, 'log', '-2', '--format=%an %s').trim().split('\n')).toEqual([
+			expect(git(directoryOf(store), 'log', '-2', '--format=%an %s').trim().split('\n')).toEqual([
 				'Bob Add bananas to the shopping list',
 				'Alice Add apples to the shopping list'
 			]);
@@ -282,6 +282,36 @@ describe('list entries', () => {
 		]);
 	});
 
+	it('shows the list with a warning for each other file that it cannot read, and lets the user check off an item', async () => {
+		// A folder with the name of the file.
+		const settings = { 'config/aisle.conf/note': 'x', 'config/pantry.conf/note': 'x', 'config/sous.toml/note': 'x' };
+		const warnings = [
+			'config/aisle.conf could not be read, so the items are not in their aisles',
+			'config/pantry.conf could not be read, so pantry stock is not shown',
+			'All household settings are off: config/sous.toml cannot be read: EISDIR: illegal operation on a directory, read'
+		];
+		const store = await bare({ '.shopping-list': 'milk\n', '.shopping-checked/note': 'x', '.shopping-in-basket/note': 'x', ...settings });
+		const view = await shoppingView(store);
+		expect(view.aisles.map(({ name, items }) => [name, items.map((item) => item.name)])).toEqual([['Other', ['milk']]]);
+		expect(view.warnings).toEqual([
+			'.shopping-checked could not be read, so no item shows as checked off',
+			'.shopping-in-basket could not be read, so no item shows as in basket',
+			...warnings
+		]);
+		await expect(check(store, alice, 'milk')).rejects.toThrow('.shopping-checked cannot be read');
+		const other = await bare({ '.shopping-list': 'milk\n', ...settings });
+		const checked = await check(other, alice, 'milk');
+		expect(checked.aisles.at(0)?.items.at(0)?.checked).toBe(true);
+		expect(checked.warnings).toEqual(warnings);
+	});
+
+	it('gives an error for a shopping list that it cannot read, and does not write over it', async () => {
+		const store = await bare({ '.shopping-list/note': 'x' });
+		const error = { status: 500, message: '.shopping-list cannot be read: EISDIR: illegal operation on a directory, read' };
+		await expect(shoppingView(store)).rejects.toMatchObject(error);
+		await expect(clear(store, alice)).rejects.toMatchObject(error);
+	});
+
 	it('marks a week menu that it cannot read, and shows the rest of the list', async () => {
 		// Sous finds a folder with the name of the week menu, and it cannot read that. The recipe also looks for its date there.
 		const file = 'Plans/2026-W50.menu';
@@ -294,7 +324,7 @@ describe('list entries', () => {
 		]);
 		expect(view.missing).toEqual(['Plans/Gone.menu']);
 		expect(view.warnings).toEqual([
-			expect.stringMatching(/^The week menu Plans\/2026-W50\.menu cannot be read, so its dishes are not on this list: EISDIR/v)
+			expect.stringMatching(/^The dishes of a week menu are not on this list: Plans\/2026-W50\.menu cannot be read: EISDIR/v)
 		]);
 		expect(amounts(view, 'carrots')).toEqual([count(4)]);
 	});
@@ -459,7 +489,7 @@ describe('check-offs', () => {
 			]);
 			expect(await store.readData('config/aisle.conf')).toBe('[produce]\nzucchini|courgette\n\n[pantry]\nsalt\n\n[roots]\ncarrots\n');
 			await store.flush();
-			expect(git(store.root, 'log', '-1', '--format=%an %s').trim()).toBe('Bob Put carrots in roots');
+			expect(git(directoryOf(store), 'log', '-1', '--format=%an %s').trim()).toBe('Bob Put carrots in roots');
 		}
 		{
 			const store = await setup({ '.shopping-list': './Pasta\nOat Milk\n' });
@@ -1269,7 +1299,7 @@ describe('in basket', () => {
 		await markInBasket(store, alice, AH, [needs('spaghetti', ['200%g'])]);
 		await markInBasket(store, alice, 'picnic', [needs('zucchini', ['9'])]);
 		await store.flush();
-		expect(git(store.root, 'log', '-1', '--format=%an|%s', '--name-only').trim()).toBe(
+		expect(git(directoryOf(store), 'log', '-1', '--format=%an|%s', '--name-only').trim()).toBe(
 			`Alice|Mark items as in basket\n\n.gitattributes\n${LOG}`
 		);
 		await markInBasket(store, alice, AH, [needs('gone', ['1'])]);
@@ -1300,7 +1330,7 @@ describe('in basket', () => {
 			`${files[LOG]}+ picnic leek{4}\n+ picnic zucchini{5}\n+ picnic eggs\n+ picnic milk{1%l}\n+ picnic salt{1%g}\n`
 		);
 		await store.flush();
-		expect(git(store.root, 'log', '-1', '--format=%an|%s', '--name-only').trim()).toBe(
+		expect(git(directoryOf(store), 'log', '-1', '--format=%an|%s', '--name-only').trim()).toBe(
 			`Alice|Mark items as in basket\n\n.gitattributes\n${LOG}`
 		);
 		await recordInBasket(store, alice, 'picnic', [needs('gone', ['1'])]);
@@ -1319,6 +1349,8 @@ describe('in basket', () => {
 			expect(await store.readData(LOG)).toBe(`${log}${ended}`);
 			expect(item(view, 'zucchini')).toMatchObject({ inBasket: [], quantities: [count(5)] });
 			expect(names(view.inBasket)).toEqual(['milk']);
+			await store.flush();
+			expect(lastCommit(store)).toMatch(/^Add courgette to the shopping list; (?:Check off|Uncheck) shopping$/v);
 			await change(store, alice, 'bread');
 			await change(store, alice, 'zucchini');
 			expect(await store.readData(LOG)).toBe(`${log}${ended}`);
@@ -1326,6 +1358,7 @@ describe('in basket', () => {
 		const store = await setup(files);
 		await clear(store, alice);
 		expect(await store.readData(LOG)).toBe('');
+		expect(lastCommit(store)).toBe('Clear the shopping list');
 		const without = await setup({ '.shopping-list': 'milk\n' });
 		await check(without, alice, 'milk');
 		await clear(without, alice);

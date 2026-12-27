@@ -6,7 +6,7 @@ import type { RecipeStore } from '../store';
 import { isoWeek } from '../../cooklang/calendar';
 import { dinnerServings } from '../../cooklang/dinner';
 import { parseQuantity } from '../../cooklang/quantity';
-import { alice, git } from '../test-helpers';
+import { alice, directoryOf, git } from '../test-helpers';
 import { readWeek } from './plan';
 import { addToPlan, checkDate, checkWeek, moveInPlan, readWeekMenu, removeFromPlan, setDinnerServings } from './week-menu';
 import { addRecipes } from '../shopping';
@@ -132,7 +132,7 @@ describe('planning dishes', () => {
 		await removeFromPlan(store, alice, baguette);
 		await expect(removeFromPlan(store, alice, baguette)).rejects.toMatchObject({ status: 404 });
 		await store.flush();
-		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe(
+		expect(git(directoryOf(store), 'log', '-1', '--format=%s').trim()).toBe(
 			'Plan Pasta on Friday 2026-12-04; Plan baguette on Friday 2026-12-04; Plan Soup on Monday 2026-11-30; Move Pasta to Monday 2026-12-07; Unplan baguette on Friday 2026-12-04'
 		);
 	});
@@ -268,7 +268,7 @@ describe('dinner servings', () => {
 		expect(week2.days.at(4)?.dinner).toEqual({ servings: null, changed: false });
 
 		await store.flush();
-		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe(
+		expect(git(directoryOf(store), 'log', '-1', '--format=%s').trim()).toBe(
 			[
 				'Set dinner to 3 servings for Week 50, 2026',
 				'Set dinner to 6 servings on Friday 2026-12-11',
@@ -300,7 +300,7 @@ describe('dinner servings', () => {
 			await setDinnerServings(store, alice, '2026-W05', null, 3);
 			expect(await store.readData('Plans/2026-W05.menu')).toBe('---\ntitle: Week 5, 2026\ndinner servings: 3\n---\n\n');
 			await store.flush();
-			expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Set dinner to 3 servings for Week 5, 2026');
+			expect(git(directoryOf(store), 'log', '-1', '--format=%s').trim()).toBe('Set dinner to 3 servings for Week 5, 2026');
 		}
 	});
 
@@ -533,7 +533,7 @@ describe('moving meals', () => {
 			'---\ntitle: Week 49, 2026\n---\n\n== Tuesday (2026-12-01) ==\n\nLunch: @Rice{}\n\n== Friday (2026-12-04) ==\n\nDinner: @./Soup{}\n'
 		);
 		await store.flush();
-		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Move Rice to Tuesday 2026-12-01');
+		expect(git(directoryOf(store), 'log', '-1', '--format=%s').trim()).toBe('Move Rice to Tuesday 2026-12-01');
 		{
 			const store = await setup({ 'Plans/2026-W49.menu': planned });
 			await moveInPlan(store, alice, await referenceAt(store, '2026-12-04', 0, 1), { date: '2026-12-10', label: null });
@@ -546,7 +546,7 @@ describe('moving meals', () => {
 		}
 		{
 			const store = await setup({ 'Plans/2026-W49.menu': planned });
-			rmSync(path.join(store.root, 'Soup.cook'));
+			rmSync(path.join(directoryOf(store), 'Soup.cook'));
 			await expect(
 				moveInPlan(store, alice, await referenceAt(store, '2026-12-04', 0, 1), { date: '2026-12-10', label: null })
 			).rejects.toMatchObject({ status: 404 });
@@ -557,11 +557,11 @@ describe('moving meals', () => {
 		}
 		{
 			const store = await setup({ 'Plans/2026-W49.menu': planned });
-			mkdirSync(path.join(store.root, 'Plans/2026-W50.menu'));
+			mkdirSync(path.join(directoryOf(store), 'Plans/2026-W50.menu'));
 			expect(await readWeek(store, '2026-W49')).toMatchObject({ problem: null });
 			const unreadable = await readWeek(store, '2026-W50');
 			expect(unreadable).toMatchObject({ exists: true, previous: '2026-W49', dinnerServings: null, other: [] });
-			expect(unreadable.problem).toMatch(/^The week menu cannot be read: EISDIR/v);
+			expect(unreadable.problem).toMatch(/^Plans\/2026-W50\.menu cannot be read: EISDIR/v);
 			expect(unreadable.days.flatMap(({ meals }) => meals)).toEqual([]);
 			await expect(
 				moveInPlan(store, alice, await referenceAt(store, '2026-12-04', 0, 0), { date: '2026-12-10', label: null })
