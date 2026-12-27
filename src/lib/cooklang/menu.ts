@@ -24,21 +24,35 @@ export interface Menu {
 	days: MenuDay[];
 }
 
-export function splitFrontMatter(text: string): { meta: Record<string, unknown>; body: string } {
+interface FrontMatter {
+	meta: Record<string, unknown>;
+	body: string;
+	// Why `meta` does not hold the front matter. A write would then lose it.
+	problem: string | null;
+}
+
+// The first line of a YAML error ends with a colon, because the next lines show the text of the file.
+function yamlProblem(error: unknown): string {
+	const [line] = (error as Error).message.split('\n', 1) as [string];
+	return line.replace(/:$/v, '');
+}
+
+export function splitFrontMatter(text: string): FrontMatter {
 	const match = /^---[\t ]*\r?\n(?<yaml>[\s\S]*?)\r?\n---[\t ]*(?:\r?\n|$)/v.exec(text);
-	if (!match?.groups) return { meta: {}, body: text };
+	if (!match?.groups) return { meta: {}, body: text, problem: null };
 	const { yaml } = match.groups;
-	let meta: unknown;
+	const body = text.slice(match[0].length);
+	let parsed: unknown;
 	try {
-		meta = parseYaml(defined(yaml));
-	} catch {
-		meta = {};
+		// The empty line stands for the `---` line, so an error gives the line in the file.
+		parsed = parseYaml(`\n${defined(yaml)}`);
+	} catch (error) {
+		return { meta: {}, body, problem: yamlProblem(error) };
 	}
-	const isObject = meta !== null && typeof meta === 'object' && !Array.isArray(meta);
-	return {
-		meta: isObject ? (meta as Record<string, unknown>) : {},
-		body: text.slice(match[0].length)
-	};
+	const meta = parsed ?? {};
+	return typeof meta === 'object' && !Array.isArray(meta)
+		? { meta: meta as Record<string, unknown>, body, problem: null }
+		: { meta: {}, body, problem: 'it must have keys with values' };
 }
 
 export function joinFrontMatter(meta: Record<string, unknown>, body: string): string {

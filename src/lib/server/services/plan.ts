@@ -148,7 +148,12 @@ interface WeekFile {
 
 // A week without a file starts with the dinner servings of the week before it.
 async function parseWeekFile(store: RecipeStore, plansDirectory: string, week: string, file: string): Promise<WeekFile> {
-	if (store.dataExists(file)) return { file, menu: dateDays(parseMenu(await store.readExistingData(file)), week), exists: true };
+	if (store.dataExists(file)) {
+		const text = await store.readExistingData(file);
+		const { problem } = splitFrontMatter(text);
+		if (problem !== null) throw new StoreError(`The front matter of ${file} cannot be read: ${problem}. Fix the file in git first.`, 409);
+		return { file, menu: dateDays(parseMenu(text), week), exists: true };
+	}
 	const servings = await inheritedDinnerServings(store, plansDirectory, week);
 	return { file, menu: { meta: withDinnerServings({ title: weekTitle(week) }, { week: servings, days: {} }), days: [] }, exists: false };
 }
@@ -158,6 +163,7 @@ async function readWeekMenu(store: RecipeStore, plansDirectory: string, week: st
 	try {
 		return await parseWeekFile(store, plansDirectory, week, file);
 	} catch (error) {
+		if (error instanceof StoreError) throw error;
 		throw new StoreError(`The week menu cannot be read: ${errorMessage(error)}`, 500, { cause: error });
 	}
 }
