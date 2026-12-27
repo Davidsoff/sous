@@ -57,12 +57,13 @@ test('an agent can add a recipe to the shopping list', async () => {
 
 ## Check a page in a real browser
 
-jsdom has no layout and no painted colors, so no test sees a change of size, position or contrast. For a change that a user can see, run `browser:shots` and `browser:review`. Each of the two builds Sous, starts it on a new seed of recipes and stops it at the end. Agents in different worktrees can run them at the same time.
+jsdom has no layout and no painted colors, so no test sees a change of size, position or contrast. For a change that a user can see, run `browser:shots` and `browser:review`. Each of these two scripts and `browser:check` builds Sous, starts it on a new seed of recipes and stops it at the end. Agents in different worktrees can run them at the same time.
 
 | Command                                                              | Result                                                                                                                                                                                                             |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `npm run browser:shots`                                              | A screenshot of each page at 390px and 1280px, light and dark, in `reports/browser/shots/`. Look at the pages that you changed. For some pages only, use `npm run browser:shots -- <output directory> plan=/plan`. |
 | `npm run browser:review`                                             | A report on overflow, keyboard focus, contrast, popups and dialogs in `reports/browser/review/report.json`. It takes about 3 minutes. Exit code 1 means that it has a finding.                                     |
+| `npm run browser:check`                                              | Asserts the facts in `checks` of `scripts/browser/check.mjs`. It takes about 20 seconds. Exit code 1 means that a fact is false. The output names each false fact and its screenshot in `reports/browser/check/`.  |
 | `npm run browser:findings -- <report.json> [<baseline report.json>]` | The findings of a report. With a baseline, which is the report of the base branch, it lists only the new findings.                                                                                                 |
 | `npm run browser:serve -- <port> [<seed option>...]`                 | A server for your own Playwright script. It prints the process ID, the URL and the data directory. Run `npm run build` first. Stop the server with `kill <process ID>`, then remove the data directory.            |
 
@@ -75,6 +76,15 @@ These servers do not use the network: `scripts/browser/network.mjs` answers each
 | `--many <number>`    | Adds this number of recipes. Use it to see a long library.                                  |
 | `--subtract`         | Sets the pantry subtraction mode to `subtract`. Without it, the mode is `show`.             |
 | `--today YYYY-MM-DD` | Makes the dates of the seed relative to this day. The server keeps the date of the machine. |
+
+CI runs `browser:check` in the job `browser`. The check covers these facts, which jsdom cannot show:
+
+- On `/new` at 1280px, the editor and a current preview are side by side.
+- On `/new` at 390px, one pane shows, and the tabs change it.
+- At both widths, the Remove button of a new photo holds its text.
+- A recipe that the user only opened with its link opens in cook mode offline, with the changed servings.
+
+If you correct a fault that jsdom cannot show, add a fact to `checks`. Undo the correction to make sure that the check fails. Wait for a condition, not for a fixed time.
 
 The review also shows the links page of a fill, and the Picnic pages before and after it connects Picnic.
 
@@ -91,7 +101,7 @@ Do not write your own network stubs. Use the first of these ways that shows the 
 
 `browser:serve` loads the stubs of `scripts/browser/network.mjs` into the server, so your script needs none. For a product that the stubs do not have, add it to `products` in that file.
 
-This example makes a screenshot of the product dialog of the basket review. Run `npm run build` first. Playwright is a global package, so load it with `require`.
+This example makes a screenshot of the product dialog of the basket review. Run `npm run build` first. The cloud container has Chromium. On another machine, first run `npx playwright install chromium`.
 
 ```bash
 read -r pid url data < <(npm run --silent browser:serve -- 4173)

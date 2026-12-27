@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
-# The SessionStart hook in .claude/settings.json. It prepares the beads database and prints the bd prime context.
-# A failed step does not stop the session start. Only bd prime writes to stdout, because Claude Code reads it as JSON.
+# The SessionStart hook in .claude/settings.json. It compares the branch with main, prepares the beads database and prints the
+# bd prime context. A failed step does not stop the session start. Claude Code adds stdout to the context of the session.
 set -u
 
 cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
+# A pull request that GitHub merged with a squash leaves the branch behind main. The limits stop a fetch that hangs.
+GIT_TERMINAL_PROMPT=0 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=10 fetch --quiet origin main >&2 || true
+behind="$(git rev-list --count HEAD..origin/main 2>/dev/null)"
+if ((${behind:-0} > 0)); then
+	echo "origin/main has $behind commit(s) that this branch does not have. Merge origin/main before you start new work."
+fi
+
 command -v bd >/dev/null 2>&1 || exit 0
 
 # bd warns on each call when other users can read .beads or when beads.role is not set.
@@ -29,4 +36,4 @@ else
 	bd import --quiet .beads/issues.jsonl >&2 || true
 fi
 
-bd prime --hook-json || true
+bd prime || true

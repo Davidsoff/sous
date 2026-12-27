@@ -4,13 +4,14 @@ Sous is a self-hosted, web-only recipe manager, similar to crouton.app. Recipes 
 
 ## Build & Test
 
-Run `npm run verify` before handoff. It runs every check, the tests with coverage and the build, also after a failure, in about 3 minutes. It shows the output of each step that failed, and its last line names them. To run one check, use its script in `package.json`, for example `npm run lint:deps`.
+Before `npm run verify`, stage your changes and run `npx lefthook run pre-commit`. It finds lint and spelling errors in the staged files in less than 1 minute. Run `npm run verify` before handoff. It runs every check, the tests with coverage and the build, also after a failure, in about 3 minutes. It shows the output of each step that failed, and its last line names them. To run one check, use its script in `package.json`, for example `npm run lint:deps`.
 
 ```bash
 npm run tools:install                     # the pinned tools for lint:infra and lint:editorconfig; run it before the first verify
 npx vitest run --project client           # only the component and agent tests; the other project is "server"
 npx vitest run src/lib/ui                 # one folder
 npx vitest run --coverage                 # names each file and metric below the threshold
+npm run browser:check                     # layout and offline facts in a real browser, not part of verify
 npm run test:mutation:files -- <file>...  # Stryker on the named files only
 npm run test:mutation                     # Stryker on all files
 ```
@@ -94,6 +95,8 @@ This section is the only source of git authority for agents in the code reposito
 | A subagent with a git task from its skill (an implementer or a merger under `/implement-spec`) | It does only that task. An implementer commits on the branch of its worktree. A merger merges the integration branch into the branch of an implementer that has a conflict. They do not change the integration branch, and they do not push.                                              |
 | Any other subagent                                                                             | It does not change git state. The coordinating session commits its work.                                                                                                                                                                                                                  |
 
+- Before you open a pull request, fetch and merge `origin/main`. GitHub can merge an earlier pull request of the same branch during a session, and the SessionStart hook compares the branch with `main` only at the start.
+- Under `/implement`, take one ticket at a time: read its code, see its test fail, make the test pass, and commit. Then open the next ticket. For more than 5 tickets, suggest `/implement-spec` to the user, because it gives each ticket a context of its own.
 - Under `/implement-spec`, make each implementer worktree with `scripts/worktree.sh <new branch> <integration branch>`. It starts from the current tip of the integration branch, installs `node_modules`, links `.tools` and prints the path. It does not claim the bead.
 - A cloud session also has a Stop hook from the cloud environment, outside the code repository. When the tree has changes, the hook asks the session to commit and push. The table above gives the branch.
 - Issues are beads (`bd`). Agents write beads in this repository, not in a separate planning repository. The SessionStart hook (`scripts/session-start.sh`, its comments give the steps) gives each session a current beads database and prints `.beads/PRIME.md`.

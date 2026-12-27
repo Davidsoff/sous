@@ -1,21 +1,11 @@
 // Renders the PWA icons in static/icons from src/lib/assets/favicon.svg.
-// Run once after changing the favicon: `node scripts/icons.mjs` (needs Playwright with Chromium; not a project dependency).
-import { execSync } from 'node:child_process';
+// Run once after changing the favicon: `node scripts/icons.mjs`.
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { launchBrowser } from './browser/launch.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const require = createRequire(import.meta.url);
-const playwright = (() => {
-	try {
-		return require('playwright');
-	} catch {
-		return require(path.join(execSync('npm root -g').toString().trim(), 'playwright'));
-	}
-})();
-
 const svg = readFileSync(path.join(root, 'src/lib/assets/favicon.svg'), 'utf8');
 const background = '#dce1e2';
 // Maskable icons keep the logo inside the 80% safe zone; plain icons fill more of the square.
@@ -43,9 +33,6 @@ async function render(browser) {
 	}
 }
 
-const browser = await playwright.chromium.launch();
-try {
-	await render(browser);
-} finally {
-	await browser.close();
-}
+const browser = await launchBrowser();
+await render(browser);
+await browser.close();

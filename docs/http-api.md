@@ -4,31 +4,72 @@ This file lists the HTTP routes of the Sous server and their JSON bodies.
 
 All routes use JSON. An error response is `{ message }` with the correct HTTP status.
 
-| Route                             | Methods                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/api/recipes`                    | GET `{recipes: RecipeSummary[], folders}`; POST `{text, path?, title?, folder?, message?}` → 201 summary                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `/api/recipes/[...path]`          | GET `{text, parsed, summary}`; PUT `{text, path? (rename), message?}`; DELETE → 204                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `/api/preview`                    | POST `{text}` → `ParsedRecipe`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `/api/history/[...path]`          | GET `{history}`; `?rev=<hash>` → `{text, parsed}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `/api/photos/[...path]`           | PUT raw image body (jpg/png/webp/heic); POST `{url}` downloads one                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `/images/[...file]`               | GET a photo from the recipe repository                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `/api/shopping`                   | GET `ShoppingView`; POST `{action: add-recipes\|add-items\|update\|remove\|remove-loose-item\|check\|order-arrived\|put-back\|move-to-aisle\|clear\|remove-checked, ...}` → view. The `key` of a shopping item is `ShoppingItem.key`. `check {key, checked}` checks off the shopping item, or unchecks it if `checked` is `false`. `order-arrived {supermarket}` and `put-back {key}` change [the items in basket](#the-items-in-basket). `remove-loose-item {key}` removes its loose items. `move-to-aisle {key, aisle}` writes `config/aisle.conf`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `/api/plan/[week]`                | GET `WeekView` (week like `2026-W49`). If Sous cannot read the week menu, `problem` says why, the days are empty, and each change of the week answers 500                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `/api/plan`                       | GET the current weeks: `{weeks: WeekView[], error}`. POST `{action: add\|remove\|move, ...}`; `{action: 'set-dinner-servings', week, date?, servings: number\|null}` sets the dinner servings of the week, or of one day if `date` is given (`null` removes the value)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `/api/pantry`                     | GET/POST `{pantry, aisles}`; actions save, delete, aisles, set-aisle. The answer to an action has the data directly after that change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `/api/settings`                   | GET `{household: {settings: {pantrySubtraction, supermarkets, preferOrganic}, error}, picnic: {state, problem, blockedUntil}}`; POST `{action: 'set-pantry-subtraction', mode: 'show'\|'subtract'}`, `{action: 'set-supermarket', supermarket: 'albert-heijn'\|'picnic', on: boolean}` or `{action: 'set-prefer-organic', on: boolean}` → the same view. The Picnic actions are below this table. `supermarkets` lists the ids of the supermarkets that are on. Sous commits the change as the user at once. If `config/sous.toml` is not TOML or has a wrong value for a different setting, the answer is 409 and Sous changes nothing.                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `/api/supermarkets/[supermarket]` | GET `BasketReview` (`src/lib/cooklang/supermarket.ts`): the supermarket and the shopping items that are left to buy, without the items that are checked off, fully in basket or already at home. 404 for an unknown supermarket, 409 if the supermarket is off. The new items (`product` is `null` and `neverHere` is `false`) are first. An item with `neverHere: true` starts deselected. POST `{action: 'match', key, address}` saves the product of a pasted address for the shopping item → the new review. For the proposals and the search, see [Propose a product](#propose-a-product). POST `{action: 'set-never-here', key, neverHere: boolean}` marks the ingredient as never bought at this supermarket, or removes the mark → the new review. A saved product stays. POST `{action: 'fill', items}` → `BasketFill` (Albert Heijn) or `DirectFill` (Picnic). POST `{action: 'confirm', items}` puts the items in basket → the new review. See [Fill a basket](#fill-a-basket). The page `/shopping/basket/[supermarket]` shows this review. |
-| `/api/sync`                       | GET `{remote, lastSync, lastError, pendingChanges, syncing}`; POST syncs now and returns the same status. `pendingChanges` is the number of files with a pending change. Without a remote, a pending change is not committed yet. With a remote, it is not committed yet or it is in a commit that Sous did not push yet. Each file counts once.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `/api/import`                     | POST `{url, ai?}` or `{text}` or multipart `photos` + `note` → `Draft {text, title, imageUrl, warnings, method: 'structured'\|'ai'}` (not saved)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+## Recipes and photos
+
+- `/api/recipes`: GET `{recipes: RecipeSummary[], folders}`. POST `{text, path?, title?, folder?, message?}` → 201 summary.
+- `/api/recipes/[...path]`: GET `{text, parsed, summary}`. PUT `{text, path? (rename), message?}`. DELETE → 204.
+- `/api/preview`: POST `{text}` → `ParsedRecipe`.
+- `/api/history/[...path]`: GET `{history}`. With `?rev=<hash>`: `{text, parsed}`.
+- `/api/photos/[...path]`: PUT raw image body (jpg/png/webp/heic). POST `{url}` downloads one.
+- `/images/[...file]`: GET a photo from the recipe repository.
+- `/api/import`: POST `{url, ai?}` or `{text}` or multipart `photos` + `note` → `Draft {text, title, imageUrl, warnings, method: 'structured'|'ai'}` (not saved).
+
+## `/api/shopping`
+
+GET `ShoppingView`. POST `{action, ...}` → the new view. The actions are `add-recipes`, `add-items`, `update`, `remove`, `remove-loose-item`, `check`, `order-arrived`, `put-back`, `move-to-aisle`, `clear` and `remove-checked`. The `key` of a shopping item is `ShoppingItem.key`.
+
+- `check {key, checked}` checks off the shopping item, or unchecks it if `checked` is `false`.
+- `order-arrived {supermarket}` and `put-back {key}` change [the items in basket](#the-items-in-basket).
+- `remove-loose-item {key}` removes the loose items of the shopping item.
+- `move-to-aisle {key, aisle}` writes `config/aisle.conf`.
+
+## `/api/plan`
+
+- `/api/plan/[week]`: GET `WeekView` (week like `2026-W49`). If Sous cannot read the week menu, `problem` says why, the days are empty, and each change of the week answers 500.
+- `/api/plan`: GET the current weeks: `{weeks: WeekView[], error}`. POST `{action: 'add'|'remove'|'move', ...}`.
+- POST `{action: 'set-dinner-servings', week, date?, servings: number|null}` sets the dinner servings of the week, or of one day if `date` is given. `null` removes the value.
+
+## `/api/pantry`
+
+GET `{pantry, aisles}`. POST with the action `save`, `delete`, `aisles` or `set-aisle` answers with the same object, with the data directly after that change.
+
+## `/api/settings`
+
+GET `{household: {settings: {pantrySubtraction, supermarkets, preferOrganic}, error}, picnic: {state, problem, blockedUntil}}`. `supermarkets` lists the ids of the supermarkets that are on. Each POST answers with the same view:
+
+- `{action: 'set-pantry-subtraction', mode: 'show'|'subtract'}`
+- `{action: 'set-supermarket', supermarket: 'albert-heijn'|'picnic', on: boolean}`
+- `{action: 'set-prefer-organic', on: boolean}`
+- the actions of [the Picnic account](#the-picnic-account)
+
+Sous commits the change as the user at once. If `config/sous.toml` is not TOML or has a wrong value for a different setting, the answer is 409 and Sous changes nothing.
+
+## `/api/sync`
+
+GET `{remote, lastSync, lastError, pendingChanges, syncing}`. POST syncs now and returns the same status. `pendingChanges` is the number of files with a pending change. Each file counts once. Without a remote, a pending change is not committed yet. With a remote, it is not committed yet or it is in a commit that Sous did not push yet.
+
+## `/api/supermarkets/[supermarket]`
+
+GET `BasketReview` (`src/lib/cooklang/supermarket.ts`): the supermarket and the shopping items that are left to buy, without the items that are checked off, fully in basket or already at home. 404 for an unknown supermarket, 409 if the supermarket is off. The new items (`product` is `null` and `neverHere` is `false`) are first. An item with `neverHere: true` starts deselected. The page `/shopping/basket/[supermarket]` shows this review.
+
+The POST actions:
+
+- `{action: 'match', key, address}` saves the product of a pasted address for the shopping item → the new review.
+- `{action: 'accept', key, productId}` and `{action: 'search', key, words?}`: see [Propose a product](#propose-a-product).
+- `{action: 'set-never-here', key, neverHere: boolean}` marks the ingredient as never bought at this supermarket, or removes the mark → the new review. A saved product stays.
+- `{action: 'fill', items}` → `BasketFill` (Albert Heijn) or `DirectFill` (Picnic). See [Fill a basket](#fill-a-basket).
+- `{action: 'confirm', items}` puts the items in basket → the new review.
 
 ## Propose a product
 
 A new item in `BasketReview.items` has at most 4 `proposals`, the best product first. If `proposals` is `null`, Sous must first ask the supermarket: send `search` without `words`, for one item at a time. An item with `neverHere: true` and without a product follows the same rules, but search only after the user selects it. Each `Product` has an `id`, a `name`, a `packSize` (or `null`) and, if known, a `price` in euros. Sous saves no proposal until a user accepts it.
 
-| Request                                                                     | Result                                                                                                                                                                               |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| POST `/api/supermarkets/[supermarket]` `{action: 'accept', key, productId}` | Saves a proposal or a search result as the product match of the item → the new review. 404 if the supermarket does not have the product, or if Sous no longer has the search result. |
-| POST `/api/supermarkets/[supermarket]` `{action: 'search', key, words?}`    | `{products}`: at most 20 products with all the words in their name. `key` is the shopping item, because its amounts change the order. This request saves nothing.                    |
+These are the POST actions of `/api/supermarkets/[supermarket]` for proposals:
+
+- `{action: 'accept', key, productId}`: Saves a proposal or a search result as the product match of the item → the new review. 404 if the supermarket does not have the product, or if Sous no longer has the search result.
+- `{action: 'search', key, words?}`: `{products}`: at most 20 products with all the words in their name. `key` is the shopping item, because its amounts change the order. This request saves nothing.
+
+These rules apply:
 
 - Without `words`, `search` uses the name of the item. If no product has that name, it tries the synonyms of `config/aisle.conf` in their order, and it stops at the first one with a product. With `words`, it uses only these words. The proposals use the same order.
 - `goneProduct` is the name of the matched product that the supermarket no longer has. The item then has `product: null` and proposals.
@@ -49,12 +90,10 @@ The products of Albert Heijn come from the public daily file of [Checkjebon](htt
 
 `items` in the body of `fill` has each item of the review, also the deselected ones:
 
-| Field                              | Content                                                                                                                    |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `key`                              | `ReviewItem.key`                                                                                                           |
-| `quantities`, `optionalQuantities` | The amounts of the review as Cooklang text, for example `["200%g"]` (`neededAmounts` in `src/lib/cooklang/supermarket.ts`) |
-| `productId`                        | The id of the product, or `null` for a deselected item                                                                     |
-| `packCount`                        | A whole number from 1 to 99. Items with the same product share one pack count, so each of them has the same number         |
+- `key`: `ReviewItem.key`.
+- `quantities`, `optionalQuantities`: The amounts of the review as Cooklang text, for example `["200%g"]` (`neededAmounts` in `src/lib/cooklang/supermarket.ts`).
+- `productId`: The id of the product, or `null` for a deselected item.
+- `packCount`: A whole number from 1 to 99. Items with the same product share one pack count, so each of them has the same number.
 
 If the items or their amounts are not the same as on the current shopping list, the answer is 409. The user then does the review again. If each `productId` is `null`, or if items with the same product have different pack counts, the answer is 400.
 
@@ -68,11 +107,13 @@ After the user opened the last link, the page asks if the products are in the ba
 
 Sous adds the products to the basket itself, one at a time, and answers after the last one. It only adds: it never removes a product from the basket. After each product, Sous writes its items to `.shopping-in-basket`, with the amounts of the request. An item that is checked off or removed from the list during the fill gets no line.
 
-| `DirectFill`   | Content                                                                                  |
-| -------------- | ---------------------------------------------------------------------------------------- |
-| `addedCount`   | The number of products that are now in the basket                                        |
-| `problems`     | `{productId, reason}` for each product that is not marked. Its items stay left to buy    |
-| `notSentCount` | The number of products that Sous did not send, because it stopped after the last problem |
+`DirectFill` has these fields:
+
+- `addedCount`: The number of products that are now in the basket.
+- `problems`: `{productId, reason}` for each product that is not marked. Its items stay left to buy.
+- `notSentCount`: The number of products that Sous did not send, because it stopped after the last problem.
+
+The fill follows these rules:
 
 - After a refused product, Sous goes on with the next one.
 - Sous stops after a block, a refused session key, a disconnect, or an error after which the result is not known (for example no answer in 30 seconds). These also give status 200, with the reason in `problems`.
@@ -100,20 +141,18 @@ Sous adds the products to the basket itself, one at a time, and answers after th
 
 `picnic` in the answer of `/api/settings` is the connection of the household with Picnic. It never holds the email address, the password, the code or the session key.
 
-| `state`        | Meaning                                                                                                                                       |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `unavailable`  | An operator setting is missing. `problem` names it                                                                                            |
-| `disconnected` | No account is connected. `problem` gives the reason if Sous cannot read the encrypted file or if Picnic refused the session key, or is `null` |
-| `code-sent`    | The sign-in waits for the code by SMS, for 10 minutes                                                                                         |
-| `connected`    | Sous has a session key. `problem` gives the reason if Sous cannot save a new session key, or is `null`                                        |
+`state` has one of these values:
+
+- `unavailable`: An operator setting is missing. `problem` names it.
+- `disconnected`: No account is connected. `problem` gives the reason if Sous cannot read the encrypted file or if Picnic refused the session key, or is `null`.
+- `code-sent`: The sign-in waits for the code by SMS, for 10 minutes.
+- `connected`: Sous has a session key. `problem` gives the reason if Sous cannot save a new session key, or is `null`.
 
 These are the POST actions. Each one answers with the same view.
 
-| Body                                          | Result                                                                                                                                         |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `{action: 'connect-picnic', email, password}` | Signs in. The new state is `code-sent`, or `connected` if Picnic asks for no code. 400 for a wrong password, 409 if Picnic is off or connected |
-| `{action: 'confirm-picnic-code', code}`       | Ends the sign-in. 400 for a wrong code, 409 if Picnic is off or no sign-in waits for a code                                                    |
-| `{action: 'disconnect-picnic'}`               | Deletes the session key and signs out at Picnic, or stops the sign-in. It works also while Picnic is off                                       |
+- `{action: 'connect-picnic', email, password}`: Signs in. The new state is `code-sent`, or `connected` if Picnic asks for no code. 400 for a wrong password, 409 if Picnic is off or connected.
+- `{action: 'confirm-picnic-code', code}`: Ends the sign-in. 400 for a wrong code, 409 if Picnic is off or no sign-in waits for a code.
+- `{action: 'disconnect-picnic'}`: Deletes the session key and signs out at Picnic, or stops the sign-in. It works also while Picnic is off.
 
 If Picnic refuses the request or gives no answer, the status is 502. If Picnic blocks Sous, the status is 503, and `blockedUntil` gives the time until which Sous sends nothing to Picnic. During this time each sign-in answers 503. `disconnect-picnic` then deletes the session key, but it does not sign out at Picnic.
 
@@ -121,17 +160,17 @@ If Picnic refuses the request or gives no answer, the status is 502. If Picnic b
 
 `ShoppingItem.uses` in the `ShoppingView` says when the household needs the shopping item. It holds one use for each date, in the order of the dates. The use without a date is the last one. Dates before today stay in the list.
 
-| Field                | Content                                                                                                     |
-| -------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `date`               | An ISO date, or `null`                                                                                      |
-| `quantities`         | The required amounts to buy for that date, added up                                                         |
-| `optionalQuantities` | The optional amounts to buy for that date, added up                                                         |
-| `atHome`             | The part of the required amounts that the pantry covers. Always empty in the mode `show`                    |
-| `optionalAtHome`     | The part of the optional amounts that the pantry covers. Always empty in the mode `show`                    |
-| `covered`            | `true` if the pantry covers the whole use, also if the use has no amount. Always `false` in the mode `show` |
-| `sources`            | The titles of the recipes. For a loose item in a week menu, the path of the week menu without `.menu`       |
-| `loose`              | `true` if the use contains a loose item of the shopping list                                                |
-| `optionalOnly`       | `true` if the use has only optional amounts. It also marks an optional ingredient without an amount         |
+Each use has these fields:
+
+- `date`: An ISO date, or `null`.
+- `quantities`: The required amounts to buy for that date, added up.
+- `optionalQuantities`: The optional amounts to buy for that date, added up.
+- `atHome`: The part of the required amounts that the pantry covers. Always empty in the mode `show`.
+- `optionalAtHome`: The part of the optional amounts that the pantry covers. Always empty in the mode `show`.
+- `covered`: `true` if the pantry covers the whole use, also if the use has no amount. Always `false` in the mode `show`.
+- `sources`: The titles of the recipes. For a loose item in a week menu, the path of the week menu without `.menu`.
+- `loose`: `true` if the use contains a loose item of the shopping list.
+- `optionalOnly`: `true` if the use has only optional amounts. It also marks an optional ingredient without an amount.
 
 In the mode `subtract`, Sous splits the pantry quantity between the uses. The amounts to buy of the uses add up to the amounts to buy of the shopping item before Sous subtracts the amounts in basket and the amounts that arrived. The uses keep these amounts, because Sous does not know for which date they are.
 
