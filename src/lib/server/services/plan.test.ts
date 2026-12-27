@@ -494,6 +494,18 @@ describe('removing meals', () => {
 		expect(await store.readData('Plans/2026-W49.menu')).toBe(current);
 	});
 
+	it('ignores an equal dish on another date, and keeps an empty meal there', async () => {
+		const store = await setup({
+			'Plans/2026-W49.menu': '== Monday (2026-11-30) ==\n\nLunch:\n\n== Friday (2026-12-04) ==\n\nLunch: @./Soup{}\n'
+		});
+		const ref = await referenceAt(store, '2026-12-04', 0, 0);
+		await addToPlan(store, bob, 'Plans', '2026-12-01', 'Lunch', { kind: 'recipe', path: 'Soup', quantity: null });
+		await removeFromPlan(store, alice, 'Plans', ref);
+		expect(await store.readData('Plans/2026-W49.menu')).toContain(
+			'== Monday (2026-11-30) ==\n\nLunch:\n\n== Tuesday (2026-12-01) ==\n\nLunch: @./Soup{}\n'
+		);
+	});
+
 	it('refuses a dish that moved to another meal, and removes the chosen one of two equal dishes', async () => {
 		const store = await setup({
 			'Plans/2026-W49.menu': '== Friday (2026-12-04) ==\n\nLunch: @./Soup{}\n\nTea: @./Soup{}, @pie{}, @./Soup{}\n'
