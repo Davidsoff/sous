@@ -29,7 +29,7 @@ GET `ShoppingView`. POST `{action, ...}` → the new view. The actions are `add-
 
 ## `/api/plan`
 
-- `/api/plan/[week]`: GET `WeekView` (week like `2026-W49`). If Sous cannot read the week menu, `problem` says why, the days are empty, and each change of the week answers 500.
+- `/api/plan/[week]`: GET `WeekView` (week like `2026-W49`). If Sous cannot read the week menu, `problem` says why, the days are empty, and each change of the week answers with an error: 409 if the front matter is wrong, or else 500. A user must then correct the file in git.
 - `/api/plan`: GET the current weeks: `{weeks: WeekView[], error}`. POST `{action: 'add'|'remove'|'move', ...}`.
 - POST `{action: 'remove', ref}` removes a planned dish. POST `{action: 'move', ref, toDate, toLabel?}` moves it. `ref` is `PlanEntry.ref`.
 - POST `{action: 'set-dinner-servings', week, date?, servings: number|null}` sets the dinner servings of the week, or of one day if `date` is given. `null` removes the value.

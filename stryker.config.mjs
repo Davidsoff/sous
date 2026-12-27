@@ -40,6 +40,6 @@ export default {
 	reporters: ['clear-text', 'progress', 'html', 'json'],
 	htmlReporter: { fileName: 'reports/mutation/index.html' },
 	jsonReporter: { fileName: 'reports/mutation/mutation.json' },
-	thresholds: { high: 90, low: 80, break: 80 },
+	thresholds: { high: 98, low: 95, break: 95 },
 	timeoutMS: 20_000
 };

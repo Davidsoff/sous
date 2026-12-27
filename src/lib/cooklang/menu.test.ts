@@ -175,14 +175,18 @@ it('parseSectionHeader reads the name and the date of a section header, else nul
 
 describe('front matter', () => {
 	it('splits and joins', () => {
-		expect(splitFrontMatter('---\na: 1\n---\nbody')).toEqual({ meta: { a: 1 }, body: 'body' });
-		expect(splitFrontMatter('body')).toEqual({ meta: {}, body: 'body' });
-		expect(splitFrontMatter('---\n- a\n---\nbody')).toEqual({ meta: {}, body: 'body' });
-		expect(splitFrontMatter('---\na: [\n---\nbody')).toEqual({ meta: {}, body: 'body' });
-		expect(splitFrontMatter('---\n~\n---\nbody')).toEqual({ meta: {}, body: 'body' });
-		expect(splitFrontMatter('---\nhello\n---\nbody')).toEqual({ meta: {}, body: 'body' });
-		expect(splitFrontMatter('---  \na: 1\n---')).toEqual({ meta: { a: 1 }, body: '' });
-		expect(splitFrontMatter('intro\n---\na: 1\n---\n')).toEqual({ meta: {}, body: 'intro\n---\na: 1\n---\n' });
+		expect(splitFrontMatter('---\na: 1\n---\nbody')).toEqual({ meta: { a: 1 }, body: 'body', problem: null });
+		expect(splitFrontMatter('body')).toEqual({ meta: {}, body: 'body', problem: null });
+		expect(splitFrontMatter('---\n- a\n---\nbody')).toEqual({ meta: {}, body: 'body', problem: 'it must have keys with values' });
+		expect(splitFrontMatter('---\na: [\n---\nbody')).toEqual({
+			meta: {},
+			body: 'body',
+			problem: expect.stringMatching(/ at line \d+, column \d+$/v) as string
+		});
+		expect(splitFrontMatter('---\n~\n---\nbody')).toEqual({ meta: {}, body: 'body', problem: null });
+		expect(splitFrontMatter('---\nhello\n---\nbody')).toEqual({ meta: {}, body: 'body', problem: 'it must have keys with values' });
+		expect(splitFrontMatter('---  \na: 1\n---')).toEqual({ meta: { a: 1 }, body: '', problem: null });
+		expect(splitFrontMatter('intro\n---\na: 1\n---\n')).toEqual({ meta: {}, body: 'intro\n---\na: 1\n---\n', problem: null });
 		expect(joinFrontMatter({ a: undefined }, 'body')).toBe('body');
 		expect(joinFrontMatter({ a: 1, b: null, c: '' }, '\n\nbody')).toBe('---\na: 1\n---\n\nbody');
 		expect(joinFrontMatter({}, 'body')).toBe('body');

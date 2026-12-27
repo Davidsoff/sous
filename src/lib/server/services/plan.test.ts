@@ -393,6 +393,28 @@ describe('dinner servings', () => {
 		expect(await store.readData('Plans/2026-W51.menu')).toMatch(/^---\ntitle: Week 51, 2026\n---\n/v);
 	});
 
+	it.each([
+		['YAML that is not correct', 'title: My week\nnotes: "keep: me', /at line 3/v],
+		['a list', '- keep me', /it must have keys with values/v],
+		['only text', 'keep me', /it must have keys with values/v]
+	])('says that the front matter is %s, and does not write over it', async (_case, frontMatter, reason) => {
+		const text = `---\n${frontMatter}\n---\n== Friday (2026-12-11) ==\nDinner: @./Stew{}\n`;
+		const store = await setup({ ...recipes, 'Plans/2026-W50.menu': text });
+		const { problem } = await readWeek(store, 'Plans', '2026-W50');
+		expect(problem).toMatch(/^The front matter of Plans\/2026-W50\.menu cannot be read: .*[^.:]\. Fix the file in git first\.$/v);
+		expect(problem).toMatch(reason);
+		const refused = { status: 409, message: problem };
+		const stew = { kind: 'recipe' as const, path: 'Stew', quantity: null };
+		await expect(addToPlan(store, alice, 'Plans', '2026-12-08', 'Dinner', stew)).rejects.toMatchObject(refused);
+		await expect(setDinnerServings(store, alice, 'Plans', '2026-W50', null, 2)).rejects.toMatchObject(refused);
+		expect(await store.readData('Plans/2026-W50.menu')).toBe(text);
+
+		const list = await addRecipes(store, alice, [{ path: 'Plans/2026-W50.menu', quantity: null }]);
+		expect(list.aisles.flatMap((aisle) => aisle.items.map((item) => item.name))).toContain('beef');
+		await addToPlan(store, alice, 'Plans', '2026-12-15', 'Lunch', stew);
+		expect(await readWeek(store, 'Plans', '2026-W51')).toMatchObject({ exists: true, problem: null });
+	});
+
 	it('rewrites only the day that gets an override', async () => {
 		const store = await setup({
 			...recipes,
