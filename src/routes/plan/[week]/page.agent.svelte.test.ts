@@ -28,8 +28,7 @@ function lastBody(): unknown {
 	return JSON.parse(typeof init.body === 'string' ? init.body : '');
 }
 
-// The first test renders the page cold and runs 5 agent steps: about 1.3 s alone, over 5 s on a loaded machine.
-test('an agent can plan a recipe for a day', { timeout: 20_000 }, async () => {
+test('an agent can plan a recipe for a day', async () => {
 	render(OverlayHost);
 	render(Page, pageProps());
 
@@ -80,7 +79,7 @@ test('an agent can move a meal, and removing one needs the person', async () => 
 		]
 	});
 	expect(move.ok, move.error?.message).toBe(true);
-	expect(lastBody()).toEqual({ action: 'move', date: '2026-12-01', meal: 0, entry: 0, toDate: '2026-12-04', toLabel: 'Dinner' });
+	expect(lastBody()).toEqual({ action: 'move', ref: '2026-12-01.pasta', toDate: '2026-12-04', toLabel: 'Dinner' });
 	await waitFor(() => {
 		expect(screen.queryByRole('dialog', { name: 'Move Pasta' })).toBeNull();
 	});
@@ -98,7 +97,7 @@ test('an agent can move a meal, and removing one needs the person', async () => 
 	await waitFor(() => {
 		expect(fetch).toHaveBeenCalledTimes(1);
 	});
-	expect(lastBody()).toEqual({ action: 'remove', date: '2026-12-01', meal: 1, entry: 0 });
+	expect(lastBody()).toEqual({ action: 'remove', ref: '2026-12-01.bread' });
 });
 
 test('an agent can set the dinner servings for the week and for one day', async () => {

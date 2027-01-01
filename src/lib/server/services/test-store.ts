@@ -1,26 +1,27 @@
 import { vi } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { RecipeStore } from '../store';
-import { committer, repositoryAt, temporaryDirectory } from '../test-helpers';
+import type { RecipeStore } from '../store';
+import { committer, repositoryAt, storeOn, temporaryDirectory } from '../test-helpers';
 
 export async function seededStore(files: Record<string, string>): Promise<{ store: RecipeStore; cleanup: () => Promise<void> }> {
 	const root = temporaryDirectory();
-	const store = new RecipeStore(repositoryAt(path.join(root.dir, 'repo'), null), {
+	const repository = repositoryAt(path.join(root.dir, 'repo'), null);
+	const store = storeOn(repository, {
 		commitDelayMs: 60_000,
 		syncDelayMs: 60_000,
 		syncIntervalMs: 0,
 		appAuthor: committer,
 		plansDir: 'Plans'
 	});
-	await store.repo.init();
+	await repository.init();
 	for (const [file, content] of Object.entries(files)) {
-		const target = path.join(store.root, file);
+		const target = path.join(repository.dir, file);
 		mkdirSync(path.dirname(target), { recursive: true });
 		writeFileSync(target, content);
 	}
 	// A working copy holds committed files. Sous commits uncommitted data files at start.
-	await store.repo.commit('Seed', committer);
+	await repository.commit('Seed', committer);
 	await store.start();
 	return {
 		store,

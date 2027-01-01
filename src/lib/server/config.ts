@@ -33,10 +33,17 @@ export interface LlmConfig {
 	maxOutputTokens: number;
 }
 
+export interface SecretsConfig {
+	// The AES-256 key of the encrypted file (ADR 0012).
+	key: Buffer | null;
+	dir: string | null;
+}
+
 export interface AppConfig {
 	git: GitConfig;
 	auth: AuthConfig;
 	llm: LlmConfig;
+	secrets: SecretsConfig;
 	plansDir: string;
 	commitDelayMs: number;
 	syncDelayMs: number;
@@ -75,6 +82,16 @@ function secret(env: Environment, key: string): string | null {
 	const trimmed = content.trim();
 	if (trimmed === '') throw new ConfigError(`${fileKey} is empty: ${path}`);
 	return trimmed;
+}
+
+function encryptionKey(env: Environment, key: string): Buffer | null {
+	const value = secret(env, key);
+	if (value === null) return null;
+	// 32 bytes are 43 characters of base64 and one "=".
+	if (!/^[+\/0-9A-Za-z]{43}=$/v.test(value)) {
+		throw new ConfigError(`${key} must be 32 random bytes in base64. Make one with: openssl rand -base64 32`);
+	}
+	return Buffer.from(value, 'base64');
 }
 
 function number(env: Environment, key: string, fallback: number): number {
@@ -139,6 +156,7 @@ export function loadConfig(env: Environment): AppConfig {
 			apiKey: secret(env, 'LLM_API_KEY'),
 			maxOutputTokens: number(env, 'LLM_MAX_OUTPUT_TOKENS', 16_000)
 		},
+		secrets: { key: encryptionKey(env, 'SECRETS_KEY'), dir: text(env, 'SECRETS_DIR') },
 		plansDir: text(env, 'PLANS_DIR') ?? 'Plans',
 		commitDelayMs: number(env, 'COMMIT_DELAY_SECONDS', 20) * 1000,
 		syncDelayMs: number(env, 'SYNC_DELAY_SECONDS', 3) * 1000,

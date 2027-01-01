@@ -3,6 +3,7 @@ import { createAgent } from '@ui-sdk/svelte/agent';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { RecipeSummary } from '#lib/cooklang/types.ts';
 import { layoutData } from './test-layout-data';
+import { LOADED_WEEKS, LoadedWeeks } from '#lib/ui/current-weeks.svelte.ts';
 import Page from './+page.svelte';
 import type { PageProps } from './$types';
 import { recordFollowedLinks } from '../test/follow';
@@ -41,6 +42,7 @@ function recipe(path: string, title: string, extra: Partial<RecipeSummary> = {})
 		tags: [],
 		image: null,
 		servings: null,
+		yield: [],
 		totalTime: null,
 		course: null,
 		cuisine: null,
@@ -138,11 +140,18 @@ test('an agent reads the days of the current week on which a recipe is planned',
 	].map(({ date, path }) => ({ date, meals: [{ label: 'Dinner', entries: [{ path }] }] }));
 	const currentWeeks = { weeks: [{ week: '2026-W49', days }], error: null } as unknown as PageProps['data']['currentWeeks'];
 	const data = pageData(library, ['Mains', 'Mains/Pasta', 'Soups'], { currentWeeks, today: '2026-12-07' });
-	render(Page, { data, params: {}, form: undefined });
+	const loaded = new LoadedWeeks();
+	render(Page, { props: { data, params: {}, form: undefined }, context: new Map([[LOADED_WEEKS, loaded]]) });
 
 	await waitFor(() => {
 		const entry = agent.snapshot().find(({ label, offPage }) => !offPage && label === 'Omelette');
 		expect(entry?.row).toBe('Planned for Wednesday 2 December Wed Planned for Friday 4 December Fri 10 min');
+	});
+
+	// The week rail loaded a week in which nobody planned the recipe.
+	loaded.replace(currentWeeks, { weeks: [], error: null });
+	await waitFor(() => {
+		expect(agent.snapshot().find(({ label, offPage }) => !offPage && label === 'Omelette')?.row).toBe('10 min');
 	});
 });
 

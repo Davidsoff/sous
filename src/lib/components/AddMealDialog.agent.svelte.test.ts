@@ -86,7 +86,7 @@ test("an agent can plan a recipe on the day's dinner servings, or on its own ser
 	expect(screen.getAllByRole('option').map((option) => option.textContent.trim())).toEqual(['Tomato soup']);
 	await act({ ref: 'Recipe', action: 'setValue', args: ['Soup'] });
 	expect([entry('Servings to cook')?.['value'], entry('Servings to cook')?.['disabled']]).toEqual([6, true]);
-	expect(dialogText()).toContain('Dinner on Tuesday is for 6 servings. Change it on the day.');
+	expect(dialogText()).toContain('Dinner on Tuesday is for 6 servings. Change it on the day in the plan.');
 
 	await act({ ref: 'Meal', action: 'setValue', args: ['Lunch'] });
 	expect([entry('Servings to cook')?.['value'], entry('Servings to cook')?.['disabled']]).toEqual([4, undefined]);
@@ -109,6 +109,18 @@ test("an agent can plan a recipe on the day's dinner servings, or on its own ser
 	});
 	await act({ ref: 'Recipe', action: 'setValue', args: ['Soup'] }, ADD);
 	expect(sent()).toEqual({ action: 'add', date: '2026-12-01', label: 'Dinner', path: 'Soup', quantity: '6%servings' });
+});
+
+test('an agent reads that other servings change the whole dinner of a day without dinner servings', async () => {
+	show(recipes);
+	await act(OPEN, { ref: 'Recipe', action: 'setValue', args: ['Soup'] });
+	expect(dialogText()).not.toContain('This sets dinner');
+	await act({ ref: 'Servings to cook', action: 'setValue', args: [6] });
+	expect(dialogText()).toContain('This sets dinner on Tuesday to 6 servings, for each dish.');
+	await act({ ref: 'Meal', action: 'setValue', args: ['Lunch'] });
+	expect(dialogText()).not.toContain('This sets dinner');
+	await act({ ref: 'Meal', action: 'setValue', args: ['Dinner'] }, ADD);
+	expect(sent()).toMatchObject({ label: 'Dinner', path: 'Soup', quantity: '6%servings' });
 });
 
 test('an agent plans a recipe without servings as written, and a recipe that left the list while the dialog was open', async () => {

@@ -65,6 +65,13 @@ module.exports = {
 			to: { path: String.raw`^src/lib/cooklang/shopping-view\.ts$`, dependencyTypesNot: ['type-only'] }
 		},
 		{
+			name: 'picnic-api-only-in-its-client',
+			comment: 'picnic-api is unofficial and can change. Only src/lib/server/supermarket/picnic-client.ts imports it.',
+			severity: 'error',
+			from: { pathNot: String.raw`^src/lib/server/supermarket/picnic-client\.ts$` },
+			to: { path: '(^|/)node_modules/picnic-api/' }
+		},
+		{
 			name: 'no-circular',
 			comment: 'This dependency is part of a cycle. Break the cycle.',
 			severity: 'error',

@@ -21,7 +21,7 @@ The git repository that holds the **recipes**, the photos and the **data files**
 _Avoid_: Recipe repo, recipes repo, data repo, repository (alone)
 
 **Data file**:
-A file in the **recipe repository** that is not a **recipe** or a photo: the **shopping list**, the **check-offs**, the aisle list, the **pantry**, the household settings and the **week menus**.
+A file in the **recipe repository** that is not a **recipe** or a photo: the **shopping list**, the **check-offs**, the **in-basket** log, the aisle list, the **pantry**, the household settings and the **week menus**.
 _Avoid_: Config file, state file
 
 **Working copy**:
@@ -87,7 +87,7 @@ A thing that a **user** puts on the **shopping list**: a **recipe**, a **week me
 _Avoid_: Item, shopping ref
 
 **Loose item**:
-An ingredient that a **user** names by hand, not taken from a **recipe**. It can be a **planned dish** or a **list entry**.
+An ingredient that a **user** names by hand, not taken from a **recipe**. It can be a **planned dish** or a **list entry**. **Pantry subtraction** applies to a loose item that is a **planned dish**, but not to one that is a **list entry**.
 _Avoid_: Free item, free text, plain ingredient, manual item
 
 **Shopping item**:
@@ -128,8 +128,12 @@ _Avoid_: Article, SKU, item
 The **product** that the **household** confirmed for one ingredient at one **supermarket**. Sous uses it again for later **shopping items** of that ingredient.
 _Avoid_: Mapping, link, preference
 
+**Never here**:
+The mark on an ingredient that the **household** never buys at one **supermarket**. The ingredient starts deselected in each review of that **supermarket**. The mark does not remove the **product match**.
+_Avoid_: Excluded, blocked, ignored
+
 **Pack count**:
-The number of packs of a **product** that Sous puts in the **basket** for one **shopping item**.
+The number of packs of a **product** that Sous puts in the **basket**. **Shopping items** with the same **product** share one pack count.
 _Avoid_: Quantity (that is the amount of the ingredient), number
 
 **Basket**:
@@ -141,7 +145,7 @@ To add the **products** for the selected **shopping items** to the **basket** of
 _Avoid_: Export, order, send
 
 **In basket**:
-The state of a **shopping item** whose amount Sous put in the **basket** of a **supermarket**, but that is not yet at home. A **check-off** ends it. If the needed amount grows, only the missing amount is left to buy.
+The state of a **shopping item** whose amount Sous put in the **basket** of a **supermarket**, but that is not yet at home. A **check-off** ends it. When the order arrives, Sous checks off each item without a missing amount. If the needed amount grows, only the missing amount is left to buy.
 _Avoid_: Ordered, exported, pending
 
 **Product preference**:
@@ -163,9 +167,9 @@ The state of a **pantry** item whose quantity is at or below its low mark.
 _Avoid_: Depleted, out of stock
 
 **Pantry subtraction**:
-A **household** setting. When it is on (`subtract`), Sous subtracts the **pantry** quantities from the **shopping items** that come from **recipes** and **week menus**. The **use** with the earliest date from today gets the **pantry** quantity first. When it is off (`show`), the **pantry** only adds a note to each **shopping item**.
+A **household** setting. When it is on (`subtract`), Sous subtracts the **pantry** quantities from the **shopping items** that come from **recipes** and **week menus**, also from the **loose items** in a **week menu**. The **use** with the earliest date from today gets the **pantry** quantity first. When it is off (`show`), the **pantry** only adds a note to each **shopping item**.
 _Avoid_: Pantry deduction, stock tracking
 
 **Already at home**:
-A **shopping item** that the **pantry** covers completely while **pantry subtraction** is on. Sous shows it in its own group, not on the main list.
+A **shopping item** that the **pantry** covers completely while **pantry subtraction** is on, or that is covered by the amounts of an order that arrived. Sous shows it in its own group, not on the main list.
 _Avoid_: Hidden item, covered item, in stock

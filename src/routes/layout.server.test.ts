@@ -15,7 +15,7 @@ async function event(textModel: object | null, files: Record<string, string> = {
 	const recorded = new Proxy({}, { get: (_target, key) => read(key) as unknown });
 	const locals = {
 		user: { id: 'ada', name: 'Ada Lovelace', email: 'ada@example.com', groups: ['cooks'] },
-		app: { importer: { textModel }, store, config: { plansDir: 'Plans' } }
+		app: { importer: { textModel }, store }
 	};
 	return { locals, depends, read, route: recorded, params: recorded };
 }

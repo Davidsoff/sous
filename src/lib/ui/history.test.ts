@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { absoluteTime, relativeTime, restoreMessage, shortHash } from './history';
+import { absoluteTime, clockTime, relativeTime, restoreMessage, shortHash } from './history';
 
 const now = new Date('2026-12-05T12:00:00Z');
 function ago(seconds: number): string {
@@ -26,8 +26,10 @@ describe('relativeTime', () => {
 	});
 });
 
-describe('absoluteTime', () => {
-	it('shows the date and time', () => {
+describe('absoluteTime and clockTime', () => {
+	it('show the date and the time, or only the time', () => {
+		expect(clockTime('2026-12-01T09:30:00Z', 'en-GB', 'UTC')).toBe('09:30');
+		expect(clockTime('2026-12-01T09:30:00Z', 'en-US', 'America/New_York')).toBe('4:30 AM');
 		expect(absoluteTime('2026-12-01T09:30:00Z', 'en-GB', 'UTC')).toBe('1 Dec 2026, 09:30');
 		expect(absoluteTime('2026-12-01T09:30:00Z', 'en-US', 'America/New_York')).toBe('Dec 1, 2026, 4:30 AM');
 	});

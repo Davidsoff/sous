@@ -6,9 +6,12 @@ import { GitRepository, remoteAuthEnvironment } from './git';
 import { createModels } from './import/llm';
 import { safeFetch } from './import/safe-fetch';
 import type { ImportDependencies } from './import';
+import { requireOutside } from './secret-file';
 import { RecipeStore } from './store';
+import { createProductFile, openPicnicConnection, type ProductSources } from './supermarket';
+import { openPicnic } from './supermarket/picnic-client';
 
-export interface AppContext {
+export interface AppContext extends ProductSources {
 	config: AppConfig;
 	store: RecipeStore;
 	proxies: BlockList | undefined;
@@ -21,6 +24,7 @@ async function create(): Promise<AppContext> {
 	const config = loadConfig(process.env);
 	const warning = trustWarning(config.auth);
 	if (warning) console.warn(warning);
+	if (config.secrets.dir !== null) requireOutside(config.secrets.dir, config.git.dir);
 	const proxies = config.auth.trustedProxies.length > 0 ? proxyList(config.auth.trustedProxies) : undefined;
 	const repository = new GitRepository({
 		dir: nodePath.resolve(config.git.dir),
@@ -37,14 +41,17 @@ async function create(): Promise<AppContext> {
 		plansDir: config.plansDir
 	});
 	const models = createModels(config.llm);
+	const fetchPage: ImportDependencies['fetchPage'] = (url, accept, maxBytes) =>
+		safeFetch(url, { allowPrivate: config.allowPrivateImportHosts, accept, maxBytes });
 	const importer: ImportDependencies = {
-		fetchPage: (url, accept, maxBytes) => safeFetch(url, { allowPrivate: config.allowPrivateImportHosts, accept, maxBytes }),
+		fetchPage,
 		textModel: models.text,
 		visionModel: models.vision,
 		maxOutputTokens: config.llm.maxOutputTokens
 	};
+	const picnic = await openPicnicConnection(config.secrets, openPicnic);
 	await store.start();
-	return { config, store, proxies, importer };
+	return { config, store, proxies, importer, picnic, productFile: createProductFile(fetchPage) };
 }
 
 // A failed start is not cached, so the next request tries again.

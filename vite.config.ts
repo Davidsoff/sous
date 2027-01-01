@@ -61,6 +61,8 @@ export default defineConfig({
 					environment: 'jsdom',
 					include: ['src/**/*.svelte.test.ts'],
 					setupFiles: ['./src/test/setup.ts'],
+					// An agent test takes 1 to 3 seconds, but more than the default of 5 seconds when other commands use the CPUs (sous-0qj).
+					testTimeout: 20_000,
 					css: false
 				}
 			}

@@ -2,8 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import nodePath from 'node:path';
+import { defined } from '../cooklang/defined';
 import { GitRepository, type Author } from './git';
-import type { RecipeStore } from './store';
+import { RecipeStore, type StoreOptions } from './store';
 
 export const committer: Author = { name: 'Sous', email: 'sous@test' };
 export const alice: Author = { name: 'Alice', email: 'alice@test' };
@@ -53,7 +54,22 @@ export function repositoryAt(directory: string, remote: string | null, branch = 
 	return new GitRepository({ dir: directory, remote, branch, committer });
 }
 
-// The old names, until src/lib/server/services/test-store.ts uses the new ones.
+const repositories = new WeakMap<RecipeStore, GitRepository>();
+
+// A store keeps its Git repository private, so a test looks up the repository that it gave to the store.
+export function storeOn(repository: GitRepository, options: StoreOptions): RecipeStore {
+	const store = new RecipeStore(repository, options);
+	repositories.set(store, repository);
+	return store;
+}
+
+export function repositoryOf(store: RecipeStore): GitRepository {
+	return defined(repositories.get(store));
+}
+
+export function directoryOf(store: RecipeStore): string {
+	return repositoryOf(store).dir;
+}
 
 export async function failure(promise: Promise<unknown>): Promise<unknown> {
 	try {

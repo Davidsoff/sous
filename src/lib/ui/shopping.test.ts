@@ -5,13 +5,15 @@ import {
 	aisleOf,
 	aisleOptions,
 	arrangeGroups,
+	amountHint,
 	countItems,
-	isShownChecked,
-	listServings,
+	countQuantity,
 	menuHint,
 	menuWeek,
 	quantitiesText,
+	inBasketNotes,
 	itemNotes,
+	basketGroups,
 	neededOn,
 	otherDays,
 	splitItems,
@@ -57,7 +59,7 @@ describe('arrangeGroups', () => {
 	];
 
 	it('sinks checked shopping items to the end of their group, keeping order', () => {
-		const result = arrangeGroups(groups, new Map(), false);
+		const result = arrangeGroups(groups, false);
 		expect(result.map((g) => [g.name, g.items.map((r) => `${r.name}${r.checked ? '+' : ''}`)])).toEqual([
 			['Produce', ['Basil', 'Carrots', 'Apples+']],
 			['Dairy', ['Milk+']]
@@ -65,31 +67,18 @@ describe('arrangeGroups', () => {
 	});
 
 	it('hides checked shopping items and groups left empty', () => {
-		const result = arrangeGroups(groups, new Map(), true);
+		const result = arrangeGroups(groups, true);
 		expect(result).toEqual([{ name: 'Produce', items: [shoppingItem('Basil'), shoppingItem('Carrots')] }]);
 	});
 });
 
-describe('countItems and isShownChecked', () => {
-	it('counts every shopping item and the checked ones, with overrides', () => {
+describe('countItems', () => {
+	it('counts every shopping item and the checked ones', () => {
 		const groups: AisleGroup[] = [
 			{ name: 'A', items: [shoppingItem('One', { checked: true }), shoppingItem('Two')] },
 			{ name: 'B', items: [shoppingItem('Three')] }
 		];
-		expect(countItems(groups, new Map())).toEqual({ total: 3, checked: 1 });
-		expect(
-			countItems(
-				groups,
-				new Map([
-					['one', false],
-					['three', true],
-					['two', true]
-				])
-			)
-		).toEqual({ total: 3, checked: 2 });
-		expect(countItems([], new Map())).toEqual({ total: 0, checked: 0 });
-		expect(isShownChecked(shoppingItem('One', { checked: true }), new Map())).toBe(true);
-		expect(isShownChecked(shoppingItem('One', { checked: true }), new Map([['one', false]]))).toBe(false);
+		expect(countItems(groups)).toEqual({ total: 3, checked: 1 });
 	});
 });
 
@@ -119,6 +108,39 @@ describe('quantitiesText and itemNotes', () => {
 	it('marks an item only some recipes may want as optional', () => {
 		expect(itemNotes(shoppingItem('Chives', { optionalOnly: true }))).toEqual(['Optional']);
 		expect(itemNotes(shoppingItem('Salt'))).toEqual([]);
+	});
+});
+
+describe('basketGroups and inBasketNotes', () => {
+	it('gives the items of each supermarket with the amounts in its basket, also an item with a missing amount', () => {
+		const eggs = shoppingItem('Eggs', { sources: ['Cake'], inBasket: [{ supermarket: 'picnic', quantities: [q(6)] }] });
+		const salt = shoppingItem('Salt', { inBasket: [{ supermarket: 'albert-heijn', quantities: [] }] });
+		const onions = shoppingItem('Onions', {
+			quantities: [q(2)],
+			optionalQuantities: [q(1)],
+			inBasket: [
+				{ supermarket: 'albert-heijn', quantities: [q(3)] },
+				{ supermarket: 'picnic', quantities: [q(1)] }
+			]
+		});
+		const view = { inBasket: [eggs, salt], aisles: [{ name: 'Produce', items: [onions, shoppingItem('Milk')] }] };
+		expect(basketGroups(view)).toEqual([
+			{
+				supermarket: 'albert-heijn',
+				items: [
+					{ item: salt, notes: [], hasMissing: false },
+					{ item: onions, notes: ['3', 'The rest is left to buy'], hasMissing: true }
+				]
+			},
+			{
+				supermarket: 'picnic',
+				items: [
+					{ item: eggs, notes: ['6', 'For Cake'], hasMissing: false },
+					{ item: onions, notes: ['1', 'The rest is left to buy'], hasMissing: true }
+				]
+			}
+		]);
+		expect([onions, salt, shoppingItem('Milk')].map((item) => inBasketNotes(item))).toEqual([['4 in basket'], ['Partly in basket'], []]);
 	});
 });
 
@@ -161,23 +183,21 @@ describe('menuWeek', () => {
 	});
 });
 
-describe('listServings', () => {
-	it('uses the recipe servings when the list gives no amount', () => {
-		expect(listServings(null, 4)).toBe(4);
-		expect(listServings(null, null)).toBe(1);
+describe('amountHint and countQuantity', () => {
+	it.each([
+		['servings', 6, '6 servings', null],
+		['servings', 8, '2 l', '2 l'],
+		['servings', null, '2 loaves', '2 loaves'],
+		['times', 2, '× 2', '× 2'],
+		['times', 6, '6 servings', '6 servings'],
+		['times', 1, '', null]
+	] as const)('shows next to a field with %s %s for "%s": %s', (countOf, count, text, hint) => {
+		expect(amountHint({ countOf, count, text })).toBe(hint);
 	});
 
-	it('reads servings, and multiplies a plain number by the recipe servings', () => {
-		expect(listServings(q(6, 'servings'), 4)).toBe(6);
-		expect(listServings(q(1, ' Serving '), 4)).toBe(1);
-		expect(listServings(q(2), 4)).toBe(8);
-		expect(listServings(q(2, ''), null)).toBe(2);
-		expect(listServings(q(2, ' '), 4)).toBe(8);
-	});
-
-	it('gives null for other units and text amounts', () => {
-		expect(listServings(q(1, 'loaf'), 4)).toBeNull();
-		expect(listServings({ value: { kind: 'text', value: 'some' }, unit: null, scalable: false }, 4)).toBeNull();
+	it('writes a number of servings or a plain number', () => {
+		expect(countQuantity('servings', 6)).toBe('6%servings');
+		expect(countQuantity('times', 6)).toBe('6');
 	});
 });
 

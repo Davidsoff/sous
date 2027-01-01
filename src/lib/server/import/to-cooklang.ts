@@ -112,8 +112,8 @@ export function frontMatter(recipe: ImportedRecipe): string {
 	put('description', recipe.description);
 	put('author', recipe.author);
 	if (recipe.sourceUrl) put('source', recipe.sourceName ? { name: recipe.sourceName, url: recipe.sourceUrl } : recipe.sourceUrl);
-	const servings = recipe.servings && /^\d+$/v.test(recipe.servings.trim()) ? Number(recipe.servings) : recipe.servings;
-	put('servings', servings);
+	put('servings', recipe.servings);
+	put('yield', recipe.yield);
 	put('prep time', minutes(recipe.prepMinutes));
 	put('cook time', minutes(recipe.cookMinutes));
 	if (recipe.prepMinutes === null && recipe.cookMinutes === null) put('time', minutes(recipe.totalMinutes));

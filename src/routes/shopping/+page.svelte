@@ -7,6 +7,8 @@
 	import { toast } from '@ui-sdk/svelte/toast';
 	import { onMount } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
+	import AgentText from '#lib/components/AgentText.svelte';
+	import BasketQuestion from '#lib/components/BasketQuestion.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import { createConfirmDialog } from '#lib/components/confirm-dialog.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -17,21 +19,24 @@
 	import ServingsInput from '#lib/components/ServingsInput.svelte';
 	import ShoppingItem from '#lib/components/ShoppingItem.svelte';
 	import WarningText from '#lib/components/WarningText.svelte';
-	import { quantityText } from '#lib/cooklang/quantity.ts';
 	import type * as View from '#lib/cooklang/shopping-view.ts';
 	import { recipeUrl } from '#lib/ui/api.ts';
 	import { inBackground } from '#lib/ui/background.ts';
-	import { refresh, refreshSync } from '#lib/ui/kit.ts';
+	import { basketUrl, damagedFillNotice, fillProblem } from '#lib/ui/basket.ts';
+	import { refreshSync } from '#lib/ui/kit.ts';
 	import { mutate } from '#lib/ui/mutate.ts';
 	import { weekTitle } from '#lib/cooklang/calendar.ts';
-	import { planUrl, servingsQuantity } from '#lib/ui/plan.ts';
+	import { createOnline } from '#lib/ui/online.svelte.ts';
+	import { forgetFill, nextPart, openedItems, readFill, type OpenFill } from '#lib/ui/open-fill.ts';
+	import { planUrl } from '#lib/ui/plan.ts';
 	import {
 		aisleOf,
 		aisleOptions,
+		amountHint,
 		arrangeGroups,
+		basketGroups,
 		countItems,
-		isShownChecked,
-		listServings,
+		countQuantity,
 		menuHint,
 		menuWeek,
 		splitItems,
@@ -40,41 +45,55 @@
 	import { ShoppingClient, type ShoppingChange } from '#lib/ui/shopping-client.ts';
 	import { createToday } from '#lib/ui/today.svelte.ts';
 	import type { PageProps } from './$types';
+	import InBasketGroup from './InBasketGroup.svelte';
 
 	let { data }: PageProps = $props();
 
 	const AT_HOME = 'Already at home';
 
-	// The view from a POST stays until the next full refresh: refreshSync() keeps data.view.
-	const serverView = $derived(data.view);
-	let view = $derived(serverView);
-	const overrides = new SvelteMap<string, boolean>();
 	const client = new ShoppingClient({
-		onView: (result) => {
-			view = result;
-		}
+		loaded: () => data.view,
+		onChange: (next) => {
+			view = next;
+		},
+		onRefreshError: warnRefresh
 	});
+	// A new page load gives a new view, and each change that the client shows replaces it.
+	let view = $derived(client.view);
 	let isHideChecked = $state(false);
 	let extraItems = $state('');
 	let moving = $state<View.ShoppingItem | null>(null);
 	let isMoveOpen = $state(false);
 	const ask = createConfirmDialog();
+	const storage = () => localStorage;
+	// By the id of the supermarket.
+	const openFills = new SvelteMap<string, OpenFill>();
+	// The names of the supermarkets whose fill Sous cannot read.
+	let damagedFills = $state.raw<string[]>([]);
 	const today = createToday(() => data.today);
+	const online = createOnline();
+	const id = $props.id();
 
-	const groups = $derived(arrangeGroups(view.aisles, overrides, isHideChecked));
+	const groups = $derived(arrangeGroups(view.aisles, isHideChecked));
 	const atHomeGroup = $derived({ name: AT_HOME, items: view.atHome });
-	const atHome = $derived(arrangeGroups([atHomeGroup], overrides, isHideChecked).at(0)?.items ?? []);
+	const atHome = $derived(arrangeGroups([atHomeGroup], isHideChecked).at(0)?.items ?? []);
 	// "Already at home" is not to buy, but Remove checked still counts it.
-	const counts = $derived(countItems(view.aisles, overrides));
-	const checkedCount = $derived(counts.checked + countItems([atHomeGroup], overrides).checked);
+	const counts = $derived(countItems(view.aisles));
+	const baskets = $derived(basketGroups(view));
+	const checkedCount = $derived(counts.checked + countItems([atHomeGroup]).checked);
 	// Remove checked takes only loose items. Checked recipe ingredients stay.
 	const checkedLooseCount = $derived(
-		[...view.aisles.flatMap((group) => group.items), ...view.atHome].filter((item) => item.loose && isShownChecked(item, overrides)).length
+		[...view.aisles.flatMap((group) => group.items), ...view.atHome].filter((item) => item.loose && item.checked).length
 	);
 	const doneText = $derived.by(() => {
 		if (counts.total > 0) return 'Everything is checked off.';
-		return view.atHome.length > 0 ? 'The pantry covers the whole list.' : 'Nothing to buy yet.';
+		if (view.inBasket.length > 0) return 'Nothing is left to buy. The rest is in a basket.';
+		if (view.atHome.length === 0) return 'Nothing to buy yet.';
+		// An order that arrived can cover an item without the pantry.
+		const isPantryOnly = view.atHome.every((item) => item.uses.every((use) => use.covered));
+		return isPantryOnly ? 'The pantry covers the whole list.' : 'Everything on the list is already at home.';
 	});
+	const fillOff = $derived(data.supermarkets.length > 0 ? fillProblem(online.current) : null);
 	const listed = $derived(view.entries.filter((entry) => entry.kind !== 'item'));
 	const problems = $derived([
 		...view.missing.map((path) => `Can’t find the recipe ${path}. Remove it from the list, or restore the recipe.`),
@@ -83,13 +102,20 @@
 	const isEmpty = $derived(view.entries.length === 0);
 	const description = $derived(isEmpty ? undefined : `${String(counts.total - counts.checked)} of ${String(counts.total)} left to buy`);
 
+	function warnRefresh(error: unknown) {
+		console.warn('Could not refresh the shopping list', error);
+	}
+
 	onMount(() => {
+		for (const { id: supermarket, name } of data.supermarkets) {
+			const { fill, isDamaged } = readFill(storage, supermarket);
+			if (fill && nextPart(fill) === null) openFills.set(supermarket, fill);
+			if (isDamaged) damagedFills = [...damagedFills, name];
+		}
 		return startAutoRefresh({
-			refresh: () => client.run(refresh),
+			refresh: () => client.refresh(),
 			busy: () => client.busy,
-			onError: (error) => {
-				console.warn('Could not refresh the shopping list', error);
-			}
+			onError: warnRefresh
 		});
 	});
 
@@ -98,10 +124,15 @@
 	}
 
 	async function check(item: View.ShoppingItem, checked: boolean) {
-		overrides.set(item.key, checked);
-		const isSent = await didSend({ action: 'check', key: item.key, checked }, `Couldn’t ${checked ? 'check off' : 'uncheck'} ${item.name}`);
-		if (overrides.get(item.key) === checked) overrides.delete(item.key);
-		if (!isSent) await client.run(refresh);
+		await didSend({ action: 'check', key: item.key, checked }, `Couldn’t ${checked ? 'check off' : 'uncheck'} ${item.name}`);
+	}
+
+	async function orderArrived(supermarket: string, name: string) {
+		await didSend({ action: 'order-arrived', supermarket }, `Couldn’t check off the order from ${name}`, `The order from ${name} arrived`);
+	}
+
+	async function putBack({ key, name }: View.ShoppingItem) {
+		await didSend({ action: 'put-back', key }, `Couldn’t put ${name} back on the list`, `Put ${name} back on the list`);
 	}
 
 	async function addItems(event: SubmitEvent) {
@@ -111,28 +142,22 @@
 		if (await didSend({ action: 'add-items', items }, 'Couldn’t add the items')) extraItems = '';
 	}
 
-	function recipeServings(path: string | null): number | null {
-		/* v8 ignore next -- the server gives each listed recipe and menu a path */
-		const key = path ?? '';
-		return data.servings.get(key) ?? null;
-	}
-
-	async function setServings(entry: View.ListEntry, servings: number | null) {
-		if (servings === null || servings <= 0 || servings === listServings(entry.quantity, recipeServings(entry.path))) return;
-		await didSend(
-			{ action: 'update', index: entry.index, quantity: servingsQuantity(servings) },
-			`Couldn’t change the servings of ${entry.label}`
-		);
+	async function setCount({ ref, label }: View.ListEntry, { countOf, count }: View.ListedAmount, next: number | null) {
+		if (next === null || next === count || next <= 0) return;
+		const what = countOf === 'times' ? 'how many times to make' : 'the servings of';
+		await didSend({ action: 'update', ref, quantity: countQuantity(countOf, next) }, `Couldn’t change ${what} ${label}`);
 	}
 
 	async function clearList() {
 		const isYes = await ask({
 			title: 'Clear the shopping list?',
-			description: 'This removes every recipe, menu and item from the list, and all check-offs.',
+			description: `This removes every recipe, menu and item from the list, and all check-offs.${baskets.length > 0 ? ' It does not change the basket at the supermarket.' : ''}`,
 			confirmLabel: 'Clear everything',
 			agentConfirm: 'Removes every recipe and item from the shopping list'
 		});
-		if (isYes) await didSend({ action: 'clear' }, 'Couldn’t clear the list');
+		if (!isYes || !(await didSend({ action: 'clear' }, 'Couldn’t clear the list'))) return;
+		for (const supermarket of data.supermarkets) forgetFill(storage, supermarket.id);
+		openFills.clear();
 	}
 
 	async function removeChecked() {
@@ -157,7 +182,7 @@
 			confirmLabel: 'Remove from list',
 			agentConfirm: `Removes ${entry.label} and its ingredients from the shopping list`
 		});
-		if (isYes) await didSend({ action: 'remove', index: entry.index }, `Couldn’t remove ${entry.label} from the list`);
+		if (isYes) await didSend({ action: 'remove', ref: entry.ref }, `Couldn’t remove ${entry.label} from the list`);
 	}
 
 	// A shopping item that a recipe also needs keeps the recipe part, so the texts say what goes.
@@ -208,6 +233,14 @@
 <PageHeader title="Shopping list" {description}>
 	{#snippet actions()}
 		{#if !isEmpty}
+			{#each data.supermarkets as supermarket (supermarket.id)}
+				<Button disabled={fillOff !== null} focusableWhenDisabled aria-describedby={fillOff ? `${id}-fill-off` : undefined}>
+					<!-- Without the preload on hover: Sous asks a supermarket for products only when a user opens the review. -->
+					{#snippet render({ props })}
+						<a {...props} href={basketUrl(supermarket.id)} data-sveltekit-preload-data="false">Fill basket at {supermarket.name}</a>
+					{/snippet}
+				</Button>
+			{/each}
 			<Button
 				disabled={checkedCount === 0}
 				onclick={() => {
@@ -223,6 +256,9 @@
 			>
 				Clear list
 			</Button>
+			{#if fillOff}
+				<p id={`${id}-fill-off`} class="hint"><AgentText>{fillOff}</AgentText></p>
+			{/if}
 		{/if}
 	{/snippet}
 </PageHeader>
@@ -235,6 +271,10 @@
 	</Field>
 	<Button type="submit" data-variant="solid">Add to list</Button>
 </form>
+
+{#each damagedFills as name (name)}
+	<div class="problems"><Notice role="alert" {...damagedFillNotice(name)} forAgents /></div>
+{/each}
 
 {#if problems.length > 0}
 	<div class="problems">
@@ -256,6 +296,21 @@
 		</Button>
 	</EmptyState>
 {:else}
+	{#each data.supermarkets as supermarket (supermarket.id)}
+		{@const fill = openFills.get(supermarket.id)}
+		{#if fill}
+			<div class="question">
+				<BasketQuestion
+					{supermarket}
+					items={openedItems(fill)}
+					onAnswered={async () => {
+						openFills.delete(supermarket.id);
+						await client.refresh();
+					}}
+				/>
+			</div>
+		{/if}
+	{/each}
 	<div class="layout">
 		<div class="groups">
 			<div class="bar" data-print-hide>
@@ -277,6 +332,16 @@
 				</section>
 			{:else}
 				<p class="all-done">{doneText}</p>
+			{/each}
+			{#each baskets as { supermarket, items } (supermarket)}
+				{@const name = data.supermarketNames.get(supermarket) ?? supermarket}
+				<InBasketGroup
+					supermarket={name}
+					{items}
+					onCheckedChange={check}
+					onArrived={() => orderArrived(supermarket, name)}
+					onPutBack={putBack}
+				/>
 			{/each}
 			{#if atHome.length > 0}
 				<section class="group at-home" aria-label={AT_HOME} data-print-hide>
@@ -304,8 +369,8 @@
 			<section class="listed" aria-labelledby="on-this-list">
 				<h2 id="on-this-list">On this list</h2>
 				<ul>
-					{#each listed as entry (entry.index)}
-						{const servings = $derived(listServings(entry.quantity, recipeServings(entry.path)))}
+					<!-- By position: the ref changes with the amount, and a new row would lose the focus. -->
+					{#each listed as entry, position (position)}
 						{const week = $derived(entry.kind === 'menu' && entry.path ? menuWeek(entry.path) : null)}
 						<li class="entry">
 							<div class="entry-text">
@@ -316,19 +381,24 @@
 								{/if}
 								{#if !entry.found}
 									<WarningText text="Not found" />
-								{:else if entry.kind === 'menu'}
+								{:else if !entry.readable}
+									<WarningText text="Can’t be read" />
+								{:else if entry.amount}
+									{@const hint = amountHint(entry.amount)}
+									{#if hint}<span class="hint">{hint}</span>{/if}
+								{:else}
 									<span class="hint">{menuHint(entry.quantity)}</span>
-								{:else if servings === null}
-									<span class="hint">{quantityText(entry.quantity)}</span>
 								{/if}
 							</div>
 							<div class="entry-actions" data-print-hide>
-								{#if entry.kind === 'recipe' && entry.found}
+								{#if entry.amount}
+									{@const { amount } = entry}
 									<ServingsInput
-										value={servings}
-										label={`Servings for ${entry.label}`}
+										value={amount.count}
+										label={`${amount.countOf === 'times' ? 'Times to make' : 'Servings for'} ${entry.label}`}
+										noun={amount.countOf}
 										class="servings"
-										onCommit={(next: number | null) => setServings(entry, next)}
+										onCommit={(next: number | null) => setCount(entry, amount, next)}
 									/>
 								{:else if week}
 									<Button data-size="sm">
@@ -383,6 +453,13 @@
 
 	.add > :global([data-slot='button']) {
 		margin-top: 1.75rem;
+	}
+
+	.question {
+		margin-bottom: 1.5rem;
+		padding: 1rem 1.25rem;
+		border-radius: var(--sous-radius-panel);
+		background: var(--sous-surface);
 	}
 
 	.problems {
@@ -488,6 +565,7 @@
 	}
 
 	.hint {
+		margin: 0;
 		color: var(--ui-muted-foreground);
 		font-size: 0.875rem;
 	}

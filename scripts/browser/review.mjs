@@ -1,12 +1,9 @@
 // Reviews overflow, keyboard focus and painted contrast on each page of a server with the seed: [<base URL>] [<output directory>].
 // Exit code 1 means that the review has a finding. A flow that does not find its control is a finding.
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { pageFindings } from './report.mjs';
-import { contextOptions, recipes, reviewWeek, schemes, viewports } from './shared.mjs';
-
-// Playwright is installed globally (NODE_PATH), not as a project dependency.
-const { chromium } = createRequire(import.meta.url)('playwright');
+import { launchBrowser } from './launch.mjs';
+import { contextOptions, firstLine, recipes, reviewWeek, schemes, viewports } from './shared.mjs';
 
 const base = process.argv[2] ?? 'http://localhost:3000';
 const out = process.argv[3] ?? 'review-out';
@@ -22,17 +19,43 @@ const pages = [
 	['import', '/import'],
 	['plan', `/plan/${reviewWeek}`],
 	['shopping', '/shopping'],
+	['basket', '/shopping/basket/albert-heijn'],
+	['basket-links', '/shopping/basket/albert-heijn'],
+	['basket-picnic', '/shopping/basket/picnic'],
 	['pantry', '/pantry'],
 	['history', `/history/${recipes.sauce}`],
 	['settings', '/settings'],
 	['error', '/recipes/Nope/Missing']
 ];
 
+// After the other pages, because one server has one Picnic connection.
+const connectedPages = [
+	['basket-picnic-connected', '/shopping/basket/picnic'],
+	['settings-picnic-connected', '/settings']
+];
+
+// The page `basket-links` shows this fill, as if the user opened part 1 of 2 and came back.
+const OPEN_FILL_KEY = 'sous:open-fill:albert-heijn';
+const openFill = {
+	links: [
+		{ url: 'https://www.ah.nl/mijnlijst/add-multiple?p=2001:1', productIds: ['2001'] },
+		{ url: 'https://www.ah.nl/mijnlijst/add-multiple?p=2006:1', productIds: ['2006'] }
+	],
+	opened: [1],
+	items: [
+		{ key: 'garlic', productId: '2001', quantities: ['2'], optionalQuantities: [] },
+		{ key: 'butter', productId: '2006', quantities: ['50%g'], optionalQuantities: [] }
+	]
+};
+
 /**
 @typedef {{ x: number, y: number, width: number, height: number }} Box
 */
 /**
 @typedef {{ width: number, height: number }} Size
+*/
+/**
+@typedef {[number, number, number, number]} Rgba
 */
 /**
 @typedef {{ kind: string, el: string, ratio: number, need: number }} Issue
@@ -66,13 +89,6 @@ function isInsideWidth(box, frame) {
 	return box !== null && frame !== null && box.x >= frame.x && box.x + box.width <= frame.x + frame.width;
 }
 
-/**
-@param {string} message
-*/
-function firstLine(message) {
-	return message.split('\n', 1)[0];
-}
-
 // Runs in the page: painted contrast of every visible text element and control edge.
 // Playwright ships this function to the page as text, so its helpers must stay inside it.
 /* eslint-disable unicorn/consistent-function-scoping -- the helpers must stay inside audit() so that they travel with it into the page. */
@@ -96,30 +112,31 @@ function audit(scope) {
 		return a === 0 ? [0, 0, 0, 0] : [r, g, b, a / 255];
 	};
 	/**
-	@param {number[]} top
-	@param {number[]} bottom
+	@param {Rgba} top
+	@param {Rgba} bottom
 	*/
 	const over = (top, bottom) => {
 		const a = top[3] + bottom[3] * (1 - top[3]);
 		return a === 0 ? [0, 0, 0, 0] : [...[0, 1, 2].map((index) => (top[index] * top[3] + bottom[index] * bottom[3] * (1 - top[3])) / a), a];
 	};
 	/**
-	@param {number[]} color
+	@param {number} channel
 	*/
-	const lum = ([r, g, b]) => {
-		const c = [r, g, b].map((v) => {
-			v /= 255;
-			return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-		});
-		return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+	const linear = (channel) => {
+		const v = channel / 255;
+		return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 	};
 	/**
-	@param {number[]} a
-	@param {number[]} b
+	@param {Rgba} color
+	*/
+	const lum = ([r, g, b]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+	/**
+	@param {Rgba} a
+	@param {Rgba} b
 	*/
 	const ratio = (a, b) => {
-		const [l1, l2] = [lum(a), lum(b)].toSorted((x, y) => y - x);
-		return Math.round(((l1 + 0.05) / (l2 + 0.05)) * 100) / 100;
+		const luminances = [lum(a), lum(b)];
+		return Math.round(((Math.max(...luminances) + 0.05) / (Math.min(...luminances) + 0.05)) * 100) / 100;
 	};
 	const pageBg = rgba(getComputedStyle(document.body).backgroundColor);
 	/**
@@ -172,7 +189,7 @@ function audit(scope) {
 			.replaceAll(/\s+/gv, ' ')
 			.slice(0, 40);
 		const slotText = slot ? `[${slot}]` : '';
-		const classText = element.className && typeof element.className === 'string' ? '.' + element.className.split(' ', 1)[0] : '';
+		const classText = element.className && typeof element.className === 'string' ? `.${String(element.className.split(' ', 1)[0])}` : '';
 		return `${element.tagName.toLowerCase()}${slotText}${classText} "${text}"`;
 	};
 	const root = scope ? document.querySelector(scope) : document.body;
@@ -233,7 +250,7 @@ function overflow() {
 				getComputedStyle(element).position !== 'fixed' &&
 				!element.closest('[data-slot=visually-hidden], .visually-hidden')
 			) {
-				wide.push(`${element.tagName.toLowerCase()}.${element.className.split(' ', 1)[0]} right=${String(Math.round(r.right))}`);
+				wide.push(`${element.tagName.toLowerCase()}.${String(element.className.split(' ', 1)[0])} right=${String(Math.round(r.right))}`);
 			}
 		}
 	}
@@ -340,7 +357,7 @@ async function dialogFlow(page, prefix, flow) {
 	try {
 		await runDialogFlow(page, prefix, flow, result);
 	} catch (error) {
-		result.error = firstLine(String(error));
+		result.error = firstLine(error);
 	}
 	result.issues = result.issues.filter((x) => x.kind !== 'text-disabled');
 	result.stops = result.stops.map(({ key: _key, ...rest }) => rest);
@@ -486,6 +503,15 @@ const flows = [
 			{ role: 'menuitem', name: 'Move to aisle…' }
 		]
 	},
+	{ name: 'basket-product', path: '/shopping/basket/albert-heijn', open: [{ role: 'button', name: 'Choose product for garlic' }] },
+	{
+		name: 'basket-search',
+		path: '/shopping/basket/albert-heijn',
+		open: [
+			{ role: 'button', name: 'Choose product for garlic' },
+			{ role: 'button', name: 'Find products' }
+		]
+	},
 	{ name: 'cook-steps', path: `/cook/${recipes.pomodoro}`, open: [{ role: 'button', name: 'All steps' }] }
 ];
 
@@ -509,7 +535,7 @@ async function probeOrError(page, trigger, label, shot) {
 		return await probeTrigger(page, trigger, label, shot);
 	} catch (error) {
 		await pressEscape(page);
-		return { trigger: label, error: firstLine(String(error)) };
+		return { trigger: label, error: firstLine(error) };
 	}
 }
 
@@ -635,13 +661,29 @@ async function reviewPage(page, errors, { name, path, vpName, scheme }) {
 	return { prefix, entry, count };
 }
 
-const browser = await chromium.launch();
+const browser = await launchBrowser();
 const report = {};
+/**
+@param {any} page
+@param {string} name
+*/
+async function setOpenFill(page, name) {
+	const value = name === 'basket-links' ? JSON.stringify(openFill) : null;
+	await page.evaluate(
+		([key, text]) => {
+			if (text === null) localStorage.removeItem(key);
+			else localStorage.setItem(key, text);
+		},
+		[OPEN_FILL_KEY, value]
+	);
+}
+
 /**
 @param {{ name: string, size: Size, mobile: boolean }} viewport
 @param {string} scheme
+@param {string[][]} targets
 */
-async function reviewMode(viewport, scheme) {
+async function reviewMode(viewport, scheme, targets) {
 	let findingCount = 0;
 	const context = await browser.newContext(contextOptions(viewport, scheme));
 	const page = await context.newPage();
@@ -652,7 +694,9 @@ async function reviewMode(viewport, scheme) {
 	page.on('console', (m) => {
 		if (m.type() === 'error') errors.push(m.text());
 	});
-	for (const [name, path] of pages) {
+	await page.goto(base);
+	for (const [name, path] of targets) {
+		await setOpenFill(page, name);
 		const { prefix, entry, count } = await reviewPage(page, errors, { name, path, vpName: viewport.name, scheme });
 		report[prefix] = entry;
 		findingCount += count;
@@ -661,7 +705,19 @@ async function reviewMode(viewport, scheme) {
 	return findingCount;
 }
 // Each mode has its own browser context, so the modes run at the same time.
-const counts = await Promise.all(viewports.flatMap((viewport) => schemes.map((scheme) => reviewMode(viewport, scheme))));
+/**
+@param {string[][]} targets
+*/
+const reviewModes = (targets) =>
+	Promise.all(viewports.flatMap((viewport) => schemes.map((scheme) => reviewMode(viewport, scheme, targets))));
+const counts = await reviewModes(pages);
+const connected = await fetch(`${base}/api/settings`, {
+	method: 'POST',
+	headers: { 'content-type': 'application/json', origin: base },
+	body: JSON.stringify({ action: 'connect-picnic', email: 'cook@example.com', password: 'secret' })
+});
+if (!connected.ok) throw new Error(`Sous did not connect the stub of Picnic: ${await connected.text()}`);
+counts.push(...(await reviewModes(connectedPages)));
 let findingCount = 0;
 for (const count of counts) findingCount += count;
 await browser.close();

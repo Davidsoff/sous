@@ -23,9 +23,11 @@ export default {
 		'!src/lib/server/test-helpers.ts',
 		'!src/lib/server/import/test-model.ts',
 		'!src/lib/server/services/test-store.ts',
+		'!src/lib/server/supermarket/test-picnic.ts',
 		// The route handlers and the page loads.
 		'src/routes/**/*.ts',
 		'!src/routes/**/*.test.ts',
+		'!src/routes/**/*.svelte.ts',
 		'!src/routes/**/test-*.ts',
 		'!src/routes/**/fixtures.ts'
 	],
@@ -38,6 +40,6 @@ export default {
 	reporters: ['clear-text', 'progress', 'html', 'json'],
 	htmlReporter: { fileName: 'reports/mutation/index.html' },
 	jsonReporter: { fileName: 'reports/mutation/mutation.json' },
-	thresholds: { high: 90, low: 80, break: 80 },
+	thresholds: { high: 98, low: 95, break: 95 },
 	timeoutMS: 20_000
 };

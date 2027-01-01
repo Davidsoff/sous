@@ -2,7 +2,7 @@ import { isHttpError } from '@sveltejs/kit';
 import { onTestFinished } from 'vitest';
 import { seededStore } from '#lib/server/services/test-store.ts';
 import type { RecipeStore } from '#lib/server/store.ts';
-import { alice, git } from '#lib/server/test-helpers.ts';
+import { alice, directoryOf, git } from '#lib/server/test-helpers.ts';
 
 export const user = { ...alice, groups: [] };
 
@@ -41,5 +41,5 @@ export async function storeWith(files: Record<string, string>): Promise<RecipeSt
 
 export async function lastCommit(store: RecipeStore): Promise<string> {
 	await store.flush();
-	return git(store.root, 'log', '-1', '--format=%an|%s').trim();
+	return git(directoryOf(store), 'log', '-1', '--format=%an|%s').trim();
 }

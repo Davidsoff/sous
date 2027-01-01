@@ -38,14 +38,14 @@ memory, not from the Crouton documentation. Thus, it is not an accurate descript
   pantry stock next to it. If pantry subtraction is on, Sous subtracts the pantry stock from the
   items of recipes and week menus. An item that the pantry covers completely goes to the group
   "Already at home".
-- **Pantry**: The food you have at home, with quantities and sections. The pantry shows the items
+- **Pantry**: The food you have at home, with quantities and storage places. The pantry shows the items
   that are low and the items that expire soon.
 - **Settings**: The pantry subtraction switch, the aisle list, the default units, the sync status (last sync, last error, pending
   changes) and a "Sync now" button.
 - **PWA and print**: You can install Sous as a PWA. A printed recipe does not include the app's
   navigation.
 - **Offline (read-only)**: A service worker keeps the app shell and approximately the last 50 recipes
-  that you opened: the pages, the recipe data and the photos. Thus, the library and cook mode continue to
+  that you opened: the pages, the recipe data and the photos. A recipe that you opened also opens in cook mode. Thus, the library and cook mode continue to
   work when the Wi-Fi connection stops. The header and a banner tell you when you are offline. To
   save a change, you need a connection; Sous tells you this. The service worker never caches sign-in
   redirects or errors. Each deploy deletes the caches of the previous version.
@@ -75,17 +75,19 @@ browser ──> Traefik ──forward auth──> Authelia
 
 ### What Sous writes in the recipe repository
 
-| Path                                                         | What                                                                                      | Committed                                                                           |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `<folder>/<name>.cook`                                       | a recipe                                                                                  | immediately, as "Add …", "Update …", "Rename …" or "Delete …" (or your own message) |
-| `<folder>/<name>.jpg` / `.jpeg` / `.png` / `.webp` / `.heic` | the photo of the recipe, next to the `.cook` file                                         | immediately                                                                         |
-| `.shopping-list`                                             | the shopping list (Cooklang shopping-list format)                                         | grouped (see below)                                                                 |
-| `.shopping-checked`                                          | check-offs, one line for each                                                             | grouped                                                                             |
-| `config/aisle.conf`                                          | aisles, to sort the shopping list                                                         | grouped                                                                             |
-| `config/pantry.conf`                                         | pantry stock                                                                              | grouped                                                                             |
-| `config/sous.toml`                                           | the household settings (pantry subtraction)                                               | immediately                                                                         |
-| `Plans/<YYYY-Www>.menu`                                      | the week menu of one week (`PLANS_DIR` changes the folder)                                | grouped                                                                             |
-| `.gitattributes`                                             | the line `.shopping-checked merge=union`, so that check-offs from different devices merge | at start, if the line is not there                                                  |
+| Path                                                         | What                                                                                                                     | Committed                                                                           |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| `<folder>/<name>.cook`                                       | a recipe                                                                                                                 | immediately, as "Add …", "Update …", "Rename …" or "Delete …" (or your own message) |
+| `<folder>/<name>.jpg` / `.jpeg` / `.png` / `.webp` / `.heic` | the photo of the recipe, next to the `.cook` file                                                                        | immediately                                                                         |
+| `.shopping-list`                                             | the shopping list (Cooklang shopping-list format)                                                                        | grouped (see below)                                                                 |
+| `.shopping-checked`                                          | check-offs, one line for each                                                                                            | grouped                                                                             |
+| `.shopping-in-basket`                                        | the amounts that a fill put in the basket of a supermarket, one line for each                                            | grouped                                                                             |
+| `config/aisle.conf`                                          | aisles, to sort the shopping list                                                                                        | grouped                                                                             |
+| `config/pantry.conf`                                         | pantry stock                                                                                                             | grouped                                                                             |
+| `config/sous.toml`                                           | the household settings (pantry subtraction, the supermarkets that are on, prefer organic products)                       | immediately                                                                         |
+| `config/product-matches.toml`                                | the product, or the mark "never here", of each ingredient at each supermarket                                            | grouped                                                                             |
+| `Plans/<YYYY-Www>.menu`                                      | the week menu of one week (`PLANS_DIR` changes the folder)                                                               | grouped                                                                             |
+| `.gitattributes`                                             | the `merge=union` lines for `.shopping-checked` and `.shopping-in-basket`, so that the changes of different clones merge | at start for `.shopping-checked`, and with the first line of `.shopping-in-basket`  |
 
 Sous commits recipe and photo changes immediately. Sous groups most edits to the data files:
 
@@ -108,7 +110,7 @@ At start, Sous prepares the working copy in `RECIPES_DIR`:
 - If `RECIPES_DIR` is empty and `GIT_REMOTE_URL` is set, Sous clones `GIT_REMOTE_URL` into it.
 - If `RECIPES_DIR` is not a git repository yet in other conditions, Sous runs `git init`. If
   `GIT_REMOTE_URL` is set, Sous also adds the remote.
-- If a crash left uncommitted edits to data files, Sous commits them as `GIT_COMMITTER_NAME`
+- If a crash left uncommitted edits to recipes, their photos or data files, Sous commits them as `GIT_COMMITTER_NAME`
   before the first sync. Sous does not commit other uncommitted files.
 
 If a remote is set, Sous syncs at these times:
@@ -126,6 +128,10 @@ A sync does these steps:
    change from Sous wins. The remote version stays in the history.
 4. Run `git push`.
 
+If a commit fails, the change stays pending and Sous tries the commit again. If Sous cannot write a
+file, it puts back each file of that change. If it also cannot put a file back, the sync status names
+the file until the file is correct again or Sous restarts.
+
 If the rebase fails, Sous aborts it. The header's sync indicator and the settings page show the
 error. If the branch does not exist on the remote yet, Sous pushes the branch.
 
@@ -140,7 +146,7 @@ token in `GIT_REMOTE_URL`.
 
 All configuration comes from environment variables. Sous reads them one time, at start
 ([`src/lib/server/config.ts`](src/lib/server/config.ts)). An empty value is the same as unset.
-A `*_FILE` variable for a secret (`GIT_TOKEN_FILE`, `LLM_API_KEY_FILE`) names a file. Sous removes white space at the
+A `*_FILE` variable for a secret (`GIT_TOKEN_FILE`, `LLM_API_KEY_FILE`, `SECRETS_KEY_FILE`) names a file. Sous removes white space at the
 start and at the end of the file content. If the file is missing or empty, Sous does not start.
 Numbers must be 0 or more.
 
@@ -190,6 +196,20 @@ Numbers must be 0 or more.
 | `LLM_MAX_OUTPUT_TOKENS`      | `16000`      | The output limit for each model call.                                                                                                                                                 |
 | `MAX_IMAGE_MB`               | `15`         | The maximum size of a recipe photo (upload or download).                                                                                                                              |
 | `IMPORT_ALLOW_PRIVATE_HOSTS` | off          | `1`, `true`, `yes` or `on` lets URL import get pages from loopback and private addresses. Keep it off in a cluster: if on, each signed-in user can make the server get internal URLs. |
+
+### Supermarkets
+
+Picnic needs these settings. Without them, the Settings page says which one is missing, and all other functions work.
+Sous keeps the Picnic session key, a random device id and the end of a Picnic block in the encrypted file `picnic.enc`
+([ADR 0012](docs/adr/0012-changing-secrets-in-an-encrypted-file.md)).
+
+| Variable           | Default | Meaning                                                                                                                                               |
+| ------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SECRETS_DIR`      | unset   | The folder for the encrypted file. Sous makes the folder. If it is inside `RECIPES_DIR`, Sous does not start.                                         |
+| `SECRETS_KEY`      | unset   | The encryption key: 32 random bytes in base64. Make one with `openssl rand -base64 32`. If the key has a different form, Sous does not start. Secret. |
+| `SECRETS_KEY_FILE` | unset   | The path of a file with the encryption key. Use it instead of `SECRETS_KEY`. If both are set, Sous does not start.                                    |
+
+If you change or lose the encryption key, connect Picnic again on the Settings page.
 
 ### SvelteKit and Node (adapter-node)
 
@@ -308,8 +328,8 @@ create the Secrets, the TLS options, and the reasons for the design. Summary:
 3. Fill in the host in `ingress.yaml`.
 4. Fill in the Authelia service in `middleware.yaml`.
 5. Fill in the Traefik labels in `networkpolicy.yaml`.
-6. Create the `sous-env` Secret with the keys `GIT_TOKEN` and `LLM_API_KEY`. The Deployment mounts
-   the keys as files. For an SSH remote, also create the `sous-git-ssh` Secret.
+6. Create the `sous-env` Secret with the keys `GIT_TOKEN`, `LLM_API_KEY` and `SECRETS_KEY`. The
+   Deployment mounts the keys as files. For an SSH remote, also create the `sous-git-ssh` Secret.
 7. Add the access control rule to Authelia.
 8. Run `kubectl apply -k deploy/k8s`.
 9. Run `kubectl -n sous rollout status deployment/sous`.
@@ -364,7 +384,7 @@ npm run test:mutation            # Stryker on all files
 `tooling`, and `src/hooks.server.ts`. It runs the Vitest suite against each mutant. It does not
 mutate tests, test helpers, fixtures, type files, `*.svelte.ts` rune files and `src/lib/ui/kit.ts`
 (see [`stryker.config.mjs`](stryker.config.mjs)). The run fails if the mutation score is less
-than 80%. The run is incremental: Stryker keeps the results in `reports/stryker-incremental.json`.
+than 95%. The run is incremental: Stryker keeps the results in `reports/stryker-incremental.json`.
 It writes the HTML report to `reports/mutation/index.html`.
 
 ### CI
@@ -376,7 +396,7 @@ requests. It has four jobs:
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `lint`     | `npm run format:check`, and each `lint` script in `package.json`                                                                                                                            |
 | `image`    | the build of the container image, then a smoke test: `/healthz` answers, and the container runs as uid 10001                                                                                |
-| `test`     | `npm run check`, `npm run check:strict`, the tests with coverage, and `npm run build`                                                                                                       |
+| `test`     | `npm run check`, the tests with coverage, and `npm run build`                                                                                                                               |
 | `mutation` | mutation testing. The job caches the incremental file for each branch (if a branch has no cache, it uses the cache of `main`). It uploads the report as an artifact, also if the job fails. |
 
 If one of the jobs fails, CI fails. The `lint`, `test` and `mutation` jobs use Node 22, and the

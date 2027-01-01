@@ -1,8 +1,5 @@
 {
-	"extends": "$app/tsconfig",
-	"compilerOptions": {
-		"strict": true
-	},
+	"extends": ["$app/tsconfig", "./tsconfig.strict.json"],
 	"include": ["src", "tooling", "vite.config.ts", "vitest.stryker.config.ts", "vitest.per-test-coverage.config.ts"],
 	"exclude": ["src/service-worker"]
 }

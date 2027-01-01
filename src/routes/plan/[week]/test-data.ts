@@ -34,6 +34,7 @@ export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 		week: '2026-W49',
 		file: 'Plans/2026-W49.menu',
 		exists: true,
+		problem: null,
 		previous: '2026-W48',
 		next: '2026-W50',
 		dinnerServings: 4,
@@ -55,23 +56,27 @@ export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 									label: 'Dinner',
 									entries: [
 										{
+											ref: '2026-12-01.pasta',
 											kind: 'recipe',
 											path: 'Mains/Pasta',
 											name: 'Pasta',
 											title: 'Pasta',
 											image: null,
 											quantity: servings(4),
-											recipeServings: 2,
+											amountText: '4 servings',
+											cookServings: 4,
 											found: true
 										},
 										{
+											ref: '2026-12-01.gone',
 											kind: 'recipe',
 											path: 'Gone',
 											name: 'Gone',
 											title: 'Gone',
 											image: null,
 											quantity: null,
-											recipeServings: null,
+											amountText: '',
+											cookServings: null,
 											found: false
 										}
 									]
@@ -80,13 +85,15 @@ export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 									label: null,
 									entries: [
 										{
+											ref: '2026-12-01.bread',
 											kind: 'ingredient',
 											path: null,
 											name: 'Bread',
 											title: 'Bread',
 											image: null,
 											quantity: null,
-											recipeServings: null,
+											amountText: '',
+											cookServings: null,
 											found: true
 										}
 									]
@@ -110,7 +117,8 @@ export function weekView(overrides: Partial<WeekView> = {}): WeekView {
 								title: 'Tomato soup',
 								image: null,
 								quantity: null,
-								recipeServings: 4,
+								amountText: '4 servings',
+								cookServings: null,
 								found: true
 							}
 						]

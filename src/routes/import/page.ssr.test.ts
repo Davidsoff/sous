@@ -4,7 +4,7 @@ import Page from './+page.svelte';
 import type { PageProps } from './$types';
 import { pageData } from './fixtures';
 
-const html = (data: PageProps['data']) => render(Page, { props: { data, params: {}, form: undefined } as unknown as PageProps }).body;
+const html = (data: PageProps['data']) => render(Page, { props: { data, params: {}, form: undefined } }).body;
 
 const field = (data: PageProps['data']) => /<input[^>]*type="url"[^>]*>/v.exec(html(data))?.[0];
 

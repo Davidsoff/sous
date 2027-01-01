@@ -9,10 +9,11 @@ const CONFIG_PATH = '../eslint.config.js';
 const { default: config } = (await import(CONFIG_PATH)) as { default: Linter.Config[] };
 // The fixture is not a file on disk, so the TypeScript project service cannot give it type information.
 const RULE = 'sous/coverage-ignore-reason';
+const STATE_RULE = 'sous/no-module-state';
 const eslint = new ESLint({
 	overrideConfigFile: true,
 	overrideConfig: [...config, { languageOptions: { parserOptions: { projectService: false } } }],
-	ruleFilter: ({ ruleId }) => ruleId === RULE
+	ruleFilter: ({ ruleId }) => [RULE, STATE_RULE].includes(ruleId)
 });
 
 async function lint(code: string, filePath = 'src/lib/fixture.ts') {
@@ -65,6 +66,18 @@ test('lint finds each coverage ignore hint in any comment, also in a Svelte comp
 
 	const code = '<script lang="ts">\n\t/* v8 ignore next */\n\tconst one = 1;\n</script>\n\n<p>{one}</p>\n';
 	expect(await lint(code, 'src/lib/components/Fixture.svelte')).toEqual([{ ruleId: RULE, line: 2, message: message('v8 ignore next') }]);
+});
+
+test('lint finds an unused disable comment in the markup of a Svelte component', async () => {
+	const markup = new ESLint({
+		overrideConfigFile: true,
+		overrideConfig: [...config, { languageOptions: { parserOptions: { projectService: false } } }],
+		ruleFilter: ({ ruleId }) => ['svelte/comment-directive', 'svelte/no-at-html-tags'].includes(ruleId)
+	});
+	const comment = '<!-- eslint-disable-next-line svelte/no-at-html-tags -- a reason -->';
+	const lines = ['<script lang="ts">', '\tconst one = 1;', '</script>', '', comment, '<p>{one}</p>', comment, '<p>{@html one}</p>', ''];
+	const [result] = await markup.lintText(lines.join('\n'), { filePath: 'src/lib/components/Fixture.svelte' });
+	expect(result?.messages).toMatchObject([{ ruleId: 'svelte/comment-directive', line: 5 }]);
 });
 
 // The lookup rule needs type information. The default project of the project service gives it to the fixture path.
@@ -161,3 +174,56 @@ test('lint reports a lookup by a string key on a plain object, but not on a Map 
 	);
 	// The project service builds the default project on the first typed lint, which takes seconds.
 }, 30_000);
+
+const STATE_MESSAGE =
+	'Module-level state is one instance for all requests and components. Put the state in a class, and provide an instance through context, as src/lib/ui/current-weeks.svelte.ts does.';
+
+// Each case is one line. The script tags do not add a line before the first case.
+async function lintState(cases: string[], filePath: string, [open, close] = ['', '']) {
+	const messages = await lint(`${open}${cases.join('\n')}\n${close}`, filePath);
+	return messages.map(({ ruleId, line, message: text }) => ({ ruleId, code: cases[line - 1], message: text }));
+}
+
+test('lint reports state at module level and a module-level instance of a class with a state field, in rune files and module scripts', async () => {
+	const passing = [
+		'class Public { value = $state(0); }',
+		'class Private { #value = $state.raw<string | null>(null); }',
+		'class Cast { value = $state(0) as number; }',
+		'class Assigned { value: number; constructor() { this.value = $state(0); } }',
+		'const Expression = class { value = $state(0); };',
+		'class Plain { value = 0; read() { let local = $state(0) as number; return local; } }',
+		'const plain = new Plain();',
+		'const date = new Date();',
+		'const unknown = new Unknown();',
+		'const member = new holder.Public();',
+		'class Outer { inner = new Public(); }',
+		'const outer = new Outer();',
+		'function create() { const count = $state(0); return [count, new Public()]; }',
+		'const snapshot = $state.snapshot(plain);',
+		'const total = $derived(1);'
+	];
+	const reported = [
+		'let count = $state(0);',
+		'export const list = $state.raw([]);',
+		'const cast = $state(null) as string | null;',
+		'{ let block = $state(0); }',
+		'const first = new Public();',
+		'export const second = new Private();',
+		'const third = new Cast();',
+		'const fourth = new Assigned();',
+		'const fifth = new Expression();',
+		'const nested = { value: new Public() };',
+		'export default new Public();'
+	];
+	const cases = [...passing, ...reported];
+	const expected = reported.map((code) => ({ ruleId: STATE_RULE, code, message: STATE_MESSAGE }));
+	const component = 'src/lib/components/Fixture.svelte';
+	expect(await lintState(cases, 'src/lib/ui/fixture.svelte.ts')).toEqual(expected);
+	// Svelte does not allow a default export in a module script.
+	expect(await lintState(cases.slice(0, -1), component, ['<script module lang="ts">', '</script>'])).toEqual(expected.slice(0, -1));
+
+	// The script of a component instance and the markup run once for each component.
+	const instance = ['class Public { value = $state(0); }', 'let count = $state(0);', 'const first = new Public();'];
+	expect(await lintState(instance, component, ['<script lang="ts">', '</script>\n{new Public().value}'])).toEqual([]);
+	expect(await lintState(cases, 'src/test/fixture.svelte.ts')).toEqual([]);
+});

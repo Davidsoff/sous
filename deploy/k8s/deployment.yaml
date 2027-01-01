@@ -90,7 +90,7 @@ spec:
             - name: git-ssh
               mountPath: /etc/sous/git
               readOnly: true
-            # Files GIT_TOKEN and LLM_API_KEY. config.env points GIT_TOKEN_FILE and LLM_API_KEY_FILE here.
+            # Files GIT_TOKEN, LLM_API_KEY and SECRETS_KEY. The *_FILE settings in config.env point here.
             - name: env-secrets
               mountPath: /var/run/secrets/sous
               readOnly: true

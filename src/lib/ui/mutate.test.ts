@@ -5,10 +5,22 @@ const kit = vi.hoisted(() => ({ navigate: vi.fn(async () => {}), refresh: vi.fn(
 vi.mock('@ui-sdk/svelte/toast', () => ({ toast }));
 vi.mock('#lib/ui/kit.ts', () => kit);
 
-const { mutate } = await import('./mutate');
+const { mutate, refreshOnStatus } = await import('./mutate');
+const { ApiError } = await import('./api');
 
 beforeEach(() => {
 	vi.clearAllMocks();
+});
+
+test('refreshOnStatus loads the page data again for a status in the list only, and gives the error', async () => {
+	expect(await refreshOnStatus([503], async () => 'done')).toBe('done');
+	for (const error of [new ApiError('Broken', 500), new Error('Bug')]) {
+		await expect(refreshOnStatus([503], () => Promise.reject(error))).rejects.toBe(error);
+	}
+	expect(kit.refresh).not.toHaveBeenCalled();
+	const blocked = new ApiError('Blocked', 503);
+	await expect(refreshOnStatus([409, 503], () => Promise.reject(blocked))).rejects.toBe(blocked);
+	expect(kit.refresh).toHaveBeenCalledTimes(1);
 });
 
 describe('mutate', () => {

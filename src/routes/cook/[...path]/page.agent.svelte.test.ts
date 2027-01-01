@@ -42,6 +42,7 @@ const data = {
 		tags: [],
 		image: null,
 		servings: 2,
+		yield: [],
 		totalTime: null,
 		course: null,
 		cuisine: null,

@@ -26,3 +26,10 @@ export function messageFor(error: unknown): string {
 export function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
+
+// The message of a TOML error has the wrong lines of the file after its first line.
+export function firstLine(error: unknown): string {
+	// A split with a limit of 1 always gives one string.
+	const [line] = errorMessage(error).split('\n', 1) as [string];
+	return line;
+}

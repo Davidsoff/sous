@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-	applyDinnerServings,
 	dinnerEntry,
 	dinnerServings,
 	isDinner,
@@ -8,10 +7,9 @@ import {
 	resolveDinner,
 	servingsAmount,
 	servingsCount,
-	servingsLabel,
-	withDinnerServings
+	servingsLabel
 } from './dinner';
-import { parseMenu, serializeMenu, type MenuEntry } from './menu';
+import { parseMenu, type MenuEntry } from './menu';
 
 const isAnyPath = () => true;
 
@@ -67,19 +65,6 @@ describe('dinner servings', () => {
 		expect(resolveDinner({ week: null, days: {} }, '2026-12-10')).toBeNull();
 	});
 
-	it('writes the settings into the front matter in date order', () => {
-		const meta = withDinnerServings({ title: 'Week 50, 2026' }, { week: 3, days: { '2026-12-11': 6, '2026-12-09': 2 } });
-		expect(meta).toEqual({ title: 'Week 50, 2026', 'dinner servings': 3, 'dinner servings by day': { '2026-12-09': 2, '2026-12-11': 6 } });
-		expect(Object.keys(meta['dinner servings by day'] as object)).toEqual(['2026-12-09', '2026-12-11']);
-		const cleared = withDinnerServings(meta, { week: null, days: {} });
-		expect(cleared['dinner servings']).toBeUndefined();
-		expect(cleared['dinner servings by day']).toBeUndefined();
-		expect(serializeMenu({ meta: cleared, days: [] })).toBe('---\ntitle: Week 50, 2026\n---\n\n');
-		expect(serializeMenu({ meta, days: [] })).toBe(
-			'---\ntitle: Week 50, 2026\ndinner servings: 3\ndinner servings by day:\n  2026-12-09: 2\n  2026-12-11: 6\n---\n\n'
-		);
-	});
-
 	it('sets the servings of a dinner recipe, and knows the servings unit in any case and spacing', () => {
 		expect(isServingsUnit('servings')).toBe(true);
 		expect(isServingsUnit(' Serving ')).toBe(true);
@@ -112,27 +97,5 @@ describe('dinner servings', () => {
 			return true;
 		});
 		expect(checked).toEqual(['Pasta']);
-	});
-
-	it('rewrites the dinners on the given dates', () => {
-		const menu = parseMenu(
-			'---\ndinner servings: 3\ndinner servings by day:\n  2026-12-11: 6\n---\n' +
-				'== Wednesday (2026-12-09) ==\nDinner: @./Soup{}, @./Bread{1}, @salad{}\n\nLunch: @./Soup{}\n\n' +
-				'== Friday (2026-12-11) ==\ndinner: @./Pasta{2%servings}\n\n' +
-				'== Party ==\nDinner: @./Soup{}\n\n' +
-				'== Monday (2026-12-14) ==\nDinner: @./Soup{}\n'
-		);
-		const updated = applyDinnerServings(menu, ['2026-12-09', '2026-12-11'], (path) => path !== 'Bread');
-		expect(serializeMenu(updated)).toContain(
-			'== Wednesday (2026-12-09) ==\n\nDinner: @./Soup{3%servings}, @./Bread{1}, @salad{}\n\nLunch: @./Soup{}\n\n' +
-				'== Friday (2026-12-11) ==\n\ndinner: @./Pasta{6%servings}\n\n' +
-				'== Party ==\n\nDinner: @./Soup{}\n\n' +
-				'== Monday (2026-12-14) ==\n\nDinner: @./Soup{}\n'
-		);
-		const friday = applyDinnerServings(menu, ['2026-12-11'], isAnyPath);
-		expect(serializeMenu(friday)).toContain('Dinner: @./Soup{}, @./Bread{1}, @salad{}');
-		expect(serializeMenu(friday)).toContain('dinner: @./Pasta{6%servings}');
-		const none = applyDinnerServings({ ...menu, meta: {} }, ['2026-12-11'], isAnyPath);
-		expect(serializeMenu(none)).toContain('dinner: @./Pasta{}');
 	});
 });

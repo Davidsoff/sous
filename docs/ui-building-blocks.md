@@ -6,7 +6,7 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
 
 - Use runes only.
 - Put `interface Props` above `let { ... }: Props = $props()`.
-- Do not use module-level `$state`. Put shared state in a class, and provide the class through context.
+- Put shared state in a class, and provide the class through context.
 - Key every `{#each}` by id.
 
 ## ui-sdk
@@ -16,20 +16,21 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
 - Make every control a ui-sdk part. Use `Button`, never a bare `<button>` or `<input>`.
 - Build forms with `Field` + `FieldLabel` + `Input`/`Textarea`/`Select`.
 - Use `toast()` from `@ui-sdk/svelte/toast`. The layout renders `ToastHost` once.
-- Before anything destructive, ask with `ConfirmDialog` (see "Shared components" below). Do not use the shared `confirm()` from `@ui-sdk/svelte/alert-dialog`. Only `ConfirmDialog` puts `data-agent-confirm` on the confirm button. As a result, an agent needs a person to press that button, and it stays harmless when an agent opens the dialog.
+- Before anything destructive, ask with `ConfirmDialog` (see "Shared components" below). Do not use the shared `confirm()` from `@ui-sdk/svelte/alert-dialog`. Unlike `confirm()`, `ConfirmDialog` puts `data-agent-confirm` on the confirm button. As a result, an agent needs a person to press that button, and it stays harmless when an agent opens the dialog.
+- If an action is not destructive but acts outside Sous, put `data-agent-confirm` on its button, without a dialog. Only an agent then needs a person. "Fill basket" and the links to the basket do this.
 - Give per-row actions their own `Menu`, with a trigger like `aria-label="Actions for Pasta"`.
 - Style with `data-slot`/state attributes and the `--ui-*` tokens in `src/app.css`.
 - Start global CSS with `@import "@ui-sdk/core/layer.css";`.
 
 ## Shared components
 
-- **`AppShell`** `{ pathname, user, sync, currentWeeks, today, children }`: the header, the main nav, the week rail and `<main>`. Only the root layout uses it. On a wide screen the nav is a row of text links, with a thick line below the link of the current page. On a phone the nav is a tab bar with icons at the bottom, with the thick line at the top of the current tab. In cook mode it shows only the page.
+- **`AppShell`** `{ pathname, user, sync, currentWeeks, today, children }`: the header, the sync indicator, the main nav, the week rail and `<main>`. Only the root layout uses it. On a wide screen the nav is a row of text links, with a thick line below the link of the current page. On a phone the nav is a tab bar with icons at the bottom, with the thick line at the top of the current tab. In cook mode it shows only the page.
 - **`WeekRail`** `{ currentWeeks, today, place }`: the current week next to the page. Only `AppShell` uses it. `railPlace(pathname)` (from `src/lib/ui/week-rail.ts`) gives its `place`:
   - `always` (the library): a column on the left on a wide screen. On a screen of 68rem or less, it is a strip of seven days with the dishes of today below it.
   - `wide` (the other pages): the column, only on a wide screen.
   - `null` (the plan page and cook mode): no week rail.
 
-  If the app stays open until the next week, the rail loads the root layout data again. It first asks `/api/sync`, because SvelteKit reloads the whole page after a failed load, and an open editor then loses its text. If the server does not answer, the rail says why. It tries again when the browser is online again and when the user comes back to the tab.
+  If the app stays open until the next week, the rail gets the current weeks from `/api/plan`. A page that shows planned days reads them with `loadedWeeks().latest(data.currentWeeks)` (from `src/lib/ui/current-weeks.svelte.ts`), so it also gets these weeks. The rail does not load the root layout data again, because SvelteKit reloads the whole page after a failed load, and an open editor then loses its text. If the server does not answer, the rail says why. It tries again when the browser is online again and when the user comes back to the tab.
 
   The page next to the column is 730px to 1070px wide. Thus a page with columns must also work at 730px on a screen of 1100px.
 
@@ -53,12 +54,13 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
 
   `agentConfirm` is the sentence that a person approves for an agent ("Deletes the recipe Pasta"). Give the confirm button a text that is different from the text of the trigger ("Delete forever" for "Delete").
 
-- **`CreatableCombobox`** `{ label, placeholder, noun, options, value (bindable), query (bindable), maxlength? }`: a combobox for "pick one or type a new one". It shows "New `<noun>` “`<query>`”" when no option matches. Read the result as `query.trim() || value`.
-- **`DialogActions`** `{ error (bindable), confirmLabel, action }`: the footer of a form dialog. It shows `error` as an alert, a Cancel button and the confirm button. If `action` throws, the dialog stays open and the error message shows. Throw an `Error` with a plain message for a validation problem.
-- **`ServingsInput`** `{ value (bindable), label?, disabled?, placeholder?, onCommit?, class? }`: a number input for servings (1 to 100) with the "Fewer servings" and "More servings" buttons. Put it in a `Field` with a `FieldLabel`, or give it a `label`. `onCommit` gets the value when the edit ends. `class` goes on the input group.
+- **`BasketQuestion`** `{ supermarket, items, products?, onAnswered }`: the question "Are the products in your basket?" after a fill with web links. `products` names the products of the opened parts only. "Yes" marks the items as in basket. The review page and the shopping list use it. `onAnswered` runs after each answer.
+- **`CreatableCombobox`** `{ label, placeholder, noun, options, value (bindable), query (bindable), maxlength? }`: a combobox for "pick one or type a new one". It shows the option "New `<noun>` “`<query>`”" when no option is the same as the text. A click on this option or Enter picks it. Read the result as `query.trim() || value`.
+- **`DialogActions`** `{ error (bindable), confirmLabel?, action? }`: the footer of a form dialog. It shows `error` as an alert, a Cancel button and the confirm button. Without `action`, it has no confirm button. If `action` throws, the dialog stays open and the error message shows. Throw an `Error` with a plain message for a validation problem.
+- **`ServingsInput`** `{ value (bindable), label?, noun? = 'servings', disabled?, placeholder?, onCommit?, class? }`: a number input for servings (1 to 100) with the "Fewer servings" and "More servings" buttons. Put it in a `Field` with a `FieldLabel`, or give it a `label`. With `noun="times"`, the buttons are "Fewer times" and "More times". `onCommit` gets the value when the edit ends. `class` goes on the input group.
 - **`UnitsField`** `{ units? (bindable), label? = 'Units', description? }`: the Original, Metric and Imperial choice. It loads the choice from the browser storage and saves each change. If the browser does not keep the choice, it shows a toast.
-- **`Notice`** `{ role, title, messages, tone? = 'warning' }`: a panel for warnings (`tone="warning"`) or for a failure (`tone="error"`). It shows an icon, a title and one or more messages. `role` is `note`, `status`, `alert` or `region`. The title is the accessible name.
-- **`WeekPlanProblem`** `{ message }`: the `Notice` for a week menu that Sous cannot read. `WeekRail` and the recipe page use it.
+- **`Notice`** `{ role, title, messages, tone? = 'warning', forAgents? = false }`: a panel for warnings (`tone="warning"`) or for a failure (`tone="error"`). It shows an icon, a title and one or more messages. `role` is `note`, `status`, `alert` or `region`. The title is the accessible name. With `forAgents`, each message is an `AgentText`.
+- **`WeekPlanProblem`** `{ message }`: the `Notice` for a week menu that Sous cannot read. `WeekRail`, the recipe page and the plan page use it.
 - **`WarningText`** `{ text, tone? = 'warning' }`: a short warning in a line of text, with an icon ("Recipe not found"). `tone="error"` makes it red ("Expired").
 - **`ToastHost`** `{}`: the `OverlayHost` of ui-sdk with toasts that show an icon for their type. Only the root layout uses it.
 - **`Logo`** `{ size?, wordmark? = true }`: the pot mark and the word "Sous" as text, both in the text color. The mark is decorative (`aria-hidden`). `size` is the CSS height of the mark (default `1.75rem`, or the inherited `--logo-size`). The component sets `--logo-mark-size` on the mark. The header uses it in the home link. `static/logo.svg` and `static/logo-dark.svg` are standalone copies with the text as paths. The app icon stays `src/lib/assets/favicon.svg`.
@@ -97,16 +99,31 @@ This file holds the rules for Svelte and ui-sdk code, the shared components of S
 
 Phones are `(width <= 40rem)`. `data-print-hide` removes an element from print. `.visually-hidden` hides text but keeps it for screen readers.
 
+## Page data
+
+`src/routes/+layout.server.ts` gives each page these values:
+
+- `data.user`: `{ name, email }`.
+- `data.aiEnabled`: true when an LLM model is set.
+- `data.sync`: the result of `store.syncStatus()`.
+- `data.today` and `data.currentWeeks`: see the next section.
+
 ## Today and the current week
 
 - "Today" is the date of the browser. The clock of the server can be in a different time zone. The root layout load gives the date of the server to each page as `data.today`. Read `createToday(() => data.today).date` (from `#lib/ui/today.svelte.ts`). It gives the date of the server until the page mounts, and then the date of the browser. It reads the clock again when the page data changes and when the user comes back to the tab.
 - The root layout load also gives the current week to each page, as `data.currentWeeks`. SvelteKit runs this load again when the user goes to another page, after `refresh()` and after `refreshSync()`. `data.currentWeeks` holds each week that is the current week in some time zone: one week, or two weeks near a Monday. If Sous cannot read a week menu, `currentWeeks.error` says why, and `currentWeeks.weeks` is empty.
-- `plannedDates(data.currentWeeks.weeks, today.date, path)` (from `#lib/ui/plan.ts`) gives the days of the current week on which a recipe is planned. It compares the path of the recipe.
+- `plannedDates(currentWeeks.weeks, today.date, path)` (from `#lib/ui/plan.ts`) gives the days of the current week on which a recipe is planned. Get `currentWeeks` from `loadedWeeks().latest(data.currentWeeks)` (see `WeekRail`). The function compares the path of the recipe.
+- `createDinnerLookup(date)` (from `#lib/ui/dinner-lookup.svelte.ts`) reads the dinner servings of a date in any week from the server. `note(servings, recipeServings)` gives the line that a dialog shows for a dish that goes into that dinner. The move dialog and the dialog "Add to plan" of a recipe use it.
 - The shopping view gives each date on which a shopping item is needed (`ShoppingItem.uses`, see `docs/http-api.md`). `neededOn(item, today.date)` (from `#lib/ui/shopping.ts`) gives the last one, or `null` if that date is before today. `otherDays(item)` gives the number of other days, and `useNotes(use)` gives the amounts of one day as text.
+
+## Without a connection
+
+`createOnline().current` (from `#lib/ui/online.svelte.ts`) is `false` while the browser is offline. If a button cannot work offline, give it `disabled`, `focusableWhenDisabled` and an `aria-describedby` that points to the reason. Show the reason in `AgentText`, so that an agent reads it too. The basket buttons do this (`fillProblem` and `reviewProblem` in `#lib/ui/basket.ts`).
 
 ## Mutations
 
 - After a mutation, call `refresh()` from `#lib/ui/kit.ts`. Then the page data and the sync indicator in the header update.
   - If the response already holds the new page data, put it in the page and call `refreshSync()` instead. It reruns only the root layout load (`depends('sous:sync')`). The page data stays the same, and the sync indicator updates. The shopping page does this.
-  - Keep the response in a writable `$derived` of a `$derived` that holds the plain value (`const serverView = $derived(data.view); let view = $derived(serverView)`). If the page reads `data.view` directly, a layout rerun resets `view`.
+  - On the shopping page, `ShoppingClient` (`#lib/ui/shopping-client.ts`) keeps the response. It shows the response until a page load gives a new `data.view`, so a layout rerun does not reset the list.
 - To send a change, use `mutate(request, { failure, success?, successToast?, after? = refresh })` from `#lib/ui/mutate.ts`. It returns `true` or `false`. If `request` throws, it shows a toast with the `failure` title ("Couldn’t delete Pasta") and the error message as the description. Otherwise it shows the `success` toast and calls `after` with the result.
+- If the status of a failed request means that the page shows old data, send it with `refreshOnStatus(statuses, request)` from `#lib/ui/mutate.ts`. It calls `refresh()` for these statuses, and the caller still gets the error. The review of a supermarket uses it when Picnic blocks Sous.

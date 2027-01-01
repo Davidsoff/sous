@@ -1,9 +1,21 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { RecipeStore } from '../store';
+import { readWeek } from '../services/plan';
 import { seededStore } from '../services/test-store';
-import { alice, git } from '../test-helpers';
+import { picnicStatus } from '../supermarket';
+import { CODE, EMAIL, NO_PICNIC, PASSWORD, testPicnic } from '../supermarket/test-picnic';
+import { alice, directoryOf, git } from '../test-helpers';
 import { parseMenu } from '../../cooklang/menu';
-import { createRecipe, freePath, pantryAction, planAction, settingsAction, shoppingAction, updateRecipe } from './actions';
+import {
+	createRecipe,
+	freePath,
+	pantryAction,
+	planAction,
+	settingsAction,
+	shoppingAction,
+	supermarketAction,
+	updateRecipe
+} from './actions';
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -22,7 +34,7 @@ async function pathOf(summary: Promise<{ path: string }>): Promise<string> {
 }
 
 function addMeal(store: RecipeStore, body: Record<string, unknown>) {
-	return planAction(store, alice, 'Plans', { action: 'add', date: '2026-12-04', name: 'Rice', ...body });
+	return planAction(store, alice, { action: 'add', date: '2026-12-04', name: 'Rice', ...body });
 }
 
 function tooLong(length: number): string {
@@ -71,11 +83,11 @@ describe('shopping actions', () => {
 	it('dispatches every action', async () => {
 		const store = await setup();
 		await shoppingAction(store, alice, { action: 'add-recipes', recipes: [{ path: 'Soup', quantity: 2 }, { path: 'Mains/Pasta' }] });
-		await shoppingAction(store, alice, { action: 'add-items', items: ['milk', 'x'.repeat(400)] });
+		const { entries } = await shoppingAction(store, alice, { action: 'add-items', items: ['milk', 'x'.repeat(400)] });
 		const list = await store.readData('.shopping-list');
 		expect(list.split('\n', 4).at(3)).toHaveLength(300);
-		await shoppingAction(store, alice, { action: 'update', index: 1, quantity: '3' });
-		await shoppingAction(store, alice, { action: 'remove', index: 3 });
+		await shoppingAction(store, alice, { action: 'update', ref: entries[1]!.ref, quantity: '3' });
+		await shoppingAction(store, alice, { action: 'remove', ref: entries[3]!.ref });
 		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Mains/Pasta{3}\nmilk\n');
 		await shoppingAction(store, alice, { action: 'add-items', items: ['eggs'] });
 		await shoppingAction(store, alice, { action: 'remove-loose-item', key: 'eggs' });
@@ -93,6 +105,16 @@ describe('shopping actions', () => {
 		const view = await shoppingAction(store, alice, { action: 'remove-checked' });
 		expect(view.entries.map((entry) => entry.label)).toEqual(['Soup', 'Pasta']);
 		expect(await store.readData('.shopping-list')).toBe('./Soup{2}\n./Mains/Pasta{3}\n');
+		await store.update(alice, (tx) =>
+			tx.write('.shopping-in-basket', '+ picnic water{1%l}\n+ albert-heijn water{1%l}\n+ albert-heijn pasta\n', 'Fill')
+		);
+		const inBasket = async (body: Record<string, unknown>) => {
+			const { inBasket: items } = await shoppingAction(store, alice, body);
+			return items.map((item) => item.name);
+		};
+		expect(await inBasket({ action: 'put-back', key: 'water' })).toEqual(['pasta']);
+		expect(await inBasket({ action: 'order-arrived', supermarket: 'albert-heijn' })).toEqual([]);
+		expect(await store.readData('.shopping-checked')).toBe('+ pasta\n');
 		const cleared = await shoppingAction(store, alice, { action: 'clear' });
 		expect(cleared.entries).toEqual([]);
 		expect(await store.readData('.shopping-list')).toBe('');
@@ -111,7 +133,7 @@ describe('shopping actions', () => {
 		await expect(shoppingAction(store, alice, { action: 'add-recipes', recipes: ['Soup'] })).rejects.toThrow(
 			'Each recipe must be a JSON object'
 		);
-		await expect(shoppingAction(store, alice, { action: 'remove', index: -1 })).rejects.toThrow('"index"');
+		await expect(shoppingAction(store, alice, { action: 'remove', index: 0 })).rejects.toThrow('"ref" must be text');
 		await expect(shoppingAction(store, alice, { action: 'remove-loose-item', names: ['milk'] })).rejects.toThrow('"key" must be text');
 		await expect(shoppingAction(store, alice, { action: 'check', key: ' ', checked: true })).rejects.toThrow('"key" is empty');
 		await expect(shoppingAction(store, alice, { action: 'move-to-aisle', aisle: 'dairy' })).rejects.toThrow('"key" must be text');
@@ -125,44 +147,47 @@ describe('shopping actions', () => {
 	});
 });
 
+async function soupReference(store: RecipeStore, date: string): Promise<string> {
+	const { days } = await readWeek(store, '2026-W49');
+	const dishes = days.find((day) => day.date === date)!.meals.flatMap((meal) => meal.entries);
+	return dishes.find((dish) => dish.path === 'Soup')!.ref;
+}
+
 describe('plan actions', () => {
 	it('adds recipes and other food, moves and removes them', async () => {
 		const store = await setup();
-		await planAction(store, alice, 'Plans', { action: 'add', date: '2026-12-04', label: 'Dinner', path: 'Soup', quantity: '4%servings' });
-		await planAction(store, alice, 'Plans', { action: 'add', date: '2026-12-04', name: 'take-out @{pizza},\n' });
-		await planAction(store, alice, 'Plans', {
+		await planAction(store, alice, { action: 'add', date: '2026-12-04', label: 'Dinner', path: 'Soup', quantity: '4%servings' });
+		await planAction(store, alice, { action: 'add', date: '2026-12-04', name: 'take-out @{pizza},\n' });
+		await planAction(store, alice, {
 			action: 'move',
-			date: '2026-12-04',
-			meal: 0,
-			entry: 0,
+			ref: await soupReference(store, '2026-12-04'),
 			toDate: '2026-12-05',
 			toLabel: 'Lunch'
 		});
 		expect(await store.readData('Plans/2026-W49.menu')).toContain(
 			'== Friday (2026-12-04) ==\n\n@take-out   pizza{}\n\n== Saturday (2026-12-05) ==\n\nLunch: @./Soup{4%servings}\n'
 		);
-		await planAction(store, alice, 'Plans', { action: 'remove', date: '2026-12-05', meal: 0, entry: 0 });
+		await planAction(store, alice, { action: 'remove', ref: await soupReference(store, '2026-12-05') });
 		expect(await store.readData('Plans/2026-W49.menu')).not.toContain('Soup');
-		await expect(planAction(store, alice, 'Plans', { action: 'add', date: '2026-12-04' })).rejects.toThrow('"name" must be text');
-		await planAction(store, alice, 'Plans', { action: 'add', date: '2026-12-04', name: '@milk,' });
+		await expect(planAction(store, alice, { action: 'add', date: '2026-12-04' })).rejects.toThrow('"name" must be text');
+		await planAction(store, alice, { action: 'add', date: '2026-12-04', name: '@milk,' });
 		await store.flush();
-		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toMatch(/; Plan milk on Friday 2026-12-04$/v);
+		expect(git(directoryOf(store), 'log', '-1', '--format=%s').trim()).toMatch(/; Plan milk on Friday 2026-12-04$/v);
 	});
 
 	it('sets and removes dinner servings for a week and a day', async () => {
 		const store = await setup();
-		await planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', servings: 3 });
-		await planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-11', servings: 100 });
-		await planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-09', servings: 1 });
+		await planAction(store, alice, { action: 'set-dinner-servings', week: '2026-W50', servings: 3 });
+		await planAction(store, alice, { action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-11', servings: 100 });
+		await planAction(store, alice, { action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-09', servings: 1 });
 		expect(await store.readData('Plans/2026-W50.menu')).toContain(
 			'dinner servings: 3\ndinner servings by day:\n  2026-12-09: 1\n  2026-12-11: 100\n'
 		);
-		await planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-11', servings: null });
-		await planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-09' });
-		await planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', date: '', servings: 5 });
+		await planAction(store, alice, { action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-11', servings: null });
+		await planAction(store, alice, { action: 'set-dinner-servings', week: '2026-W50', date: '2026-12-09' });
+		await planAction(store, alice, { action: 'set-dinner-servings', week: '2026-W50', date: '', servings: 5 });
 		expect(await store.readData('Plans/2026-W50.menu')).toBe('---\ntitle: Week 50, 2026\ndinner servings: 5\n---\n\n');
-		const set = (body: Record<string, unknown>) =>
-			planAction(store, alice, 'Plans', { action: 'set-dinner-servings', week: '2026-W50', ...body });
+		const set = (body: Record<string, unknown>) => planAction(store, alice, { action: 'set-dinner-servings', week: '2026-W50', ...body });
 		await expect(set({ servings: 0 })).rejects.toThrow('"servings" must be a whole number of at least 1');
 		await expect(set({ servings: 2.5 })).rejects.toThrow('"servings" must be a whole number of at least 1');
 		await expect(set({ servings: '3' })).rejects.toThrow('"servings" must be a whole number of at least 1');
@@ -186,11 +211,9 @@ describe('plan input checks', () => {
 		];
 		for (const [label, message] of cases) {
 			await expect(addMeal(store, { label })).rejects.toThrow(`"label": ${message}`);
-			const move = planAction(store, alice, 'Plans', {
+			const move = planAction(store, alice, {
 				action: 'move',
-				date: '2026-12-04',
-				meal: 0,
-				entry: 0,
+				ref: '2026-12-04.soup',
 				toDate: '2026-12-05',
 				toLabel: label
 			});
@@ -202,14 +225,10 @@ describe('plan input checks', () => {
 
 	it('keeps every accepted meal name, and refuses impossible dates and weeks with status 400 before it writes', async () => {
 		const store = await setup();
-		const call = (body: Record<string, unknown>) => planAction(store, alice, 'Plans', body);
+		const call = (body: Record<string, unknown>) => planAction(store, alice, body);
 		for (const date of ['2026-02-31', '2027-02-29', '2026-00-10', '2026-13-01', '2026-99-99', '2026-12-4']) {
 			await expect(addMeal(store, { date })).rejects.toMatchObject({ status: 400, message: '"date" must be a real date like 2026-12-04' });
-			await expect(call({ action: 'remove', date, meal: 0, entry: 0 })).rejects.toThrow('"date" must be a real date');
-			await expect(call({ action: 'move', date, meal: 0, entry: 0, toDate: '2026-12-05' })).rejects.toThrow('"date" must be a real date');
-			await expect(call({ action: 'move', date: '2026-12-04', meal: 0, entry: 0, toDate: date })).rejects.toThrow(
-				'"toDate" must be a real date'
-			);
+			await expect(call({ action: 'move', ref: '2026-12-04.soup', toDate: date })).rejects.toThrow('"toDate" must be a real date');
 			await expect(call({ action: 'set-dinner-servings', week: '2026-W49', date, servings: 2 })).rejects.toThrow(
 				'"date" must be a real date'
 			);
@@ -267,25 +286,119 @@ describe('pantry actions', () => {
 describe('settings actions', () => {
 	it('sets pantry subtraction as the user, and rejects a bad mode or action without writing', async () => {
 		const store = await setup();
-		await settingsAction(store, alice, { action: 'set-pantry-subtraction', mode: 'subtract' });
+		const picnic = await testPicnic();
+		await settingsAction(store, picnic, alice, { action: 'set-pantry-subtraction', mode: 'subtract' });
 		expect(await store.readData('config/sous.toml')).toBe('pantry_subtraction = "subtract"\n');
-		expect(git(store.root, 'log', '-1', '--format=%an|%s').trim()).toBe('Alice|Turn on pantry subtraction');
+		expect(git(directoryOf(store), 'log', '-1', '--format=%an|%s').trim()).toBe('Alice|Turn on pantry subtraction');
 		{
 			const store = await setup();
 			for (const mode of ['hide', '', null, true, undefined]) {
-				await expect(settingsAction(store, alice, { action: 'set-pantry-subtraction', mode })).rejects.toMatchObject({
+				await expect(settingsAction(store, picnic, alice, { action: 'set-pantry-subtraction', mode })).rejects.toMatchObject({
 					status: 400,
 					message: '"mode" must be one of: show, subtract'
 				});
 			}
-			await expect(settingsAction(store, alice, { action: 'set-theme', mode: 'show' })).rejects.toMatchObject({ status: 400 });
+			await expect(settingsAction(store, picnic, alice, { action: 'set-theme', mode: 'show' })).rejects.toMatchObject({ status: 400 });
 			expect(store.dataExists('config/sous.toml')).toBe(false);
 		}
+	});
+
+	it('turns a supermarket on and off, and rejects a wrong supermarket or value', async () => {
+		const store = await setup();
+		const picnic = await testPicnic();
+		const set = (supermarket: string, on: unknown) => settingsAction(store, picnic, alice, { action: 'set-supermarket', supermarket, on });
+		await expect(set('aldi', true)).rejects.toMatchObject({ status: 400, message: '"supermarket" must be one of: albert-heijn, picnic' });
+		await expect(set('albert-heijn', 'yes')).rejects.toMatchObject({ status: 400, message: '"on" must be true or false' });
+		expect(store.dataExists('config/sous.toml')).toBe(false);
+		await set('albert-heijn', true);
+		expect(await store.readData('config/sous.toml')).toBe('supermarkets = [ "albert-heijn" ]\n');
+		await set('albert-heijn', false);
+		expect(await store.readData('config/sous.toml')).toBe('\n');
+		await settingsAction(store, picnic, alice, { action: 'set-prefer-organic', on: true });
+		expect(await store.readData('config/sous.toml')).toBe('prefer_organic = true\n');
+	});
+
+	it('connects and disconnects Picnic, and keeps the spaces of the password only', async () => {
+		const store = await setup({ 'config/sous.toml': 'supermarkets = ["picnic"]\n' });
+		const picnic = await testPicnic();
+		const steps = [
+			[{ action: 'connect-picnic', email: ` ${EMAIL} `, password: PASSWORD }, 'code-sent'],
+			[{ action: 'confirm-picnic-code', code: ` ${CODE.slice(0, 3)} ${CODE.slice(3)}\n` }, 'connected'],
+			[{ action: 'disconnect-picnic' }, 'disconnected']
+		] as const;
+		for (const [body, state] of steps) {
+			await settingsAction(store, picnic, alice, body);
+			expect(picnicStatus(picnic).state).toBe(state);
+		}
+	});
+});
+
+const productFile = async () => ({ products: new Map([['7', { id: '7', name: 'AH Rijst', packSize: '1 kg' }]]), problem: null });
+
+describe('supermarket actions', () => {
+	it('matches a product, searches products, fills the basket and confirms the fill', async () => {
+		const store = await setup({ 'config/sous.toml': 'supermarkets = ["albert-heijn"]\n', '.shopping-list': 'rice{1%kg}\n' });
+		const act = (body: Record<string, unknown>) =>
+			supermarketAction(store, { productFile, picnic: NO_PICNIC }, alice, 'albert-heijn', body);
+		const address = 'https://www.ah.nl/producten/product/wi1/rijst';
+		expect(await act({ action: 'match', key: 'rice', address })).toMatchObject({
+			items: [{ key: 'rice', product: { id: '1', name: 'Rijst' } }]
+		});
+		expect(await act({ action: 'set-never-here', key: 'rice', neverHere: true })).toMatchObject({ items: [{ neverHere: true }] });
+
+		expect(await act({ action: 'search', key: 'rice', words: 'rijst' })).toMatchObject({ products: [{ id: '7' }] });
+		expect(await act({ action: 'accept', key: 'rice', productId: '7' })).toMatchObject({ items: [{ product: { name: 'AH Rijst' } }] });
+
+		const item = { key: 'rice', quantities: ['1%kg'], optionalQuantities: [], productId: '1', packCount: 99 };
+		expect(await act({ action: 'fill', items: [item] })).toEqual({
+			links: [{ url: 'https://www.ah.nl/mijnlijst/add-multiple?p=1:99', productIds: ['1'] }]
+		});
+		const needed = { key: 'rice', quantities: ['1%kg'], optionalQuantities: [] };
+		for (const [body, message] of [
+			[{ action: 'order' }, '"action" must be one of: match, accept, search, set-never-here, fill, confirm'],
+			[{ action: 'accept', key: 'rice', productId: tooLong(100) }, '"productId" is longer than 100 characters'],
+			[{ action: 'search', key: 'rice', words: tooLong(200) }, '"words" is longer than 200 characters'],
+			[{ action: 'confirm', items: [] }, '"items" must list 1 to 2000 items'],
+			[{ action: 'confirm', items: [1] }, 'Each item must be a JSON object'],
+			[{ action: 'confirm', items: [{ ...needed, key: tooLong(1000) }] }, '"key" is longer than 1000 characters'],
+			[{ action: 'set-never-here', key: 'rice', neverHere: 1 }, '"neverHere" must be true or false'],
+			[{ action: 'match', key: 'rice', address: tooLong(2000) }, '"address" is longer than 2000 characters'],
+			[{ action: 'fill' }, '"items" must list 1 to 2000 items'],
+			[{ action: 'fill', items: [] }, '"items" must list 1 to 2000 items'],
+			[{ action: 'fill', items: Array.from({ length: 2001 }, () => item) }, '"items" must list 1 to 2000 items'],
+			[{ action: 'fill', items: Array.from({ length: 2000 }, () => item) }, /^The shopping list changed/v],
+			[{ action: 'fill', items: [1] }, 'Each item must be a JSON object'],
+			[{ action: 'fill', items: [{ ...item, quantities: '1%kg' }] }, '"quantities" must be a list of text'],
+			[{ action: 'fill', items: [{ ...item, optionalQuantities: null }] }, '"optionalQuantities" must be a list of text'],
+			[{ action: 'fill', items: [{ ...item, productId: tooLong(100) }] }, '"productId" is longer than 100 characters'],
+			[{ action: 'fill', items: [{ ...item, productId: null }] }, 'Select at least one item'],
+			[{ action: 'fill', items: [{ ...item, packCount: 0 }] }, '"packCount" must be a whole number of at least 1'],
+			[{ action: 'fill', items: [{ ...item, packCount: 100 }] }, '"packCount" must be 99 or less']
+		] as const) {
+			await expect(act(body), JSON.stringify(body).slice(0, 100)).rejects.toThrow(message);
+		}
+		expect(await act({ action: 'confirm', items: [needed] })).toMatchObject({ items: [] });
+		expect(await store.readData('.shopping-in-basket')).toBe('+ albert-heijn rice{1%kg}\n');
 	});
 });
 
 describe('field limits', () => {
 	const cases: [string, (store: RecipeStore) => Promise<unknown>, string][] = [
+		[
+			'Picnic email',
+			async (s) => settingsAction(s, await testPicnic(), alice, { action: 'connect-picnic', email: tooLong(320), password: 'x' }),
+			'"email" is longer than 320'
+		],
+		[
+			'Picnic password',
+			async (s) => settingsAction(s, await testPicnic(), alice, { action: 'connect-picnic', email: 'x', password: tooLong(1000) }),
+			'"password" is longer than 1000'
+		],
+		[
+			'Picnic code',
+			async (s) => settingsAction(s, await testPicnic(), alice, { action: 'confirm-picnic-code', code: tooLong(20) }),
+			'"code" is longer than 20'
+		],
 		['create path', (s) => createRecipe(s, alice, { text: 'x', path: tooLong(1000) }), '"path" is longer than 1000'],
 		['create title', (s) => createRecipe(s, alice, { text: 'x', title: tooLong(300) }), '"title" is longer than 300'],
 		['create folder', (s) => createRecipe(s, alice, { text: 'x', folder: tooLong(800) }), '"folder" is longer than 800'],
@@ -293,49 +406,36 @@ describe('field limits', () => {
 		['update path', (s) => updateRecipe(s, alice, 'Soup', { text: 'x', path: tooLong(1000) }), '"path" is longer than 1000'],
 		['update message', (s) => updateRecipe(s, alice, 'Soup', { text: 'x', message: tooLong(500) }), '"message" is longer than 500'],
 		[
+			'shopping supermarket',
+			(s) => shoppingAction(s, alice, { action: 'order-arrived', supermarket: tooLong(100) }),
+			'"supermarket" is longer than 100'
+		],
+		[
 			'shopping recipe path',
 			(s) => shoppingAction(s, alice, { action: 'add-recipes', recipes: [{ path: tooLong(1000) }] }),
 			'"path" is longer than 1000'
 		],
-		['plan date', (s) => planAction(s, alice, 'Plans', { action: 'add', date: tooLong(10), name: 'x' }), '"date" is longer than 10'],
+		['plan date', (s) => planAction(s, alice, { action: 'add', date: tooLong(10), name: 'x' }), '"date" is longer than 10'],
 		[
 			'plan label',
-			(s) => planAction(s, alice, 'Plans', { action: 'add', date: '2026-12-04', label: tooLong(100), name: 'x' }),
+			(s) => planAction(s, alice, { action: 'add', date: '2026-12-04', label: tooLong(100), name: 'x' }),
 			'"label": The meal name is longer than 100 characters.'
 		],
-		[
-			'plan path',
-			(s) => planAction(s, alice, 'Plans', { action: 'add', date: '2026-12-04', path: tooLong(1000) }),
-			'"path" is longer than 1000'
-		],
-		[
-			'plan name',
-			(s) => planAction(s, alice, 'Plans', { action: 'add', date: '2026-12-04', name: tooLong(200) }),
-			'"name" is longer than 200'
-		],
-		[
-			'plan remove date',
-			(s) => planAction(s, alice, 'Plans', { action: 'remove', date: tooLong(10), meal: 0, entry: 0 }),
-			'"date" is longer than 10'
-		],
-		[
-			'plan move date',
-			(s) => planAction(s, alice, 'Plans', { action: 'move', date: tooLong(10), meal: 0, entry: 0, toDate: '2026-12-05' }),
-			'"date" is longer than 10'
-		],
+		['plan path', (s) => planAction(s, alice, { action: 'add', date: '2026-12-04', path: tooLong(1000) }), '"path" is longer than 1000'],
+		['plan name', (s) => planAction(s, alice, { action: 'add', date: '2026-12-04', name: tooLong(200) }), '"name" is longer than 200'],
+		['plan remove ref', (s) => planAction(s, alice, { action: 'remove', ref: tooLong(100) }), '"ref" is longer than 100'],
+		['plan move ref', (s) => planAction(s, alice, { action: 'move', ref: tooLong(100), toDate: '2026-12-05' }), '"ref" is longer than 100'],
 		[
 			'plan move toDate',
-			(s) => planAction(s, alice, 'Plans', { action: 'move', date: '2026-12-04', meal: 0, entry: 0, toDate: tooLong(10) }),
+			(s) => planAction(s, alice, { action: 'move', ref: '2026-12-04.soup', toDate: tooLong(10) }),
 			'"toDate" is longer than 10'
 		],
 		[
 			'plan move toLabel',
 			(s) => {
-				return planAction(s, alice, 'Plans', {
+				return planAction(s, alice, {
 					action: 'move',
-					date: '2026-12-04',
-					meal: 0,
-					entry: 0,
+					ref: '2026-12-04.soup',
 					toDate: '2026-12-05',
 					toLabel: tooLong(100)
 				});

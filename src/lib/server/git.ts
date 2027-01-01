@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir } from 'node:fs/promises';
 import nodePath from 'node:path';
+import { defined } from '../cooklang/defined';
 import { InputError } from './input';
 
 export interface Author {
@@ -140,6 +141,7 @@ export class GitRepository {
 	// A timeout of 0 means no time limit.
 	run(arguments_: string[], extraEnvironment: Record<string, string> = {}, timeoutMs = 0): Promise<string> {
 		return new Promise((resolve, reject) => {
+			const command = defined(arguments_[0]);
 			execFile(
 				'git',
 				arguments_,
@@ -162,10 +164,10 @@ export class GitRepository {
 				},
 				(error, stdout, stderr) => {
 					if (error?.killed) {
-						reject(new GitError(`git ${arguments_[0]} took longer than ${String(timeoutMs / 1000)} s`, arguments_, stderr));
+						reject(new GitError(`git ${command} took longer than ${String(timeoutMs / 1000)} s`, arguments_, stderr));
 					} else if (error) {
 						const detail = stderr.trim() || error.message;
-						reject(new GitError(`git ${arguments_[0]} failed: ${detail}`, arguments_, stderr));
+						reject(new GitError(`git ${command} failed: ${detail}`, arguments_, stderr));
 					} else {
 						resolve(stdout);
 					}

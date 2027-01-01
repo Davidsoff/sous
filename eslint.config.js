@@ -49,7 +49,7 @@ export default defineConfig(
 				projectService: {
 					allowDefaultProject: ['*.js', '*.mjs', '*.cjs', '.*.cjs', '.*.mjs', 'scripts/*.mjs', 'scripts/browser/*.mjs'],
 					// The default of 8 is too low for the root configs and the scripts together.
-					maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 24
+					maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 32
 				},
 				tsconfigRootDir: import.meta.dirname,
 				extraFileExtensions: ['.svelte']
@@ -73,6 +73,8 @@ export default defineConfig(
 			// AGENTS.md conventions.
 			'svelte/require-each-key': 'error',
 			'svelte/no-at-html-tags': 'error',
+			// reportUnusedDisableDirectives covers only the script of a Svelte file, not a comment in the markup.
+			'svelte/comment-directive': ['error', { reportUnusedDisableDirectives: true }],
 			'svelte/block-lang': ['error', { enforceScriptPresent: false, script: ['ts'], style: [null] }],
 			'svelte/no-restricted-html-elements': [
 				'error',
@@ -177,9 +179,9 @@ export default defineConfig(
 			'sonarjs/deprecation': 'off',
 			// `void task` hid failures (AGENTS.md: never swallow errors silently). Handle the error or give a reason.
 			'@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }],
-			// npm run check:strict sets noPropertyAccessFromIndexSignature, so an index signature needs brackets (dataset['tone']).
+			// tsconfig.json sets noPropertyAccessFromIndexSignature, so an index signature needs brackets (dataset['tone']).
 			'@typescript-eslint/dot-notation': ['error', { allowIndexSignaturePropertyAccess: true }],
-			// npm run check:strict sets exactOptionalPropertyTypes, so `name?: T | undefined` also accepts an explicit undefined.
+			// tsconfig.json sets exactOptionalPropertyTypes, so `name?: T | undefined` also accepts an explicit undefined.
 			'sonarjs/no-redundant-optional': 'off'
 		}
 	},
@@ -192,6 +194,14 @@ export default defineConfig(
 			'svelte/no-navigation-without-resolve': ['error', { ignoreLinks: true }],
 			// {@render snippet()} is how Svelte shows a snippet, and a snippet returns nothing.
 			'sonarjs/no-use-of-empty-return-value': 'off'
+		}
+	},
+	{
+		files: ['**/*.svelte', '**/*.svelte.ts'],
+		ignores: testFiles,
+		rules: {
+			// The server shares the state of a module between all requests, a bug that only the review of PR #28 found.
+			'sous/no-module-state': 'error'
 		}
 	},
 	{

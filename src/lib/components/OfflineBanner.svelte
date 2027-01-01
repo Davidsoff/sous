@@ -1,14 +1,12 @@
 <script lang="ts">
 	import Icon from './Icon.svelte';
-	import { watchOnline } from '../ui/offline';
+	import { createOnline } from '../ui/online.svelte';
 
-	let online = $state(true);
-
-	$effect(() => watchOnline({ navigator, window: globalThis }, (next) => (online = next)));
+	const online = createOnline();
 </script>
 
 <div class="offline" role="status" data-print-hide>
-	{#if !online}
+	{#if !online.current}
 		<p>
 			<Icon name="offline" />
 			<span>You’re offline. Recipes you opened recently still work; changes can’t be saved until you reconnect.</span>

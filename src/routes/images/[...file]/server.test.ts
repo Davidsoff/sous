@@ -25,10 +25,15 @@ it('serves the advertised URL of a photo', async () => {
 	});
 });
 
-it('refuses a file that is not a photo and a photo that does not exist, and does not cache a link without a version', async () => {
+it('refuses a file that is not a photo and a photo that does not exist or that it cannot read, and does not cache a link without a version', async () => {
 	const store = await storeWith({ 'Photo.cook': 'x\n', 'Photo.png': 'image' });
 	expect(await refusal(fetchImage(store, '/images/Photo.cook'))).toEqual([404, 'Not a photo']);
 	expect(await refusal(fetchImage(store, '/images/Missing.png'))).toEqual([404, 'Photo not found']);
+	const unreadable = await storeWith({ 'Folder.png/note': 'x' });
+	expect(await refusal(fetchImage(unreadable, '/images/Folder.png'))).toEqual([
+		500,
+		'Folder.png cannot be read: EISDIR: illegal operation on a directory, read'
+	]);
 	const response = await fetchImage(store, '/images/Photo.png');
 	expect(response.headers.get('cache-control')).toBe('private, no-cache');
 });

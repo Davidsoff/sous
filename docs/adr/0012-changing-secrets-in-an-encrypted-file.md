@@ -1,6 +1,8 @@
 # Secrets that change live in an encrypted file outside the recipe repository
 
-Picnic gives a session key at sign-in and can replace it in a later response. Sous must thus write this secret. Sous keeps it in an encrypted file on its private volume, outside the recipe repository. The encryption key comes from the configuration of the operator. This file is an exception to ADR 0001. It holds only secrets: if the file is lost, a user connects Picnic again, and no other data is gone.
+Picnic gives a session key at sign-in and can replace it in a later response. Sous must thus write this secret. Sous keeps it in an encrypted file on its private volume, outside the recipe repository. The encryption key comes from the configuration of the operator. This file is an exception to ADR 0001. It holds only the connection with Picnic: if the file is lost, a user connects Picnic again, and no other data is gone.
+
+The file also holds the end of the one-hour wait after a block. Sous must know this time after a restart, because a request during a block can make the block longer.
 
 ## Considered Options
 

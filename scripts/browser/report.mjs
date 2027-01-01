@@ -34,7 +34,7 @@ function contrastFindings(group, issues, where = '') {
 		return {
 			kind: `contrast ${kind} (${place})`,
 			where: `${where}${textOf(element)}`,
-			detail: `${String(ratio)} < ${String(need)}, ${element.split(' "', 1)[0]}`
+			detail: `${String(ratio)} < ${String(need)}, ${String(element.split(' "', 1)[0])}`
 		};
 	});
 }

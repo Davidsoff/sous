@@ -231,18 +231,18 @@ write(`${recipes.bare}.cook`, 'Toast the @rye bread{2%slices} for ~{3%minutes}. 
 const styles = ['Quick', 'Slow Cooked', 'Smoky', 'Crispy', 'Grandmother’s'];
 const dishes = ['Leek Tart', 'Bean Stew', 'Fish Pie', 'Rice Bowl', 'Mushroom Stew with Polenta', 'Dal', 'Pie'];
 for (let index = 1; index <= Number(values.many); index++) {
-	const title = `${styles[index % 5]} ${dishes[index % 7]} ${String(index)}`;
+	const title = `${String(styles[index % 5])} ${String(dishes[index % 7])} ${String(index)}`;
 	const meta = `servings: 4\ntime: ${String(10 + (index % 9) * 10)} minutes\ntags: [many]`;
 	write(`Many ${String(1 + (index % 6))}/${title}.cook`, recipe(title, meta, `Cook the @rice{${String(index)}%g}.`));
 }
 commit('Add the rest of the recipes');
 
 const servings = (/** @type {number} */ count) => `{${String(count)}%servings}`;
-const head = (/** @type {string} */ date) => `${DAY_NAMES[weekday(date)]} (${date})`;
+const head = (/** @type {string} */ date) => `${String(DAY_NAMES[weekday(date)])} (${date})`;
 /**
 @param {string} week
 @param {string} frontMatter
-@param {string[][]} days The heading and the meals of each day.
+@param {[string, ...string[]][]} days The heading and the meals of each day.
 */
 function writeMenu(week, frontMatter, days) {
 	const title = `Week ${String(Number(week.slice(6)))}, ${week.slice(0, 4)}`;
@@ -294,7 +294,9 @@ writeMenu(next, 'dinner servings: 3\n', [
 // The week menu, a recipe added on its own (planned next week), and loose items. Garlic and potatoes stay unchecked.
 write('.shopping-list', `./Plans/${current}.menu\n./Mains/Baked Ziti\nkitchen roll{2}\nbananas{6}\n`);
 write('.shopping-checked', '+ onion\n+ carrots\n+ kitchen roll\n');
-write('.gitattributes', '.shopping-checked merge=union\n');
+// Bananas are partly in basket, and lemons are fully in basket.
+write('.shopping-in-basket', '+ albert-heijn bananas{2}\n+ albert-heijn lemons{5}\n');
+write('.gitattributes', '.shopping-checked merge=union\n.shopping-in-basket merge=union\n');
 write(
 	'config/aisle.conf',
 	`[Fruit & vegetables]\ntomatoes\nonion|onions\ngarlic\nlemons|lemon\npotatoes\nnew potatoes\nleeks\ncarrots\ncucumber\nbasil\nbananas\n\n[Dairy & eggs]\nbutter\nparmesan\ncreme fraiche\nmilk\ngruyere\neggs\nfeta\nmozzarella\nricotta\n\n[Pasta & tins]\nspaghetti\nziti\nsplit peas\nolives\n\n[Oils & spices]\nolive oil\nsalt\n`
@@ -321,6 +323,10 @@ mixed_berries = { quantity = "500%g" }
 rye_bread = { quantity = "2%slices", expire = "${day(1)}" }
 `
 );
-write('config/sous.toml', `pantry_subtraction = "${values.subtract ? 'subtract' : 'show'}"\n`);
+write('config/sous.toml', `pantry_subtraction = "${values.subtract ? 'subtract' : 'show'}"\nsupermarkets = ["albert-heijn", "picnic"]\n`);
+write(
+	'config/product-matches.toml',
+	`[albert-heijn.bananas]\nid = "1001"\nname = "AH bananen"\n\n[albert-heijn.potatoes]\nid = "1002"\nname = "AH kruimige aardappelen met een lange naam voor de controle van de regels"\npack_size = "2 kg"\n\n[albert-heijn."new potatoes"]\nid = "1002"\nname = "AH kruimige aardappelen met een lange naam voor de controle van de regels"\npack_size = "2 kg"\n\n[albert-heijn.butter]\nid = "1003"\nname = "AH boter die niet meer in het bestand staat"\npack_size = "250 g"\n\n[albert-heijn.feta]\nnever_here = true\n`
+);
 commit('Plan the week');
 console.log(JSON.stringify({ today, current, next }));

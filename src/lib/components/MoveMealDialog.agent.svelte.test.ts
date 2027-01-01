@@ -30,13 +30,19 @@ function pressMove(dialog: string) {
 	return agent.act({ steps: [{ ref: dialog, action: 'press', args: ['Move dish'] }] });
 }
 
+function setValue(ref: string, value: string) {
+	return agent.act({ steps: [{ ref, action: 'setValue', args: [value] }] });
+}
+
 test('an agent can move a meal to another day, and reads why a move failed', async () => {
 	const fetch = vi.fn(async () => Response.json({ message: 'That dish is no longer planned' }, { status: 404 }));
 	vi.stubGlobal('fetch', fetch);
 	render(OverlayHost);
 	const controller = createDialogController<MovePayload>();
 	render(MoveMealDialog, { controller, labels: ['Lunch', 'Dinner'] });
-	const closed = controller.open({ payload: { ref: { date: '2026-12-03', meal: 2, entry: 1 }, title: 'Leftovers', label: 'Picnic' } });
+	const closed = controller.open({
+		payload: { ref: '2026-12-03.leftovers', date: '2026-12-03', title: 'Leftovers', label: 'Picnic', servings: null, recipeServings: null }
+	});
 	await screen.findByRole('dialog', { name: 'Move Leftovers' });
 
 	for (const entry of entries()) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
@@ -78,19 +84,18 @@ test('an agent can move a meal to another day, and reads why a move failed', asy
 	await waitFor(() => {
 		expect(dialogText()).toBe('New date Meal Meal name That dish is no longer planned');
 	});
-	expect(kit.refresh).not.toHaveBeenCalled();
+	// The page behind the dialog loads the current plan.
+	expect(kit.refresh).toHaveBeenCalledTimes(1);
 
 	fetch.mockResolvedValue(Response.json({ ok: true }));
 	const moved = await pressMove('Move Leftovers');
 	expect(moved.ok, moved.error?.message).toBe(true);
 	expect(await screen.findByText('Moved Leftovers to Friday 4 Dec')).toBeTruthy();
-	expect(kit.refresh).toHaveBeenCalled();
+	expect(kit.refresh).toHaveBeenCalledTimes(2);
 	const [, init] = fetch.mock.calls.at(-1) as unknown as [string, RequestInit];
 	expect(JSON.parse(init.body as string)).toEqual({
 		action: 'move',
-		date: '2026-12-03',
-		meal: 2,
-		entry: 1,
+		ref: '2026-12-03.leftovers',
 		toDate: '2026-12-04',
 		toLabel: 'Picnic'
 	});
@@ -115,4 +120,55 @@ test('an agent moves nothing when the dialog opens without a meal', async () => 
 	expect(result.ok, result.error?.message).toBe(true);
 	expect(await closed).toMatchObject({ reason: 'action' });
 	expect(fetch).not.toHaveBeenCalled();
+});
+
+test('an agent reads when a move to a dinner sets the servings of that dinner', async () => {
+	const answers = new Map([
+		['2026-12-04', null],
+		['2026-12-08', 4]
+	]);
+	const fetch = vi.fn(async (url: string) => {
+		const days = Array.from(answers, ([date, servings]) => ({ date, dinner: { servings } }));
+		return Response.json(url === '/api/plan' ? { ok: true } : { days, problem: null });
+	});
+	vi.stubGlobal('fetch', fetch);
+	const controller = createDialogController<MovePayload>();
+	render(MoveMealDialog, { controller, labels: ['Lunch', 'Dinner'] });
+	const soup = { ref: 'soup', date: '2026-12-04', title: 'Soup', label: 'Lunch', servings: 6, recipeServings: 4 };
+	const closed = controller.open({ payload: soup });
+	await screen.findByRole('dialog', { name: 'Move Soup' });
+	expect(fetch).not.toHaveBeenCalled();
+
+	await setValue('Meal', 'Dinner');
+	expect(await screen.findByText('This sets dinner on Friday to 6 servings, for each dish.')).toBeTruthy();
+	await setValue('New date', '2026-12-08');
+	expect(await screen.findByText('Dinner on Tuesday is for 4 servings. Change it on the day in the plan.')).toBeTruthy();
+	expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/plan/2026-W49', '/api/plan/2026-W50']);
+	await pressMove('Move Soup');
+	await closed;
+
+	// The dinner servings can change while the dialog is closed.
+	answers.set('2026-12-08', 2);
+	const closedAgain = controller.open({ payload: { ...soup, date: '2026-12-08', label: 'Dinner' } });
+	expect(await screen.findByText('Dinner on Tuesday is for 2 servings. Change it on the day in the plan.')).toBeTruthy();
+	fetch.mockResolvedValueOnce(Response.json({ message: 'The disk is full' }, { status: 500 }));
+	await setValue('New date', '2026-12-04');
+	const alert = await screen.findByRole('alert', { name: 'Couldn’t read the dinner servings on Friday' });
+	expect(alert.textContent).toContain('The disk is full');
+	controller.close();
+	await closedAgain;
+});
+
+test('an agent reads nothing about dinner servings when it moves a dish that does not have them', async () => {
+	const fetch = vi.fn();
+	vi.stubGlobal('fetch', fetch);
+	const controller = createDialogController<MovePayload>();
+	render(MoveMealDialog, { controller, labels: ['Dinner'] });
+	const bread = { ref: 'bread', date: '2026-12-04', title: 'Bread', label: 'Dinner', servings: null, recipeServings: null };
+	const closed = controller.open({ payload: bread });
+	await screen.findByRole('dialog', { name: 'Move Bread' });
+	expect(dialogText()).toBe('New date Meal');
+	expect(fetch).not.toHaveBeenCalled();
+	controller.close();
+	await closed;
 });

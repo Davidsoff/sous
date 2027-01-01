@@ -53,7 +53,14 @@ export default defineConfig({
 	],
 	overrides: [
 		{
-			filename: ['src/lib/cooklang/**', 'src/lib/server/import/**', 'src/lib/ui/history.test.ts'],
+			filename: [
+				'src/lib/cooklang/**',
+				'src/lib/server/import/**',
+				'src/lib/server/supermarket/**',
+				'src/lib/ui/history.test.ts',
+				'src/test/fixtures/albert-heijn-products.ts',
+				'scripts/browser/{network,seed}.mjs'
+			],
 			dictionaries: ['nl-nl']
 		},
 		{
@@ -80,6 +87,10 @@ export default defineConfig({
 		{
 			filename: ['src/lib/server/import/to-cooklang.ts'],
 			ignoreWords: ['ches', 'sses']
+		},
+		{
+			filename: ['scripts/browser/network.mjs'],
+			ignoreWords: ['picnicinternational']
 		}
 	],
 	import: ['@cspell/dict-nl-nl/cspell-ext.json']

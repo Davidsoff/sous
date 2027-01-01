@@ -1,8 +1,19 @@
 import { toast } from '@ui-sdk/svelte/toast';
 import { showFailure } from './background';
+import { ApiError } from './api';
 import { refresh } from './kit';
 
 type SuccessToast = NonNullable<Parameters<typeof toast.success>[1]>;
+
+// These statuses mean that the page shows old data. The page loads it again, and the caller still gets the error.
+export async function refreshOnStatus<T>(statuses: number[], request: () => Promise<T>): Promise<T> {
+	try {
+		return await request();
+	} catch (error) {
+		if (error instanceof ApiError && statuses.includes(error.status)) await refresh();
+		throw error;
+	}
+}
 
 export interface MutateOptions<T> {
 	failure: string;

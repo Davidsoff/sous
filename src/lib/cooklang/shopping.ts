@@ -31,7 +31,7 @@ const LINE_BREAK = /[\n\r\u{2028}\u{2029}]/v;
 const NOT_LINE_BREAK = /[^\n\r\u{2028}\u{2029}]/v;
 
 // Same result as /^(.*?)\{([^}]*)\}$/ in linear time: the first `{` after the last inner `}`.
-function splitNameQuantity(text: string): { name: string; quantity: Quantity | null } {
+export function splitNameQuantity(text: string): { name: string; quantity: Quantity | null } {
 	const close = text.length - 1;
 	const open = text.endsWith('}') ? text.indexOf('{', text.lastIndexOf('}', close - 1) + 1) : -1;
 	const name = text.slice(0, open);
@@ -79,7 +79,7 @@ export function parseShoppingList(text: string): ShoppingEntry[] {
 	return entries;
 }
 
-function braces(quantity: Quantity | null): string {
+export function braces(quantity: Quantity | null): string {
 	const text = quantityToCooklang(quantity);
 	return text ? `{${text}}` : '';
 }

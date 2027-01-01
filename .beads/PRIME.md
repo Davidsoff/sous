@@ -21,7 +21,7 @@ Run `bd prime` again after a compaction or a clear. The SessionStart hook runs i
 | Task                        | Command                                                                                           |
 | --------------------------- | ------------------------------------------------------------------------------------------------- |
 | Show the work that is ready | `bd ready` (`--parent <epic id>` for one spec)                                                    |
-| Show a bead                 | `bd show <id>`                                                                                    |
+| Show a bead                 | `node scripts/bead.mjs <id>...` (the full text; `bd show` cuts the cells of a table)              |
 | List beads                  | `bd list --status=open`, `bd list --parent <id>`, `bd search <text>`                              |
 | Create a bead               | `bd create --title "…" --description "…" --type task\|bug\|feature\|epic --priority 0-4 --silent` |
 | Create a child bead         | add `--parent <epic id>`                                                                          |

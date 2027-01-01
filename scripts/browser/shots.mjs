@@ -1,13 +1,10 @@
 // Makes the screenshots <output directory>/<name>-<390|1280>-<light|dark>.png of the named pages, or of each page of the seed.
 // --viewport takes only the visible screen, for cook mode and the fixed bars.
 import { mkdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { contextOptions, recipes, reviewWeek, schemes, viewports } from './shared.mjs';
-
-// Playwright is installed globally (NODE_PATH), not as a project dependency.
-const { chromium } = createRequire(import.meta.url)('playwright');
+import { launchBrowser } from './launch.mjs';
+import { contextOptions, firstLine, recipes, reviewWeek, schemes, viewports } from './shared.mjs';
 
 const { values, positionals } = parseArgs({ options: { viewport: { type: 'boolean', default: false } }, allowPositionals: true });
 const isFullPage = !values.viewport;
@@ -29,6 +26,8 @@ const seedPages = [
 	['plan', '/plan'],
 	['plan-w49', `/plan/${reviewWeek}`],
 	['shopping', '/shopping'],
+	['basket', '/shopping/basket/albert-heijn'],
+	['basket-picnic', '/shopping/basket/picnic'],
 	['pantry', '/pantry'],
 	['history', `/history/${recipes.sauce}`],
 	['settings', '/settings'],
@@ -84,7 +83,7 @@ async function takeShot(page, { name, url, size, file }) {
 }
 
 mkdirSync(out, { recursive: true });
-const browser = await chromium.launch();
+const browser = await launchBrowser();
 
 /**
 @param {{ name: string, url: string, viewport: { size: { width: number, height: number }, mobile: boolean }, scheme: string }} job
@@ -101,7 +100,7 @@ async function runJob({ name, url, viewport, scheme }) {
 	try {
 		problems.push(...(await takeShot(page, { name, url, size, file: path.join(out, `${label}.png`) })));
 	} catch (error) {
-		problems.push(String(error).split('\n', 1)[0]);
+		problems.push(firstLine(error));
 	}
 	await context.close();
 	for (const problem of problems) console.log(`${label}: ${problem}`);

@@ -13,8 +13,8 @@
 	import { api, recipeUrl } from '../ui/api';
 	import { inBackground } from '../ui/background';
 	import { cookUrl } from '../ui/links';
-	import { mutate } from '../ui/mutate';
-	import { entryAmount, entryServings, mealHeading, removeBody, shortDate, shortDay, type PlanRecipe } from '../ui/plan';
+	import { mutate, refreshOnStatus } from '../ui/mutate';
+	import { mealHeading, shortDate, shortDay, type PlanRecipe } from '../ui/plan';
 
 	interface Props {
 		week: string;
@@ -29,7 +29,14 @@
 
 	let { week, weekServings, day, today, recipes, labels, mover, confirmRemove }: Props = $props();
 
-	async function remove(entry: PlanEntry, meal: number, index: number) {
+	function move(entry: PlanEntry, label: string | null) {
+		const { ref, title, path, cookServings: servings } = entry;
+		const recipeServings = recipes.find((recipe) => recipe.path === path)?.servings ?? null;
+		const payload = { ref, date: day.date, title, label, servings, recipeServings };
+		inBackground(mover.open({ payload }), `Couldn’t move ${title}`);
+	}
+
+	async function remove(entry: PlanEntry) {
 		const isConfirmed = await confirmRemove({
 			title: `Remove ${entry.title} from ${day.name}?`,
 			description: 'It comes off the plan. The recipe itself stays in your library.',
@@ -38,7 +45,7 @@
 			agentConfirm: `Removes ${entry.title} from the plan for ${day.name}`
 		});
 		if (!isConfirmed) return;
-		await mutate(() => api('/api/plan', { json: removeBody({ date: day.date, meal, entry: index }) }), {
+		await mutate(() => refreshOnStatus([404], () => api('/api/plan', { json: { action: 'remove', ref: entry.ref } })), {
 			failure: `Couldn’t remove ${entry.title}`,
 			success: `Removed ${entry.title} from ${day.name}`
 		});
@@ -63,7 +70,6 @@
 			<h3>{mealHeading(meal.label)}</h3>
 			<ul>
 				{#each meal.entries as entry, e (`${String(m)}-${String(e)}-${entry.path ?? entry.name}`)}
-					{const amount = $derived(entryAmount(entry.kind, entry.quantity, entry.recipeServings))}
 					<li class="entry" data-missing={!entry.found || undefined}>
 						{#if entry.kind === 'recipe'}
 							<div class="thumb"><RecipeImage src={entry.image} alt="" aspect="1 / 1" /></div>
@@ -83,7 +89,7 @@
 							{:else}
 								<span class="title">{entry.title}</span>
 							{/if}
-							{#if amount}<span class="amount">{amount}</span>{/if}
+							{#if entry.amountText}<span class="amount">{entry.amountText}</span>{/if}
 							{#if !entry.found}<WarningText text="Recipe not found" />{/if}
 						</div>
 						<Menu>
@@ -95,7 +101,7 @@
 									{@const path = entry.path}
 									<MenuItem>
 										{#snippet render({ props })}
-											<a {...props} href={cookUrl(path, entryServings(entry.quantity, entry.recipeServings))}>Cook</a>
+											<a {...props} href={cookUrl(path, entry.cookServings)}>Cook</a>
 										{/snippet}
 									</MenuItem>
 									<MenuItem>
@@ -106,10 +112,7 @@
 								{/if}
 								<MenuItem
 									onSelect={() => {
-										inBackground(
-											mover.open({ payload: { ref: { date: day.date, meal: m, entry: e }, title: entry.title, label: meal.label } }),
-											`Couldn’t move ${entry.title}`
-										);
+										move(entry, meal.label);
 									}}
 								>
 									Move to another day…
@@ -118,7 +121,7 @@
 								<MenuItem
 									destructive
 									onSelect={() => {
-										inBackground(remove(entry, m, e), `Couldn’t remove ${entry.title}`);
+										inBackground(remove(entry), `Couldn’t remove ${entry.title}`);
 									}}
 								>
 									Remove

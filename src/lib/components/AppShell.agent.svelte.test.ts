@@ -7,8 +7,8 @@ import { currentWeek, localIsoDate } from '../ui/plan';
 import { recordFollowedLinks } from '../../test/follow';
 
 const agent = createAgent();
-const soup = { title: 'Pea Soup', path: 'Pea Soup', image: null, found: true, quantity: null, recipeServings: 4 };
-const day = { date: localIsoDate(), dinner: { servings: 3 }, meals: [{ label: 'Dinner', entries: [soup] }] };
+const soup = { title: 'Pea Soup', path: 'Pea Soup', image: null, found: true, cookServings: 3 };
+const day = { date: localIsoDate(), meals: [{ label: 'Dinner', entries: [soup] }] };
 const shared = {
 	user: { name: 'Ada Lovelace', email: 'ada@example.com' },
 	sync: { remote: true, lastError: null, pendingChanges: 2, syncing: false },

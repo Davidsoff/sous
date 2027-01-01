@@ -1,3 +1,4 @@
+import { fold } from '../cooklang/text';
 import type { RecipeSummary } from '../cooklang/types';
 
 export type SortOrder = 'title' | 'time' | 'folder';
@@ -7,10 +8,6 @@ export interface LibraryFilter {
 	folder: string | null;
 	tag: string | null;
 	sort: SortOrder;
-}
-
-function fold(text: string): string {
-	return text.normalize('NFD').replaceAll(/\p{M}/gv, '').toLowerCase();
 }
 
 export interface SearchEntry {

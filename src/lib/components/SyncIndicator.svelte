@@ -3,7 +3,7 @@
 	import Icon from './Icon.svelte';
 	import type { IconName } from './icon-paths';
 	import { api } from '../ui/api';
-	import { watchOnline } from '../ui/offline';
+	import { createOnline } from '../ui/online.svelte';
 	import { syncIndicator, watchSync, type SyncState, type SyncTone } from '../ui/shell';
 
 	interface Props {
@@ -14,10 +14,8 @@
 
 	// Follows the page data, until a poll brings something newer.
 	let current = $derived(sync);
-	let online = $state(true);
-	const status = $derived(syncIndicator(current, online));
-
-	$effect(() => watchOnline({ navigator, window: globalThis }, (next) => (online = next)));
+	const online = createOnline();
+	const status = $derived(syncIndicator(current, online.current));
 
 	$effect(() => {
 		return watchSync(

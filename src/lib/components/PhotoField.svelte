@@ -108,6 +108,13 @@
 		margin-bottom: 0.5rem;
 	}
 
+	/* ui-sdk makes this an icon button. Here it also has a text. */
+	.photo :global([data-slot='file-input-item-remove']) {
+		width: auto;
+		gap: 0.25rem;
+		padding-inline: 0.5rem;
+	}
+
 	.file-name {
 		overflow-wrap: anywhere;
 	}

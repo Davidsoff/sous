@@ -50,6 +50,13 @@ describe('aisles', () => {
 	});
 });
 
+it('says why the aisle list is empty when Sous cannot read it', () => {
+	show(pageData({ aisles: { text: '', categories: [], error: 'config/aisle.conf cannot be read: EACCES' } }));
+	expect(screen.getByRole('status', { name: 'Problem in the aisle list' }).textContent).toContain(
+		'config/aisle.conf cannot be read: EACCES'
+	);
+});
+
 function pantrySwitch() {
 	return screen.getByRole('switch', { name: 'Pantry subtraction' });
 }
@@ -96,9 +103,9 @@ describe('household', () => {
 		expect(kit.refresh).not.toHaveBeenCalled();
 	});
 
-	it('shows why the settings file cannot be read', () => {
-		const error = 'config/sous.toml cannot be read, so pantry subtraction is off: pantry_subtraction is "hide"';
-		show(pageData({ household: { settings: { pantrySubtraction: 'show' }, error } }));
+	it('shows the problem in the settings file', () => {
+		const error = 'config/sous.toml has a wrong value: pantry_subtraction is "hide"';
+		show(pageData({ household: { settings: { pantrySubtraction: 'show', supermarkets: [], preferOrganic: false }, error } }));
 		expect(screen.getByRole('status', { name: 'Problem in the household settings' }).querySelector('svg')).toBeTruthy();
 		expect(screen.getByText(error)).toBeTruthy();
 	});

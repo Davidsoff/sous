@@ -4,7 +4,7 @@
 	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/svelte/menu';
 	import type { ShoppingItem } from '../cooklang/shopping-view';
-	import { itemNotes, neededOn, otherDays, useNotes } from '../ui/shopping';
+	import { inBasketNotes, itemNotes, neededOn, otherDays, useNotes } from '../ui/shopping';
 	import AgentText from './AgentText.svelte';
 	import DayLabel from './DayLabel.svelte';
 	import Icon from './Icon.svelte';
@@ -19,7 +19,7 @@
 
 	let { item, today, onCheckedChange, onMove, onRemove }: Props = $props();
 
-	const notes = $derived(itemNotes(item));
+	const notes = $derived([...itemNotes(item), ...inBasketNotes(item)]);
 	const date = $derived(neededOn(item, today));
 	const others = $derived(otherDays(item));
 	const id = $props.id();

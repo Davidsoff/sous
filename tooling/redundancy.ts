@@ -58,7 +58,7 @@ export function modules(files: string[]): ModuleOf {
 		// A folder module also holds its subfolders, except a subfolder that is a folder module of its own.
 		const folder = folders.find((candidate) => file.startsWith(candidate));
 		// Any other module is the files that have the same name before the first dot.
-		return folder === undefined ? `${folderOf(file)}${stemOf(file)}.*` : `${folder}**`;
+		return folder === undefined ? `${folderOf(file)}${String(stemOf(file))}.*` : `${folder}**`;
 	};
 }
 

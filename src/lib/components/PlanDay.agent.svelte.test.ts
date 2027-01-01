@@ -42,19 +42,54 @@ const saturday: Day = {
 		{
 			label: 'Lunch',
 			entries: [
-				{ kind: 'recipe', path: 'Soup', name: 'Soup', title: 'Tomato soup', image: null, quantity: factor, recipeServings: 4, found: true },
-				{ kind: 'recipe', path: 'Bread', name: 'Bread', title: 'Bread', image: null, quantity: factor, recipeServings: null, found: true },
 				{
+					ref: 'soup',
+					kind: 'recipe',
+					path: 'Soup',
+					name: 'Soup',
+					title: 'Tomato soup',
+					image: null,
+					quantity: factor,
+					amountText: '8 servings',
+					cookServings: 8,
+					found: true
+				},
+				{
+					ref: 'bread',
+					kind: 'recipe',
+					path: 'Bread',
+					name: 'Bread',
+					title: 'Bread',
+					image: null,
+					quantity: factor,
+					amountText: '× 2',
+					cookServings: null,
+					found: true
+				},
+				{
+					ref: 'cheese',
 					kind: 'ingredient',
 					path: null,
 					name: 'Cheese',
 					title: 'Cheese',
 					image: null,
 					quantity: { value: { kind: 'number', value: 200 }, unit: 'g', scalable: true },
-					recipeServings: null,
+					amountText: '200 g',
+					cookServings: null,
 					found: true
 				},
-				{ kind: 'recipe', path: 'Gone', name: 'Gone', title: 'Gone', image: null, quantity: null, recipeServings: null, found: false }
+				{
+					ref: 'gone',
+					kind: 'recipe',
+					path: 'Gone',
+					name: 'Gone',
+					title: 'Gone',
+					image: null,
+					quantity: null,
+					amountText: '',
+					cookServings: null,
+					found: false
+				}
 			]
 		}
 	]
@@ -122,7 +157,11 @@ test('an agent can read a day, cook or open a planned recipe, and move an entry 
 
 	await act('Actions for Cheese on Saturday', 'press', ['Move to another day…']);
 	expect(await screen.findByRole('dialog', { name: 'Move Cheese' })).toBeTruthy();
-	expect(mover.getPayload()).toEqual({ ref: { date: '2026-12-05', meal: 0, entry: 2 }, title: 'Cheese', label: 'Lunch' });
+	const lunch = { date: '2026-12-05', label: 'Lunch' };
+	expect(mover.getPayload()).toEqual({ ...lunch, ref: 'cheese', title: 'Cheese', servings: null, recipeServings: null });
+	mover.close();
+	await act('Actions for Tomato soup on Saturday', 'press', ['Move to another day…']);
+	expect(mover.getPayload()).toEqual({ ...lunch, ref: 'soup', title: 'Tomato soup', servings: 8, recipeServings: 4 });
 });
 
 test('an agent can open the add dish dialog of an empty day that is not today', async () => {
@@ -154,10 +193,15 @@ test('an agent removes an entry only once a person confirms', async () => {
 	expect(fetch).not.toHaveBeenCalled();
 
 	confirmRemove.mockResolvedValue(true);
+	fetch.mockResolvedValueOnce(Response.json({ message: 'That dish is no longer planned' }, { status: 404 }));
+	await act('Actions for Bread on Saturday', 'press', ['Remove']);
+	expect(await screen.findByText('That dish is no longer planned')).toBeTruthy();
+	expect(kit.refresh).toHaveBeenCalledTimes(1);
+
 	await act('Actions for Bread on Saturday', 'press', ['Remove']);
 	expect(await screen.findByText('Removed Bread from Saturday')).toBeTruthy();
 	const [url, init] = fetch.mock.calls.at(0) ?? [];
 	expect(url).toBe('/api/plan');
-	expect(JSON.parse(init?.body as string)).toEqual({ action: 'remove', date: '2026-12-05', meal: 0, entry: 1 });
-	expect(kit.refresh).toHaveBeenCalled();
+	expect(JSON.parse(init?.body as string)).toEqual({ action: 'remove', ref: 'bread' });
+	expect(kit.refresh).toHaveBeenCalledTimes(2);
 });

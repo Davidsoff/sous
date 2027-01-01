@@ -94,9 +94,15 @@ export function serializePantry(items: PantryItem[]): string {
 	return [...sections].map(([section, lines]) => `[${tomlKey(section)}]\n${lines.join('\n')}\n`).join('\n');
 }
 
-export function findPantryItem(items: PantryItem[], ingredient: string): PantryItem | null {
-	const key = normalizeName(ingredient);
-	return items.find((item) => normalizeName(item.name) === key) ?? null;
+// Two pantry items with the same ID are the same item. An ingredient can have one item in each storage place.
+export function pantryItemId(item: Pick<PantryItem, 'name' | 'section'>): string {
+	return `${item.section.trim()}\n${normalizeName(item.name)}`;
+}
+
+// The pantry items of an ingredient in all storage places. `names` has the common name and the synonyms.
+export function pantryItemsOf(items: PantryItem[], names: string[]): PantryItem[] {
+	const keys = new Set(names.map((name) => normalizeName(name)));
+	return items.filter((item) => keys.has(normalizeName(item.name)));
 }
 
 function comparable(quantity: Quantity | null): { amount: number; key: string } | null {
