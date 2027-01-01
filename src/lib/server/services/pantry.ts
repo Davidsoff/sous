@@ -1,6 +1,6 @@
 import { assignAisle, parseAisle, serializeAisle, type AisleCategory } from '../../cooklang/aisle';
 import { pantryItemId, parsePantry, serializePantry, type PantryItem } from '../../cooklang/pantry';
-import { firstLine } from '../errors';
+import { errorMessage, firstLine } from '../errors';
 import type { Author } from '../git';
 import { InputError } from '../input';
 import { AISLE_FILE, PANTRY_FILE } from '../paths';
@@ -14,6 +14,7 @@ interface PantryContent {
 interface AisleContent {
 	categories: AisleCategory[];
 	text: string;
+	error: string | null;
 }
 
 export interface PantryView {
@@ -21,7 +22,16 @@ export interface PantryView {
 	aisles: AisleContent;
 }
 
-function pantryFrom(text: string): PantryContent {
+type Files = Pick<DataEdit, 'read'>;
+
+// A file that Sous cannot read gives no items and the reason, so that a page can show the rest of its data.
+export async function pantryFrom({ read }: Files): Promise<PantryContent> {
+	let text: string;
+	try {
+		text = await read(PANTRY_FILE);
+	} catch (error) {
+		return { items: [], error: errorMessage(error) };
+	}
 	try {
 		return { items: parsePantry(text), error: null };
 	} catch (error) {
@@ -32,21 +42,30 @@ function pantryFrom(text: string): PantryContent {
 	}
 }
 
-function aislesFrom(text: string): AisleContent {
-	return { categories: parseAisle(text), text };
+export async function aislesFrom({ read }: Files): Promise<AisleContent> {
+	try {
+		const text = await read(AISLE_FILE);
+		return { categories: parseAisle(text), text, error: null };
+	} catch (error) {
+		return { categories: [], text: '', error: errorMessage(error) };
+	}
+}
+
+function filesOf(store: RecipeStore): Files {
+	return { read: (file) => store.readData(file) };
 }
 
 export async function readPantry(store: RecipeStore): Promise<PantryContent> {
-	return pantryFrom(await store.readData(PANTRY_FILE));
+	return pantryFrom(filesOf(store));
 }
 
-async function viewFrom({ read }: Pick<DataEdit, 'read'>): Promise<PantryView> {
-	const [pantry, aisles] = await Promise.all([read(PANTRY_FILE), read(AISLE_FILE)]);
-	return { pantry: pantryFrom(pantry), aisles: aislesFrom(aisles) };
+async function viewFrom(files: Files): Promise<PantryView> {
+	const [pantry, aisles] = await Promise.all([pantryFrom(files), aislesFrom(files)]);
+	return { pantry, aisles };
 }
 
 export function pantryView(store: RecipeStore): Promise<PantryView> {
-	return viewFrom({ read: (file) => store.readData(file) });
+	return viewFrom(filesOf(store));
 }
 
 // Reads the view in the same locked update as the change, so a change that runs later is not in it.
@@ -68,7 +87,7 @@ async function changePantry(
 	edit: (items: PantryItem[]) => { items: PantryItem[]; message: string }
 ): Promise<PantryView> {
 	return updateAndView(store, author, async (tx) => {
-		const { items, error } = pantryFrom(await tx.read(PANTRY_FILE));
+		const { items, error } = await pantryFrom(tx);
 		if (error) throw new StoreError(`${error}. Fix the file in git first.`, 409);
 		const changed = edit(items);
 		await tx.write(PANTRY_FILE, serializePantry(changed.items), changed.message);
@@ -110,7 +129,7 @@ export async function deletePantryItem(store: RecipeStore, author: Author, key: 
 }
 
 export async function readAisles(store: RecipeStore): Promise<AisleContent> {
-	return aislesFrom(await store.readData(AISLE_FILE));
+	return aislesFrom(filesOf(store));
 }
 
 export async function saveAisleText(store: RecipeStore, author: Author, text: string): Promise<PantryView> {

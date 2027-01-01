@@ -50,7 +50,8 @@ const saturday: Day = {
 					title: 'Tomato soup',
 					image: null,
 					quantity: factor,
-					recipeServings: 4,
+					amountText: '8 servings',
+					cookServings: 8,
 					found: true
 				},
 				{
@@ -61,7 +62,8 @@ const saturday: Day = {
 					title: 'Bread',
 					image: null,
 					quantity: factor,
-					recipeServings: null,
+					amountText: '× 2',
+					cookServings: null,
 					found: true
 				},
 				{
@@ -72,7 +74,8 @@ const saturday: Day = {
 					title: 'Cheese',
 					image: null,
 					quantity: { value: { kind: 'number', value: 200 }, unit: 'g', scalable: true },
-					recipeServings: null,
+					amountText: '200 g',
+					cookServings: null,
 					found: true
 				},
 				{
@@ -83,7 +86,8 @@ const saturday: Day = {
 					title: 'Gone',
 					image: null,
 					quantity: null,
-					recipeServings: null,
+					amountText: '',
+					cookServings: null,
 					found: false
 				}
 			]
@@ -153,7 +157,11 @@ test('an agent can read a day, cook or open a planned recipe, and move an entry 
 
 	await act('Actions for Cheese on Saturday', 'press', ['Move to another day…']);
 	expect(await screen.findByRole('dialog', { name: 'Move Cheese' })).toBeTruthy();
-	expect(mover.getPayload()).toEqual({ ref: 'cheese', date: '2026-12-05', title: 'Cheese', label: 'Lunch' });
+	const lunch = { date: '2026-12-05', label: 'Lunch' };
+	expect(mover.getPayload()).toEqual({ ...lunch, ref: 'cheese', title: 'Cheese', servings: null, recipeServings: null });
+	mover.close();
+	await act('Actions for Tomato soup on Saturday', 'press', ['Move to another day…']);
+	expect(mover.getPayload()).toEqual({ ...lunch, ref: 'soup', title: 'Tomato soup', servings: 8, recipeServings: 4 });
 });
 
 test('an agent can open the add dish dialog of an empty day that is not today', async () => {

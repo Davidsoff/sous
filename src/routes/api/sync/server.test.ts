@@ -1,8 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, it, onTestFinished } from 'vitest';
-import { RecipeStore } from '#lib/server/store.ts';
-import { committer, git, remoteWithRecipes, repositoryAt, temporaryDirectory } from '#lib/server/test-helpers.ts';
+import { committer, git, remoteWithRecipes, repositoryAt, storeOn, temporaryDirectory } from '#lib/server/test-helpers.ts';
 import { jsonOf } from '../../test-route';
 import { GET, POST } from './+server';
 
@@ -11,7 +10,7 @@ it('reads the sync status, and pulls new recipes when it syncs now', async () =>
 	onTestFinished(root.cleanup);
 	const remote = remoteWithRecipes(root.dir, { 'Soup.cook': 'Boil @water.\n' });
 	const options = { commitDelayMs: 60_000, syncDelayMs: 60_000, syncIntervalMs: 0, appAuthor: committer, plansDir: 'Plans' };
-	const store = new RecipeStore(repositoryAt(path.join(root.dir, 'clone'), remote), options);
+	const store = storeOn(repositoryAt(path.join(root.dir, 'clone'), remote), options);
 	await store.start();
 	onTestFinished(() => store.stop());
 	const seed = path.join(root.dir, 'seed');

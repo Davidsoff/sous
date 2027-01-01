@@ -43,6 +43,7 @@ const data = {
 		tags: [],
 		image: null,
 		servings: 2,
+		yield: [],
 		totalTime: null,
 		course: null,
 		cuisine: null,
@@ -97,9 +98,9 @@ test('an agent can scale the recipe and add it to the shopping list and the plan
 	});
 	expect(planned.ok, planned.error?.message).toBe(true);
 	await waitFor(() => {
-		expect(fetch).toHaveBeenCalledTimes(2);
+		expect(fetch).toHaveBeenLastCalledWith('/api/plan', expect.anything());
 	});
-	expect(JSON.parse((fetch.mock.calls[1] as unknown as [string, { body: string }])[1].body)).toMatchObject({
+	expect(JSON.parse((fetch.mock.calls.at(-1) as unknown as [string, { body: string }])[1].body)).toMatchObject({
 		action: 'add',
 		path: 'Pancakes',
 		quantity: '6%servings'
@@ -141,7 +142,8 @@ function weekWith(planned: Map<string, string>) {
 		title: 'Pancakes',
 		image: null,
 		quantity: null,
-		recipeServings: 2,
+		amountText: '2 servings',
+		cookServings: null,
 		found: true
 	};
 	const days = view.days.map((day) => {

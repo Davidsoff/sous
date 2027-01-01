@@ -1,8 +1,8 @@
 import { normalizeName, OTHER_AISLE } from '../cooklang/aisle';
 import { groupsOf } from '../cooklang/defined';
-import { isServingsUnit } from '../cooklang/dinner';
-import { addQuantities, firstNumber, quantityText } from '../cooklang/quantity';
-import type { AisleGroup, ShoppingItem, ShoppingUse, ShoppingView } from '../cooklang/shopping-view';
+import { servingsAmount, servingsLabel } from '../cooklang/dinner';
+import { addQuantities, quantityText, quantityToCooklang } from '../cooklang/quantity';
+import type { AisleGroup, ListedAmount, ShoppingItem, ShoppingUse, ShoppingView } from '../cooklang/shopping-view';
 import type { ReviewItem } from '../cooklang/supermarket';
 import type { Quantity } from '../cooklang/types';
 import { isPlanWeek } from './plan';
@@ -15,29 +15,23 @@ export function splitItems(text: string): string[] {
 		.filter(Boolean);
 }
 
-// A check-off that waits for the server shows at once, before the view from the server has it.
-export function isShownChecked(item: ShoppingItem, overrides: ReadonlyMap<string, boolean>): boolean {
-	return overrides.get(item.key) ?? item.checked;
-}
-
-export function arrangeGroups(groups: AisleGroup[], overrides: ReadonlyMap<string, boolean>, shouldHideChecked: boolean): AisleGroup[] {
+export function arrangeGroups(groups: AisleGroup[], shouldHideChecked: boolean): AisleGroup[] {
 	const arranged: AisleGroup[] = [];
 	for (const group of groups) {
-		const items = group.items.map((item) => ({ ...item, checked: isShownChecked(item, overrides) }));
-		const open = items.filter((item) => !item.checked);
-		const done = shouldHideChecked ? [] : items.filter((item) => item.checked);
+		const open = group.items.filter((item) => !item.checked);
+		const done = shouldHideChecked ? [] : group.items.filter((item) => item.checked);
 		if (open.length + done.length > 0) arranged.push({ name: group.name, items: [...open, ...done] });
 	}
 	return arranged;
 }
 
-export function countItems(groups: AisleGroup[], overrides: ReadonlyMap<string, boolean>): { total: number; checked: number } {
+export function countItems(groups: AisleGroup[]): { total: number; checked: number } {
 	let total = 0;
 	let checked = 0;
 	for (const group of groups) {
 		for (const item of group.items) {
 			total++;
-			if (isShownChecked(item, overrides)) checked++;
+			if (item.checked) checked++;
 		}
 	}
 	return { total, checked };
@@ -52,8 +46,8 @@ export function quantitiesText(quantities: Quantity[]): string {
 
 // The last date covers each use, so the shopper can compare it with a best-before date. A past date does not help in the shop.
 export function neededOn(item: ShoppingItem, today: string): string | null {
-	const last = item.uses.findLast((use) => use.date !== null)?.date ?? null;
-	return last !== null && last >= today ? last : null;
+	const last = item.uses.findLast((use) => use.date !== null)?.date ?? '';
+	return last >= today ? last : null;
 }
 
 // The number of days besides the last one. It counts days, not recipes, and also days before today.
@@ -123,14 +117,15 @@ export function basketGroups(view: Pick<ShoppingView, 'aisles' | 'inBasket'>): B
 		.toSorted((a, b) => a.supermarket.localeCompare(b.supermarket));
 }
 
-// Unlike entryServings in plan.ts, a recipe without servings counts as 1.
-export function listServings(quantity: Quantity | null, recipeServings: number | null): number | null {
-	const base = recipeServings ?? 1;
-	if (!quantity) return base;
-	const amount = firstNumber(quantity.value);
-	if (amount === null) return null;
-	if (!quantity.unit?.trim()) return amount * base;
-	return isServingsUnit(quantity.unit) ? amount : null;
+// Null if the servings field next to the amount shows the same.
+export function amountHint({ countOf, count, text }: ListedAmount): string | null {
+	const isInField = countOf === 'servings' && count !== null && text === servingsLabel(count);
+	return text === '' || isInField ? null : text;
+}
+
+export function countQuantity(countOf: ListedAmount['countOf'], count: number): string {
+	const amount = servingsAmount(count);
+	return quantityToCooklang(countOf === 'times' ? { ...amount, unit: null } : amount);
 }
 
 export function menuHint(quantity: Quantity | null): string {

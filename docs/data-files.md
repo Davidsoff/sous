@@ -4,6 +4,8 @@ This file describes the formats of the data files that Sous defines itself. For 
 
 Sous keeps the keys that it does not know in `config/sous.toml` and `config/product-matches.toml`. A write removes the comments from these two files.
 
+A data file that does not exist counts as empty. If a file exists but Sous cannot read it, Sous gives an error that names the file, and it does not write over the file. The shopping list needs only `.shopping-list`: for each other file, it shows a warning.
+
 ## Household settings
 
 `config/sous.toml` holds the household settings (`src/lib/cooklang/household.ts`). Each key is optional.
@@ -44,12 +46,26 @@ never_here = true
 - If the file is not TOML, or if a table of the supermarket is wrong, the review of that supermarket answers 409. Sous then does not change the file.
 - A match counts as new again when its product is no longer in the product file of Albert Heijn. A match with `from_address = true` does not.
 
+## Edits of a week menu
+
+Sous edits the text of a week menu in place (`src/lib/cooklang/menu-edit.ts` and `src/lib/cooklang/front-matter.ts`). An edit changes only the text that it must change. Comments, notes, free text, line ends and the other days stay as they are.
+
+- When a user removes or moves a dish, Sous removes the dish and one comma next to it. The other text on the line stays.
+- Sous removes a meal only if no text and no comment is left in it. It removes a day heading only if nothing is left below it. Punctuation alone does not count as text.
+- A heading without a date, such as `== Monday ==`, stays as it is. Sous finds its date from the week in the file name.
+- If the front matter is not simple YAML, for example a map between braces, Sous writes the front matter again. The values and the comments stay, but the spaces can change.
+- If the front matter is wrong, the plan refuses each change. The shopping list shows the dishes and a warning.
+- Before Sous writes, it compares the dishes in the new text with the dishes that the edit must give. If they are different, Sous refuses the edit with 409 and changes no file. Text next to a dish can cause this, for example a `{` without a `}`. A user must then correct that text in git.
+
 ## Dinner servings in a week menu
 
-ADR 0007 gives the two keys in the front matter, the `%servings` on each dinner recipe and the default of a new week menu. The code is in `src/lib/cooklang/dinner.ts`. The day overrides have ISO dates as keys:
+ADR 0007 gives the two keys in the front matter, the `%servings` on each dinner recipe and the default of a new week menu. The code is in `src/lib/cooklang/dinner.ts` and `src/lib/cooklang/menu-edit.ts`. The day overrides have ISO dates as keys:
 
 ```yaml
 dinner servings: 3
 dinner servings by day:
   2026-12-24: 6
 ```
+
+- Sous also writes a day override when a user adds or moves a dish to a dinner on a day without dinner servings. "`/api/plan`" in `docs/http-api.md` gives the rule.
+- If a user writes a different amount on a dish by hand, that amount wins on each page and on the shopping list. The next change of the dinner servings of that day replaces it.

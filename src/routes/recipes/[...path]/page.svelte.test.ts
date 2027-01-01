@@ -37,6 +37,7 @@ function pageData(source = text, servings: number | null = null): PageProps['dat
 			tags: [],
 			image: null,
 			servings: parsed.meta.servings,
+			yield: [],
 			totalTime: null,
 			course: null,
 			cuisine: null,

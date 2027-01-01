@@ -4,7 +4,7 @@ import nodePath from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lastCommit, storeWith } from '../../../routes/test-route';
 import { addLooseItems, setQuantity, shoppingView } from '../shopping';
-import { alice, failure, git } from '../test-helpers';
+import { alice, directoryOf, failure, git } from '../test-helpers';
 import {
 	acceptProduct,
 	basketReview,
@@ -195,7 +195,7 @@ describe('the session key', () => {
 		const files = [first, readFileSync(file)].map((content) => content.toString('latin1'));
 		expect(files[0]).not.toBe(files[1]);
 		await store.flush();
-		const history = git(store.root, 'log', '-p', '--all');
+		const history = git(directoryOf(store), 'log', '-p', '--all');
 		const status = JSON.stringify(picnicStatus(picnic));
 		const responses = JSON.stringify([answers, String(errors), await review()]);
 		for (const text of [...files, history, status, JSON.stringify(picnic), responses])
@@ -538,7 +538,7 @@ describe('fill the basket at Picnic', () => {
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const { store, fill, requests, during } = await setupFill();
 		during.add = async () => {
-			mkdirSync(nodePath.join(store.root, LOG));
+			mkdirSync(nodePath.join(directoryOf(store), LOG));
 		};
 		expect(await fill()).toEqual({
 			addedCount: 0,

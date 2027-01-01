@@ -10,6 +10,19 @@ The pages already share `api()` and `mutate()`. A module for each feature adds a
 
 The server must validate each JSON body in all cases, because it cannot trust the browser. Thus a shared action type does not remove that validation.
 
+## What `ShoppingClient` owns
+
+`ShoppingClient` (`src/lib/ui/shopping-client.ts`) is not a client module of this type. It owns state and order, not request bodies:
+
+- the check-offs that wait for their answers
+- the queue of the requests
+- the newest view of the shopping list
+- the refresh after a failure
+
+The page builds each request body, and it keeps the texts, the toasts and the dialogs. The module exists because the same state in the page caused a fault (`sous-5o5`). The user tapped an item three times quickly. The answer to the first tap then ended the third tap, and the item showed as not checked for a moment.
+
+## When to reconsider
+
 Reconsider this if the different patterns cause a fault, or if a second client uses the same requests.
 
 ## Prior requests

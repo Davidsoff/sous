@@ -11,7 +11,7 @@ All routes use JSON. An error response is `{ message }` with the correct HTTP st
 - `/api/preview`: POST `{text}` → `ParsedRecipe`.
 - `/api/history/[...path]`: GET `{history}`. With `?rev=<hash>`: `{text, parsed}`.
 - `/api/photos/[...path]`: PUT raw image body (jpg/png/webp/heic). POST `{url}` downloads one.
-- `/images/[...file]`: GET a photo from the recipe repository.
+- `/images/[...file]`: GET a photo from the recipe repository. 404 if the photo does not exist, 500 if Sous cannot read the file.
 - `/api/import`: POST `{url, ai?}` or `{text}` or multipart `photos` + `note` → `Draft {text, title, imageUrl, warnings, method: 'structured'|'ai'}` (not saved).
 
 ## `/api/shopping`
@@ -27,12 +27,34 @@ GET `ShoppingView`. POST `{action, ...}` → the new view. The actions are `add-
 
 `ref` is `ListEntry.ref`. See [The ref of an entry](#the-ref-of-an-entry).
 
+`ListEntry.found` is `false` if the recipe or the week menu does not exist. `ListEntry.readable` is `false` if Sous cannot read the file of a week menu. The dishes of that week menu are then not on the list.
+
+`ShoppingView.warnings` names each week menu on the list that Sous cannot read fully. If only the front matter is wrong, the dishes are on the list, but their amounts can be wrong. It also names each other data file that Sous cannot read, for example the pantry. If Sous cannot read `.shopping-list`, the answer is 500 with a message that names the file.
+
+`ListEntry.amount` says what `quantity` means for the recipe. It is `null` for a week menu, a loose item and a recipe that does not exist. [The amount on a recipe](#the-amount-on-a-recipe) gives the rules.
+
+- `countOf` is `servings`, or `times` if the recipe has no recipe servings. To change the entry, send `8%servings` for `servings` and `8` for `times`.
+- `count` is the number of servings, or how many times to make the recipe. It is `null` if Sous cannot use the amount.
+- `text` is the amount as the page shows it, for example `2 l`.
+
 ## `/api/plan`
 
 - `/api/plan/[week]`: GET `WeekView` (week like `2026-W49`). If Sous cannot read the week menu, `problem` says why, the days are empty, and each change of the week answers with an error: 409 if the front matter is wrong, or else 500. A user must then correct the file in git.
-- `/api/plan`: GET the current weeks: `{weeks: WeekView[], error}`. POST `{action: 'add'|'remove'|'move', ...}`.
+- `/api/plan`: GET the current weeks: `{weeks: WeekView[], error}`. POST `{action: 'add'|'remove'|'move', ...}`. Each change answers 409 and changes nothing if hand-written text next to a dish, such as a `{` without a `}`, would change the meaning of the dishes.
 - POST `{action: 'remove', ref}` removes a planned dish. POST `{action: 'move', ref, toDate, toLabel?}` moves it. `ref` is `PlanEntry.ref`.
+- `add` and `move` can also set the dinner servings. If the new meal is a dinner on a day without dinner servings, a number of servings that differs from the recipe servings becomes the day override. It then applies to each dish of that dinner. If the day has dinner servings, those win. A number that is not a whole number from 1 to 100 stays on the dish only.
+- `PlanEntry.amountText` is the amount as the page shows it. `PlanEntry.cookServings` is the number of servings for the Cook link. It is `null` if cook mode must open the recipe as it is written.
 - POST `{action: 'set-dinner-servings', week, date?, servings: number|null}` sets the dinner servings of the week, or of one day if `date` is given. `null` removes the value.
+
+## The amount on a recipe
+
+Sous reads the amount on a list entry, a planned dish or a recipe inside a recipe in one way (`src/lib/cooklang/reference-amount.ts`):
+
+- `2` makes the recipe 2 times.
+- `6%servings` makes 6 servings.
+- `2%l` uses the `yield` of the recipe. With a yield of 1 l and 4 recipe servings, this is 8 servings. If the recipe has no yield in that unit, Sous uses the amounts as they are written.
+
+A recipe without recipe servings has no number of servings for `2` or `2%l`. For `6%servings`, Sous counts it as a recipe for 1 serving.
 
 ## The ref of an entry
 
@@ -63,7 +85,7 @@ Sous commits the change as the user at once. If `config/sous.toml` is not TOML o
 
 ## `/api/sync`
 
-GET `{remote, lastSync, lastError, pendingChanges, syncing}`. POST syncs now and returns the same status. `pendingChanges` is the number of files with a pending change. Each file counts once. Without a remote, a pending change is not committed yet. With a remote, it is not committed yet or it is in a commit that Sous did not push yet.
+GET `{remote, lastSync, lastError, pendingChanges, syncing}`. POST syncs now and returns the same status. `pendingChanges` is the number of files with a pending change. Each file counts once. Without a remote, a pending change is not committed yet. With a remote, it is not committed yet or it is in a commit that Sous did not push yet. `lastError` first names each file that Sous could not put back after a failed change. Then it gives each failed commit, or the error of the last sync.
 
 ## `/api/supermarkets/[supermarket]`
 

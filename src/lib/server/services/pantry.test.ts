@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { RecipeStore } from '../store';
-import { alice, git } from '../test-helpers';
-import { deletePantryItem, readAisles, readPantry, saveAisleText, savePantryItem, setAisle } from './pantry';
+import { alice, directoryOf, git } from '../test-helpers';
+import { deletePantryItem, pantryView, readAisles, readPantry, saveAisleText, savePantryItem, setAisle } from './pantry';
 import { holdRead, seededStore } from './test-store';
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -47,7 +47,7 @@ describe('pantry service', () => {
 		const pantry = await readPantry(store);
 		expect(pantry.items.map((index) => index.name)).toEqual(['basmati rice']);
 		await store.flush();
-		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe(
+		expect(git(directoryOf(store), 'log', '-1', '--format=%s').trim()).toBe(
 			'Add rice in the pantry; Add olive oil in the pantry; Update rice in the pantry; Update basmati rice in the pantry; Remove Olive Oil from the pantry'
 		);
 		{
@@ -89,6 +89,17 @@ describe('pantry service', () => {
 		expect(await store.readData('config/pantry.conf')).toBe('[dry\nrice = 1');
 	});
 
+	it('gives the reason for a file that it cannot read, and does not change the file', async () => {
+		const store = await setup({ 'config/pantry.conf/note': 'x', 'config/aisle.conf/note': 'x' });
+		const [pantry, aisles] = ['pantry', 'aisle'].map(
+			(name) => `config/${name}.conf cannot be read: EISDIR: illegal operation on a directory, read`
+		);
+		expect(await pantryView(store)).toEqual({ pantry: { items: [], error: pantry }, aisles: { categories: [], text: '', error: aisles } });
+		await expect(savePantryItem(store, alice, item('rice', 'dry'), null)).rejects.toThrow(`${String(pantry)}. Fix the file in git first.`);
+		await expect(saveAisleText(store, alice, '[dairy]')).rejects.toMatchObject({ status: 500, message: aisles });
+		await expect(setAisle(store, alice, 'milk', 'dairy')).rejects.toThrow(aisles);
+	});
+
 	it('says what is wrong in plain words', async () => {
 		const store = await setup({ 'config/pantry.conf': '[dry]\nrice = "1%kg"\n' });
 		await expect(savePantryItem(store, alice, item(' ', 'dry'), null)).rejects.toThrow('Name the item');
@@ -121,7 +132,7 @@ describe('pantry service', () => {
 		const pantry2 = await readPantry(store);
 		expect(pantry2.items.map((index) => [index.name, index.section])).toEqual([['rice', 'dry']]);
 		await store.flush();
-		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe(
+		expect(git(directoryOf(store), 'log', '-1', '--format=%s').trim()).toBe(
 			'Add rice in the pantry; Update rice in the pantry; Remove rice from the pantry'
 		);
 	});
@@ -130,13 +141,13 @@ describe('pantry service', () => {
 describe('aisle service', () => {
 	it('edits the aisle file, also twice at the same time', async () => {
 		const store = await setup();
-		expect(await readAisles(store)).toEqual({ categories: [], text: '' });
+		expect(await readAisles(store)).toEqual({ categories: [], text: '', error: null });
 		expect(await saveAisleText(store, alice, '[produce]\napples')).toEqual({
 			pantry: { items: [], error: null },
-			aisles: { categories: [{ name: 'produce', items: [['apples']] }], text: '[produce]\napples\n' }
+			aisles: { categories: [{ name: 'produce', items: [['apples']] }], text: '[produce]\napples\n', error: null }
 		});
 		expect(await store.readData('config/aisle.conf')).toBe('[produce]\napples\n');
-		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Update aisles');
+		expect(git(directoryOf(store), 'log', '-1', '--format=%s').trim()).toBe('Update aisles');
 		await saveAisleText(store, alice, '');
 		expect(await store.readData('config/aisle.conf')).toBe('');
 		await setAisle(store, alice, ' pears ', ' produce ');
@@ -146,7 +157,7 @@ describe('aisle service', () => {
 		await expect(setAisle(store, alice, 'x', ' ')).rejects.toMatchObject({ name: 'InputError', status: 400 });
 		await expect(setAisle(store, alice, 'x', 'a]b')).rejects.toMatchObject({ status: 400 });
 		await store.flush();
-		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Put pears in produce');
+		expect(git(directoryOf(store), 'log', '-1', '--format=%s').trim()).toBe('Put pears in produce');
 		{
 			const store = await setup({ 'config/aisle.conf': '[produce]\napples\n' });
 			const { reached, release } = holdRead(store, 'config/aisle.conf');

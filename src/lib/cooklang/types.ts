@@ -96,6 +96,7 @@ export interface RecipeSummary {
 	tags: string[];
 	image: string | null;
 	servings: number | null;
+	yield: Quantity[];
 	totalTime: number | null;
 	course: string | null;
 	cuisine: string | null;

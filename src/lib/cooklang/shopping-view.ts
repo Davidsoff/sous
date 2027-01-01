@@ -1,5 +1,14 @@
 import type { Quantity } from './types';
 
+// The amount of a recipe on the list, for the recipe servings and the yield of that recipe.
+export interface ListedAmount {
+	// `times` for a recipe without recipe servings: the count is then how many times to make it.
+	countOf: 'times' | 'servings';
+	// Null if Sous cannot use the amount.
+	count: number | null;
+	text: string;
+}
+
 export interface ListEntry {
 	// Names this list entry in a change of the list. It stops matching when the entry changes.
 	ref: string;
@@ -7,7 +16,11 @@ export interface ListEntry {
 	path: string | null;
 	label: string;
 	quantity: Quantity | null;
+	// Null for a week menu, a loose item and a recipe that does not exist.
+	amount: ListedAmount | null;
 	found: boolean;
+	// False for a week menu that exists and that Sous cannot read.
+	readable: boolean;
 }
 
 // What the household needs of a shopping item on one date.

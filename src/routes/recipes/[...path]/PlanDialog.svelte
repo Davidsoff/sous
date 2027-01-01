@@ -11,14 +11,17 @@
 		type DatePickerValue
 	} from '@ui-sdk/svelte/date-picker';
 	import { Dialog, DialogBackdrop, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@ui-sdk/svelte/dialog';
-	import { Field, FieldLabel } from '@ui-sdk/svelte/field';
+	import { Field, FieldDescription, FieldLabel } from '@ui-sdk/svelte/field';
 	import { toast } from '@ui-sdk/svelte/toast';
 	import DialogActions from '#lib/components/DialogActions.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import MealLabelField from '#lib/components/MealLabelField.svelte';
+	import Notice from '#lib/components/Notice.svelte';
 	import ServingsInput from '#lib/components/ServingsInput.svelte';
+	import { isDinner } from '#lib/cooklang/dinner.ts';
 	import { mealLabelProblem } from '#lib/cooklang/menu.ts';
 	import { api } from '#lib/ui/api.ts';
+	import { createDinnerLookup } from '#lib/ui/dinner-lookup.svelte.ts';
 	import { refresh } from '#lib/ui/kit.ts';
 	import { addMealBody, chosenLabel, localIsoDate, mealLabels } from '#lib/ui/plan.ts';
 
@@ -37,8 +40,16 @@
 	let custom = $state('');
 	let planServings = $state<number | null>(null);
 	let error = $state('');
+	let isOpen = $state(false);
+
+	// Only a dinner has servings that a day can fix.
+	const dinner = createDinnerLookup(() =>
+		isOpen && baseServings && typeof date === 'string' && isDinner(chosenLabel(choice, custom)) ? date : null
+	);
+	const note = $derived(dinner.note(planServings, baseServings));
 
 	function reset(open: boolean) {
+		isOpen = open;
 		if (!open) return;
 		date = localIsoDate(new Date());
 		choice = 'Dinner';
@@ -52,7 +63,9 @@
 		const label = chosenLabel(choice, custom);
 		const invalid = mealLabelProblem(label);
 		if (invalid) throw new Error(invalid);
-		await api('/api/plan', { json: addMealBody({ date, label, recipe: path, name: '', servings: planServings, baseServings }) });
+		await api('/api/plan', {
+			json: addMealBody({ date, label, recipe: path, name: '', servings: dinner.servings ?? planServings, baseServings })
+		});
 		toast.success(`Planned ${title} for ${date}`, { action: { label: 'Open plan', href: '/plan' } });
 		await refresh();
 	}
@@ -85,8 +98,13 @@
 			{#if baseServings}
 				<Field>
 					<FieldLabel>Servings to plan</FieldLabel>
-					<ServingsInput bind:value={planServings} />
+					<ServingsInput
+						bind:value={() => dinner.servings ?? planServings, (next) => (planServings = next)}
+						disabled={dinner.isWaiting || dinner.servings !== null}
+					/>
+					{#if note}<FieldDescription>{note}</FieldDescription>{/if}
 				</Field>
+				{#if dinner.problem}<Notice role="alert" tone="error" title={dinner.problem.title} messages={[dinner.problem.message]} />{/if}
 			{/if}
 		</div>
 		<DialogActions bind:error confirmLabel="Plan dish" action={add} />

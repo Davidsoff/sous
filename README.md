@@ -128,6 +128,10 @@ A sync does these steps:
    change from Sous wins. The remote version stays in the history.
 4. Run `git push`.
 
+If a commit fails, the change stays pending and Sous tries the commit again. If Sous cannot write a
+file, it puts back each file of that change. If it also cannot put a file back, the sync status names
+the file until the file is correct again or Sous restarts.
+
 If the rebase fails, Sous aborts it. The header's sync indicator and the settings page show the
 error. If the branch does not exist on the remote yet, Sous pushes the branch.
 

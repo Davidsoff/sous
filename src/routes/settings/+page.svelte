@@ -62,6 +62,11 @@
 			<Textarea bind:value={aisleText} rows={14} spellcheck={false} />
 			<FieldDescription>Saved to config/aisle.conf in the recipe repository.</FieldDescription>
 		</Field>
+		{#if data.aisles.error}
+			<div class="problems">
+				<Notice role="status" title="Problem in the aisle list" messages={[data.aisles.error]} />
+			</div>
+		{/if}
 		{#if problems.length > 0}
 			<div class="problems">
 				<Notice role="status" title="Some lines in the saved aisle list don’t work as intended" messages={problems} />

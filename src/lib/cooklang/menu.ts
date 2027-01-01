@@ -1,6 +1,6 @@
-import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
-import { weekdayName } from './calendar';
+import { weekDates, weekdayName } from './calendar';
 import { defined, groupsOf } from './defined';
+import { splitFrontMatter } from './front-matter';
 import { parseQuantity, quantityToCooklang } from './quantity';
 import { trimEndWhile } from './text';
 import type { Quantity } from './types';
@@ -24,74 +24,84 @@ export interface Menu {
 	days: MenuDay[];
 }
 
-interface FrontMatter {
-	meta: Record<string, unknown>;
-	body: string;
-	// Why `meta` does not hold the front matter. A write would then lose it.
-	problem: string | null;
+// A part of a text, from `start` up to but not including `end`.
+export interface Span {
+	start: number;
+	end: number;
 }
 
-// The first line of a YAML error ends with a colon, because the next lines show the text of the file.
-function yamlProblem(error: unknown): string {
-	const [line] = (error as Error).message.split('\n', 1) as [string];
-	return line.replace(/:$/v, '');
+// A text without its comments. `offsets` gives the position in the file of each character.
+interface VisibleText {
+	text: string;
+	offsets: number[];
 }
 
-export function splitFrontMatter(text: string): FrontMatter {
-	const match = /^---[\t ]*\r?\n(?<yaml>[\s\S]*?)\r?\n---[\t ]*(?:\r?\n|$)/v.exec(text);
-	if (!match?.groups) return { meta: {}, body: text, problem: null };
-	const { yaml } = match.groups;
-	const body = text.slice(match[0].length);
-	let parsed: unknown;
-	try {
-		// The empty line stands for the `---` line, so an error gives the line in the file.
-		parsed = parseYaml(`\n${defined(yaml)}`);
-	} catch (error) {
-		return { meta: {}, body, problem: yamlProblem(error) };
+function without({ text, offsets }: VisibleText, spans: Span[]): VisibleText {
+	const starts = [0, ...spans.map(({ end }) => end)];
+	const kept = starts.map((start, index) => ({ start, end: spans[index]?.start ?? text.length }));
+	return {
+		text: kept.map(({ start, end }) => text.slice(start, end)).join(''),
+		offsets: kept.flatMap(({ start, end }) => offsets.slice(start, end))
+	};
+}
+
+function blockComments(text: string): Span[] {
+	const spans: Span[] = [];
+	for (let start = text.indexOf('[-'); start !== -1;) {
+		const close = text.indexOf('-]', start + 2);
+		if (close === -1) break;
+		const end = close + 2;
+		spans.push({ start, end });
+		start = text.indexOf('[-', end);
 	}
-	const meta = parsed ?? {};
-	return typeof meta === 'object' && !Array.isArray(meta)
-		? { meta: meta as Record<string, unknown>, body, problem: null }
-		: { meta: {}, body, problem: 'it must have keys with values' };
+	return spans;
 }
 
-export function joinFrontMatter(meta: Record<string, unknown>, body: string): string {
-	const entries = Object.entries(meta).filter(([, value]) => ![undefined, null, ''].includes(value as string | null | undefined));
-	if (entries.length === 0) return body;
-	const clean = Object.fromEntries(entries);
-	return `---\n${stringifyYaml(clean).trimEnd()}\n---\n\n${body.replace(/^\n+/v, '')}`;
+function lineComments(text: string): Span[] {
+	return Array.from(text.matchAll(/--.*/gv), (match) => ({ start: match.index, end: match.index + match[0].length }));
+}
+
+// `start` is the position of the text in the file.
+function visibleText(text: string, start: number): VisibleText {
+	const whole = { text, offsets: Array.from({ length: text.length }, (_, index) => start + index) };
+	const lines = without(whole, blockComments(text));
+	return without(lines, lineComments(lines.text));
 }
 
 export function stripComments(text: string): string {
-	return removeBlockComments(text).replaceAll(/--.*/gv, '');
-}
-
-function removeBlockComments(text: string): string {
-	let result = '';
-	let from = 0;
-	for (let open = text.indexOf('[-'); open !== -1; open = text.indexOf('[-', from)) {
-		const close = text.indexOf('-]', open + 2);
-		if (close === -1) break;
-		result += text.slice(from, open);
-		from = close + 2;
-	}
-	return result + text.slice(from);
+	return visibleText(text, 0).text;
 }
 
 const COMPONENT = /@\??(?:(?<braced>[^\n#@\{\}~]+)\{(?<amount>[^\}]*)\}|(?<bare>[^\s#@\{\}~]+))/gv;
 
-export function parseComponents(text: string): MenuEntry[] {
-	const entries: MenuEntry[] = [];
+// A planned dish and its place in the text of its meal.
+export interface DishPlace extends Span {
+	entry: MenuEntry;
+	// The text between the braces. Null for a dish without braces.
+	amount: Span | null;
+}
+
+function dishesIn(text: string): DishPlace[] {
+	const dishes: DishPlace[] = [];
 	for (const match of text.matchAll(COMPONENT)) {
 		const { braced, amount, bare } = groupsOf(match);
-		const rawName = trimEndWhile(defined(braced ?? bare).trim(), /[!\),.:;?]/v);
+		const written = trimEndWhile(defined(braced ?? bare).trimEnd(), /[!\),.:;?]/v);
+		const rawName = written.trimStart();
 		if (!rawName) continue;
 		const quantity = parseQuantity(amount);
-		entries.push(
-			rawName.startsWith('./') ? { kind: 'recipe', path: rawName.slice(2), quantity } : { kind: 'ingredient', name: rawName, quantity }
-		);
+		const { index: start } = match;
+		const end = start + match[0].length;
+		dishes.push({
+			entry: rawName.startsWith('./')
+				? { kind: 'recipe', path: rawName.slice(2), quantity }
+				: { kind: 'ingredient', name: rawName, quantity },
+			start,
+			// The punctuation behind a name without braces is not a part of the dish.
+			end: bare === undefined ? end : end - (bare.length - written.length),
+			amount: amount === undefined ? null : { start: end - 1 - amount.length, end: end - 1 }
+		});
 	}
-	return entries;
+	return dishes;
 }
 
 export const MAX_MEAL_LABEL = 100;
@@ -110,7 +120,7 @@ function mealLabel(paragraph: string): string | null {
 	return isLabel ? label.trim() : null;
 }
 
-// The same rules keep a label intact through serializeMenu() and parseMenu().
+// The same rules keep a label intact when Sous writes it and parseMenu() reads it.
 export function mealLabelProblem(label: string | null): string | null {
 	if (label === null) return null;
 	const name = label.trim();
@@ -120,13 +130,6 @@ export function mealLabelProblem(label: string | null): string | null {
 	if (/^[\-=]/v.test(name)) return 'The meal name cannot start with = or -.';
 	if (/--|\[-|-\]/v.test(name)) return 'The meal name cannot contain --, [- or -].';
 	return null;
-}
-
-function parseMeal(paragraph: string): MenuMeal | null {
-	const label = mealLabel(paragraph);
-	// A label cannot contain @, so it adds no components.
-	const entries = parseComponents(paragraph);
-	return label === null && entries.length === 0 ? null : { label, entries };
 }
 
 // `.` in a regex does not match these characters.
@@ -150,90 +153,101 @@ export function parseSectionHeader(line: string): { name: string | null; date: s
 	return { name: withoutDate(name).trim() || null, date: date ?? null };
 }
 
+// The places in a meal count from the start of the meal. The other places count from the start of the visible text.
+export interface MealPlace extends Span {
+	label: string | null;
+	// The visible text of the meal. Spaces replace the backslashes at the line ends.
+	text: string;
+	dishes: DishPlace[];
+}
+
+export interface DayPlace extends Span {
+	name: string | null;
+	date: string | null;
+	// The end of the heading. Zero for the text before the first heading.
+	headingEnd: number;
+	meals: MealPlace[];
+}
+
+export interface MenuPlaces {
+	// The text of the file, and the position of its body.
+	file: string;
+	bodyStart: number;
+	// The body without its comments.
+	visible: VisibleText;
+	days: DayPlace[];
+}
+
+function mealAt(start: number, lines: string[]): MealPlace | null {
+	const text = lines.map((line) => line.replace(/\\\s*$/v, (end) => ' '.repeat(end.length))).join('\n');
+	const label = mealLabel(text);
+	// A label cannot contain @, so it adds no dishes.
+	const dishes = dishesIn(text);
+	return label === null && dishes.length === 0 ? null : { label, text, dishes, start, end: start + text.length };
+}
+
+// Gives a date to a day that a user wrote as `== Monday ==`.
+function dated({ name, date }: Pick<MenuDay, 'name' | 'date'>, week: string | null): Pick<MenuDay, 'name' | 'date'> {
+	if (!name || date || week === null) return { name, date };
+	const found = weekDates(week).find((each) => weekdayName(each).toLowerCase() === name.toLowerCase());
+	return found ? { name: weekdayName(found), date: found } : { name, date };
+}
+
 // Sections are days, each paragraph is a meal of recipe references.
-export function parseMenu(text: string): Menu {
-	const { meta, body } = splitFrontMatter(text);
-	const days: MenuDay[] = [];
-	let day: MenuDay | null = null;
+export function menuPlaces(text: string, week: string | null): MenuPlaces {
+	const { body } = splitFrontMatter(text);
+	const bodyStart = text.length - body.length;
+	const visible = visibleText(body, bodyStart);
+	let day: DayPlace = { name: null, date: null, headingEnd: 0, meals: [], start: 0, end: 0 };
+	const days = [day];
 	let paragraph: string[] = [];
+	let paragraphStart = 0;
+	let position = 0;
 
 	const flush = () => {
-		const meal = parseMeal(paragraph.join('\n'));
+		const meal = mealAt(paragraphStart, paragraph);
 		paragraph = [];
-		if (!meal) return;
-		if (!day) {
-			day = { name: null, date: null, meals: [] };
-			days.push(day);
-		}
-		day.meals.push(meal);
+		if (meal) day.meals.push(meal);
 	};
 
-	for (const line of stripComments(body).split(/\r?\n/v)) {
+	for (const line of visible.text.split('\n')) {
 		const header = parseSectionHeader(line);
 		if (header) {
 			flush();
-			day = { ...header, meals: [] };
+			day.end = position;
+			day = { ...dated(header, week), headingEnd: position + line.length, meals: [], start: position, end: 0 };
 			days.push(day);
 		} else if (line.trim() === '') {
 			flush();
 		} else {
-			paragraph.push(line.replace(/\\\s*$/v, ''));
+			if (paragraph.length === 0) paragraphStart = position;
+			paragraph.push(line);
 		}
+		position += line.length + 1;
 	}
 	flush();
-	return { meta, days };
+	day.end = visible.text.length;
+	return { file: text, bodyStart, visible, days };
+}
+
+// `week` gives a date to each day that has only the name of a weekday.
+export function parseMenu(text: string, week: string | null = null): Menu {
+	const days = menuPlaces(text, week)
+		.days.filter(({ headingEnd, meals }) => headingEnd > 0 || meals.length > 0)
+		.map(({ name, date, meals }) => {
+			return {
+				name,
+				date,
+				meals: meals.map(({ label, dishes }) => ({ label, entries: dishes.map(({ entry }) => entry) }))
+			};
+		});
+	return { meta: splitFrontMatter(text).meta, days };
 }
 
 export function entryToCooklang(entry: MenuEntry): string {
 	const quantity = quantityToCooklang(entry.quantity);
 	const name = entry.kind === 'recipe' ? `./${entry.path}` : entry.name;
 	return `@${name}{${quantity}}`;
-}
-
-export function serializeMenu(menu: Menu): string {
-	const blocks: string[] = [];
-	for (const day of menu.days) {
-		const title = [day.name, day.date ? `(${day.date})` : null].filter(Boolean).join(' ');
-		if (title) blocks.push(`== ${title} ==`);
-		for (const meal of day.meals) {
-			const entries = meal.entries.map((entry) => entryToCooklang(entry)).join(', ');
-			blocks.push(meal.label ? `${meal.label}: ${entries}`.trimEnd() : entries);
-		}
-	}
-	return joinFrontMatter(menu.meta, blocks.join('\n\n') + '\n');
-}
-
-function isSameLabel(a: string | null, b: string | null): boolean {
-	return (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
-}
-
-export function addToMenu(menu: Menu, date: string, label: string | null, entry: MenuEntry): Menu {
-	const days = menu.days.map((d) => ({ ...d, meals: d.meals.map((m) => ({ ...m, entries: [...m.entries] })) }));
-	let day = days.find((d) => d.date === date);
-	if (!day) {
-		day = { name: weekdayName(date), date, meals: [] };
-		const after = days.findIndex((d) => (d.date ?? '') > date);
-		days.splice(after === -1 ? days.length : after, 0, day);
-	}
-	const meal = day.meals.find((m) => isSameLabel(m.label, label));
-	if (meal) {
-		meal.entries.push(entry);
-	} else {
-		day.meals.push({ label, entries: [entry] });
-	}
-	return { ...menu, days };
-}
-
-// `entry` is an object from `menu`, not a copy: equal dishes can occur more than once.
-export function removeFromMenu(menu: Menu, entry: MenuEntry): Menu {
-	const days = menu.days
-		.map((d) => {
-			if (d.meals.every((m) => !m.entries.includes(entry))) return d;
-			const meals = d.meals.map((m) => ({ ...m, entries: m.entries.filter((e) => e !== entry) })).filter((m) => m.entries.length > 0);
-			return { ...d, meals };
-		})
-		.filter((d) => d.meals.length > 0);
-	return { ...menu, days };
 }
 
 export function menuRecipes(menu: Menu): { path: string; quantity: Quantity | null }[] {

@@ -1,9 +1,9 @@
 import { matchRanges } from '@ui-sdk/core/text-match';
 import { addDays, isoWeek, parseIsoDate, weekdayName, weekStart } from '../cooklang/calendar';
 import { defined } from '../cooklang/defined';
-import { isServingsUnit, servingsAmount, servingsLabel } from '../cooklang/dinner';
-import { firstNumber, quantityText, quantityToCooklang } from '../cooklang/quantity';
-import type { Quantity, RecipeSummary } from '../cooklang/types';
+import { dayOverrideFor, servingsAmount, servingsLabel } from '../cooklang/dinner';
+import { quantityToCooklang } from '../cooklang/quantity';
+import type { RecipeSummary } from '../cooklang/types';
 
 export type PlanRecipe = Pick<RecipeSummary, 'path' | 'title' | 'folder' | 'image' | 'servings' | 'tags' | 'ingredients'>;
 
@@ -124,23 +124,6 @@ export function servingsQuantity(servings: number | null, base: number | null = 
 	return !base || count <= 0 ? null : quantityToCooklang(servingsAmount(count));
 }
 
-export function entryServings(quantity: Quantity | null, recipeServings: number | null): number | null {
-	if (!quantity) return recipeServings;
-	const amount = firstNumber(quantity.value);
-	if (amount === null) return null;
-	if (isServingsUnit(quantity.unit)) return amount;
-	if (recipeServings !== null && quantity.unit === null) return amount * recipeServings;
-	return null;
-}
-
-export function entryAmount(kind: 'recipe' | 'ingredient', quantity: Quantity | null, recipeServings: number | null): string {
-	if (kind === 'ingredient') return quantityText(quantity);
-	const servings = entryServings(quantity, recipeServings);
-	if (servings !== null) return servingsLabel(servings);
-	if (quantity && !quantity.unit) return `× ${quantityText(quantity)}`;
-	return quantityText(quantity);
-}
-
 export interface AddMeal {
 	date: string;
 	label: string | null;
@@ -176,14 +159,12 @@ interface PlannedDish {
 	path: string | null;
 	image: string | null;
 	found: boolean;
-	quantity: Quantity | null;
-	recipeServings: number | null;
+	cookServings: number | null;
 }
 
 export interface PlannedDay {
 	date: string;
 	meals: { label: string | null; entries: PlannedDish[] }[];
-	dinner: { servings: number | null };
 }
 
 interface PlannedWeek {
@@ -211,6 +192,13 @@ export function plannedDates(weeks: PlannedWeek[], today: string, path: string):
 export function dinnerText(dinner: { servings: number | null; changed: boolean }): string {
 	if (dinner.servings === null) return 'Dinner as each recipe serves';
 	return `Dinner for ${String(dinner.servings)}${dinner.changed ? ' (changed)' : ''}`;
+}
+
+// What a dialog says under the servings of a new dinner dish. `fixed` has the dinner servings of that day.
+export function dinnerNote(day: string, fixed: number | null, servings: number | null, recipeServings: number | null): string | null {
+	if (fixed !== null) return `Dinner on ${day} is for ${servingsLabel(fixed)}. Change it on the day in the plan.`;
+	const override = dayOverrideFor(servings, recipeServings);
+	return override === null ? null : `This sets dinner on ${day} to ${servingsLabel(override)}, for each dish.`;
 }
 
 export function dinnerServingsBody(week: string, date: string | null, servings: number | null): Record<string, unknown> {

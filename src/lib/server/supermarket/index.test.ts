@@ -2,7 +2,7 @@ import { onTestFinished, describe, expect, it, vi } from 'vitest';
 import { addLooseItems, check } from '../shopping';
 import { seededStore } from '../services/test-store';
 import type { RecipeStore } from '../store';
-import { alice, failure, git } from '../test-helpers';
+import { alice, directoryOf, failure, git } from '../test-helpers';
 import { NO_PICNIC } from './test-picnic';
 import { neededAmounts, type BasketFill, type BasketReview, type ReviewedItem } from '../../cooklang/supermarket';
 import { ALBERT_HEIJN_PRODUCTS } from '../../../test/fixtures/albert-heijn-products';
@@ -71,12 +71,12 @@ describe('turn on a supermarket', () => {
 
 		await setSupermarket(store, alice, 'albert-heijn', true);
 		expect(await store.readData('config/sous.toml')).toBe('pantry_subtraction = "subtract"\nsupermarkets = [ "albert-heijn" ]\n');
-		expect(git(store.root, 'log', '-1', '--format=%an|%s').trim()).toBe('Alice|Turn on Albert Heijn');
+		expect(git(directoryOf(store), 'log', '-1', '--format=%an|%s').trim()).toBe('Alice|Turn on Albert Heijn');
 		expect(await supermarketChoices(store)).toEqual([{ ...albertHeijn, on: true }, picnicOff]);
 
 		await setSupermarket(store, alice, 'albert-heijn', false);
 		expect(await store.readData('config/sous.toml')).toBe('pantry_subtraction = "subtract"\n');
-		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Turn off Albert Heijn');
+		expect(git(directoryOf(store), 'log', '-1', '--format=%s').trim()).toBe('Turn off Albert Heijn');
 	});
 
 	it('does not change a settings file with a wrong value', async () => {
@@ -180,7 +180,7 @@ describe('product match', () => {
 			'[albert-heijn.courgette]\nid = "7"\nname = "Courgette bio"\nfrom_address = true\n'
 		);
 		await store.flush();
-		expect(git(store.root, 'log', '-1', '--format=%an|%s', '--name-only').trim()).toBe(
+		expect(git(directoryOf(store), 'log', '-1', '--format=%an|%s', '--name-only').trim()).toBe(
 			'Alice|Match courgette with AH courgette at Albert Heijn; Match courgette with Courgette bio at Albert Heijn\n\nconfig/product-matches.toml'
 		);
 	});
@@ -533,7 +533,7 @@ describe('never here', () => {
 		expect(await store.readData(FILE)).toContain('\n[albert-heijn.milk]\nnever_here = true\n');
 
 		await store.flush();
-		expect(git(store.root, 'log', '-1', '--format=%an|%s').trim()).toBe(
+		expect(git(directoryOf(store), 'log', '-1', '--format=%an|%s').trim()).toBe(
 			'Alice|Never buy milk at Albert Heijn; Never buy eggs at Albert Heijn'
 		);
 
@@ -544,7 +544,9 @@ describe('never here', () => {
 		expect(states(await setNeverHere(store, NO_FILE, alice, 'albert-heijn', 'milk', false))).toEqual(unmarked);
 		expect(await store.readData(FILE)).toBe(before);
 		await store.flush();
-		expect(git(store.root, 'log', '-1', '--format=%s').trim()).toBe('Buy eggs at Albert Heijn again; Buy milk at Albert Heijn again');
+		expect(git(directoryOf(store), 'log', '-1', '--format=%s').trim()).toBe(
+			'Buy eggs at Albert Heijn again; Buy milk at Albert Heijn again'
+		);
 	});
 
 	it('keeps a mark under a synonym when the user chooses a product, until the user removes it', async () => {

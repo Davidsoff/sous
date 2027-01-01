@@ -13,8 +13,8 @@ test('an agent checks off an item or the order, puts an item back, and reads an 
 	const eggs = shoppingItem('Eggs');
 	const onions = shoppingItem('Onions');
 	const items = [
-		{ item: eggs, notes: [], hasMissing: false, checked: false },
-		{ item: onions, notes: ['3', 'The rest is left to buy'], hasMissing: true, checked: false }
+		{ item: eggs, notes: [], hasMissing: false },
+		{ item: onions, notes: ['3', 'The rest is left to buy'], hasMissing: true }
 	];
 	const { rerender } = render(InBasketGroup, { supermarket: 'Albert Heijn', items, onCheckedChange, onArrived, onPutBack });
 	expect(agent.snapshot().map((entry) => [entry.component, entry.label])).toEqual([
@@ -34,7 +34,7 @@ test('an agent checks off an item or the order, puts an item back, and reads an 
 	const arrived = await agent.act({ steps: [{ ref: 'Order arrived at Albert Heijn', action: 'press' }] });
 	expect(arrived.ok, arrived.error?.message).toBe(true);
 	expect(onArrived).toHaveBeenCalledOnce();
-	await rerender({ items: [{ item: eggs, notes: [], hasMissing: false, checked: true }] });
+	await rerender({ items: [{ item: { ...eggs, checked: true }, notes: [], hasMissing: false }] });
 	expect(screen.getByRole('checkbox').getAttribute('aria-checked')).toBe('true');
 	expect(screen.getByRole('listitem').dataset['done']).toBe('true');
 });

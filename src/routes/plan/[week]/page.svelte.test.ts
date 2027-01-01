@@ -44,7 +44,7 @@ describe('week plan page', () => {
 	});
 
 	it('shows the week with today, the navigation and the other days of the plan file', () => {
-		const recipe = { kind: 'recipe', image: null, quantity: null, recipeServings: null } as const;
+		const recipe = { kind: 'recipe', image: null, quantity: null, amountText: '', cookServings: null } as const;
 		show(
 			weekView({
 				other: [
@@ -55,7 +55,7 @@ describe('week plan page', () => {
 							{
 								label: null,
 								entries: [
-									{ ...recipe, path: 'Soup', name: 'Soup', title: 'Tomato soup', recipeServings: 4, found: true },
+									{ ...recipe, path: 'Soup', name: 'Soup', title: 'Tomato soup', amountText: '4 servings', found: true },
 									{ ...recipe, path: 'Gone', name: 'Gone', title: 'Gone', found: false },
 									{
 										kind: 'ingredient',
@@ -64,7 +64,8 @@ describe('week plan page', () => {
 										title: 'Bread',
 										image: null,
 										quantity: null,
-										recipeServings: null,
+										amountText: '',
+										cookServings: null,
 										found: true
 									}
 								]

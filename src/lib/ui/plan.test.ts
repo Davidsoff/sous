@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { parseQuantity } from '../cooklang/quantity';
 import {
 	addMealBody,
 	chosenLabel,
 	currentWeek,
 	CUSTOM_LABEL,
 	dayText,
+	dinnerNote,
 	dinnerServingsBody,
 	dinnerText,
-	entryAmount,
-	entryServings,
 	isPlanWeek,
 	labelChoice,
 	localIsoDate,
@@ -32,10 +30,9 @@ function recipe(path: string, title: string, extra: Partial<PlanRecipe> = {}): P
 }
 
 function planned(...paths: (string | null)[]) {
-	const dish = { title: 'Potato Gratin', image: null, found: true, quantity: null, recipeServings: 4 };
+	const dish = { title: 'Potato Gratin', image: null, found: true, cookServings: null };
 	const entries = paths.map((path) => ({ ...dish, path }));
 	return {
-		dinner: { servings: 3 },
 		meals: [
 			{ label: 'Lunch', entries: [] },
 			{ label: 'Dinner', entries }
@@ -137,30 +134,6 @@ describe('recipe options', () => {
 	});
 });
 
-describe('servings and amounts', () => {
-	it('works out how many a planned recipe serves', () => {
-		expect(entryServings(null, 4)).toBe(4);
-		expect(entryServings(null, null)).toBeNull();
-		expect(entryServings(parseQuantity('6%servings'), 4)).toBe(6);
-		expect(entryServings(parseQuantity('1%serving'), null)).toBe(1);
-		expect(entryServings(parseQuantity('2'), 4)).toBe(8);
-		expect(entryServings(parseQuantity('2'), null)).toBeNull();
-		expect(entryServings(parseQuantity('1%l'), 4)).toBeNull();
-		expect(entryServings(parseQuantity('some'), 4)).toBeNull();
-	});
-
-	it('describes amounts', () => {
-		expect(entryAmount('recipe', parseQuantity('6%servings'), 4)).toBe('6 servings');
-		expect(entryAmount('recipe', parseQuantity('1%servings'), 4)).toBe('1 serving');
-		expect(entryAmount('recipe', null, 2)).toBe('2 servings');
-		expect(entryAmount('recipe', null, null)).toBe('');
-		expect(entryAmount('recipe', parseQuantity('2'), null)).toBe('× 2');
-		expect(entryAmount('recipe', parseQuantity('1%l'), null)).toBe('1 l');
-		expect(entryAmount('ingredient', parseQuantity('2%kg'), 4)).toBe('2 kg');
-		expect(entryAmount('ingredient', null, 4)).toBe('');
-	});
-});
-
 describe('request bodies', () => {
 	it('adds a recipe with servings or a free item', () => {
 		expect(addMealBody({ date: '2026-12-01', label: ' Dinner ', recipe: 'Mains/Pasta', name: 'x', servings: 4 })).toEqual({
@@ -226,6 +199,19 @@ describe('dinner servings', () => {
 		expect(dinnerText({ servings: 3, changed: false })).toBe('Dinner for 3');
 		expect(dinnerText({ servings: 6, changed: true })).toBe('Dinner for 6 (changed)');
 		expect(dinnerText({ servings: null, changed: false })).toBe('Dinner as each recipe serves');
+	});
+
+	it('says what happens to the servings of a new dinner dish', () => {
+		expect(dinnerNote('Friday', 1, 6, 4)).toBe('Dinner on Friday is for 1 serving. Change it on the day in the plan.');
+		expect(dinnerNote('Friday', null, 6, 4)).toBe('This sets dinner on Friday to 6 servings, for each dish.');
+		for (const [servings, recipeServings] of [
+			[4, 4],
+			[2.5, 4],
+			[null, 4],
+			[6, null]
+		] as const) {
+			expect(dinnerNote('Friday', null, servings, recipeServings)).toBeNull();
+		}
 	});
 
 	it('builds the request bodies', () => {

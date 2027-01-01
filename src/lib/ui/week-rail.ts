@@ -1,7 +1,7 @@
 import { isDinner } from '../cooklang/dinner';
 import { recipeUrl } from './api';
 import { cookUrl } from './links';
-import { entryServings, weekOf, type CurrentWeeks, type PlannedDay } from './plan';
+import { weekOf, type CurrentWeeks, type PlannedDay } from './plan';
 import { isChromeHidden, isWithin } from './shell';
 
 interface RailDay {
@@ -25,22 +25,18 @@ function dayWhen(date: string, today: string): RailDay['when'] {
 	return date < today ? 'past' : 'later';
 }
 
-function railDay({ date, meals, dinner }: PlannedDay, today: string): RailDay {
+function railDay({ date, meals }: PlannedDay, today: string): RailDay {
 	const dinnerDishes = meals.filter((meal) => isDinner(meal.label)).flatMap((meal) => meal.entries);
-	const hasDinner = dinnerDishes.length > 0;
-	const dishesOfDay = hasDinner ? dinnerDishes : meals.flatMap((meal) => meal.entries);
+	const dishesOfDay = dinnerDishes.length > 0 ? dinnerDishes : meals.flatMap((meal) => meal.entries);
 	const dishes: RailDay['dishes'] = [];
 	let first: RailDay['first'] = null;
-	for (const { title, path, image, found, quantity, recipeServings } of dishesOfDay) {
+	for (const { title, path, image, found, cookServings } of dishesOfDay) {
 		if (path === null || !found) {
 			dishes.push({ title, href: null });
 			continue;
 		}
 		dishes.push({ title, href: recipeUrl(path) });
-		// Dinner servings are only for dinner (ADR 0011), and cook mode cannot scale a recipe without servings.
-		const planned = hasDinner ? dinner.servings : entryServings(quantity, null);
-		const servings = recipeServings === null ? null : planned;
-		first ??= { title, image, servings, href: cookUrl(path, servings) };
+		first ??= { title, image, servings: cookServings, href: cookUrl(path, cookServings) };
 	}
 	return { date, when: dayWhen(date, today), dishes, first };
 }

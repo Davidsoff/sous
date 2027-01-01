@@ -15,19 +15,19 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-function dish(title: string, path: string | null = title, isFound = true) {
-	return { title, path, found: isFound, image: path === null ? null : `/images/${path}.jpg`, quantity: null, recipeServings: 4 };
+function dish(title: string, path: string | null = title, isFound = true, cookServings: number | null = 3) {
+	return { title, path, found: isFound, image: path === null ? null : `/images/${path}.jpg`, cookServings };
 }
 
-function day(date: string, entries: ReturnType<typeof dish>[] = [], servings: number | null = 3) {
-	return { date, dinner: { servings }, meals: entries.length > 0 ? [{ label: 'Dinner', entries }] : [] };
+function day(date: string, entries: ReturnType<typeof dish>[] = []) {
+	return { date, meals: entries.length > 0 ? [{ label: 'Dinner', entries }] : [] };
 }
 
 const thursday = [dish('takeaway sushi', null), dish('Spaghetti'), dish('Greek Salad'), dish('Deleted Stew', 'Deleted Stew', false)];
 
 const weeks = [
 	{ week: '2026-W52', days: [day('2026-12-23', [dish('Pea Soup')]), day('2026-12-24', thursday), day('2026-12-25')] },
-	{ week: '2026-W53', days: [day('2026-12-28', [dish('Baked Ziti')], null)] }
+	{ week: '2026-W53', days: [day('2026-12-28', [dish('Baked Ziti', 'Baked Ziti', true, null)])] }
 ];
 
 const labels = () => agent.snapshot().map((entry) => entry.label);

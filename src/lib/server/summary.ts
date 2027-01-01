@@ -24,6 +24,7 @@ export function summarize(path: string, parsed: ParsedRecipe, image: string | nu
 		tags: parsed.meta.tags,
 		image: image ?? (isWebUrl(parsed.meta.image) ? parsed.meta.image : null),
 		servings: parsed.meta.servings,
+		yield: parsed.meta.yield,
 		totalTime: parsed.meta.time.total,
 		course: parsed.meta.course,
 		cuisine: parsed.meta.cuisine,

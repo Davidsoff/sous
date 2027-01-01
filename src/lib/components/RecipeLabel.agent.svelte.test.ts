@@ -17,6 +17,7 @@ const bare: RecipeSummary = {
 	tags: [],
 	image: null,
 	servings: null,
+	yield: [],
 	totalTime: null,
 	course: null,
 	cuisine: null,

@@ -10,7 +10,7 @@
 
 	interface Props {
 		supermarket: string;
-		items: (BasketGroup['items'][number] & { checked: boolean })[];
+		items: BasketGroup['items'];
 		onCheckedChange: (item: ShoppingItem, checked: boolean) => void;
 		onArrived: () => void;
 		onPutBack: (item: ShoppingItem) => void;
@@ -26,8 +26,8 @@
 		<Button data-size="sm" onclick={onArrived}>Order arrived <span class="visually-hidden">at {supermarket}</span></Button>
 	</div>
 	<ul>
-		{#each items as { item, notes, hasMissing, checked } (item.key)}
-			<li data-done={checked || undefined} data-partly={hasMissing || undefined}>
+		{#each items as { item, notes, hasMissing } (item.key)}
+			<li data-done={item.checked || undefined} data-partly={hasMissing || undefined}>
 				{#if hasMissing}
 					<!-- No checkbox: a check-off is for the whole item, and its row in the aisle has one. -->
 					<AgentText>
@@ -37,7 +37,7 @@
 				{:else}
 					<Field class="in-basket-field">
 						<Checkbox
-							{checked}
+							checked={item.checked}
 							onCheckedChange={(next) => {
 								onCheckedChange(item, next === true);
 							}}

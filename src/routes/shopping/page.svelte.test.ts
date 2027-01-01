@@ -44,7 +44,8 @@ function changedStew(servings: number) {
 	view.entries[0] = {
 		...view.entries.at(0)!,
 		ref,
-		quantity: { value: { kind: 'number', value: servings }, unit: 'servings', scalable: true }
+		quantity: { value: { kind: 'number', value: servings }, unit: 'servings', scalable: true },
+		amount: { countOf: 'servings', count: servings, text: `${String(servings)} servings` }
 	};
 	return { ...view, updatedRef: ref };
 }
@@ -87,41 +88,26 @@ async function moveMilk(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('shopping list page', () => {
-	it('checks an item off right away, sends a quick second change after the first, and keeps the saved view until a full refresh', async () => {
+	it('checks an item off right away, and keeps the saved view until a full refresh', async () => {
 		const user = userEvent.setup();
-		const first = Promise.withResolvers<Response>();
-		const second = Promise.withResolvers<Response>();
-		const fetch = stubFetch(first.promise, second.promise);
+		const answer = Promise.withResolvers<Response>();
+		const fetch = stubFetch(answer.promise);
 		const initial = shoppingView();
 		const page = show(initial);
 		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
 		expect(itemNames('Produce')).toEqual(['Carrots+', 'Potatoes+']);
 		expect(sent(fetch)).toEqual({ url: '/api/shopping', method: 'POST', body: { action: 'check', key: 'potatoes', checked: true } });
-		await user.click(screen.getByRole('checkbox', { name: 'Potatoes' }));
-		expect(itemNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
-		expect(fetch).toHaveBeenCalledTimes(1);
 
-		const afterFirst = shoppingView({ warnings: ['First view'] });
-		afterFirst.aisles.at(0)!.items.at(1)!.checked = true;
-		first.resolve(Response.json(afterFirst));
-		await waitFor(() => {
-			expect(fetch).toHaveBeenCalledTimes(2);
-		});
-		expect(JSON.parse(fetch.mock.calls.at(1)![1]?.body as string)).toEqual({ action: 'check', key: 'potatoes', checked: false });
-		expect(itemNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
-
-		second.resolve(Response.json(shoppingView({ warnings: ['Second view'] })));
-		expect(await screen.findByText('Second view')).toBeTruthy();
-		expect(screen.queryByText('First view')).toBeNull();
-		expect(itemNames('Produce')).toEqual(['Potatoes', 'Carrots+']);
+		answer.resolve(Response.json(shoppingView({ warnings: ['Saved view'] })));
+		expect(await screen.findByText('Saved view')).toBeTruthy();
 		expect(kit.refreshSync).toHaveBeenCalled();
 		expect(kit.refresh).not.toHaveBeenCalled();
 
 		const layoutOnly = { ...pageData(initial), sync: { remote: true, lastSync: null, lastError: null, pendingChanges: 1, syncing: false } };
 		await page.rerender({ data: layoutOnly });
-		expect(screen.getByText('Second view')).toBeTruthy();
+		expect(screen.getByText('Saved view')).toBeTruthy();
 		await page.rerender({ data: pageData(shoppingView()) });
-		expect(screen.queryByText('Second view')).toBeNull();
+		expect(screen.queryByText('Saved view')).toBeNull();
 	});
 
 	it('compares the date of a label with the date of the browser, also when the server is a day behind', async () => {
@@ -190,52 +176,54 @@ describe('shopping list page', () => {
 		expect(kit.refreshSync).toHaveBeenCalled();
 	});
 
-	it('shows the recipe servings when the list gives none and other amounts as text, and sends only a real servings change', async () => {
+	it('shows the servings of a recipe or how many times to make it, and sends only a real change', async () => {
 		const view = shoppingView();
+		const stew = view.entries.at(0)!;
 		view.entries = [
-			{ ...view.entries.at(0)!, quantity: null },
-			{
-				ref: 'bread',
-				kind: 'recipe',
-				path: 'Bread',
-				label: 'Bread',
-				quantity: { value: { kind: 'number', value: 2 }, unit: 'loaves', scalable: true },
-				found: true
-			},
-			// The page data has no servings for this path, which is also an Object.prototype name.
-			{
-				ref: 'constructor',
-				kind: 'recipe',
-				path: 'constructor',
-				label: 'Constructor',
-				quantity: { value: { kind: 'number', value: 2 }, unit: '', scalable: true },
-				found: true
-			}
+			{ ...stew, amount: { countOf: 'servings', count: 8, text: '2 l' } },
+			{ ...stew, ref: 'bread', label: 'Bread', amount: { countOf: 'servings', count: null, text: '2 loaves' } },
+			{ ...stew, ref: 'jam', label: 'Jam', amount: { countOf: 'times', count: 2, text: '× 2' } }
 		];
-		const fetch = stubFetch();
+		const fetch = stubFetch(view, view, { status: 500, message: 'The disk is full' });
 		show(view);
 		const user = userEvent.setup();
-		const stew = screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings for Beef stew' });
-		expect(stew.value).toBe('4');
-		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings for Bread' }).value).toBe('');
-		expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Servings for Constructor' }).value).toBe('2');
-		expect(screen.getByText('2 loaves')).toBeTruthy();
+		const field = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
+		expect(stewServings().value).toBe('8');
+		expect(field('Servings for Bread').value).toBe('');
+		expect(field('Times to make Jam').value).toBe('2');
+		expect(screen.getByRole('button', { name: 'More times' })).toBeTruthy();
+		for (const text of ['2 l', '2 loaves', '× 2']) expect(screen.getByText(text)).toBeTruthy();
 
-		await user.clear(stew);
+		await user.clear(stewServings());
 		await user.tab();
 		expect(fetch).not.toHaveBeenCalled();
-		await user.type(screen.getByRole('textbox', { name: 'Servings for Bread' }), '3{Enter}');
+		await user.type(field('Servings for Bread'), '3{Enter}');
 		await waitFor(() => {
-			expect(fetch).toHaveBeenCalled();
+			expect(fetch).toHaveBeenCalledTimes(1);
 		});
 		expect(sent(fetch).body).toEqual({ action: 'update', ref: 'bread', quantity: '3%servings' });
+		for (const keys of ['4{Enter}', '5{Enter}']) {
+			await user.clear(field('Times to make Jam'));
+			await user.type(field('Times to make Jam'), keys);
+		}
+		expect(await screen.findByText('Couldn’t change how many times to make Jam')).toBeTruthy();
+		expect(JSON.parse(fetch.mock.calls.at(1)![1]?.body as string)).toEqual({ action: 'update', ref: 'jam', quantity: '4' });
 	});
 
 	it('groups items by aisle, lists recipes and menus, and removes a recipe only after confirming', async () => {
 		const user = userEvent.setup();
 		const fetch = stubFetch();
 		const view = shoppingView();
-		view.entries.push({ ref: 'party', kind: 'menu', path: 'Party.menu', label: 'Party', quantity: null, found: true });
+		view.entries.push({
+			ref: 'party',
+			kind: 'menu',
+			path: 'Party.menu',
+			label: 'Party',
+			quantity: null,
+			amount: null,
+			found: true,
+			readable: true
+		});
 		show(view);
 		expect(screen.getByRole('heading', { level: 1, name: 'Shopping list' })).toBeTruthy();
 		expect(screen.getByText('2 of 3 left to buy')).toBeTruthy();
@@ -409,13 +397,15 @@ describe('shopping list page', () => {
 
 	it('lists missing recipes and warnings', () => {
 		const view = shoppingView({ missing: ['Old/Gone'], warnings: ['No yield in loaf to scale Bread by'] });
-		view.entries[0] = { ...view.entries.at(0)!, found: false };
+		view.entries[0] = { ...view.entries.at(0)!, amount: null, found: false };
+		view.entries[1] = { ...view.entries.at(1)!, readable: false };
 		show(view);
 		const notice = screen.getByRole('region', { name: 'Problems with this list' });
 		expect(within(notice).getByText('Can’t find the recipe Old/Gone. Remove it from the list, or restore the recipe.')).toBeTruthy();
 		expect(within(notice).getByText('No yield in loaf to scale Bread by')).toBeTruthy();
 		expect(notice.querySelector('svg')).toBeTruthy();
 		expect(screen.getByText('Not found').querySelector('svg')).toBeTruthy();
+		expect(screen.getByText('Can’t be read').closest('li')?.textContent).toContain('2026-W49');
 		expect(screen.queryByRole('link', { name: 'Beef stew' })).toBeNull();
 		expect(screen.queryByRole('textbox', { name: 'Servings for Beef stew' })).toBeNull();
 	});
