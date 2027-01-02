@@ -13,7 +13,7 @@ Run `bd prime` again after a compaction or a clear. The SessionStart hook runs i
 1. Close the finished beads: `bd close <id> ... --reason "<result>"`.
 2. File a bead for each piece of work that remains.
 3. Run the checks that `AGENTS.md` asks for before handoff.
-4. Handle git as "Git and beads" in `AGENTS.md` says. Include `.beads/issues.jsonl` in a commit.
+4. Handle git as "Git and beads" in `AGENTS.md` says. Include `.beads/issues.jsonl` in a commit. The coordinating session then runs `bd dolt push`.
 5. Hand off: the changes, the validation, the bead status and any step that failed.
 
 ## Commands

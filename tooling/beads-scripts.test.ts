@@ -24,32 +24,27 @@ function imitateBd(script: string) {
 	return { ...process.env, PATH: `${folder}:${process.env['PATH'] ?? ''}`, CLAUDE_PROJECT_DIR: clone, FOLDER: folder };
 }
 
-test('the session start hook removes the Dolt remote and keeps the config file and the commit of a fresh clone', () => {
-	const git = (...options: string[]) =>
-		execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...options], { cwd: clone, encoding: 'utf8' });
-	const config = 'sync:\n    remote: "git+https://example.com/sous.git"\n';
-	writeFileSync(path.join(clone, '.beads/config.yaml'), config);
-	git('init', '--quiet');
-	git('add', '.');
-	git('commit', '--quiet', '--message', 'Start');
-	const start = git('rev-parse', 'HEAD');
+function startWithBeads(script: string) {
+	const env = imitateBd(`echo "$*" >>"$FOLDER/calls"\n${script}\n[[ "$*" != prime ]] || echo primed`);
+	const { stdout } = spawnSync('bash', ['scripts/session-start.sh'], { env, encoding: 'utf8' });
+	return { stdout, calls: readFileSync(path.join(folder, 'calls'), 'utf8').trim().split('\n') };
+}
 
-	// bd 1.3.4 comments out sync.remote when it removes the remote, and commits the config file.
-	const env = imitateBd(`case "$*" in
-	'bootstrap --dry-run --json') echo '{"action": "jsonl-import"}' ;;
-	'dolt remote remove origin')
-		touch "$FOLDER/removed"
-		sed -i.bak 's/^    remote:/    # remote:/' .beads/config.yaml && rm .beads/config.yaml.bak
-		git -c user.name=bd -c user.email=bd@example.com commit --quiet --all --message 'bd: clear sync.remote' ;;
-	'prime') echo primed ;;
-esac`);
-	const hook = spawnSync('bash', ['scripts/session-start.sh'], { env, encoding: 'utf8' });
+test('the session start hook pulls the beads before it prints them', () => {
+	expect(startWithBeads('')).toEqual({
+		stdout: 'primed\n',
+		calls: ['bootstrap --dry-run --json', 'bootstrap --yes', 'dolt pull', 'prime']
+	});
+});
 
-	expect(hook.stdout).toBe('primed\n');
-	expect(readFileSync(path.join(folder, 'removed'), 'utf8')).toBe('');
-	expect(readFileSync(path.join(clone, '.beads/config.yaml'), 'utf8')).toBe(config);
-	expect(git('rev-parse', 'HEAD')).toBe(start);
-	expect(git('status', '--short')).toBe('');
+test('the session start hook makes no database without the remote, because that database can never sync', () => {
+	const { stdout, calls } = startWithBeads(`[[ "$*" != *--dry-run* ]] || echo '{"action": "jsonl-import"}'`);
+	expect(stdout).toMatch(/^There is no beads database.*\n$/v);
+	expect(calls).toEqual(['bootstrap --dry-run --json']);
+});
+
+test('the session start hook reports a failed pull and continues', () => {
+	expect(startWithBeads('[[ "$*" != "dolt pull" ]] || exit 1').stdout).toMatch(/^The sync of the beads failed.*\nprimed\n$/v);
 });
 
 test('the session start hook says how far the branch is behind main, and works without a remote', () => {

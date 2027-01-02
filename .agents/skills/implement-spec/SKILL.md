@@ -70,6 +70,6 @@ To keep each prompt short, fill the blanks that are the same for all tickets one
 
 8. If a draft PR exists, rewrite its body (keeping the closing references), comment the code review's reports on it and mark it ready for review. Otherwise, resolve each ticket the way the issue tracker closes work, and report the integration branch.
 
-   Before you close a ticket, in this step or earlier, append its evidence to its bead: `bd update <id> --append-notes "<evidence>"`. The evidence is the main result of each check in `{notes}/{branch}.md`. A merger, if there was one, appended its results to that file. Include the negative checks, the Stryker scores, the redundancy results and the `npm run verify` result. Copy the text itself, not a path. The notes folder does not survive the cloud container, but the bead travels in `.beads/issues.jsonl`.
+   Before you close a ticket, in this step or earlier, append its evidence to its bead: `bd update <id> --append-notes "<evidence>"`. The evidence is the main result of each check in `{notes}/{branch}.md`. A merger, if there was one, appended its results to that file. Include the negative checks, the Stryker scores, the redundancy results and the `npm run verify` result. Copy the text itself, not a path. The notes folder does not survive the cloud container, but the bead travels through the Dolt remote.
 
 9. Clean up all **implementer subagent** worktrees.

@@ -89,7 +89,7 @@ npm run test:mutation                     # Stryker on all files
 
 ## Git and beads
 
-This section is the only source of git authority for agents in the code repository (github.com/Davidsoff/sous, branch `main`).
+This section is the only source of git authority for agents in the code repository (code.thuis.davidsoff.nl/david/sous on Forgejo, branch `main`).
 
 | Agent                                                                                          | Git authority                                                                                                                                                                                                                                                                             |
 | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -97,14 +97,16 @@ This section is the only source of git authority for agents in the code reposito
 | A subagent with a git task from its skill (an implementer or a merger under `/implement-spec`) | It does only that task. An implementer commits on the branch of its worktree. A merger merges the integration branch into the branch of an implementer that has a conflict. They do not change the integration branch, and they do not push.                                              |
 | Any other subagent                                                                             | It does not change git state. The coordinating session commits its work.                                                                                                                                                                                                                  |
 
-- Before you open a pull request, fetch and merge `origin/main`. GitHub can merge an earlier pull request of the same branch during a session, and the SessionStart hook compares the branch with `main` only at the start.
+- Before you open a pull request, fetch and merge `origin/main`. Forgejo can merge an earlier pull request of the same branch during a session, and the SessionStart hook compares the branch with `main` only at the start.
 - Under `/implement`, take one ticket at a time: read its code, see its test fail, make the test pass, and commit. Then open the next ticket. For more than 5 tickets, suggest `/implement-spec` to the user, because it gives each ticket a context of its own.
 - Under `/implement-spec`, make each implementer worktree with `scripts/worktree.sh <new branch> <integration branch>`. It starts from the current tip of the integration branch, installs `node_modules`, links `.tools` and prints the path. It does not claim the bead.
 - A cloud session also has a Stop hook from the cloud environment, outside the code repository. When the tree has changes, the hook asks the session to commit and push. The table above gives the branch.
 - Issues are beads (`bd`). Agents write beads in this repository, not in a separate planning repository. The SessionStart hook (`scripts/session-start.sh`, its comments give the steps) gives each session a current beads database and prints `.beads/PRIME.md`.
-- Beads travel between clones only in `.beads/issues.jsonl`. `bd` exports this file after each change (`export.interval` in `.beads/config.yaml`). Commit the export with the work.
-- Keep the `sync.remote` line in `.beads/config.yaml`: without it, `bd` warns on each write. The code repository holds no Dolt data.
-- Do not run `bd dolt remote add`, `bd dolt push` or `bd dolt pull`, even when `bd` suggests it. A cloud session can push only to its own branch, so GitHub refuses a push to `refs/dolt/data` with HTTP 403 (sous-yzq).
+- Beads travel between clones through the Dolt remote: `refs/dolt/data` in the code repository on Forgejo. `sync.remote` in `.beads/config.yaml` names it. The SessionStart hook pulls the beads.
+- The coordinating session runs `bd dolt push` each time it pushes its branch, and after the last bead change of the session. If Forgejo refuses the push because the remote has newer beads, run `bd dolt pull` and push again. Subagents do not push beads.
+- Do not run `bd dolt push --force`: it deletes the bead changes of other clones. If `bd dolt push` fails for a different reason, tell the user that the bead changes are only in this clone.
+- If `bd dolt pull` reports "no common ancestor", `bd` made the database of this clone without the Dolt remote. Ask the user before you delete `.beads/embeddeddolt`. Then run `bd bootstrap --yes`, which clones the database from Forgejo.
+- `.beads/issues.jsonl` is a backup that people can read. `bd` exports it after each change (`export.interval` in `.beads/config.yaml`). Commit the export with the work, but do not import it. If a merge has a conflict in this file, run `bd export -o .beads/issues.jsonl`.
 
 ## Agent files
 

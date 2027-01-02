@@ -9,8 +9,10 @@ depcruise
 cookcli
 davidsoff
 deepseek
+embeddeddolt
 emberstack
 erwindouna
+Forgejo
 gobwas
 groq
 gwillem
