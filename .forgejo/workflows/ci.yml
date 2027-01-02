@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, forgejo-actions-2-push-demo]
   pull_request:
 
 # A new pull request run cancels the older run of the same pull request.
