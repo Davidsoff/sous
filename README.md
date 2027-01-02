@@ -408,7 +408,8 @@ On Forgejo, [`.forgejo/workflows/ci.yml`](.forgejo/workflows/ci.yml) runs for th
 has the same rule to cancel a run. Forgejo ignores `.github/workflows`, because the repository has
 a `.forgejo/workflows` folder. The Forgejo workflow has these jobs:
 
-| Job       | Steps                                                         |
-| --------- | ------------------------------------------------------------- |
-| `test`    | `npm run check`, the tests with coverage, and `npm run build` |
-| `browser` | `npm run browser:check` in Chromium                           |
+| Job        | Steps                                                                                                                                                                                                            |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test`     | `npm run check`, the tests with coverage, and `npm run build`                                                                                                                                                    |
+| `browser`  | `npm run browser:check` in Chromium                                                                                                                                                                              |
+| `mutation` | mutation testing with 10 test runners. The job caches the incremental file for each branch (if a branch has no cache, it uses the cache of `main`). It uploads the report as an artifact, also if the job fails. |
