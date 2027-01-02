@@ -1,0 +1,249 @@
+# cspell:disable
+# Temporary. Finds the facts of ticket sous-98p.1. Never merge this file.
+name: Runner probe
+
+on:
+  push:
+    branches: [forgejo-actions-probe]
+
+env:
+  LEFTHOOK: '0'
+
+jobs:
+  facts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Machine and limits
+        continue-on-error: true
+        run: bash .forgejo/probe/facts.sh
+      - name: Zombie processes without an init process
+        continue-on-error: true
+        run: bash .forgejo/probe/zombie.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        continue-on-error: true
+        with:
+          node-version: 22
+          cache: npm
+      - name: npm ci (fills the npm cache)
+        continue-on-error: true
+        run: time npm ci
+      - name: Make the cache and artifact payload
+        run: mkdir -p probe-data && echo "payload of $GITHUB_SHA" >probe-data/file.txt
+      - name: Cache save
+        continue-on-error: true
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: probe-data
+          key: probe-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: probe-${{ github.ref_name }}-
+      - name: Artifact upload, fork v4
+        id: fork4
+        continue-on-error: true
+        uses: forgejo/upload-artifact@5d5d22a31266ced268874388b861e4b58bb5c2f3 # v4.3.1
+        with:
+          name: probe-fork4
+          path: probe-data
+      - name: Artifact upload, fork v5
+        id: fork5
+        continue-on-error: true
+        uses: forgejo/upload-artifact@cb8afe72b42edc798abfb8fcb556cf660d894245 # v5
+        with:
+          name: probe-fork5
+          path: probe-data
+      - name: Artifact upload, upstream v7
+        id: upstream7
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: probe-upstream7
+          path: probe-data
+      - name: Upload results
+        if: always()
+        run: |
+          echo "PROBE fork4=${{ steps.fork4.outcome }} fork5=${{ steps.fork5.outcome }}"
+          echo "PROBE upstream7=${{ steps.upstream7.outcome }}"
+
+  restore:
+    needs: facts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        continue-on-error: true
+        with:
+          node-version: 22
+          cache: npm
+      - name: npm ci (with the npm cache)
+        continue-on-error: true
+        run: time npm ci
+      - name: Cache restore
+        id: cache
+        continue-on-error: true
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: probe-data
+          key: probe-${{ github.ref_name }}-${{ github.sha }}
+      - name: Artifact download, fork v5
+        id: fork5
+        continue-on-error: true
+        uses: forgejo/download-artifact@1314311ddb542af343a82d478ac786ceada4143a # v5
+        with:
+          name: probe-fork5
+          path: download-fork5
+      - name: Artifact download, fork v7
+        id: fork7
+        continue-on-error: true
+        uses: forgejo/download-artifact@769f970437aa3291b13f35dc23fc87967d7fb19f # v7
+        with:
+          name: probe-fork5
+          path: download-fork7
+      - name: Results
+        run: |
+          echo "PROBE cache-hit=${{ steps.cache.outputs.cache-hit }}"
+          echo "PROBE download5=${{ steps.fork5.outcome }} download7=${{ steps.fork7.outcome }}"
+          head probe-data/* download-*/* || true
+
+  # Builds with BuildKit. Then starts the files of the image without Docker, and as a step from a registry of the job.
+  buildkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      registry:
+        image: registry:2
+        ports: ['127.0.0.1:5000:5000']
+      web:
+        image: nginx:alpine
+        ports: ['18080:80']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Addresses of a published port
+        continue-on-error: true
+        run: |
+          gateway="$(ip route 2>/dev/null | sed -n 's/^default via \([^ ]*\).*/\1/p')"
+          echo "PROBE gateway=${gateway:-unknown}"
+          for url in http://localhost:18080 http://172.17.0.1:18080 http://web:80 http://127.0.0.1:5000/v2/; do
+            code="$(curl --silent --max-time 5 --output /dev/null --write-out '%{http_code}' "$url" || true)"
+            echo "PROBE address $url http=$code"
+          done
+      - name: Build with buildctl and run without Docker
+        continue-on-error: true
+        run: bash .forgejo/probe/chroot.sh
+      - name: Smoke test in a build stage
+        continue-on-error: true
+        run: |
+          cp Dockerfile Dockerfile.smoke
+          printf 'FROM runtime AS smoke\nARG RUN_ID\n' >>Dockerfile.smoke
+          printf 'COPY .forgejo/probe/smoke.sh /tmp/smoke.sh\nRUN sh /tmp/smoke.sh\n' >>Dockerfile.smoke
+          buildctl build --progress=plain --frontend dockerfile.v0 --local context=. --local dockerfile=. \
+            --opt filename=Dockerfile.smoke --opt target=smoke --opt "build-arg:RUN_ID=$GITHUB_RUN_ID" 2>&1 | tail -n 40
+          echo "PROBE build-stage exit=${PIPESTATUS[0]}"
+      - name: Push to the registry of the job
+        continue-on-error: true
+        run: |
+          buildctl build --progress=plain --frontend dockerfile.v0 --local context=. --local dockerfile=. \
+            --output "type=image,name=127.0.0.1:5000/sous:probe,push=true,registry.insecure=true" 2>&1 | tail -n 15
+          echo "PROBE push exit=${PIPESTATUS[0]}"
+      - name: Start the pushed image as a step
+        id: step-image
+        continue-on-error: true
+        uses: docker://127.0.0.1:5000/sous:probe
+        with:
+          entrypoint: sh
+          args: .forgejo/probe/smoke.sh
+      - name: Result of the image step
+        run: |
+          echo "PROBE step-image=${{ steps.step-image.outcome }}"
+
+  # The image of the previous job is still in the image store of Docker. No registry runs here.
+  service:
+    needs: buildkit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      app:
+        image: 127.0.0.1:5000/sous:probe
+        env:
+          AUTH_MODE: none
+          ORIGIN: http://localhost:3000
+        ports: ['13000:3000']
+    steps:
+      - name: Reach the service
+        run: |
+          for url in http://localhost:13000 http://172.17.0.1:13000 http://app:3000; do
+            code="$(curl --silent --max-time 5 --output /dev/null --write-out '%{http_code}' "$url/healthz" || true)"
+            echo "PROBE service $url http=$code"
+          done
+
+  # The runner builds the Dockerfile of the repository with Docker, and starts the image as a step.
+  docker-action:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Poll localhost from the job
+        run: |
+          nohup sh .forgejo/probe/poll.sh >/tmp/poll.log 2>&1 &
+      - name: Build and start the image
+        id: action
+        continue-on-error: true
+        uses: ./.forgejo/actions/probe-image
+      - name: A failure in the image fails the step
+        id: failure
+        continue-on-error: true
+        uses: ./.forgejo/actions/probe-image
+        with:
+          args: -c "exit 3"
+      - name: Results
+        run: |
+          echo "PROBE action=${{ steps.action.outcome }} forced-failure=${{ steps.failure.outcome }}"
+          echo "PROBE poll: $(cat /tmp/poll.log)"
+
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: tools:install with the Python of Debian
+        continue-on-error: true
+        run: |
+          python3 --version
+          python3 -m venv /tmp/venv-before && echo 'PROBE venv-before=ok' || echo 'PROBE venv-before=failed'
+          apt-get update -qq && apt-get install -y -qq --no-install-recommends python3-venv >/dev/null
+          time bash scripts/install-tools.sh && echo 'PROBE tools-install=ok' || echo 'PROBE tools-install=failed'
+          ls .tools/bin .tools/venv/bin
+
+  ubuntu-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: ghcr.io/catthehacker/ubuntu:act-24.04
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python
+        continue-on-error: true
+        with:
+          python-version: '3.13'
+      - run: |
+          echo "PROBE ubuntu setup-python=${{ steps.python.outcome }} $(python3 --version)"
+          command -v docker sudo node || true
+
+  alpine:
+    runs-on: node
+    timeout-minutes: 5
+    steps:
+      - shell: sh
+        run: |
+          echo "PROBE alpine $(uname -m) node=$(node --version) bash=$(command -v bash || echo none) git=$(command -v git || echo none)"

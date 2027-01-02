@@ -1,0 +1,43 @@
+# cspell:disable
+# Temporary. Finds the facts of ticket sous-98p.1. Never merge this file.
+# Two short Stryker runs. The runner has two slots, so they can run side by side.
+name: Runner probe of the mutation memory
+
+on:
+  push:
+    branches: [forgejo-actions-probe]
+
+env:
+  LEFTHOOK: '0'
+
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        slot: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx svelte-kit sync
+      - name: Stryker on a few files
+        continue-on-error: true
+        run: |
+          echo "PROBE start=$(date -u +%T)"
+          time npx stryker run --reporters clear-text \
+            --mutate 'src/lib/server/supermarket/*.ts,!src/lib/server/supermarket/*test*.ts' || true
+          echo "PROBE end=$(date -u +%T)"
+      - name: Memory
+        if: always()
+        run: |
+          cd /sys/fs/cgroup
+          echo "PROBE memory.peak=$(cat memory.peak) swap.peak=$(cat memory.swap.peak)"
+          echo "PROBE $(grep oom memory.events | tr '\n' ' ')"
+          grep -E '^(anon|file) ' memory.stat

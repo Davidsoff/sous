@@ -1,0 +1,15 @@
+# Temporary. Finds the facts of ticket sous-98p.1. Never merge this file.
+name: Runner probe of an expression in uses
+
+on:
+  push:
+    branches: [forgejo-actions-probe]
+
+jobs:
+  expression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: docker://alpine:${{ github.event_name == 'push' && '3.22' || '3.21' }}
+        with:
+          args: cat /etc/alpine-release

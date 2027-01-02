@@ -1,0 +1,8 @@
+name: Probe image
+description: Temporary. The runner builds the Dockerfile of the repository and starts the image.
+runs:
+  using: docker
+  image: ../../../Dockerfile
+  entrypoint: sh
+  args:
+    - .forgejo/probe/smoke.sh
