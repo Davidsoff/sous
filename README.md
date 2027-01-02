@@ -403,3 +403,12 @@ If one of the jobs fails, CI fails. The `lint`, `test` and `mutation` jobs use N
 `image` job uses the Node version of the `Dockerfile`. The GitHub actions are versions that run on
 Node 24. On a pull request, a new run cancels the run that is in progress for the same pull
 request. On `main`, CI does not cancel a run.
+
+On Forgejo, [`.forgejo/workflows/ci.yml`](.forgejo/workflows/ci.yml) runs for the same events and
+has the same rule to cancel a run. Forgejo ignores `.github/workflows`, because the repository has
+a `.forgejo/workflows` folder. The Forgejo workflow has these jobs:
+
+| Job       | Steps                                                         |
+| --------- | ------------------------------------------------------------- |
+| `test`    | `npm run check`, the tests with coverage, and `npm run build` |
+| `browser` | `npm run browser:check` in Chromium                           |
