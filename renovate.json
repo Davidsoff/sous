@@ -1,0 +1,83 @@
+{
+	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
+	"description": [
+		"Settings of Renovate for the code repository. The workflow .forgejo/workflows/renovate.yml runs it each week.",
+		"Each tool in constraints has an exact version. With a range, Renovate asks api.github.com for the versions, and GitHub refuses most requests without a token."
+	],
+	"extends": ["config:recommended"],
+	"enabledManagers": ["npm", "github-actions", "dockerfile", "custom.regex", "pip-compile"],
+	"minimumReleaseAge": "7 days",
+	"semanticCommits": "disabled",
+	"separateMajorMinor": false,
+	"prHourlyLimit": 0,
+	"constraints": { "node": "22.24.0", "npm": "10.9.9", "python": "3.11.18", "uv": "0.13.13" },
+	"pip-compile": {
+		"managerFilePatterns": ["tools/requirements.txt"],
+		"lockFileMaintenance": { "enabled": false }
+	},
+	"customManagers": [
+		{
+			"description": "The Node version of the Dockerfile. The dockerfile manager cannot change an ARG that is only a part of the image tag.",
+			"customType": "regex",
+			"managerFilePatterns": ["Dockerfile"],
+			"matchStrings": ["ARG NODE_VERSION=(?<currentValue>\\d+)"],
+			"depNameTemplate": "node",
+			"datasourceTemplate": "docker"
+		}
+	],
+	"packageRules": [
+		{
+			"description": "The custom manager changes the Node version of the Dockerfile.",
+			"matchManagers": ["dockerfile"],
+			"matchDepNames": ["node"],
+			"enabled": false
+		},
+		{
+			"description": "The Forgejo runner gets an action without a full URL from data.forgejo.org. Thus Renovate needs no GitHub token.",
+			"matchManagers": ["github-actions"],
+			"matchDatasources": ["github-tags"],
+			"overrideDatasource": "forgejo-tags",
+			"registryUrls": ["https://data.forgejo.org"]
+		},
+		{
+			"description": "The Node version of a job comes from nodejs.org, also to need no GitHub token.",
+			"matchManagers": ["github-actions"],
+			"matchDatasources": ["github-releases"],
+			"matchDepNames": ["node"],
+			"overrideDatasource": "node-version",
+			"extractVersion": "^v(?<version>.+)$"
+		},
+		{
+			"description": "One pull request for the npm packages.",
+			"matchManagers": ["npm"],
+			"groupName": "npm packages"
+		},
+		{
+			"description": "Change the overrides in package.json too. npm refuses an update of only the lock file, because the override then conflicts with the command of Renovate.",
+			"matchManagers": ["npm"],
+			"matchDepTypes": ["overrides"],
+			"rangeStrategy": "bump"
+		},
+		{
+			"description": "typescript-eslint does not support a later version. A version that npm cannot install blocks the whole pull request.",
+			"matchManagers": ["npm"],
+			"matchPackageNames": ["typescript"],
+			"allowedVersions": "<6.1.0"
+		},
+		{
+			"description": "One pull request for the workflows: the actions, and the Node version and the images of the jobs.",
+			"matchManagers": ["github-actions"],
+			"groupName": "actions"
+		},
+		{
+			"description": "One pull request for the Dockerfile.",
+			"matchManagers": ["dockerfile", "custom.regex"],
+			"groupName": "Docker images"
+		},
+		{
+			"description": "One pull request for the Python lint tools. Renovate runs the command in the header of requirements.txt to make the hashes.",
+			"matchManagers": ["pip-compile"],
+			"groupName": "Python lint tools"
+		}
+	]
+}

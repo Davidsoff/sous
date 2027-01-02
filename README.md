@@ -412,3 +412,56 @@ a `.forgejo/workflows` folder. The Forgejo workflow has these jobs:
 | --------- | ------------------------------------------------------------- |
 | `test`    | `npm run check`, the tests with coverage, and `npm run build` |
 | `browser` | `npm run browser:check` in Chromium                           |
+
+### Dependency updates
+
+[Renovate](https://docs.renovatebot.com) runs on Forgejo each Monday at 04:23 UTC
+([`.forgejo/workflows/renovate.yml`](.forgejo/workflows/renovate.yml)). To run it at another time,
+start the workflow by hand in the **Actions** tab. [`renovate.json`](renovate.json) has the
+settings. Renovate opens one pull request for each group:
+
+| Pull request             | What it updates                                                                                 |
+| ------------------------ | ----------------------------------------------------------------------------------------------- |
+| Update npm packages      | `package.json` and `package-lock.json`                                                          |
+| Update actions           | the actions, the Node version and the container images in the workflows                         |
+| Update Docker images     | the Node version in the `Dockerfile` (with only one update, the title is "Update Node.js to …") |
+| Update Python lint tools | the pins in `tools/requirements.in`, and the versions and hashes in `tools/requirements.txt`    |
+
+- Renovate does not suggest a version until 7 days after its release.
+- Renovate does not merge. A person merges each pull request.
+- The issue "Dependency Dashboard" lists all the packages, the open pull requests and the problems of
+  the last run.
+- Renovate has no GitHub token. Thus GitHub refuses some requests for release notes, and the
+  dashboard shows the warning "Rate limit exceeded for api.github.com". The updates do not need GitHub.
+- If npm cannot install a set of versions, the pull request shows an "Artifact update problem". Limit
+  the version of the package that causes it with `allowedVersions` in `renovate.json`.
+- Renovate does not update the tool versions in `constraints` in `renovate.json`. Change them by hand.
+
+#### The bot account
+
+Renovate uses a bot account on Forgejo. An administrator of Forgejo does these steps one time:
+
+1. In **Site administration**, create a user account with the authentication source **Local**, for
+   example `renovate-bot`. Then edit the account: fill in the full name, and select **Restricted
+   account**. Renovate puts the full name and the email address in its commits.
+2. In the settings of the code repository, add the account as a collaborator with the permission
+   **Write**. Do not add it to other repositories.
+3. Sign in as the bot account. In **Settings** > **Applications**, generate a token. Select the access
+   **All (public, private, and limited)** and only these permissions:
+
+   | Permission     | Access         | Reason                                                        |
+   | -------------- | -------------- | ------------------------------------------------------------- |
+   | `repository`   | Read and write | to push branches and to open pull requests                    |
+   | `issue`        | Read and write | to write the dashboard                                        |
+   | `user`         | Read           | to read the name and the email address of the bot account     |
+   | `organization` | Read           | to ask if the owner of the code repository is an organization |
+
+4. In the settings of the code repository, open **Actions** > **Secrets**. Add the token as a secret
+   with the name `RENOVATE_TOKEN`.
+
+The token cannot use the access "Specific repositories", because Forgejo permits only `repository`
+and `issue` for it. The collaborator list of step 2 limits the token to the code repository.
+Sources: [Renovate on Forgejo](https://docs.renovatebot.com/modules/platform/forgejo/),
+[token scopes](https://forgejo.org/docs/v15.0/user/authentication/token-scope/),
+[repository permissions](https://forgejo.org/docs/v15.0/user/collaboration/repo-permissions/) and
+[secrets](https://forgejo.org/docs/v15.0/user/actions/basic-concepts/#secrets).
