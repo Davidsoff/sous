@@ -1,0 +1,10 @@
+name: Smoke-test the container image
+description: The runner builds the Dockerfile, starts the container and removes it. The smoke test runs in the container.
+runs:
+  using: docker
+  # zizmor reads this path as the name of an image without a hash. It is the Dockerfile of this repository.
+  image: ../../../Dockerfile # zizmor: ignore[unpinned-images]
+  # Without an entrypoint here, the container starts with the ENTRYPOINT of the image.
+  args:
+    - sh
+    - .forgejo/actions/smoke-test-image/smoke-test.sh

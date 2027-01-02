@@ -82,15 +82,20 @@ actionlint, zizmor and checkov are tools for GitHub. They do not find `.forgejo/
 
 These rules are off for the Forgejo workflows:
 
-| Tool       | Rule                                                 | Reason                                                               |
-| ---------- | ---------------------------------------------------- | -------------------------------------------------------------------- |
-| actionlint | `unexpected key "init"` (`.forgejo/actionlint.yaml`) | Forgejo has the key `init` for a container. GitHub does not have it. |
-| zizmor     | `excessive-permissions` (`.forgejo/zizmor.yml`)      | The rule wants a `permissions` key. Forgejo ignores this key.        |
-| checkov    | `CKV2_GHA_1` (`scripts/lint-infra.sh`)               | The rule reads the `permissions` key. Forgejo ignores this key.      |
+| Tool       | Rule                                                 | Reason                                                                                        |
+| ---------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| actionlint | `unexpected key "init"` (`.forgejo/actionlint.yaml`) | Forgejo has the key `init` for a container. GitHub does not have it.                          |
+| zizmor     | `excessive-permissions` (`.forgejo/zizmor.yml`)      | The rule wants a `permissions` key. Forgejo ignores this key.                                 |
+| zizmor     | `self-repository` (`.forgejo/zizmor.yml`)            | The rule wants `uses: $/...` for a local action. The Forgejo runner knows only `uses: ./...`. |
+| checkov    | `CKV2_GHA_1` (`scripts/lint-infra.sh`)               | The rule reads the `permissions` key. Forgejo ignores this key.                               |
+
+The smoke test action ignores the zizmor rule `unpinned-images` on one line. The rule reads the path of the `Dockerfile` as the name of an image.
+
+actionlint and checkov do not check the local actions in `.forgejo/actions`. zizmor checks them, and shellcheck and shfmt check their scripts.
 
 actionlint does not know other syntax that only Forgejo has. Use `github.ref`, not `forgejo.ref`, and write an action without a full URL.
 
-The `image` job builds the `Dockerfile` and starts the container with `AUTH_MODE=none`. It waits up to 60 seconds for `/healthz`. It fails if the container does not run as uid 10001.
+The `image` job builds the `Dockerfile` and starts the container with `AUTH_MODE=none`. It waits up to 60 seconds for `/healthz`. It fails if the container does not run as uid 10001. On Forgejo, the smoke test checks less: see "CI" in the [`README.md`](../../README.md#ci) of the code repository.
 
 To run the checks on your computer:
 
