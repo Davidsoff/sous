@@ -3,10 +3,8 @@ name: Renovate
 # Renovate opens one pull request for each group in renovate.json, and keeps a list of all the packages in the issue
 # "Dependency Dashboard". To run it at another time, start it by hand in the Actions tab.
 on:
-  schedule:
-    # Every Monday at 04:23 UTC.
-    - cron: '23 4 * * 1'
-  workflow_dispatch:
+  push:
+    branches: [forgejo-actions-7-demo]
 
 permissions: {}
 
@@ -22,12 +20,24 @@ jobs:
     container:
       image: renovate/renovate:45.54.6@sha256:44438e260bfb273a4cadea167296ab6fb58c0ce9803c11bd908332c1791a3edd
     steps:
-      - run: renovate
+      - name: Install the tools of the constraints and make the hashes again
+        run: |
+          id
+          renovate --version
+          install-tool node 22.24.0
+          install-tool npm 10.9.9
+          install-tool python 3.11.18
+          install-tool uv 0.13.13
+          node --version; npm --version; python --version; uv --version
+          mkdir -p /tmp/demo; cd /tmp/demo
+          echo 'shellcheck-py==0.12.0.1' >requirements.in
+          uv pip compile --generate-hashes --universal --python-version=3.11 --exclude-newer=P7D --output-file=requirements.txt requirements.in
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Dry run without a token
+        run: renovate | grep -v '"msg":"http cache' | cut -c1-20000
         env:
-          RENOVATE_PLATFORM: forgejo
-          RENOVATE_ENDPOINT: ${{ github.server_url }}
-          RENOVATE_REPOSITORIES: ${{ github.repository }}
-          # renovate.json looks up the actions on data.forgejo.org. Without this setting, Renovate skips them if it has no GitHub token.
+          RENOVATE_PLATFORM: local
           RENOVATE_GITHUB_TOKEN_WARN: 'false'
-          # The token of the bot account. "Dependency updates" in README.md gives its scopes.
-          RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
+          LOG_LEVEL: debug
