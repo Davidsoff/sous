@@ -432,7 +432,7 @@ settings. Renovate opens one pull request for each group:
 - The issue "Dependency Dashboard" lists all the packages, the open pull requests and the problems of
   the last run.
 - Renovate has no GitHub token. Thus GitHub refuses some requests for release notes, and the
-  dashboard shows the warning "Rate limit exceeded for api.github.com". The updates do not need GitHub.
+  dashboard shows the warning "Rate limit exceeded for api.github.com". The updates do not need a token.
 - If npm cannot install a set of versions, the pull request shows an "Artifact update problem". Limit
   the version of the package that causes it with `allowedVersions` in `renovate.json`.
 - Renovate does not update the tool versions in `constraints` in `renovate.json`. Change them by hand.
