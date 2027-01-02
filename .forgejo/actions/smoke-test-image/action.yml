@@ -1,0 +1,9 @@
+name: Smoke-test the container image
+description: The runner builds the Dockerfile, starts the container and removes it. The smoke test runs in the container.
+runs:
+  using: docker
+  image: ../../../Dockerfile
+  # Without an entrypoint here, the container starts with the ENTRYPOINT of the image.
+  args:
+    - sh
+    - .forgejo/actions/smoke-test-image/smoke-test.sh

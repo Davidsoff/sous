@@ -408,7 +408,23 @@ On Forgejo, [`.forgejo/workflows/ci.yml`](.forgejo/workflows/ci.yml) runs for th
 has the same rule to cancel a run. Forgejo ignores `.github/workflows`, because the repository has
 a `.forgejo/workflows` folder. The Forgejo workflow has these jobs:
 
-| Job       | Steps                                                         |
-| --------- | ------------------------------------------------------------- |
-| `test`    | `npm run check`, the tests with coverage, and `npm run build` |
-| `browser` | `npm run browser:check` in Chromium                           |
+| Job       | Steps                                                                                                        |
+| --------- | ------------------------------------------------------------------------------------------------------------ |
+| `test`    | `npm run check`, the tests with coverage, and `npm run build`                                                |
+| `image`   | the build of the container image, then a smoke test: `/healthz` answers, and the container runs as uid 10001 |
+| `browser` | `npm run browser:check` in Chromium                                                                          |
+
+A job on Forgejo has no Docker access. Thus the `image` job uses a local action,
+[`.forgejo/actions/smoke-test-image`](.forgejo/actions/smoke-test-image/action.yml). The runner
+builds the `Dockerfile`, starts the container and removes it, also after a failure. The smoke test
+runs in the container. It does not check these items, which the `image` job on GitHub does check:
+
+- **The start command.** The smoke test gives the command `node build` and the folder `/app`
+  itself. It does not use the `CMD` and the `WORKDIR` of the `Dockerfile`.
+- **The published port.** The smoke test calls `localhost` in the container. It does not find a
+  server that refuses connections from outside the container.
+- **The volume.** The container has no volume for the recipe repository. `RECIPES_DIR` keeps the
+  value of the `Dockerfile`.
+- **The build with BuildKit and `.dockerignore`.** The runner uses the older builder of Docker and
+  sends it all the files of the checkout. Thus the job does not find a `.dockerignore` that
+  excludes a necessary file.

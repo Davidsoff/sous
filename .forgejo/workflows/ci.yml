@@ -33,6 +33,17 @@ jobs:
       - run: npm test -- --coverage
       - run: npm run build
 
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A job has no Docker access. The runner builds the image and starts the container of this action.
+      - name: Build and smoke-test the image
+        uses: ./.forgejo/actions/smoke-test-image
+
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15

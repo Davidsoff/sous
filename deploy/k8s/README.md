@@ -75,7 +75,7 @@ The `lint` job in `.github/workflows/ci.yml` runs `npm run lint:infra`. These to
 
 The script also runs yamllint, shellcheck and shfmt. It runs every check and prints a summary. It exits with 1 if one check fails.
 
-The `image` job builds the `Dockerfile` and starts the container with `AUTH_MODE=none`. It waits up to 60 seconds for `/healthz`. It fails if the container does not run as uid 10001.
+The `image` job builds the `Dockerfile` and starts the container with `AUTH_MODE=none`. It waits up to 60 seconds for `/healthz`. It fails if the container does not run as uid 10001. On Forgejo, the smoke test checks less: see "CI" in the [`README.md`](../../README.md#ci) of the code repository.
 
 To run the checks on your computer:
 
