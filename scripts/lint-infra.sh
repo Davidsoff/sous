@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the infrastructure checks on the Dockerfile, deploy/k8s, the GitHub workflows, YAML and shell scripts.
+# Runs the infrastructure checks on the Dockerfile, deploy/k8s, the Forgejo and GitHub workflows, YAML and shell scripts.
 # It uses only the pinned tools in .tools/ (npm run tools:install) and no network.
 # It runs every check, prints a summary and exits with 1 if one or more checks failed.
 set -euo pipefail
@@ -49,6 +49,10 @@ mapfile -t shell_files < <(
 	git ls-files --cached --others --exclude-standard -- '*.sh' "${locked_skills[@]/#/:(exclude).agents/skills/}"
 )
 
+# The tools look for workflows only in .github, so the Forgejo checks name each file.
+# If no file matches, the pattern stays as it is and the tools fail on it.
+forgejo_workflows=(.forgejo/workflows/*.y*ml)
+
 names=()
 results=()
 failed=0
@@ -69,11 +73,11 @@ run() {
 # checkov exits with 0 when it parses no file, so this also fails when it ran no check.
 # The github_actions framework reports no resources, so the count of checks decides.
 checkov_run() {
-	local framework="$1" target="$2"
-	local out="$work/checkov-$framework"
-	local status=0
-	mkdir -p "$out"
-	checkov --config-file .checkov.yaml --framework "$framework" "$target" \
+	local framework="$1"
+	shift
+	local out status=0
+	out="$(mktemp -d "$work/checkov.XXXXXX")"
+	checkov --config-file .checkov.yaml --framework "$framework" "$@" \
 		--output cli --output json --output-file-path "$out/cli.txt,$out/results.json" || status=$?
 	cat "$out/cli.txt"
 	python -I -c '
@@ -97,6 +101,20 @@ checkov_kustomize_run() {
 	checkov_run kubernetes --file="$work/kustomize/sous.yaml"
 }
 
+# checkov reads a workflow only if its path contains .github/workflows, so this checks a copy of each Forgejo workflow.
+# One run for each file, because checkov does not report a file that it cannot parse if it can parse another file.
+# CKV2_GHA_1 wants a "permissions" key. Forgejo ignores that key.
+checkov_forgejo_run() {
+	local copies="$work/forgejo/.github/workflows" file status=0
+	mkdir -p "$copies"
+	for file in "${forgejo_workflows[@]}"; do
+		printf '%s\n' "$file"
+		cp "$file" "$copies/" || return 1
+		checkov_run github_actions --skip-check=CKV2_GHA_1 --file="$copies/${file##*/}" || status=1
+	done
+	return "$status"
+}
+
 kubeconform_run() {
 	kustomize build deploy/k8s | kubeconform -strict -summary \
 		-kubernetes-version "$KUBERNETES_VERSION" \
@@ -109,10 +127,14 @@ run 'hadolint' hadolint --no-color --config .hadolint.yaml Dockerfile
 run 'checkov dockerfile' checkov_run dockerfile --file=Dockerfile
 run 'checkov kustomize' checkov_kustomize_run
 run 'checkov github_actions' checkov_run github_actions --directory=.github/workflows
+run 'checkov forgejo' checkov_forgejo_run
 run 'kustomize + kubeconform' kubeconform_run
 run 'kube-linter' kube-linter lint --config .kube-linter.yaml deploy/k8s
 run 'actionlint' actionlint
+run 'actionlint forgejo' actionlint -config-file .forgejo/actionlint.yaml "${forgejo_workflows[@]}"
 run 'zizmor' zizmor --offline --no-progress .github/workflows
+# In the folder .forgejo, zizmor finds the local actions but not the workflows.
+run 'zizmor forgejo' zizmor --offline --no-progress --strict-collection --config .forgejo/zizmor.yml .forgejo "${forgejo_workflows[@]}"
 run 'yamllint' yamllint --strict --config-file .yamllint.yml .
 run 'shellcheck' shellcheck "${shell_files[@]}"
 run 'shfmt' shfmt --diff "${shell_files[@]}"

@@ -1,0 +1,6 @@
+# actionlint settings for the Forgejo workflows. scripts/lint-infra.sh and lefthook.yml give this file to actionlint.
+paths:
+  .forgejo/workflows/*:
+    ignore:
+      # Forgejo has the key "init" for a container. GitHub does not have it, so actionlint does not know it.
+      - unexpected key "init" for "container" section

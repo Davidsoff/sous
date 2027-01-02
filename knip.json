@@ -26,5 +26,8 @@
 	"markdownlint": true,
 	"lockfile-lint": true,
 	"dependency-cruiser": true,
-	"github-actions": true
+	// The plugin reads only .github by default. Forgejo uses the same format.
+	"github-actions": {
+		"config": ["{.forgejo,.github}/workflows/*.{yml,yaml}", "{.forgejo,.github}/**/action.{yml,yaml}"]
+	}
 }

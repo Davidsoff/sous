@@ -8,8 +8,6 @@ on:
     - cron: '23 4 * * 1'
   workflow_dispatch:
 
-permissions: {}
-
 # Two runs at the same time would change the same branches, so a new run waits.
 concurrency:
   group: renovate

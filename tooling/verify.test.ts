@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import { parse } from 'yaml';
 import { verify } from './verify';
 
 const scripts = {
@@ -87,7 +88,7 @@ test('verify stops if package.json has no script for a step', async () => {
 	await expect(start(others).failed).rejects.toThrow('verify: package.json has no script named "test".');
 });
 
-test('CI runs each step of verify', async () => {
+test.each(['.forgejo/workflows/ci.yml', '.github/workflows/ci.yml'])('CI runs each step of verify: %s', async (file) => {
 	const { scripts: real } = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
 	const steps: string[] = [];
 	await verify(
@@ -97,8 +98,14 @@ test('CI runs each step of verify', async () => {
 			if (line.startsWith('ok ')) steps.push(line.split(/ +/v, 2)[1] ?? '');
 		}
 	);
-	const workflow = readFileSync('.github/workflows/ci.yml', 'utf8');
-	const inCi = new Set(workflow.matchAll(/npm (?:run )?(?<script>\S+)/gv).map(({ groups }) => groups?.['script']));
+	const { jobs } = parse(readFileSync(file, 'utf8')) as { jobs: Record<string, { steps: { run?: string }[] }> };
+	const commands = Object.values(jobs).flatMap((job) => job.steps.map(({ run = '' }) => run));
+	const inCi = new Set(
+		commands
+			.join('\n')
+			.matchAll(/npm (?:run )?(?<script>\S+)/gv)
+			.map(({ groups }) => groups?.['script'])
+	);
 	expect(steps.filter((step) => step !== 'sync' && !inCi.has(step))).toEqual([]);
 	expect(steps.length).toBeGreaterThan(20);
 });

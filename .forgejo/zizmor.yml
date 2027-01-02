@@ -1,0 +1,8 @@
+# zizmor settings for the Forgejo workflows. scripts/lint-infra.sh and lefthook.yml give this file to zizmor.
+rules:
+  # The rule wants a "permissions" key. Forgejo ignores that key: the token of a job has the same access with and without it.
+  excessive-permissions:
+    disable: true
+  # The rule wants "uses: $/..." for a local action. The Forgejo runner knows only "uses: ./...".
+  self-repository:
+    disable: true

@@ -62,7 +62,7 @@ You can use `newTag` instead of `digest`. Then the checks in `npm run lint:infra
 
 ## CI checks
 
-The `lint` job in `.github/workflows/ci.yml` runs `npm run lint:infra`. These tools check the manifests and the build files:
+The `lint` job in `.github/workflows/ci.yml` and `.forgejo/workflows/ci.yml` runs `npm run lint:infra`. These tools check the manifests and the build files:
 
 | Tool        | What it checks                                                                         |
 | ----------- | -------------------------------------------------------------------------------------- |
@@ -70,12 +70,32 @@ The `lint` job in `.github/workflows/ci.yml` runs `npm run lint:infra`. These to
 | kube-linter | `deploy/k8s` (`.kube-linter.yaml`)                                                     |
 | checkov     | The kustomize output, the `Dockerfile` and the workflows (`.checkov.yaml`)             |
 | hadolint    | The `Dockerfile` (`.hadolint.yaml`)                                                    |
-| actionlint  | The workflows in `.github/workflows`                                                   |
-| zizmor      | The workflows, for security problems                                                   |
+| actionlint  | The workflows in `.github/workflows` and `.forgejo/workflows`                          |
+| zizmor      | The workflows, and the local actions in `.forgejo`, for security problems              |
 
 The script also runs yamllint, shellcheck and shfmt. It runs every check and prints a summary. It exits with 1 if one check fails.
 
-The `image` job builds the `Dockerfile` and starts the container with `AUTH_MODE=none`. It waits up to 60 seconds for `/healthz`. It fails if the container does not run as uid 10001.
+actionlint, zizmor and checkov are tools for GitHub. They do not find `.forgejo/workflows` without help, so the script gives them each Forgejo workflow:
+
+- actionlint and zizmor get the name of each file.
+- checkov reads only files in a `.github/workflows` folder. The script gives it a temporary copy of each file.
+
+These rules are off for the Forgejo workflows:
+
+| Tool       | Rule                                                 | Reason                                                                                        |
+| ---------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| actionlint | `unexpected key "init"` (`.forgejo/actionlint.yaml`) | Forgejo has the key `init` for a container. GitHub does not have it.                          |
+| zizmor     | `excessive-permissions` (`.forgejo/zizmor.yml`)      | The rule wants a `permissions` key. Forgejo ignores this key.                                 |
+| zizmor     | `self-repository` (`.forgejo/zizmor.yml`)            | The rule wants `uses: $/...` for a local action. The Forgejo runner knows only `uses: ./...`. |
+| checkov    | `CKV2_GHA_1` (`scripts/lint-infra.sh`)               | The rule reads the `permissions` key. Forgejo ignores this key.                               |
+
+The smoke test action ignores the zizmor rule `unpinned-images` on one line. The rule reads the path of the `Dockerfile` as the name of an image.
+
+actionlint and checkov do not check the local actions in `.forgejo/actions`. zizmor checks them, and shellcheck and shfmt check their scripts.
+
+actionlint does not know other syntax that only Forgejo has. Use `github.ref`, not `forgejo.ref`, and write an action without a full URL.
+
+The `image` job builds the `Dockerfile` and starts the container with `AUTH_MODE=none`. It waits up to 60 seconds for `/healthz`. It fails if the container does not run as uid 10001. On Forgejo, the smoke test checks less: see "CI" in the [`README.md`](../../README.md#ci) of the code repository.
 
 To run the checks on your computer:
 
@@ -83,7 +103,7 @@ To run the checks on your computer:
 2. Run `npm run tools:install`. It installs the pinned tools into `.tools/`.
 3. Run `npm run lint:infra`. The script uses no network.
 
-If you change a manifest, run `npm run lint:infra` before you commit. Lefthook runs the same script when you stage a file in `deploy/`, `.github/` or the `Dockerfile`.
+If you change a manifest, run `npm run lint:infra` before you commit. Lefthook runs the same script when you stage a file in `deploy/`, `.forgejo/`, `.github/` or the `Dockerfile`.
 
 ## TLS
 
