@@ -17,6 +17,66 @@ env:
   LEFTHOOK: '0'
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      # actions/setup-python has no Python for Debian 12, so the job uses the Python of the image. The image has no venv module.
+      - name: Install the venv module of Python
+        id: python
+        run: |
+          apt-get update
+          apt-get install --yes --no-install-recommends python3-venv
+          echo "version=$(python3 -c 'import platform; print(platform.python_version())')" >>"$GITHUB_OUTPUT"
+      # .tools/venv works only with the Python version that made it.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tools
+          key: tools-python-${{ steps.python.outputs.version }}-${{ hashFiles('scripts/install-tools.sh', 'tools/requirements.txt') }}
+      - run: npm ci
+      - run: npm run tools:install
+      - name: format:check
+        run: npm run format:check
+      - name: lint
+        run: npm run lint
+      - name: lint:deps
+        run: npm run lint:deps
+      - name: lint:unused
+        run: npm run lint:unused
+      - name: lint:md
+        run: npm run lint:md
+      - name: lint:spell
+        run: npm run lint:spell
+      - name: lint:secrets
+        run: npm run lint:secrets
+      - name: lint:editorconfig
+        run: npm run lint:editorconfig
+      - name: lint:css
+        run: npm run lint:css
+      - name: lint:global-classes
+        run: npm run lint:global-classes
+      - name: lint:agent-tests
+        run: npm run lint:agent-tests
+      - name: lint:html
+        run: npm run lint:html
+      - name: lint:manifest
+        run: npm run lint:manifest
+      - name: lint:lockfile
+        run: npm run lint:lockfile
+      - name: lint:licenses
+        run: npm run lint:licenses
+      - name: lint:infra
+        run: npm run lint:infra
+      - name: lint:skills
+        run: npm run lint:skills
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20

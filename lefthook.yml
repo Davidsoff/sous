@@ -40,6 +40,12 @@ pre-commit:
     - name: zizmor
       glob: '.github/workflows/*.{yml,yaml}'
       run: .tools/venv/bin/zizmor --offline --no-progress {staged_files}
+    - name: actionlint-forgejo
+      glob: '.forgejo/workflows/*.{yml,yaml}'
+      run: PATH="$PWD/.tools/venv/bin:$PATH" .tools/bin/actionlint -config-file .forgejo/actionlint.yaml {staged_files}
+    - name: zizmor-forgejo
+      glob: '.forgejo/workflows/*.{yml,yaml}'
+      run: .tools/venv/bin/zizmor --offline --no-progress --strict-collection --config .forgejo/zizmor.yml {staged_files}
     # The skills CLI installs the skills in skills-lock.json. Sous owns the other skills: the owned-skills glob lints them.
     # The skills job (scripts/check-skills.mjs) checks that the owned-skills glob names each owned skill.
     - name: shellcheck
@@ -62,5 +68,5 @@ pre-commit:
       glob: '{skills-lock.json,.prettierignore,.editorconfig-checker.json,lefthook.yml,.agents/skills/**}'
       run: node scripts/check-skills.mjs
     - name: lint-infra
-      glob: '{deploy/**,Dockerfile,.github/**}'
+      glob: '{deploy/**,Dockerfile,.forgejo/**,.github/**}'
       run: bash scripts/lint-infra.sh

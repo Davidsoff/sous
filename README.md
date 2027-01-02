@@ -408,7 +408,8 @@ On Forgejo, [`.forgejo/workflows/ci.yml`](.forgejo/workflows/ci.yml) runs for th
 has the same rule to cancel a run. Forgejo ignores `.github/workflows`, because the repository has
 a `.forgejo/workflows` folder. The Forgejo workflow has these jobs:
 
-| Job       | Steps                                                         |
-| --------- | ------------------------------------------------------------- |
-| `test`    | `npm run check`, the tests with coverage, and `npm run build` |
-| `browser` | `npm run browser:check` in Chromium                           |
+| Job       | Steps                                                            |
+| --------- | ---------------------------------------------------------------- |
+| `lint`    | `npm run format:check`, and each `lint` script in `package.json` |
+| `test`    | `npm run check`, the tests with coverage, and `npm run build`    |
+| `browser` | `npm run browser:check` in Chromium                              |
