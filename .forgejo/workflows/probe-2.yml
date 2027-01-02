@@ -1,0 +1,68 @@
+# cspell:disable
+# Temporary. Finds the facts of ticket sous-98p.1. Never merge this file.
+name: Runner probe 2
+
+on:
+  push:
+    branches: [forgejo-actions-probe]
+
+env:
+  LEFTHOOK: '0'
+
+jobs:
+  # The first probe showed that "options: --init" of a job has no effect.
+  browser-init:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: node:20-bookworm
+      init: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Zombie processes with an init process
+        run: bash .forgejo/probe/zombie.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: browser:check
+        run: time timeout 240 npm run browser:check
+      - run: echo 'PROBE browser-check=ended'
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      web:
+        image: nginx:alpine
+        ports: ['18080:80']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Addresses of a published port
+        continue-on-error: true
+        run: |
+          for url in http://localhost:18080 http://172.17.0.1:18080 http://web:80; do
+            code="$(curl --silent --max-time 5 --output /dev/null --write-out '%{http_code}' "$url" || true)"
+            echo "PROBE address $url http=$code"
+          done
+      - name: Run the files of the image in the job
+        continue-on-error: true
+        run: bash .forgejo/probe/chroot.sh
+      - name: The same with a wrong setting
+        continue-on-error: true
+        run: AUTH_MODE=other bash .forgejo/probe/chroot.sh
+      - name: Runner builds the image, wrong setting
+        id: action
+        continue-on-error: true
+        uses: ./.forgejo/actions/probe-image
+        env:
+          AUTH_MODE: other
+      - name: Result
+        run: |
+          echo "PROBE action-with-wrong-setting=${{ steps.action.outcome }}"

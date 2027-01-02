@@ -3,7 +3,7 @@
 # Runs in the image: starts the server with the command of the image and waits for /healthz.
 echo "PROBE smoke uid=$(id -u) pwd=$(pwd) HOME=${HOME:-} in $(cat /etc/hostname)"
 cd /app || exit 1
-export HOME=/home/sous AUTH_MODE=none ORIGIN=http://localhost:3000 RECIPES_DIR=/tmp/recipes
+export HOME=/home/sous AUTH_MODE="${AUTH_MODE:-none}" ORIGIN=http://localhost:3000 RECIPES_DIR=/tmp/recipes
 /usr/bin/tini -s -- node build &
 pid=$!
 result=1
